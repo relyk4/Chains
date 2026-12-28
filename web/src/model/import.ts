@@ -768,7 +768,7 @@ export const MAX_PLAN = 40000, SLOW_PLAN = 10000;
 /** What the dialog says about making a plan of n items, before it tries: stop when it must not go ahead. null for a
  * plan of ordinary size. */
 export function impSize(n: number): { stop: boolean; say: string } | null {
-  const num = (v: number) => v.toLocaleString('en'), how = 'untick rows you do not need (Hide done, a type, or Find and then Unselect shown)';
+  const num = (v: number) => v.toLocaleString('en'), how = 'uncheck rows you do not need (Hide done, a type, or Find and then Unselect shown)';
   if (n > MAX_PLAN) return { stop: true, say: `This would make a plan of ${num(n)} items, and a plan cannot open with more than ${num(MAX_PLAN)}. To import, ${how} until fewer are selected.` };
   if (n > SLOW_PLAN) return { stop: false, say: `This will make a plan of ${num(n)} items. A plan that large is slow to open and to work in. To bring in less, ${how}.` };
   return null;
@@ -780,7 +780,7 @@ export function impNotes(b: Built, x: Pick<Applied, 'loops' | 'noLoop' | 'found'
   const nt: string[] = [], loops = [...new Set([...b.loops.filter(l => !x?.noLoop.includes(l)), ...x?.loops ?? []])], lp = loops.length, miss = b.miss - (x?.found ?? 0), few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
   const dn = b.dup.length, cl = x ? b.items.filter(i => x.clash.has(i.id)).map(i => i.key) : [], cn = cl.length;
   if (dn) nt.push(`${pl(dn, 'row')} ${dn === 1 ? 'repeats' : 'repeat'} a ticket key from a row above ${dn === 1 ? 'it' : 'them'} (${few([...new Set(b.dup.map(d => d[1]))])}) and will be skipped: a ticket key is one item. If that column is not a ticket key, set Ticket key to "Not in file".`);
-  if (cn) nt.push(`${pl(cn, 'row')} ${cn === 1 ? 'has' : 'have'} a ticket key that another kind of item in this plan already uses (${few(cl)}); ${cn === 1 ? 'it' : 'they'} will be added as ${cn === 1 ? 'a new item' : 'new items'}. Untick ${cn === 1 ? 'it' : 'them'} to leave ${cn === 1 ? 'it' : 'them'} out.`);
+  if (cn) nt.push(`${pl(cn, 'row')} ${cn === 1 ? 'has' : 'have'} a ticket key that another kind of item in this plan already uses (${few(cl)}); ${cn === 1 ? 'it' : 'they'} will be added as ${cn === 1 ? 'a new item' : 'new items'}. Uncheck ${cn === 1 ? 'it' : 'them'} to leave ${cn === 1 ? 'it' : 'them'} out.`);
   const rows = (s: ReadonlySet<string>) => b.items.filter(i => s.has(i.id) && !i.auto && !i.ctx), am = x ? rows(x.skip).filter(i => x.amb.has(i.id)) : [], an = am.length, un = x ? rows(x.skip).length - an : 0;
   if (an) nt.push(`${pl(an, 'row')} could be more than one item in this plan (${few([...new Set(am.map(i => i.name))])}) and will be skipped${un ? `, with ${pl(un, 'row')} under ${an === 1 ? 'it' : 'them'}` : ''}: nothing is changed or added for ${an + un === 1 ? 'it' : 'them'}. To import ${an + un === 1 ? 'it' : 'them'}, give the items different names, or each the same ticket key in the plan and in the file.`);
   if (x?.relOff.length) nt.push(`${pl(x.relOff.length, 'release')} ${x.relOff.length === 1 ? 'differs' : 'differ'} from the plan (${few(x.relOff)}). An import doesn't change releases: change ${x.relOff.length === 1 ? 'it' : 'them'} in the plan.`);
