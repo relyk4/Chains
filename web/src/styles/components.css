@@ -400,6 +400,8 @@ body:has(#bulk) .toast{bottom:calc(var(--s5) + var(--bulk-h,0px) + var(--s2))}
 .menu .msub.cm-at{white-space:normal}
 /* Per-plan access (#375): an editor's fields as one fieldset, off for a viewer; the app bar's View only badge; Access… */
 .edfs{border:0;margin:0;padding:0;min-inline-size:0}
+/* No box of its own in a panel, so .acts sticks to the panel's foot, not the fieldset's. */
+.panel .edfs{display:contents}
 .chip.ro-badge{display:inline-flex;align-items:center;gap:var(--s1)}
 .chip.ro-badge .ico{font-size:var(--ico-sm)}
 /* A broken follow link (#621) on an external's map row, Grid status and Gantt row. */
