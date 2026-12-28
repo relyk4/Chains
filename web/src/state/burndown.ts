@@ -2,13 +2,12 @@
 // a moment. Both come from the server's History; nothing new is stored. The log is kept per plan for the page's life:
 // a later call fetches only the rows newer than the newest held, and older ones only when asked further back. Every
 // view of the plan (Capacity, the Status report draft) shares it.
-import { useEffect, useState } from 'react';
 import { norm } from '../model/core';
 import type { LogRow } from '../model/history';
 import type { Plan } from '../model/types';
 import { api } from './api';
 import { useStore } from './hooks';
-import { toast } from './store';
+import { useLoad } from './useLoad';
 
 const PAGE = 5000;
 const url = (plan: string) => `/api/plans/${encodeURIComponent(plan)}`;
@@ -68,17 +67,9 @@ export async function historySince(plan: string, from: number): Promise<{ rows: 
 /** A plan other than the open one, by id and the rev it was read at (a dashboard's pin, #410). */
 export interface PlanRef { id: string; rev: number }
 
-/** The open plan's (or `of`'s) change log back to epoch second `from` (0: all of it), loaded again whenever the plan is
- * saved; null while it loads. what: the view asking, for the error. */
-export function usePlanHistory(from: number, what: string, of?: PlanRef): { rows: LogRow[]; base: Plan['items'] } | null {
-  const curId = useStore(s => s.cur?.id), curRev = useStore(s => s.cur?.rev), plan = of ? of.id : curId, rev = of ? of.rev : curRev;
-  const [got, setGot] = useState<{ key: string; rows: LogRow[]; base: Plan['items'] } | null>(null), at = `${plan ?? ''}:${from}:`, key = at + String(rev ?? 0);
-  useEffect(() => {
-    if (!plan) return;
-    let live = true;
-    historySince(plan, from).then(r => { if (live) setGot({ key, ...r }) })
-      .catch((e: Error) => { if (live) toast.err(`Couldn't load the plan's history for ${what}: ${e.message}`) });
-    return () => { live = false };
-  }, [plan, key, from, what]);
-  return got?.key.startsWith(at) ? got : null;
+/** The open plan's (or `of`'s) change log back to epoch second `from` (0: all of it; null: none), loaded again whenever
+ * the plan is saved. */
+export function usePlanHistory(from: number | null, of?: PlanRef) {
+  const curId = useStore(s => s.cur?.id), curRev = useStore(s => s.cur?.rev), plan = of ? of.id : curId;
+  return useLoad(plan && from !== null ? `${plan}:${from}` : null, () => historySince(plan!, from!), of ? of.rev : curRev);
 }

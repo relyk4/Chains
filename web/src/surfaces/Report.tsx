@@ -14,8 +14,9 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
 import { go } from '../state/items';
 import { usePlanModCan } from '../state/planModules';
-import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
+import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { K, person, SS } from '../state/prefs';
 import { CheckRow, Count, Segmented } from '../ui/controls';
 import { calendar } from '../state/ooo';
@@ -31,7 +32,7 @@ import { freezeLinks } from '../model/textLinks';
 import { planRag, showRoadmap } from '../model/roadmapView';
 import { useRmOn } from '../state/roadmap';
 import { RoadmapChart } from './RoadmapChart';
-import { Empty, ErrorRetry, FieldGroup, Meter, SectionHead, Skeleton } from '../ui/parts';
+import { Empty, ErrorRetry, FieldGroup, LoadState, Meter, SectionHead, Skeleton } from '../ui/parts';
 import { PageHeader } from './ToolPage';
 
 interface Version { id: number; ts: number; note: string }
@@ -51,16 +52,11 @@ function readDraft(plan: string): DraftState {
 
 export function Report({ plan }: { plan: string }) {
   const title = useStore(s => s.plan.S.title);
-  const [list, setList] = useState<SavedMeta[] | null>(null), [open, setOpen] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    listReports(plan).then(r => { if (live) setList(r) }).catch((e: Error) => { if (live) { setList([]); toast.err('Couldn\'t load the saved reports: ' + e.message) } });
-    return () => { live = false };
-  }, [plan]);
+  const saveds = useLoad(plan, () => listReports(plan)), list = saveds.data, [open, setOpen] = useState<number | null>(null);
   const [showArch, setShowArch] = useState(false), mayChange = usePlanModCan('reports');
-  const saved = (m: SavedMeta) => { setList(l => [m, ...l ?? []]); setOpen(m.id) };
-  const changed = (m: SavedMeta) => setList(l => l?.map(x => x.id === m.id ? m : x) ?? null);
-  const gone = (id: number) => { setList(l => l?.filter(x => x.id !== id) ?? null); setOpen(null) };
+  const saved = (m: SavedMeta) => { if (list) saveds.put([m, ...list]); else saveds.retry(); setOpen(m.id) };
+  const changed = (m: SavedMeta) => { if (list) saveds.put(list.map(x => x.id === m.id ? m : x)) };
+  const gone = (id: number) => { if (list) saveds.put(list.filter(x => x.id !== id)); setOpen(null) };
   const cur = list?.filter(m => !m.archived) ?? [], arch = list?.filter(m => m.archived) ?? [];
   // The open report's group stays open, so the list always shows what is on the right.
   const archOpen = showArch || arch.some(m => m.id === open);
@@ -71,7 +67,8 @@ export function Report({ plan }: { plan: string }) {
     </button></li>;
   const saves = <section className="rpt-list" aria-labelledby="rpt-saved-h">
     <SectionHead title="Saved reports" headingId="rpt-saved-h" count={cur.length} />
-    {list === null ? <Skeleton label="Loading the saved reports" /> : cur.length ? <ul className="stack" id="rpt-ul">{cur.map(row)}</ul>
+    <LoadState of={saveds} what="the saved reports" />
+    {!list ? null : cur.length ? <ul className="stack" id="rpt-ul">{cur.map(row)}</ul>
       : <Empty id="rpt-none" icon="list-checks">{arch.length ? 'No current reports. Archived ones are below.' : (mayChange ? 'None yet. Save one to keep it as it was sent.' : 'No saved reports yet.')}</Empty>}
     {arch.length ? <>
       <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
@@ -82,7 +79,7 @@ export function Report({ plan }: { plan: string }) {
       end={<button className="btn" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>} />
     <div className="rpt-body">
       {open !== null ? <SavedView key={open} plan={plan} id={open} back={() => setOpen(null)} saves={saves} onChange={changed} onGone={gone} />
-        : list ? <Draft plan={plan} lastAt={cur[0]?.at_vid ?? list[0]?.at_vid ?? null} onSaved={saved} saves={saves} />
+        : list || saveds.err ? <Draft plan={plan} lastAt={cur[0]?.at_vid ?? list?.[0]?.at_vid ?? null} onSaved={saved} saves={saves} />
           : <><aside className="rpt-side" aria-label="Reports">{saves}</aside><Stage label="Preview" /></>}
     </div>
   </main>;
@@ -104,22 +101,16 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const { S, C } = usePlan(), raidOn = useRaidOn(), decOn = useDecOn();
   const [draft, setDraft] = useState(() => readDraft(plan)), pick = draft.since;
   const keep = (p: Partial<DraftState>) => { const n = { ...draft, ...p }; setDraft(n); SS.set(K.rptDraft(person.get(), plan), JSON.stringify(n)) };
-  const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [bad, setBad] = useState<number[]>([]);
+  const versions = useLoad(plan, async () => ({ all: await api<Version[]>('GET', `/api/plans/${encodeURIComponent(plan)}/versions?limit=2000`), now: Date.now() / 1000 })), got = versions.data;
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
-  const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
+  const [bad, setBad] = useState<number[]>([]), vs = got ? got.all.filter(x => !bad.includes(x.id)) : versions.err ? [] : null;
   const [base, setBase] = useState<{ vid: number; S: Plan; C: Computed } | null>(null);
   // The RAG starts from the plan (late or blocked work red, at risk amber) until the PM picks one.
   const suggested = useMemo(() => planRag(C), [C]), rag = draft.rag ?? suggested, summary = draft.summary, withBurn = draft.burn, withRm = draft.rm;
   const [busy, setBusy] = useState(false);
   // The server's today, as the Calendar uses: none without a sign-in, and then no sprints either.
   const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) : null), [sl, day]);
-  const burn = useBurn(withBurn ? sprint : null, day, 'sp');
-  useEffect(() => {
-    let live = true;
-    api<Version[]>('GET', `/api/plans/${encodeURIComponent(plan)}/versions?limit=2000`).then(r => { if (live) setGot({ all: r, now: Date.now() / 1000 }) })
-      .catch((e: Error) => { if (live) { setGot({ all: [], now: 0 }); toast.err('Couldn\'t load the versions: ' + e.message) } });
-    return () => { live = false };
-  }, [plan]);
+  const { b: burn, log } = useBurn(withBurn ? sprint : null, day, 'sp');
   const since = got && vs ? (pick !== null && !bad.includes(pick) ? pick : defaultSince(vs, lastAt, got.now)) : null;
   useEffect(() => {
     if (since === null) return;
@@ -159,8 +150,9 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
         <h3 className="rpt-fh" id="rpt-new-h">New report</h3>
         <label className="field"><span id="rpt-since-l">Compare with</span>
           {vs?.length ? <Select id="rpt-since" aria-labelledby="rpt-since-l" value={String(since ?? '')} onChange={x => keep({ since: Number(x) })} options={vs.map(x => ({ v: String(x.id), l: vName(x) }))} />
-            : <span className="muted">{vs ? 'No saved versions yet: the report compares the plan with itself.' : 'Loading…'}</span>}
+            : <span className="muted">{!vs ? 'Loading…' : versions.err ? 'The report compares the plan with itself.' : 'No saved versions yet: the report compares the plan with itself.'}</span>}
           <span className="hint">The report lists what changed since this version.</span></label>
+        {versions.err ? <LoadState of={versions} what="the versions" /> : null}
         <FieldGroup label="Overall status" labelId="rpt-rag-l">
           <Segmented aria-labelledby="rpt-rag-l" id="rpt-rag" attr="data-rag" value={rag} onPick={r => keep({ rag: r })} choices={RAG_KEYS.map(k => ({ v: k, label: RAGS[k] }))} />
           <span className="hint" id="rpt-rag-hint">{rag === suggested ? 'Suggested from the plan: red for blocked or late work, amber for work at risk.' : `The plan suggests ${RAGS[suggested]}.`}</span></FieldGroup>
@@ -177,25 +169,18 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
       {saves}
     </aside>
     <Stage label="Preview" note={<span className="hint">Updates as you type and as the plan changes.</span>}>
-      {data ? <ReportDoc d={data} rag={rag} summary={summary} since={sinceMeta} /> : null}</Stage>
+      {data || log.err ? <>{log.err ? <LoadState of={log} what="the plan's history" /> : null}{data ? <ReportDoc d={data} rag={rag} summary={summary} since={sinceMeta} /> : null}</> : null}</Stage>
   </>;
 }
 
 /** A saved report, read-only, as it was saved, with Archive (or Restore) and Delete. */
 function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; id: number; back: () => void; saves: ReactNode; onChange: (m: SavedMeta) => void; onGone: (id: number) => void }) {
-  const [r, setR] = useState<Saved | null>(null), [bad, setBad] = useState(''), [busy, setBusy] = useState(false), mayChange = usePlanModCan('reports');
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    let live = true;
-    getReport(plan, id).then(x => { if (live) setR(x) }).catch((e: Error) => { if (live) setBad('Couldn\'t open that report: ' + e.message) });
-    return () => { live = false };
-  }, [plan, id, tries]);
-  const retry = () => { setBad(''); setTries(t => t + 1) };
+  const got = useLoad(`${plan}:${id}`, () => getReport(plan, id)), r = got.data, [busy, setBusy] = useState(false), mayChange = usePlanModCan('reports');
   const archive = async (on: boolean) => {
     setBusy(true);
     try {
       const m = await archiveReport(plan, id, on);
-      setR(x => x && { ...x, archived: m.archived });
+      if (r) got.put({ ...r, archived: m.archived });
       onChange(m);
       toast(on ? 'Report archived.' : 'Report restored.');
     } catch (e) { toast.err('Couldn\'t change that report: ' + (e as Error).message) } finally { setBusy(false) }
@@ -219,7 +204,7 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
       {saves}
     </aside>
     <Stage label="Saved report" note={<span className="hint">As it was sent.</span>}>
-      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : bad ? <ErrorRetry onRetry={retry}>{bad}</ErrorRetry> : null}</Stage>
+      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : got.err ? <ErrorRetry onRetry={got.retry}>{'Couldn\'t open that report: ' + got.err}</ErrorRetry> : null}</Stage>
   </>;
 }
 
