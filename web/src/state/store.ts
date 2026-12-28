@@ -459,14 +459,16 @@ export async function conflictKeep() {
   }
   await flush(true);
 }
+/** Plan edits, not only view state, that aren't saved. */
+export const unsaved = () => state.cur !== null && edited();
 let leaving = false;
-/** Someone else is signed in here now (#679): load the page again as them, so nothing on it is the last person's. Plan
- * edits not saved by now can't be, as the server would put the new person's name on them: they are dropped, and the page
- * says so once it is back. */
-export function startOver() {
+/** Loads the page again for whoever is signed in now, so nothing on it is the last person's (#679). other: someone else
+ * signed in meanwhile. Plan edits not saved by then can't be, as the server would put the new person's name on them: they
+ * are dropped, and the page says so once it is back. */
+export function startOver(other = false) {
   if (leaving) return;
   leaving = true; clearTimeout(saveT);
-  if (state.cur && edited()) SS.set(K.dropped, String(person.get()));
+  if (other && unsaved()) SS.set(K.dropped, String(person.get()));
   SS.del(K.intAdmin);
   location.reload();
 }

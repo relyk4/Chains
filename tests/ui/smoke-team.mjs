@@ -51,7 +51,7 @@ async function page(who, html, at = '') {
     // ...and the Week view's hour grid is those 960 px high, so the opening scroll lands on an hour.
     Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {configurable: true, get() {return this.matches('#ooo-week .wk-grid') ? 960 : 0}});
     const send = pageFetch(origin);
-    w.fetch = (u, o) => {const f = fake?.(u); if (f) return f; asked.push(String(u)); return send(u, o)};
+    w.fetch = (u, o) => {const f = fake?.(u, o); if (f) return f; asked.push(String(u)); return send(u, o)};
     if (was) restore(w, was); else {w.localStorage.setItem('planner.demo', who); w.localStorage.setItem('planner.theme', 'light')}
     w.addEventListener('error', e => errors.push(e.message));
     w.onunhandledrejection = e => errors.push(String(e.reason && e.reason.stack || e.reason));
@@ -1034,6 +1034,14 @@ try {
     const sam = $$('.sel-m [role=option]').find(o => o.dataset.v === SAM); $('#db-pin').click(); sam.click();
     await until(() => A.asksReload(), 'the page to load again'); await A.reload();
     ok($('#me-n').textContent === 'Sam Member' && (await layout(MO)).length === n + 1 && await layout(SAM) === null, 'a dashboard change made just before switching person is saved as the one who made it; the next person\'s layout is untouched')}
+  // While the plan can't be saved, switching person asks before its edits are lost; Cancel stays.
+  {const X = await page(MO, html), t = X.$('#ttl').value; fake = (u, o) => o?.method === 'PUT' && /^\/api\/plans\/[^/]+$/.test(String(u)) ? Promise.resolve(new Response('{"error": "disk full"}', {status: 500})) : undefined;
+    X.typeTo(X.$('#ttl'), 'Not saved yet'); X.$('#ttl').blur(); await settle();
+    X.$('#acct-btn').click(); await settle(); await X.pick(X.$('#demo-as'), SAM); await until(() => X.$('#leave-dlg'), 'the question'); await settle();
+    const asks = X.$('#leave-h').textContent === 'Switch person without saving?' && X.d.activeElement.textContent === 'Cancel' && !X.asksReload();
+    X.d.activeElement.click(); await settle();
+    ok(asks && !X.asksReload() && X.$('#ttl').value === 'Not saved yet' && X.w.localStorage.getItem('planner.demo') === MO, 'switching person while the plan can\'t be saved asks first, with Cancel focused, and Cancel stays');
+    fake = null; X.typeTo(X.$('#ttl'), t); X.$('#ttl').blur(); await saved(); X.close()}
   await A.as('ada@demo.example');
   $('#db-btn').click(); await until(() => $('#db-team'), 'the dashboard as Ada');
   const web = String((await api('ada@demo.example', 'GET', 'teams')).find(t => t.name === 'Web').id);

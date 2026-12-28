@@ -37,6 +37,7 @@ import { Shortcuts } from './surfaces/Find';
 import { HitBar, QuickFind } from './surfaces/Search';
 import { History, SaveVersion } from './surfaces/History';
 import { DeletePlan } from './surfaces/DeletePlan';
+import { LeaveUnsaved } from './surfaces/LeaveUnsaved';
 import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
@@ -190,6 +191,7 @@ export function App() {
     <Import />
     <SaveVersion />
     <DeletePlan />
+    <LeaveUnsaved />
     <QuickFind />
     <Shortcuts />
     <Keys />

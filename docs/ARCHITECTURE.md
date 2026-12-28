@@ -1291,7 +1291,8 @@ shape the golden tests pin against the classic model, which has no such dates.
   `planner.flt.<planId>`, `planner.rows.<planId>`
   (map Rows: `prio` or Breakdown), `planner.gcol.<planId>` (Gantt rows
   collapsed), `planner.gviews.<planId>` / `planner.gview.<planId>` (private
-  Grid views, the last one used), `planner.mapzoom`,
+  Grid views, the last one used) and `planner.qf.<planId>` (private saved
+  filters), behind a sign-in with the person's id before the plan's, `planner.mapzoom`,
   `planner.lines`, `planner.tags`, `planner.lbw`, `planner.gnw` (Grid Name
   column), `planner.gnotes` (Grid notes in full), `planner.stepw`, `planner.tlh`,
   `planner.drw` (drawer width) / `planner.hpw` (History width; dragged on
