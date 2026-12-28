@@ -48,7 +48,8 @@ function useBoard(tid: number | null, me: number) {
     return () => { live = false };
   }, [tid, me, tries]);
   const mine = got?.team === tid ? got : null;
-  return { b: mine?.b ?? null, err: mine?.err ?? '', setB: (b: Board) => setGot({ team: b.team_id, b, err: '' }), retry: () => { setGot(null); setTries(n => n + 1) } };
+  // A reply for a team no longer shown is dropped: the one shown wouldn't be asked for again.
+  return { b: mine?.b ?? null, err: mine?.err ?? '', setB: (b: Board) => setGot(g => g && g.team !== b.team_id ? g : { team: b.team_id, b, err: '' }), retry: () => { setGot(null); setTries(n => n + 1) } };
 }
 
 interface Mine { key: string; w: Widget[] | null; ready: boolean; err: string }
@@ -96,12 +97,14 @@ export function Dashboard() {
     if (!b || !widgets) return;
     // A widget of a plan that's gone or hidden from this person would make the server refuse the whole list.
     const ok = widgets.filter(w => w.kind === 'velocity' || planName(w.plan) !== null), skip = widgets.length - ok.length;
-    api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins: ok.map(w => ({ id: w.id, kind: w.kind, plan: w.plan })) })
+    const was = b.pins, set = (pins: readonly Widget[], say: string, undo?: () => void) => api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins })
       .then(n => {
         if (store.get().v.tool !== 'dashboard') return;
         setB(n);
-        toast(skip ? `The team's default layout now has these widgets, less ${pl(skip, 'widget')} whose plan you can't open.` : 'The team\'s default layout now has these widgets.');
+        toast(say, undo && { label: 'Undo', run: undo });
       }, (e: Error) => toast('Couldn\'t change the team\'s default: ' + e.message));
+    void set(ok, `The team's default is now this dashboard, with its sizes and settings${skip ? `, less ${pl(skip, 'widget')} whose plan you can't open` : ''}.`,
+      () => void set(was, 'The team\'s default is back as it was.'));
   };
 
   const full = (widgets?.length ?? 0) >= MAX_WIDGETS, off: Partial<Record<Kind, string>> = {};
@@ -135,7 +138,7 @@ export function Dashboard() {
             size={x => edit(w.id, x)} settings={() => setDlg({ set: w.id })} remove={() => remove(w)} />)}</ul>
         </SortableList></>}
     {dlg && 'add' in dlg ? <AddWidget off={off} onClose={() => setDlg(null)} onAdd={w => { change(l => [...l, w]); setDlg(null) }} /> : null}
-    {editing ? <WidgetSettings key={editing.id} w={editing} onClose={() => setDlg(null)} onSave={w => { edit(w.id, w); setDlg(null) }} /> : null}
+    {editing ? <WidgetSettings key={editing.id} w={editing} onClose={() => setDlg(null)} onSave={w => { change(l => l.map(x => x.id === w.id ? w : x)); setDlg(null) }} /> : null}
   </ToolPage>;
 }
 
