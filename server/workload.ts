@@ -10,7 +10,8 @@ import { loads, type Dict } from "./compat";
 import { planLevel } from "./planaccess";
 import type { PlanRow } from "./plans";
 import { err, type Reply } from "./routes";
-import { sprintTable, sprintTitle, teamArg, teamSprints } from "./sprints";
+import { sprintTable, sprintTitle, teamSprints } from "./sprints";
+import { teamArg } from "./teamscope";
 import { ended } from "./sprintstate";
 
 /** How many sprints from the running one the view covers. */

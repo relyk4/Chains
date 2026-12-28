@@ -4,16 +4,18 @@
 // raise it as an issue in a plan's Risks & issues they can edit, through the normal plan save. Live like Retrospectives
 // (decision 92): GET /api/standups?rev=N answers {rev, unchanged: true} until any check-in changed.
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import { dayNum, isoDay, today } from "../shared/dates";
 import { BACK_DAYS } from "../shared/standup";
 import { canSee, type Person } from "./access";
-import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
+import { get, head, isDict, loads, newId, now, strip, txt, type Dict } from "./compat";
 import { CFG } from "./config";
 import { moduleOn } from "./modules";
 import { BY_NAME, display } from "./people";
 import { needPlan } from "./planaccess";
 import { planById, savePlan } from "./plans";
 import { err, type Reply } from "./routes";
+import { teamName } from "./teamscope";
 
 export const STANDUP_SCHEMA = `
 CREATE TABLE IF NOT EXISTS standups(
@@ -26,7 +28,6 @@ CREATE INDEX IF NOT EXISTS ix_standups_team ON standups(team_id, day);
 export const TEXT_MAX = 2000, BLOCKERS_MAX = 10, HISTORY_MAX = 90;
 /** The most entries a plan's Risks & issues keeps: norm() drops any past it (MAX_DEC in web/src/model/core.ts). */
 const RAID_MAX = 1000;
-const ID = /^[\w-]{1,64}$/;
 const LINK = /^(item|dec|raid):[\w-]{1,64}$/;
 
 /** raid: the issue the blocker became. links: the chip texts of its `[[item:…]]` links when saved. */
@@ -40,17 +41,12 @@ const START = Math.floor(now() * 1000);
 let bumps = 0;
 const rev = () => START + bumps;
 
-export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-export const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
 export const mood = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null);
 /** A blocker's frozen link texts: only well-formed keys, short strings. */
 export const links = (v: unknown): Record<string, string> =>
   isDict(v) ? Object.fromEntries(Object.entries(v).filter(([k, s]) => LINK.test(k) && typeof s === "string").slice(0, 50).map(([k, s]) => [k, head(s as string, 200)])) : {};
 export const raidRef = (v: unknown): RaidRef | null =>
   isDict(v) && typeof v.plan === "string" && ID.test(v.plan) && typeof v.id === "string" && ID.test(v.id) ? { plan: v.plan, plan_name: txt(v.plan_name, 200), id: v.id } : null;
-
-const teamName = (con: Database, id: number | null) =>
-  id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
 
 /** What one request reads of plans, each plan once (#386 review): whether `me` can view it, and its RAID entries. */
 interface PlanView { seen(pid: string | null): boolean; raid(ref: RaidRef): Dict | undefined }
