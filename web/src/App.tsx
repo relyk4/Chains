@@ -71,8 +71,9 @@ function Conflict() {
           {dd === null ? <p className="hint" role="status">Comparing the two copies…</p> : 'err' in dd ? <p className="hint" id="cf-err">{`Couldn't compare the two copies: ${dd.err}`}</p>
             : <><Deltas id="cf-theirs" title={`What ${dd.by} changed`} ds={dd.theirs} both={both} /><Deltas id="cf-mine" title="What you changed" ds={dd.mine} both={both} /></>}
           <p id="cf-how">{`Load the saved copy to see their changes: your unsaved edits are dropped, so download your copy first to keep them. Or keep yours and save over theirs: their copy stays in History, under Versions, to restore.${undo}`}</p>
-          <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button>
-            <button className="btn quiet" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button></div>
+          <div className="btns">{/* First, so it has the focus: the other two each put one copy's changes aside (#772). */}
+            <button className="btn pri" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button>
+            <button className="btn" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button></div>
   </DialogShell>;
 }
 

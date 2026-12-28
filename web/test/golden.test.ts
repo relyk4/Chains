@@ -157,7 +157,8 @@ const plans: [string, () => Plan][] = [
 function cases(p: Plan): [string, Case][] {
   const out: [string, Case][] = [['default', base], ['priority rows', { ...base, prio: true }]];
   for (const hide of [['done'], ['ready', 'doing', 'done'], ['waiting', 'blocked']]) for (const compact of [true, false]) out.push([`filter ${hide} ${compact}`, { ...base, flt: { hide, compact } }]);
-  for (const f of ['warn', 'bklink', 'ext', 'late', 'risk', 'blocked', 'ready', 'waiting', 'doing', 'done']) out.push(['focus ' + f, { ...base, focus: f }]);
+  // Not 'waiting': the page counts a task behind a blocked link there (#816), the classic page as Blocked.
+  for (const f of ['warn', 'bklink', 'ext', 'late', 'risk', 'blocked', 'ready', 'doing', 'done']) out.push(['focus ' + f, { ...base, focus: f }]);
   for (const it of p.items) out.push(['select ' + it.id, { ...base, sel: it.id, flt: { hide: ['done', 'ready'], compact: true } }]);
   for (const r of p.releases) {
     out.push(['release ' + r.id, { ...base, selRel: r.id, flt: { hide: ['done'], compact: true } }]);
@@ -248,7 +249,9 @@ describe('downloads match actions.js', () => {
     const S = clone(plan), C = cm.recalc(S, { ...base, relPage: null }).C;
     // PI and Sprint (#336), Labels (#382) and Ticket key (#661) are columns the classic CSV doesn't have; the first three
     // are empty in these plans. The date columns' headers were renamed (#562); their cells are as before.
-    expect(ex.csv(S, C).replace(/(,PI,Sprint,Labels,Ticket key|,,,,[^,"\n]*)$/gm, '').replace(',Target text or team,', ',Target,').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
+    // State (#816): a task only held up isn't called Blocked, as the classic page did.
+    const rows = C.order.filter(t => C.eff[t.id] === 'blocked' && t.status !== 'blocked').reduce((s, t) => s.split('\n').map(l => l.startsWith(C.lbl[t.id]! + ',Task,') ? l.replace(ex.csvQ(cm.stateSay(C, t)), 'Blocked') : l).join('\n'), ex.csv(S, C));
+    expect(rows.replace(/(,PI,Sprint,Labels,Ticket key|,,,,[^,"\n]*)$/gm, '').replace(',Target text or team,', ',Target,').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
     // The Jira download gained five columns at the end (#661: the status's own name, sprint, PI, the actual dates), and
     // a description with no notes starts with a line break where the classic one got the formula guard's apostrophe.
     const more = new RegExp(`(,${ex.JIRA_MORE.join(',')}|(,[^,"\\r\\n]*){${ex.JIRA_MORE.length}})(?=\\r\\n|$)`, 'g');

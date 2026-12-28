@@ -16,6 +16,12 @@ import { InDialog } from './menus';
 
 type Outside = { preventDefault: () => void; target: EventTarget | null };
 
+/** onOpenAutoFocus for a question whose answer deletes or ends something: Enter as it opens cancels (#816). */
+export function focusCancel(e: Event) {
+  const no = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('.btns .btn')].find(b => b.textContent === 'Cancel');
+  if (no) { e.preventDefault(); no.focus() }
+}
+
 export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, live = false, onEscape, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
   open: boolean; onClose?: () => void; ovId?: string; top?: boolean; className?: string; id?: string;
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;
