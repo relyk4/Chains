@@ -1,6 +1,7 @@
 // A typed date (#578): a day that doesn't exist is refused with a reason, never rolled over, and typing on the way to
 // one never reads as another day.
 import { describe, expect, test } from 'bun:test';
+import { dayNum, isoDay, yearDay } from '../../shared/dates';
 import { dateWhy, readDate } from '../src/model/dateText';
 
 describe('readDate', () => {
@@ -14,6 +15,9 @@ describe('readDate', () => {
     expect(readDate('2027-02-03', true)).toBe('2027-02-03');
     expect(readDate('2027-02-3', false)).toBe('2027-02-03');
     expect(readDate('2/3/2027', true)).toBe('2027-02-03');
+  });
+  test('every day reads back from the text a date box shows (#955)', () => {
+    for (let n = dayNum('2027-12-01')!, end = dayNum('2029-01-31')!; n <= end; n++) { const d = isoDay(n); expect([readDate(yearDay(d), false), readDate(yearDay(d), true)]).toEqual([d, d]) }
   });
 });
 
@@ -30,11 +34,11 @@ describe('dateWhy', () => {
   });
   test('a date outside min and max says the rule or the range', () => {
     expect(dateWhy('2027-01-01', '2027-02-01', undefined, "Target end can't be before target start.")).toBe("Target end can't be before target start.");
-    expect(dateWhy('2027-01-01', '2027-02-01', '2027-03-01')).toBe('Pick a day from 2027-02-01 to 2027-03-01.');
+    expect(dateWhy('2027-01-01', '2027-02-01', '2027-03-01')).toBe('Pick a day from Feb 1, 2027 to Mar 1, 2027.');
     expect(dateWhy('2027-02-10', '2027-02-01', '2027-03-01')).toBe('');
   });
   test('text that is not a date says how to write one (#613)', () => {
-    for (const s of ['garbage', 'abc', '20261230', '2027-11-311', 'next Tuesday', 'foo 12']) expect(dateWhy(s)).toBe('Not a date. Type one such as 2027-03-31, 3/31/2027 or 31 Mar 2027.');
+    for (const s of ['garbage', 'abc', '20261230', '2027-11-311', 'next Tuesday', 'foo 12']) expect(dateWhy(s)).toBe('Not a date. Type one such as Mar 31, 2027, 3/31/2027 or 2027-03-31.');
   });
   test('a real date and blank are fine', () => {
     expect(dateWhy('2027-02-28')).toBe('');

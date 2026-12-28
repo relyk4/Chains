@@ -142,7 +142,7 @@
 /* The name and its switch share one line at every width (People's rows stack theirs on a phone). */
 .hol-row .pt-who{grid-column:auto}
 .hol-row.off .pt-name{color:var(--mute);text-decoration:line-through}
-.hol-new{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:var(--s2);align-items:center;margin-top:var(--s3)}
+.hol-new{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:var(--s2);align-items:center;margin-top:var(--s3)}
 .hol-new .ferr{grid-column:1/-1;margin:0}
 @media(max-width:600px){.hol-new{grid-template-columns:1fr}}
 
@@ -514,6 +514,8 @@
 .to-set-dlg{width:min(calc(var(--s6) * 30),calc(100vw - var(--s6)))}
 .to-set3{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(var(--s6) * 7),1fr));gap:var(--s3)}
 .to-people .to-in{width:calc(var(--s6) * 4)}
+/* A whole date beside its buttons, where a narrow window squeezes the table (it scrolls). */
+.to-people .datef{min-width:calc(12ch + 3*var(--s2) + 2*var(--db))}
 .tt-seg.none{border:1px dashed var(--line);color:var(--mute)}
 .to-nt{color:var(--mute);font-style:italic;text-align:center}
 .to-changed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0 0 var(--s2);padding:var(--s2) var(--s3);border-radius:var(--r-2);background:var(--late-soft);color:var(--late);font-size:var(--t-sm)}
