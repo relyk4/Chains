@@ -1739,6 +1739,8 @@ try {
     // The item's page (#754): the same, and its links still open.
     V.$('#ed-page').click(); await settle();
     ok(V.$('#itp-h').textContent && !V.$('#itemp #f-name') && ['#f-status', '#f-notes', '#f-owner', '#f-pick'].every(s => !V.$(s) || V.$(s).matches(':disabled')) && !V.$('#itp-more-btn') && !V.$('#itp-assign') && V.$('#itp-activity') && !V.$('#itp-activity').matches(':disabled'), 'a viewer reads the item\'s page with nothing to edit; its sections still open and close');
+    {const b = V.$('#itp-b-map .b'); b.dispatchEvent(new V.w.MouseEvent('pointerover', {bubbles: true})); await settle();
+      ok(!V.$('#itp-b-map .lkh') && !V.$('#itp-b-map .board.move'), 'and no handles to draw links on its map')}
     V.$('#itp-panel').click(); await settle();
     V.$('.bk-dock [data-act=close]').click(); await settle();
     ok(!N.$(`#plans [data-plan="${pl.id}"]`), 'a restricted plan is left out of the sidebar of someone not granted it');

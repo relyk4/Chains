@@ -112,7 +112,11 @@ Jira. The [README](../README.md) has the short tour.
   open that link under *Linked tickets*; pointing at a row there lights its
   line. Click a bar to open that item's page. Zoom with − and + or by holding
   Ctrl or Cmd and scrolling; drag the empty chart sideways to move it. A
-  feature or objective stands for its tasks. Filters and collapsed rows on the
+  feature or objective stands for its tasks. Drag a bar or marker to another
+  step, or from the end of one bar onto another to link them, as on the map:
+  one dropped too early goes back to the earliest step its links allow, and a
+  link that would make a loop is refused. The *Step* field and *Add link* do the
+  same without dragging. Filters and collapsed rows on the
   plan's map change nothing here.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,

@@ -3,7 +3,7 @@
 import {settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
-await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, api}) => {
+await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}) => {
   const id = w.localStorage.getItem('planner.last'), plan = () => api('plans/' + id);
   const rowOf = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c), barOf = c => $$('#grid .b').find(b => b.querySelector('.cd').textContent === c);
   const leave = async sel => {$(sel).click(); await until(() => !$('#itemp'), 'the page to give way'); await settle()};
@@ -76,7 +76,26 @@ await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, ap
     ok(!d.getElementById('dlk-' + upId).hidden && d.activeElement.id === 'dlo-' + upId, 'Enter or a click on a line opens that link in the list');
     pclick($$('#itp-b-map .b').find(b => b.dataset.id === upId)); await settle();
     ok(w.location.hash.endsWith(upId), 'a click on a bar opens that item\'s page');
-    w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle()}
+    w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle();
+    // Dragging and drawing on it. jsdom lays nothing out, so a pointer's place in the chart is its clientX and Y.
+    const drag = async (el, x, y, x1, y1) => {fire(el, 'pointerdown', x, y); fire(w, 'pointermove', x + 9, y); await settle(); fire(w, 'pointermove', x1, y1); await settle(); fire(w, 'pointerup', x1, y1); el.dispatchEvent(new w.MouseEvent('click', {bubbles: true})); await settle()};
+    const item = async i => (await plan()).data.items.find(x => x.id === i), step = () => +$('#f-step').value, s0 = step(), mb = () => $$('#itp-b-map .b').find(b => b.dataset.id === it);
+    await drag(mb(), 0, 0, -400, 0);
+    ok(step() === s0 && /can't move before step \d+/.test($('#toast').textContent) && !mb().style.transform && w.location.hash === addr, 'a bar dragged too early goes back and says why');
+    await drag(mb(), 0, 0, 2000, 0); await saved();
+    ok(step() > s0 && (await item(it)).earliest === step(), 'a bar dragged to a later step is pinned there');
+    $('#undo')?.click(); press('z', d, {ctrlKey: true}); await saved();
+    ok(step() === s0 && !(await item(it)).earliest, 'and one Undo puts it back');
+    // Row tops: rows are 42px high, and a bar's ends come from its own box.
+    const at = c => {const b = $$('#itp-b-map .b').find(b => b.querySelector('.cd').textContent === c); return {b, id: b.dataset.id, l: parseFloat(b.style.left), r: parseFloat(b.style.left) + parseFloat(b.style.width), y: parseFloat(b.style.top) + 14}};
+    const draw = async (from, to) => {const a = at(from), z = at(to); fire(a.b, 'pointerover'); await settle(); await drag($('#itp-b-map .lkh[data-side=F]'), a.r, a.y, z.l + 4, z.y); return [a.id, z.id]};
+    let [a, z] = await draw('1.3.2', '1.2.2'); await saved();
+    ok(!(await item(z)).deps.some(l => l.id === a) && /would make a loop/.test($('#toast').textContent), 'a link that would make a loop is refused, with the map\'s message');
+    await go(`#item/${id}/${at('1.3.3').id}`); $('[data-imap=whole]').click(); await settle(); if ($('#itp-maprows')) {$('#itp-maprows').click(); await settle()}
+    [a, z] = await draw('1.2.2', '1.3.3'); await saved();
+    ok((await item(z)).deps.some(l => l.id === a && l.type === 'FS') && d.getElementById('dep-' + a) && $('#itemp') && !isOpen(), 'a link drawn on the page is on the item and listed under Linked tickets, with the page still open');
+    press('z', d, {ctrlKey: true}); await saved(); ok(!d.getElementById('dep-' + a), 'and one Undo takes it off');
+    $('[data-imap=near]').click(); await settle()}
 
   // Leaving by the sidebar, and Settings over the page.
   await go(`#item/${id}/${first('feat')}`);
