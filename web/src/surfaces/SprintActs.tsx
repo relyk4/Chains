@@ -2,7 +2,7 @@
 // dialogs, for the Backlog's section headers and the Calendar's Capacity tab. The server decides who may (can_edit) and
 // what a sprint's state is; a team whose sprints go by their dates has none of this.
 import { useState } from 'react';
-import { monDay, today } from '../../../shared/dates';
+import { dayAt, monDay, today } from '../../../shared/dates';
 import { pastEnd, stateOf } from '../../../shared/sprintstate';
 import { inSprint } from '../model/burndown';
 import { cell } from '../state/cell';
@@ -26,7 +26,7 @@ const TRACKER = { jira: 'Jira', gitlab: 'GitLab' } as const;
 const from = (s: Sprint) => s.tracker ? `Its state comes from ${TRACKER[s.tracker]}. Changing it here doesn't change ${TRACKER[s.tracker]}'s sprint.` : '';
 
 const asking = cell<{ kind: 'start' | 'close'; s: Sprint; all: readonly Sprint[] } | { kind: 'complete'; c: Completing; report?: () => void } | null>(null);
-const dayOf = (ts: number) => monDay(new Date(ts * 1000).toLocaleDateString('en-CA'));
+const dayOf = (ts: number) => monDay(dayAt(ts));
 
 /** "Past its end date" on an active sprint nobody has closed, and "Closed" with when, by whom and its planned end. */
 export function StateChips({ s, x }: { s: Sprint; x: SprintCtx }) {

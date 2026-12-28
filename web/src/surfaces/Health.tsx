@@ -2,6 +2,7 @@
 // behind a sign-in and while its module is on. The open round to answer (or a form to start one), then the trend of
 // closed rounds as a bar chart in plain SVG like Velocity's (its classes and helpers), or the same as a table.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { monDay, stampDay, today } from '../../../shared/dates';
 import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, questionCols } from '../../../shared/pulse';
 import { chartLabel } from '../model/velocity';
 import { api } from '../state/api';
@@ -17,7 +18,6 @@ import { Item } from '../ui/menus';
 import { Card, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { ToolPage } from './ToolPage';
-import { when } from './Retro';
 
 const SCALE = ['1', '2', '3', '4', '5'] as const;
 /** Closed rounds the trend shows, newest last. */
@@ -74,7 +74,7 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
   }, [calOn, d.team_id]);
   const sprints = calOn && sp?.team_id === d.team_id ? [...sp.sprints].reverse() : [];
   const [name, setName] = useState(''), [sprint, setSprint] = useState('name'), [busy, setBusy] = useState(false);
-  const def = `Health check, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  const def = `Health check, ${monDay(today())}`;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -213,7 +213,7 @@ function TrendTable({ shown, qs, d }: { shown: Round[]; qs: string[]; d: Pulse }
   // question columns scroll sideways under it, so it is in view at any width (#815).
   return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="hc-table" aria-label="Average score per question and round">
     <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}</tr></thead>
-    <tbody>{shown.map(r => <tr key={r.id} data-round={r.id}><th scope="row" className="cap-who"><span className="cap-whoi"><span>{r.name + ' '}<Meta as="span">{`· ${when(r.closed ?? r.created)}`}</Meta></span>
+    <tbody>{shown.map(r => <tr key={r.id} data-round={r.id}><th scope="row" className="cap-who"><span className="cap-whoi"><span>{r.name + ' '}<Meta as="span">{`· ${stampDay(r.closed ?? r.created)}`}</Meta></span>
       {r.can_close || d.can_manage ? <RowMenu id={`hc-rm-${r.id}`} label={`Actions for ${r.name}`} tip="More">
         {r.can_close ? <Item data-reopen={r.id} disabled={!!d.open} tip={d.open ? `Close ${d.open.name} first: a team has one round open at a time.` : undefined}
           onSelect={() => { void reopenRound(r.id).then(ok => { if (ok) toast(`${r.name} is open again.`) }) }}><Ico n="undo" />Reopen round</Item> : null}
