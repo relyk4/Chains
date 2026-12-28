@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { BCOL_NAME, type BCat } from '../model/board';
 import { nid } from '../model/core';
 import { MAX_RULES, RULE_ST, RULE_THEN, RULE_WHEN, ruleLock, type Rule, type RuleThen, type RuleWhen } from '../model/rules';
-import { LOCKS } from '../../../shared/locks';
+import { lockedIs, LOCKS } from '../../../shared/locks';
 import { useStore } from '../state/hooks';
 import type { Plan } from '../model/types';
 import { mutate } from '../state/store';
@@ -39,7 +39,7 @@ function Row({ r, off, locks }: { r: Rule; off: boolean; locks: readonly string[
     <Select disabled={off} aria-label="Then" data-rk="then" value={r.then} options={RULE_THEN.map(([v, l]) => ({ v, l }))} onChange={v => edit(r.id, x => { x.then = v as RuleThen; x.tv = v === 'unsprint' ? '' : fit(v, x.tv) || (v === 'owner' ? '' : 'review') })} />
     <Value id={r.id} kind={r.then} v={r.tv} side="tv" off={off} />
     <IconButton disabled={off} icon="x" className="sm quiet" label="Delete this rule" onClick={() => mutate(S => { S.rules = S.rules?.filter(x => x.id !== r.id); if (!S.rules?.length) delete S.rules })} />
-    {lk ? <p className="hint rule-lk" role="note">{`${lk} is locked on this plan: for people who can only edit, this rule's action is skipped.`}</p> : null}
+    {lk ? <p className="hint rule-lk" role="note">{`${lockedIs(lk)}: for people who can only edit, this rule's action is skipped.`}</p> : null}
   </li>;
 }
 
