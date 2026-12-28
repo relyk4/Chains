@@ -2,7 +2,7 @@
 // select on (web/ARCHITECTURE.md).
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
-import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
+import { boot, conflictKeep, conflictLoad, pollBusyWhen, setView, store, toastClear } from './state/store';
 import { download } from './state/api';
 import { fileSafe } from './model/fileName';
 import { exportText } from './model/export';
@@ -44,11 +44,14 @@ import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
 import { DialogShell } from './ui/Dialog';
+import { carrying } from './ui/dnd';
 import { Empty, ErrorRetry, Skeleton } from './ui/parts';
 import { AppBarStart } from './surfaces/Main';
 import { Ico } from './ui/Icon';
 import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
+
+pollBusyWhen(carrying);
 
 const SHOW = 6;
 /** One side's changes in the conflict dialog, the first few, then how many more. both: changes the other side made too. */

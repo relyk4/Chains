@@ -3,7 +3,7 @@
 import type { Horizon } from '../model/discovery';
 import { api } from './api';
 import { cell } from './cell';
-import { flush, openPlan, setView, store, toast } from './store';
+import { dragBusy, flush, openPlan, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
 export type IdeaStatus = 'new' | 'considering' | 'planned' | 'declined';
@@ -33,7 +33,7 @@ async function poll(fresh = false) {
   const n = ++asked, cur = ideas.get();
   try {
     const r = await api<List | { rev: number; unchanged: true }>('GET', '/api/ideas' + (cur && !fresh ? '?rev=' + cur.rev : ''));
-    if (n === asked) { ideasErr.set(''); if (!('unchanged' in r)) ideas.set(r) }
+    if (n === asked) { ideasErr.set(''); if (!('unchanged' in r) && !dragBusy()) ideas.set(r) } // under a drag the next poll brings it
   } catch (e) {
     // With nothing on screen the page itself says so, in place of the placeholder; the next poll tries again.
     if (n === asked) { if (ideas.get()) toast('Couldn\'t load the ideas: ' + (e as Error).message); else ideasErr.set((e as Error).message) }

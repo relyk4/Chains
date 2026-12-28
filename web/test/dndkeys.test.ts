@@ -23,6 +23,10 @@ describe('nextPlace', () => {
     expect(go('b1', 0, 'ArrowDown')).toEqual({ group: 'b2', at: 0 });
     expect(go('a2', 0, 'ArrowUp')).toEqual({ group: 'a1', at: 3 });
   });
+  test('between containers with no order of their own, every arrow goes to another one, at its end', () => {
+    const to = (at: number, code: string) => nextPlace(G, { group: 'a1', at }, code, CELLS, false);
+    expect([to(0, 'ArrowDown'), to(1, 'ArrowUp'), to(0, 'ArrowRight')]).toEqual([{ group: 'a2', at: 1 }, null, { group: 'b1', at: 0 }]);
+  });
   test('nowhere to go at the edges, or for another key', () => {
     expect([go('a1', 0, 'ArrowLeft'), go('a1', 0, 'ArrowUp'), go('c2', 0, 'ArrowRight'), go('c2', 0, 'ArrowDown'), go('a1', 0, 'KeyX')])
       .toEqual([null, null, null, null, null]);
