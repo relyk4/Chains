@@ -30,7 +30,7 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
  * classic scripts have none (labels.test.ts covers them). */
 function canon(v: unknown, ...lists: { id: string }[][]) {
   const m = new Map<string, string>(); lists.forEach((l, k) => l.forEach((x, n) => { if (!m.has(x.id)) m.set(x.id, `#${k}.${n}`) }));
-  return JSON.parse(JSON.stringify(v, (k, x) => k === 'labels' && Array.isArray(x) || k === 'stn' || k === 'nth' ? undefined : typeof x === 'string' && m.has(x) ? m.get(x) : x));
+  return JSON.parse(JSON.stringify(v, (k, x) => k === 'labels' && Array.isArray(x) || k === 'stn' || k === 'nth' || k === 'blank' ? undefined : typeof x === 'string' && m.has(x) ? m.get(x) : x));
 }
 // objName is the classic import.js's; the port takes place.
 // PI and Sprint (#336) stay unmapped here: import.js doesn't have them (pisprint.test.ts covers them).
@@ -196,6 +196,16 @@ describe('importing again into this plan (#663)', () => {
     // Blocks gives the plan's own task the link, which is a change to it; one that would close a loop is left out.
     const c = top('Name,Key,Type,Feature,Depends on,Outward issue link (Blocks)\nSchema v2,UDM-70,Story,Query API,,UDM-12\nLoop,UDM-71,Story,Query API,UDM-22,UDM-21\n'), x = im.impApply(P, c);
     expect([waits('UDM-12'), waits('UDM-71'), waits('UDM-21'), x.loop, x.ch.size]).toEqual([[['UDM-70', 'FS']], [['UDM-22', 'FS']], [['UDM-11', 'FS']], 1, 1]);
+  });
+  test('only a whole entry is a key of the plan\'s, and a number is a key where the file\'s keys are numbers (#862)', () => {
+    const P = plan(), file = (t: string) => { const r = im.parseCSV(t); return im.buildImport({ head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!, r.slice(1)), place: made }) };
+    const got = (Q: Plan, t: string) => { const b = file(t), x = im.impDry(Q, b); return [b.nl, b.miss, x.found, x.links.map(([, l]) => [Q.items.find(i => i.id === l.id)?.key ?? 'new', l.type])] };
+    expect(got(P, 'Name,Key,Depends on\nA,K-1,"acme/udm-22#14, see UDM-21, UDM-21 first"\n')).toEqual([0, 3, 0, []]);
+    expect(got(P, 'Name,Key,Depends on\nA,K-1,"UDM-22SS +2d, udm-21 FF"\n')).toEqual([0, 2, 2, [['UDM-22', 'SS'], ['UDM-21', 'FF']]]);
+    // Tickets numbered 1, 2…: "2" is the plan's ticket 2, not the file's second row; one that is nobody's is counted.
+    by(P, 'UDM-22').key = '2'; expect(got(P, 'Name,Key,Depends on\nA,7,2\nB,8,"7, 1"\n')).toEqual([1, 2, 1, [['new', 'FS'], ['2', 'FS']]]);
+    // Two of the plan's tasks with one key: neither is linked.
+    by(P, 'UDM-21').key = '2'; expect(got(P, 'Name,Key,Depends on\nA,7,2\n')).toEqual([0, 1, 0, []]);
   });
   test('a key twice in the file is one item: the second row is skipped and named', () => {
     const P = plan(), s = file('again-edge.csv'), b = im.buildImport(s);

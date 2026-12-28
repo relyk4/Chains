@@ -879,7 +879,7 @@ match ("Nothing to add, nothing to update." when the plan already has the file
 as it is). A ticket key matched in another case (`udm-11` for UDM-11) stays as
 the plan writes it. A task the file moves out of Done loses its actual end, and
 one moved back to not started its actual start too, as when you change the
-status yourself. A row whose ticket key is on another kind of item in the plan
+status yourself; an empty Status cell leaves the status as it is. A row whose ticket key is on another kind of item in the plan
 (an epic in the file, a task in the plan) says *New: key in use (task)*: it
 comes in as a new item unless you untick it.
 
@@ -969,7 +969,9 @@ feature colours, pins, the priority order, earliest steps, the Decision log,
 Risks & issues, the roadmap and the plan's settings are not in it, and the
 dialog's notes say so. Imported into the plan it came from (*This plan*), it
 changes only what you changed in the sheet: a milestone or external under a
-feature is found by its name and stays where it is.
+feature is found by its name and stays where it is. Where several have one name,
+a row is matched by its outline number, owner or end date; when those don't tell,
+it says *Several match* and comes in as a new item.
 
 ## Portfolio
 
