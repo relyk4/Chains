@@ -1,8 +1,11 @@
 // Links in text (#353, decision 114; model/textLinks.ts). LinkText draws text with its `[[item:…]]` links as chips that
 // open what they point at, or a muted "gone" chip. LinkTextArea is a textarea where `#` or `[[` at the start of a word
-// opens a picker at the caret, and in a comment `@` one of people (a combobox: ↑/↓ move, Enter or Tab insert, Esc closes); away from the field, text holding
-// links shows as LinkText, and a click on its text (not a chip) goes back to typing.
+// opens a picker at the caret, and in a comment `@` one of people (a combobox: ↑/↓ move, Enter or Tab insert, Esc closes); away
+// from the field, text holding links shows as LinkText, whose chips are the next Tab stops, and a click on its text (not
+// a chip) goes back to typing.
+// Inside a <label>, name the field with aria-label, or its name takes in the text of the view.
 import * as PO from '@radix-ui/react-popover';
+import { flushSync } from 'react-dom';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { hasMd, parseMd, type Inline } from '../model/markdown';
 import { GONE } from '../../../shared/links';
@@ -14,26 +17,34 @@ import { showRaid, useRaidOn } from '../state/raid';
 import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 
+const TITLE: Record<LinkKind, string> = { item: 'f-name', dec: 'dec-title', raid: 'raid-title' };
+/** Opens what a chip points at. Opened by key (a click with no detail), its title takes focus, since the chip goes with
+ * the text it was in (#648). */
+function openLink(kind: LinkKind, id: string, byKey: boolean) {
+  if (kind === 'item') go(id); else if (kind === 'dec') showDecisions(id); else showRaid(id);
+  if (byKey) requestAnimationFrame(() => document.getElementById(TITLE[kind])?.focus());
+}
+
 /** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and not opening anything, since
- * the record keeps what was true then; tab: -1 inside text that screen readers skip (the textarea under it reads it). */
-function Chip({ kind, id, fixed, tab }: { kind: LinkKind; id: string; fixed?: string; tab?: number }) {
+ * the record keeps what was true then. */
+function Chip({ kind, id, fixed }: { kind: LinkKind; id: string; fixed?: string }) {
   const live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
   if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted"><Ico n="unlink" />{GONE[kind]}</span>;
   if (fixed !== undefined) return <span className="lt-was" data-link={id} data-kind={kind}>{l}</span>;
-  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} tabIndex={tab} onClick={() => (kind === 'item' ? go(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={e => openLink(kind, id, e.detail === 0)}>{l}</button>;
 }
 
 /** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report
  * (freezeLinks()), so a later rename or delete doesn't change it. mentions: the people a comment reached, marked. */
-export function LinkText({ text, frozen, tab, mentions }: { text: string; frozen?: Record<string, string>; tab?: number; mentions?: readonly string[] }) {
-  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{mentions?.length ? splitMentions(x.s, mentions).map(y => y.hit ? <b key={y.at} className="lt-who">{y.s}</b> : <Fragment key={y.at}>{y.s}</Fragment>) : x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
+export function LinkText({ text, frozen, mentions }: { text: string; frozen?: Record<string, string>; mentions?: readonly string[] }) {
+  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{mentions?.length ? splitMentions(x.s, mentions).map(y => y.hit ? <b key={y.at} className="lt-who">{y.s}</b> : <Fragment key={y.at}>{y.s}</Fragment>) : x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
 }
 
 /** Notes with markdown (#416): parseMd()'s tree as elements; links open in a new tab, `[[…]]` links as chips. */
-export function MdText({ text, tab }: { text: string; tab?: number }) {
+export function MdText({ text }: { text: string }) {
   const bs = useMemo(() => parseMd(text), [text]);
-  const inl = (xs: Inline[]): ReactNode[] => xs.map(x => x.t === 'text' ? <Fragment key={x.at}>{x.s}</Fragment> : x.t === 'ref' ? <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} />
-    : x.t === 'code' ? <code key={x.at}>{x.s}</code> : x.t === 'a' ? <a key={x.at} href={x.href} target="_blank" rel="noopener noreferrer" tabIndex={tab}>{inl(x.c)}</a>
+  const inl = (xs: Inline[]): ReactNode[] => xs.map(x => x.t === 'text' ? <Fragment key={x.at}>{x.s}</Fragment> : x.t === 'ref' ? <Chip key={x.at} kind={x.kind} id={x.id} />
+    : x.t === 'code' ? <code key={x.at}>{x.s}</code> : x.t === 'a' ? <a key={x.at} href={x.href} target="_blank" rel="noopener noreferrer">{inl(x.c)}</a>
       : x.t === 'b' ? <strong key={x.at}>{inl(x.c)}</strong> : <em key={x.at}>{inl(x.c)}</em>);
   return <span className="md">{bs.map(b => b.t === 'p' ? <span key={b.at} className="md-p">{inl(b.c)}</span> : b.t === 'pre' ? <code key={b.at} className="md-pre">{b.s}</code>
     : b.t === 'ul' ? <ul key={b.at}>{b.items.map(li => <li key={li.at}>{inl(li.c)}</li>)}</ul> : <ol key={b.at} start={b.start}>{b.items.map(li => <li key={li.at}>{inl(li.c)}</li>)}</ol>)}</span>;
@@ -92,6 +103,8 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
     ta.current.setSelectionRange(caret.current, caret.current); caret.current = -1;
   }, [value]);
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // The view and its links are drawn before Tab looks for the next stop, so leaving the field by Tab reaches them (#648).
+    if (e.key === 'Tab' && !trig) flushSync(() => setEditing(false));
     // An IME's keys (229) belong to the composition, not the picker.
     if (!trig || e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { setMoved(true); setAt((sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length) } }
@@ -123,7 +136,7 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
         onChange={e => { onType(e.target.value); if (!(e.nativeEvent as InputEvent).isComposing) look(e.target) }} onCompositionEnd={e => look(e.currentTarget)}
         onKeyDown={key} onKeyUp={e => { if (e.key.startsWith('Arrow') && !(trig && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) look(e.currentTarget) }}
         onClick={e => look(e.currentTarget)} onFocus={e => { setEditing(true); onFocus?.(e) }} onBlur={e => { setEditing(false); setTrig(null); onBlur?.(e) }} />
-      {view ? <span className="lt-view" data-ltview={id} aria-hidden="true" onMouseDown={e => { if (!(e.target as Element).closest('button,a')) { e.preventDefault(); ta.current?.focus() } }}>{md ? <MdText text={value} tab={-1} /> : <LinkText text={value} tab={-1} />}</span> : null}
+      {view ? <span className="lt-view" data-ltview={id} onMouseDown={e => { if (!(e.target as Element).closest('button,a')) { e.preventDefault(); ta.current?.focus() } }}>{md ? <MdText text={value} /> : <LinkText text={value} />}</span> : null}
     </span>
     <PO.Portal>
       <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}
