@@ -290,8 +290,7 @@ export function switchDemo(id: string) {
     const cur = state.cur;
     if (!cur || !Object.keys(cur.xrefs ?? {}).length) return;
     const p = await db.get(cur.id).catch(() => null);
-    if (!p || state.demo?.id !== id || state.cur?.id !== p.id) return;
-    if (p.rev === state.cur.rev) set({ cur: { ...state.cur, xrefs: p.xrefs } }); else if (p.rev > state.cur.rev && !busy()) pullIn(p);
+    if (p && state.demo?.id === id && state.cur?.id === p.id && p.rev >= state.cur.rev && !busy()) pullIn(p);
   });
 }
 /** Your name as typed (both name fields stay in step); saveMe() stores it when the field commits. */
@@ -643,7 +642,8 @@ async function pollRun() {
 // Loads someone else's version of the open plan, keeping what this page is looking at: view state in the plan, and the
 // selection, editor, filters, zoom and scroll, which live outside it. Undo starts over, so it can't revert their changes.
 function pullIn(p: PlanDoc) {
-  const mine = state.plan.S, n = norm(p.data) || blank(), col = new Map(mine.items.map(i => [i.id, i.collapsed]));
+  // The same version again, as another person sees it (switchDemo): nobody changed anything, so nothing is said.
+  const again = p.rev === state.cur?.rev, mine = state.plan.S, n = norm(p.data) || blank(), col = new Map(mine.items.map(i => [i.id, i.collapsed]));
   if (!n.title) n.title = p.name;
   // lastSaved is their version as stored, so view state that differs here is saved back as a view-only save.
   const theirs = JSON.stringify(n);
@@ -655,6 +655,7 @@ function pullIn(p: PlanDoc) {
   lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
+  if (again) return;
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
   const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
   const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
