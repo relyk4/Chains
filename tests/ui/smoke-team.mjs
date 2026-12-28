@@ -1338,7 +1338,24 @@ try {
       G.$('#flt [data-fsq=next]').click(); await settle();
       ok(picked() === names.slice(i, i + 2).join(), 'Current + next adds the one after it');
       G.$('#flt [data-fsq=clear]').click(); await settle();
-      ok(picked() === undefined && G.$('#fltsum').hidden, 'Clear picks none again')}
+      ok(picked() === undefined && G.$('#fltsum').hidden, 'Clear picks none again');
+      // The Backlog (#742): the row's Sprint field and its Move menu change the task's sprint; a done task stays in the
+      // current sprint, struck through, and asks before it leaves.
+      const sec = () => G.$('#bkv .bk-row[data-id=t1]')?.closest('.bk-sec').dataset.sprint, stored = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(x => x.id === 't1').sprint;
+      const spr = async v => {G.$('[data-bk-sprint=t1]').click(); await settle(); G.$(`#bk-sp-t1 [data-sp="${v}"]`).click(); await settle()};
+      G.$('[data-view=backlog]').click(); await settle();
+      await spr(names[i]);
+      ok(sec() === names[i] && G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-now`), 'the Backlog row\'s Sprint field moves it into the current sprint');
+      await saved(); ok(await stored() === names[i], 'and the task\'s sprint is saved');
+      G.$('[data-view=grid]').click(); await settle();
+      G.$('#undo').click(); await settle(); G.$('[data-view=backlog]').click(); await settle();
+      ok(sec() !== names[i], 'one Undo takes the move back');
+      G.$('.bk-row[data-id=t1] .bk-mv').click(); await settle(); G.$(`#bk-mv-t1 [data-mv-to="${names[i]}"]`).click(); await settle();
+      ok(sec() === names[i], 'the row\'s Move menu moves it too');
+      G.$('.bk-row[data-id=t1] .bk-stb').click(); await settle(); G.$('#bk-st-t1 [data-st=done]').click(); await settle();
+      ok(G.$('.bk-row[data-id=t1].done') && sec() === names[i], 'done, it stays in the current sprint, struck through');
+      await spr(''); ok(G.$('#bk-done-dlg') && sec() === names[i], 'moving a done task out asks first');
+      G.$('#bk-done-go').click(); await settle(); ok(!sec(), 'out of the current sprint a done task isn\'t listed')}
     G.close()}
 
   // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows

@@ -701,17 +701,19 @@ since a board may hold thousands. Dragging lifts the card (`.lift`,
 `--accent-line` border, as a retro column does. Under 900px each cell names its
 column above its cards.
 
-### Backlog `.bkv` (`lists.css`, #377)
-The Backlog view: a bar (`.bk-bar`: the quick-add field and button, the task and
-SP count), then a section per sprint (`.bk-sec`, `--kn-cell` like a Board cell)
-headed by its name, a `Count` and its SP against the team's available SP
-(`.bk-cap`, `--late` and bold when over). Rows (`.bk-row`) sit on `--raised`:
-the bulk checkbox and a grip, the rank (`#n`, muted), the ID and name as a
-button that opens the task, then the SP `NumberField`, owner field and sprint
-`Select` (free text without a Calendar). A dragged row fades, the section it
-would land in takes `--accent-soft` with an `--accent-line` border, and an
-`--accent` bar (`.bk-mark`) shows where. Under 900px the name takes its own line
-above the fields.
+### Backlog `.bkv` (`lists.css`, #377, #742)
+The Backlog view: a toolbar (the quick-add field, the task and SP count, More),
+then a framed section per sprint (`.bk-sec`). Its header (`.bk-sh`, on `--pane`)
+has two lines on the left: the fold button and name, a *Current* chip and the
+count; then the dates, goal and owner avatars (`.bk-avs`). On the right are three
+pills (`.bk-pill`, to do, in progress and done SP, in the status colours), the SP
+against the team's available SP (`.bk-cap`, `--late` and bold when over) and the ⋯
+menu. Rows (`.bk-row`) are two lines with hairlines between: the grip, checkbox
+and status shape on the first line, the ID and name as a button, then the release
+and feature chips, the owner's avatar and the points pill; under them the Status
+and Sprint pickers (`.bk-pk`, quiet until hovered) and the target end. A done
+row's name is struck through. The foot (`.bk-ft`) has *Create task* and the sums.
+Under 900px the row wraps: the whole name first, then the pickers, then the chips.
 
 ### Text with links `LinkTextArea` / `.lt` (#353)
 `LinkTextArea` and `LinkText` in `surfaces/LinkText.tsx`. Typing `#` or `[[` at

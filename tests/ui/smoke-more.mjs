@@ -440,7 +440,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const top = () => $('#bkv .bk-row .bk-name'), was = top().closest('.bk-row').dataset.id;
     top().focus(); top().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true})); await settle();
     ok($$('#bkv .bk-sec').length >= 1 && $$('#bkv .bk-row')[1]?.dataset.id === was, 'the Backlog lists the tasks ranked; Shift+Down moves one down')}
-  ok($$('#bkv .bk-cols span').map(e => e.textContent).filter(Boolean).join() === 'Task,Status,Points,Owner', 'the Backlog has a header row naming its columns (#518)');
+  // its Sprint field and Create task (#742): free text without a Calendar; a typed sprint makes a section, one Undo takes it back
+  {const id = $('#bkv .bk-row').dataset.id, sec = () => $(`#bkv .bk-row[data-id="${id}"]`).closest('.bk-sec').dataset.sprint, was = sec();
+    commit($(`[data-bk-sprint="${id}"]`), 'Sprint Z'); await settle();
+    ok(sec() === 'Sprint Z', 'a sprint typed in a Backlog row moves it to that sprint\'s section');
+    $('[data-bk-new="Sprint Z"]').click(); await settle();
+    typeTo($('[data-bk-newname="Sprint Z"]'), 'Made in Z'); $('[data-bk-newname="Sprint Z"]').form.requestSubmit(); await settle();
+    ok($$('#bkv .bk-sec[data-sprint="Sprint Z"] .bk-tt').at(-1).textContent === 'Made in Z', 'Create task adds the task last in its section');
+    $('#undo').click(); await settle(); $('#undo').click(); await settle();
+    ok(sec() === was && !$('[data-bk-new="Sprint Z"]'), 'each is one Undo step')}
   // its row pickers (#483): story points and owner, one Undo each; a section header folds it
   {const row = () => $('#bkv .bk-row'), id = row().dataset.id, r = () => $(`#bkv .bk-row[data-id="${id}"]`);
     r().querySelector('.bk-pts').click(); await settle();

@@ -560,20 +560,29 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
 
 - **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
   then any other sprint a task names, marked *(not on the Calendar)* when the
-  team's Calendar doesn't have it (deleted or renamed there), then *Unplanned*
-  for tasks without one.
-  A section's header shows its story points against what the team has
-  available in that sprint on the Calendar's *Capacity* tab; it turns orange
-  when the sprint is over capacity.
+  team's Calendar doesn't have it (deleted or renamed there), then *Backlog* for
+  tasks not in a sprint.
+  The current sprint shows its done tasks too, struck through, so it reads
+  complete; done tasks elsewhere stay hidden.
+- **A sprint's header** shows its dates, goal and the people who own its tasks,
+  its story points to do, in progress (blocked included) and done, and all of
+  them against what the team has available in that sprint on the Calendar's
+  *Capacity* tab, orange when the sprint is over capacity. Its ⋯ folds the
+  section or opens the Calendar. The section's foot counts its tasks and points
+  and how many tasks aren't estimated.
 - **Rank and plan**: drag a row up or down to rank it, or into another section
-  to put it in that sprint (*Unplanned* clears the sprint). With the task's
+  to put it in that sprint (*Backlog* clears the sprint). The row's **Sprint**
+  field and its ⋯ menu do the same, to the end of that section. With the task's
   name focused, Shift+Up and Shift+Down move it one place, into the section
-  before or after at either end. Each move is one Undo step.
-- **Add** a task at the top with the field above the list: it goes into the
-  feature of the item you have selected (else the plan's last feature),
-  ranked first, unplanned.
-- **Edit in the row**: story points, owner and sprint. Click the name to open
-  the task.
+  before or after at either end. Each move is one Undo step. Moving a done task
+  out of the current sprint asks first.
+- **Add** a task at the top with the field above the list, or with *Create
+  task* at the foot of a section, which puts it in that sprint, ranked last. It
+  goes into the feature of the item you have selected (else the plan's last
+  feature).
+- **Edit in the row**: status, sprint, story points and owner. Without a team
+  or the Calendar, Sprint is free text. Click the name to open the task, or the
+  feature chip to open its feature.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
   release, dates, delete).
 - The *Filter* (status, owner, team, My work) applies here too.
