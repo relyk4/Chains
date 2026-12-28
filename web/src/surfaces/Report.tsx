@@ -71,11 +71,11 @@ export function Report({ plan }: { plan: string }) {
     </button></li>;
   const saves = <section className="rpt-list" aria-labelledby="rpt-saved-h">
     <SectionHead title="Saved reports" headingId="rpt-saved-h" count={cur.length} />
-    {list === null ? <Skeleton label="Loading the saved reports" /> : cur.length ? <ul className="log-ul" id="rpt-ul">{cur.map(row)}</ul>
+    {list === null ? <Skeleton label="Loading the saved reports" /> : cur.length ? <ul className="stack" id="rpt-ul">{cur.map(row)}</ul>
       : <Empty id="rpt-none" icon="list-checks">{arch.length ? 'No current reports. Archived ones are below.' : (mayChange ? 'None yet. Save one to keep it as it was sent.' : 'No saved reports yet.')}</Empty>}
     {arch.length ? <>
       <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
-      {archOpen ? <ul className="log-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
+      {archOpen ? <ul className="stack" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
   </section>;
   return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
     <PageHeader icon="list-checks" title="Status report" titleId="rpt-h" search={false} bar={<span className="log-pn muted" data-tip={title} data-tipcut="">{title}</span>}

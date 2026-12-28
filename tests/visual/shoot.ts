@@ -244,7 +244,7 @@ const STATES: State[] = [
   { name: 'history', run: async p => { await press('#hist-btn')(p); await p.waitForSelector('#hpl .hc'); await p.waitForTimeout(150) } },
   { name: 'history-versions', run: async p => { await press('#hist-btn')(p); await press('#hp [data-ht=versions]')(p); await p.waitForSelector('#hpl .hv'); await p.waitForTimeout(150) } },
   { name: 'save-version', run: async p => { await press('#hist-btn')(p); await press('#ver-btn')(p); await p.waitForSelector('#vdl #vdn'); await p.waitForTimeout(150) } },
-  { name: 'quick-find', run: async p => { await p.keyboard.press('Control+k'); await p.waitForSelector('#qf-q'); await p.keyboard.type('log'); await p.waitForTimeout(200) } },
+  { name: 'quick-find', run: async p => { await p.keyboard.press('Control+k'); await p.waitForSelector('#qf .qf-q'); await p.keyboard.type('log'); await p.waitForTimeout(200) } },
   { name: 'shortcuts', run: async p => { await p.keyboard.press('?'); await p.waitForSelector('#qf-keys'); await p.waitForTimeout(150) } },
   { name: 'settings-int-unlocked', run: async p => { await settings('int').run!(p); await p.click('[data-int="jira"] [data-ion]'); await p.waitForSelector('[data-int="jira"] [data-pane]'); await p.waitForTimeout(150) } },
   ...['task', 'feat', 'obj', 'ms', 'ext'].flatMap(k => [ed('ed-' + k, add(k)), ed(`ed-${k}-open`, add(k), secs)]),
