@@ -5,7 +5,7 @@
 import { DATE_LABELS } from '../../../shared/plan';
 import { dayNum } from '../../../shared/dates';
 import { mk, nid, okd, pl, RST, XS } from './core';
-import { IFIELDS, pstatus, type FieldMap, type RowLink, type Rows } from './import';
+import { IFIELDS, pstatus, type FieldMap, type ImpItem, type RowLink, type Rows } from './import';
 import type { Item, LinkType, Plan, Release, RelStatus } from './types';
 
 const DEPS = 'depends on (type, lag, status)';
@@ -72,7 +72,7 @@ export function fromOwnCsv(head: string[], all: Rows) {
   // The rows are the plan's tree in order: a feature belongs to the objective above it, a task to the feature above it.
   let obj = -1, feat = -1;
   const par = rows.map((r, i) => { const l = lvl(r); if (l === 'objective') { obj = i; feat = -1; return -1 } if (l === 'feature') { feat = i; return obj } return l === 'task' ? feat : -1 });
-  const links: RowLink[] = [], more = new Map<number, Partial<Item>>(), id = (i: number) => i < 0 ? '' : `relyk_row-${i + 1}`, kc = c('ticket key');
+  const links: RowLink[] = [], more = new Map<number, Partial<ImpItem>>(), id = (i: number) => i < 0 ? '' : `relyk_row-${i + 1}`, kc = c('ticket key');
   const linksOf = (r: string[], i: number) => {
     const out: RowLink[] = []; let buf = '';
     // A note may hold "; " itself: pieces are joined until they read as an entry.
@@ -93,12 +93,14 @@ export function fromOwnCsv(head: string[], all: Rows) {
     links.push(...ls.filter(x => !up.some(u => same(u, x))));
     const st = g(r, col.status), state = g(r, col.state);
     let cat = '', own = '';
-    if (l === 'milestone') { cat = st === 'Marked reached' ? CAT.done : CAT.todo; more.set(i, { target: g(r, col.target), ...dates }) }
-    else if (l === 'external') { const xs = XS.find(x => x[1] === st)?.[0] ?? 'pending'; cat = xs === 'delivered' ? CAT.done : CAT.todo; more.set(i, { status: xs, team: g(r, col.target), ref: g(r, col.blocker), ...dates }) }
+    const wbs = g(r, 0).toUpperCase(), num = OUTLINE.test(wbs) && wbs !== g(r, kc).toUpperCase() ? { num: wbs } : {};
+    // A Status cell emptied, or holding none of the names the download writes, is no status (#860).
+    if (l === 'milestone') { cat = st === 'Marked reached' ? CAT.done : st === 'Automatic' ? CAT.todo : ''; more.set(i, { ...num, target: g(r, col.target), ...dates }) }
+    else if (l === 'external') { const xs = XS.find(x => x[1] === st)?.[0]; cat = !xs ? '' : xs === 'delivered' ? CAT.done : CAT.todo; more.set(i, { ...num, ...(xs ? { status: xs } : {}), team: g(r, col.target), ref: g(r, col.blocker), ...dates }) }
     else {
       // State is the task's effective state: Blocked there may come from a blocker or a link, so then the name decides.
-      if (l === 'task') { own = st; cat = state === 'Done' ? CAT.done : state === 'In progress' ? CAT.doing : state === 'Blocked' ? CAT[pstatus(st)] : CAT.todo }
-      if (g(r, col.blocker)) more.set(i, { blocker: g(r, col.blocker) });
+      if (l === 'task') { own = st; cat = state === 'Done' ? CAT.done : state === 'In progress' ? CAT.doing : state === 'Blocked' ? CAT[pstatus(st)] : CAT.todo; if (!st && state !== 'Done' && state !== 'In progress') cat = '' }
+      if (num.num || g(r, col.blocker)) more.set(i, { ...num, ...(g(r, col.blocker) ? { blocker: g(r, col.blocker) } : {}) });
     }
     const labels = [l === 'milestone' ? 'relyk-milestone' : l === 'external' ? 'relyk-external' : '', g(r, col.labels)].filter(Boolean).join(', ');
     // A file from before the Ticket key column: the first column held the key when Item IDs showed keys, so there a

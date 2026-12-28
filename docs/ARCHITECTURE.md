@@ -1262,8 +1262,12 @@ shape the golden tests pin against the classic model, which has no such dates.
   fits. An imported item's parent may therefore be a plan id; `impTree()` puts
   such items at the top. `impMatch()` also matches an objective or feature by
   name anywhere in the plan when exactly one has it (live sync too), and
-  reports a name on several as `amb`; the dialog keeps the rows under such a
-  group unticked (`Pick a feature`) until a parent is picked for them.
+  reports an item that could be several as `amb` (decision 216). Those and what
+  would be added under them are `skip`: the import does nothing with them, except
+  for a live pull (`Built.live`), which adds them. With rows picked, `Built.all`
+  holds the whole file's items, and those decide the matches. The dialog keeps the
+  rows under such a group the import makes up unticked (`Pick a feature`) until a
+  parent is picked for them.
 - Per-viewer `LS` keys, never in plan data (prefix kept by decision 24):
   `planner.user`, `planner.last`, `planner.demo` (demo person picked),
   `planner.flt.<planId>`, `planner.rows.<planId>`
