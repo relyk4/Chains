@@ -52,9 +52,10 @@ export function refused(a: IntApi, kind: string, e: ApiError) {
 }
 /** What the status line says: a refusal shown on its field is only pointed to. */
 export const sayText = (s?: Say) => !s ? '' : s.field ? 'Not saved. Check the marked field.' : s.text;
-/** A field's marks: aria-invalid and its error's id while the refusal names it, and the key it is found by. */
-export const fieldBad = (kind: string, k: string, s?: Say) => {
-  const bad = s?.field === k, id = `int-${kind}-${k}-err`;
+/** A field's marks: aria-invalid and its error's id while the refusal names it, and the key it is found by. at: tells
+ * the own server's pane from the cloud's, which draws the same field. */
+export const fieldBad = (kind: string, k: string, s?: Say, at = '') => {
+  const bad = s?.field === k, id = `int-${kind}-${k}${at}-err`;
   return { attrs: { 'data-fk': k, 'aria-invalid': bad || undefined, 'aria-describedby': bad ? id : undefined }, err: bad ? <p className="hint ferr" id={id}>{s.text}</p> : null };
 };
 
@@ -111,12 +112,12 @@ export function Chip({ p, on }: { p: IntItem; on: boolean }) {
 
 /** The card's field builders: text inputs, the token input and checkboxes, all read back by `data-ik` on Save. */
 function fieldMakers(p: IntItem, locked: boolean, s: Say | undefined, dirty: () => void) {
-  const bad = (k: string) => fieldBad(p.kind, k, s);
+  const bad = (k: string, at?: string) => fieldBad(p.kind, k, s, at);
   // Settings values are the server's strings, numbers and booleans.
   // eslint-disable-next-line @typescript-eslint/no-base-to-string
   const val = (k: string) => String(p[k] ?? '');
-  const tf = (k: string, l: string, ph: string, ty = 'text', hint = '') => <div><label className="field">{l}<input data-ik={k} type={ty} defaultValue={val(k)} placeholder={ph} autoComplete="off" disabled={locked} {...bad(k).attrs} /></label>{bad(k).err}{hint ? <p className="hint">{hint}</p> : null}</div>;
-  const token = (l: string, sayT: string) => <div><label className="field">{l}<input data-ik="token" type="password" defaultValue="" placeholder={p.has_token ? 'Saved. Type a new token to replace it' : 'Paste a token'} autoComplete="new-password" disabled={locked} {...bad('token').attrs} /></label>{bad('token').err}<p className="hint">{p.has_token ? <><Ico n="check" /> A token is saved on the server. </> : null}{sayT}</p></div>;
+  const tf = (k: string, l: string, ph: string, ty = 'text', hint = '', at = '') => <div><label className="field">{l}<input data-ik={k} type={ty} defaultValue={val(k)} placeholder={ph} autoComplete="off" disabled={locked} {...bad(k, at).attrs} /></label>{bad(k, at).err}{hint ? <p className="hint">{hint}</p> : null}</div>;
+  const token = (l: string, sayT: string, at = '') => <div><label className="field">{l}<input data-ik="token" type="password" defaultValue="" placeholder={p.has_token ? 'Saved. Type a new token to replace it' : 'Paste a token'} autoComplete="new-password" disabled={locked} {...bad('token', at).attrs} /></label>{bad('token', at).err}<p className="hint">{p.has_token ? <><Ico n="check" /> A token is saved on the server. </> : null}{sayT}</p></div>;
   const ck = (k: string, l: React.ReactNode, sayT: React.ReactNode, extra?: { disabled?: boolean; checked?: boolean; onChange?: (v: boolean) => void }) => <div className="ifw"><CheckRow cls="ckf" data-ik={k} {...(extra?.checked !== undefined ? { checked: extra.checked } : { defaultChecked: !!p[k] })} onChange={v => { dirty(); extra?.onChange?.(v) }} disabled={extra?.disabled ?? locked} inner={<span>{l}<span className="hint">{sayT}</span></span>} /></div>;
   return { tf, token, ck, bad, dirty };
 }
@@ -193,7 +194,7 @@ function Connection({ p, dep, locked, f: { tf, token, ck }, markDirty }: { p: In
   return <>
     {pane('cloud', <>{p.cloud_base ? <div><label className="field">API address<input type="url" defaultValue={p.cloud_base} readOnly /></label><p className="hint">{h.cloud_say}</p></div>
       : <>{tf('base_url', 'Site URL', h.cloud_url || '', 'url', `${h.cloud_say} ${moved}`)}{tf('email', 'Email', 'name@example.com', 'email')}</>}{token(h.cloud_token_label || '', h.cloud_token || '')}</>)}
-    {pane('server', <>{tf('base_url', 'Base URL', h.base_url || '', 'url', `${h.base_say} ${moved}`)}{token(h.token_label || '', h.token || '')}
+    {pane('server', <>{tf('base_url', 'Base URL', h.base_url || '', 'url', `${h.base_say} ${moved}`, '-server')}{token(h.token_label || '', h.token || '', '-server')}
       {tf('ca_file', 'CA bundle on the server', '/etc/pki/tls/certs/agency-ca.pem', 'text', 'A PEM file, for an in-house certificate authority.')}<div></div>
       {ck('insecure', 'Allow self-signed certificates', 'Skips certificate checks. Test setups only.')}
       {ck('allow_http', 'Allow plain http:// addresses', 'Sends the token unencrypted. Test setups only.')}</>)}

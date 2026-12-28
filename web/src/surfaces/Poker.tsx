@@ -157,7 +157,7 @@ function OptionsPop({ o, deckName, onDecks }: { o: Options; deckName: string; on
     <label className="pk-ck"><Checkbox id="pk-autoreveal" checked={o.auto_reveal} onChange={v => opt({ auto_reveal: v }, v ? 'Cards reveal when everyone has voted.' : 'Auto-reveal off.')} />Reveal when everyone has voted</label>
     <label className="pk-ck"><Checkbox id="pk-clock" checked={o.clock} onChange={v => opt({ clock: v }, v ? 'The round shows how long it has run.' : 'Clock hidden.')} />Show how long the round has run</label>
     <label className="field">Deck
-      <Select id="pk-deck" value={o.deck} options={deckOpts} onChange={v => opt({ deck: v }, `Deck changed to ${deckOpts.find(d => d.v === v)?.l ?? v}. The round starts over.`)} />
+      <Select id="pk-deck-pick" value={o.deck} options={deckOpts} onChange={v => opt({ deck: v }, `Deck changed to ${deckOpts.find(d => d.v === v)?.l ?? v}. The round starts over.`)} />
     </label>
     <button className="btn sm quiet" id="pk-decks-open" type="button" onClick={onDecks}><Ico n="cards" />Team decks…</button>
     {o.deck === 'tshirt' ? <label className="pk-ck"><Checkbox id="pk-sizepts" checked={o.size_points} onChange={v => opt({ size_points: v }, v ? 'Sizes count as story points: XS 1, S 2, M 3, L 5, XL 8, XXL 13.' : 'Sizes no longer count as points; pick the points by hand.')} />Sizes count as points (XS 1 … XXL 13)</label> : null}
