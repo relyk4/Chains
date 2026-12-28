@@ -1,11 +1,13 @@
 // A task's actual dates against its target ones (#562): the editor's offset chips and its summary line.
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { dn, mk } from '../src/model/core';
 import { actualSay, itemDateWhy, offBy, offTxt } from '../src/model/taskDates';
 
 const T = dn('2030-03-06')!;
 const task = (o: Parameters<typeof mk>[4]) => mk('t', 'task', 'f', 'T', o);
 
+// The plans here are of 2030, so in that year their dates are written without it (#611).
+beforeAll(() => { setSystemTime(new Date(2030, 0, 2, 12)) }); afterAll(() => { setSystemTime() });
 describe('offset chips (#562)', () => {
   test('late, early, on time, and nothing when either date is missing', () => {
     const c = (a: string, t: string) => offTxt(offBy(dn(a), dn(t)));

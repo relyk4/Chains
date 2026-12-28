@@ -14,8 +14,9 @@ import { planDelta, type Delta } from '../model/conflict';
 import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
-import { applyTheme, K, LS, type Theme } from './prefs';
+import { applyTheme, K, LS, person, SS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
+import { yearOpt } from '../../../shared/dates';
 import { lockedChange, lockedChanges, lockedSay } from '../../../shared/locks';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
@@ -279,20 +280,6 @@ export function toastClear() { clearTimeout(toastT); if (state.toast) set({ toas
 
 // ------------------------------------------------------------------ preferences
 export function setTheme(t: string) { const v = applyTheme(t); LS.set(K.theme, v); set({ theme: v }) }
-/** Demo sign-in: act as another sample person from the next request on. */
-export function switchDemo(id: string) {
-  const p = state.demo?.people.find(x => x.id === id);
-  if (!p) return;
-  LS.set(K.demo, id); setDemoId(id); setSignin(p.name);
-  set({ demo: { ...state.demo!, id }, signin: p.name, me: p.name });
-  // The plan list, and what the open plan follows in others, are the new person's (#831).
-  void (pollP ?? Promise.resolve()).then(poll).then(async () => {
-    const cur = state.cur;
-    if (!cur || !Object.keys(cur.xrefs ?? {}).length) return;
-    const p = await db.get(cur.id).catch(() => null);
-    if (p && state.demo?.id === id && state.cur?.id === p.id && p.rev >= state.cur.rev && !busy()) pullIn(p);
-  });
-}
 /** Your name as typed (both name fields stay in step); saveMe() stores it when the field commits. */
 export function typeMe(me: string) { if (state.signin === null) set({ me }) }
 export function saveMe() { if (state.signin !== null) return; LS.set(K.user, state.me.trim()); toast('Name saved. Your next changes will show it in History.') }
@@ -337,7 +324,7 @@ function fltLoad(id: string, S: Plan): Flt {
 
 // ------------------------------------------------------------------ saving (store.js save/flush/saveNow)
 const tmFmt = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const mdFmt = (ts: number) => new Date(ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const mdFmt = (ts: number) => new Date(ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', ...yearOpt(ts) });
 export const dtFmt = (ts: number) => mdFmt(ts) + ' ' + tmFmt(ts);
 export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : mdFmt(ts) };
 const setSave = (text: string, cls: SaveLine['cls'] = '', tip = '') => set({ save: { text, cls, tip } });
@@ -473,7 +460,25 @@ export async function conflictKeep() {
   }
   await flush(true);
 }
-addEventListener('beforeunload', e => { if (state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
+/** Plan edits, not only view state, that aren't saved. */
+export const unsaved = () => state.cur !== null && edited();
+let leaving = false;
+/** Loads the page again for whoever is signed in now, so nothing on it is the last person's (#679). other: someone else
+ * signed in meanwhile. Plan edits not saved by then can't be, as the server would put the new person's name on them: they
+ * are dropped, and the page says so once it is back. */
+export function startOver(other = false) {
+  if (leaving) return;
+  leaving = true; clearTimeout(saveT);
+  if (other && unsaved()) SS.set(K.dropped, String(person.get()));
+  SS.del(K.intAdmin);
+  location.reload();
+}
+function sayDropped() {
+  const was = SS.get(K.dropped); if (!was) return;
+  SS.del(K.dropped);
+  toast(was === String(person.get()) ? 'Your last plan changes weren\'t saved before someone else signed in here, so they were dropped.' : 'The person signed in here before you had plan changes that weren\'t saved. They were dropped.');
+}
+addEventListener('beforeunload', e => { if (!leaving && state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
 /** Import restoring a backup: the plan list again from the server. Someone who had no plans (#770) gets the first opened. */
 export async function reloadPlans() {
   const plans = await db.list(false);
@@ -651,8 +656,7 @@ async function pollRun() {
 // Loads someone else's version of the open plan, keeping what this page is looking at: view state in the plan, and the
 // selection, editor, filters, zoom and scroll, which live outside it. Undo starts over, so it can't revert their changes.
 function pullIn(p: PlanDoc) {
-  // The same version again, as another person sees it (switchDemo): nobody changed anything, so nothing is said.
-  const again = p.rev === state.cur?.rev, mine = state.plan.S, n = norm(p.data) || blank(), col = new Map(mine.items.map(i => [i.id, i.collapsed]));
+  const mine = state.plan.S, n = norm(p.data) || blank(), col = new Map(mine.items.map(i => [i.id, i.collapsed]));
   if (!n.title) n.title = p.name;
   // lastSaved is their version as stored, so view state that differs here is saved back as a view-only save.
   const theirs = JSON.stringify(n);
@@ -664,7 +668,6 @@ function pullIn(p: PlanDoc) {
   lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
-  if (again) return;
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
   const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
   const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
@@ -771,5 +774,6 @@ async function bootRun() {
   if (plans.length) await openPlan((plans.find(p => p.id === last) || plans[0]!).id);
   // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.
   set({ bootErr: null, loading: false });
+  sayDropped();
   pollLater();
 }

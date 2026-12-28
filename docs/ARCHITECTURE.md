@@ -761,7 +761,11 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
 - **Sideways scrolling** (`state/hscroll.ts`) and sizes are also set
   straight on a few elements, outside React's render, for the same reason.
 - **Talking to the server**: `state/api.ts` (unchanged paths and shapes,
-  `X-User` on every request).
+  `X-User` on every request). Behind a sign-in each request also carries
+  `X-Chains-Person`, who the page was loaded as; a reply naming someone else
+  makes the page load again as them (`startOver()`, `store.ts`, decision 220),
+  so no state needs clearing per person. What is stored in the browser per
+  person is keyed by `person` (`prefs.ts`).
 
 ### Data model (plan JSON, `S`)
 
@@ -1287,7 +1291,8 @@ shape the golden tests pin against the classic model, which has no such dates.
   `planner.flt.<planId>`, `planner.rows.<planId>`
   (map Rows: `prio` or Breakdown), `planner.gcol.<planId>` (Gantt rows
   collapsed), `planner.gviews.<planId>` / `planner.gview.<planId>` (private
-  Grid views, the last one used), `planner.mapzoom`,
+  Grid views, the last one used) and `planner.qf.<planId>` (private saved
+  filters), behind a sign-in with the person's id before the plan's, `planner.mapzoom`,
   `planner.lines`, `planner.tags`, `planner.lbw`, `planner.gnw` (Grid Name
   column), `planner.gnotes` (Grid notes in full), `planner.stepw`, `planner.tlh`,
   `planner.drw` (drawer width) / `planner.hpw` (History width; dragged on

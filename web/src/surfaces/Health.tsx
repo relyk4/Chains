@@ -2,7 +2,7 @@
 // behind a sign-in and while its module is on. The open round to answer (or a form to start one), then the trend of
 // closed rounds as a bar chart in plain SVG like Velocity's (its classes and helpers), or the same as a table.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { MIN_ANSWERS } from '../../../shared/pulse';
+import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, questionCols } from '../../../shared/pulse';
 import { chartLabel } from '../model/velocity';
 import { api } from '../state/api';
 import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseTeam, reopenRound, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
@@ -10,7 +10,7 @@ import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { DialogShell, focusCancel } from '../ui/Dialog';
-import { Select } from '../ui/fields';
+import { FieldErr, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
@@ -42,7 +42,7 @@ export function Health() {
       </Toolbar>
       {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty> : <Skeleton label="Loading the health check" />) : <>
         {d.open ? <OpenRound key={d.open.id} r={d.open} size={d.team_size} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
-        <Trend rounds={d.rounds} questions={d.questions} d={d} />
+        <Trend rounds={d.rounds} d={d} />
       </>}
     {d ? <QuestionsDialog open={edit} d={d} onClose={() => setEdit(false)} /> : null}
   </ToolPage>;
@@ -122,8 +122,11 @@ function CloseRound({ r, size, open, onClose }: { r: Round; size: number; open: 
 
 function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: boolean; mine: boolean }) {
   const [ask, setAsk] = useState(false), [closing, setClosing] = useState(false);
-  const [s, setS] = useState<string[]>(() => r.questions.map((_, i) => String(r.mine?.[i] ?? ''))), [busy, setBusy] = useState(false);
-  const full = s.every(Boolean);
+  const answer = () => r.questions.map((_, i) => String(r.mine?.[i] ?? '')), saved = r.mine?.join() ?? '';
+  const [s, setS] = useState<string[]>(answer), [was, setWas] = useState(saved), [busy, setBusy] = useState(false);
+  // Your answer changed under the form (sent from another tab or device): show that one (#679).
+  if (saved !== was) { setWas(saved); setS(answer()) }
+  const full = s.every(Boolean), keys = questionCols(r.questions);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || !full) return;
@@ -137,7 +140,7 @@ function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: 
         <Item id="hc-del" className="danger" onSelect={() => setAsk(true)}><Ico n="trash" />Delete round…</Item>
       </RowMenu> : null}</SectionHead>
     {mine ? <p className="hint" id="hc-who">{`1: not at all, 5: completely. You can change your answer until the round is closed. The team sees how many answered and, once it's closed with at least ${MIN_ANSWERS} answers, the averages; an admin's backup holds your answer with your name.`}</p> : null}
-    {mine ? r.questions.map((q, i) => <FieldGroup className="hc-q" key={q} label={q} labelId={`hc-q${i}`}>
+    {mine ? r.questions.map((q, i) => <FieldGroup className="hc-q" key={keys[i]} label={q} labelId={`hc-q${i}`}>
       <Segmented aria-labelledby={`hc-q${i}`} attr="data-score" value={s[i] ?? ''} onPick={v => setS(xs => xs.map((x, j) => j === i ? v : x))}
         choices={SCALE.map(v => ({ v, label: v, tip: v === '1' ? 'Not at all' : v === '5' ? 'Completely' : undefined }))} />
     </FieldGroup>) : <p className="hint">Only the team's people answer its health check.</p>}
@@ -150,24 +153,26 @@ function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: 
   </Card>;
 }
 
+/** The questions the closed rounds shown asked, one asked twice in a round counted as two, as the table lists them. */
+const colsOf = (shown: Round[]) => [...new Set(shown.flatMap(r => questionCols(r.questions)))];
 /** One question's average, or the average of all, per closed round. */
 const avgOf = (r: Round, q: string) => {
-  const xs = (r.scores ?? []).filter((x, i): x is number => x !== null && (q === 'all' || r.questions[i] === q));
+  const cols = questionCols(r.questions), xs = (r.scores ?? []).filter((x, i): x is number => x !== null && (q === 'all' || cols[i] === q));
   return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
 };
 
-function Trend({ rounds, questions, d }: { rounds: Round[]; questions: string[]; d: Pulse }) {
+function Trend({ rounds, d }: { rounds: Round[]; d: Pulse }) {
   const [q, setQ] = useState('all'), [table, setTable] = useState(false);
-  const shown = rounds.slice(0, TREND).reverse(), asked = [...new Set(shown.flatMap(r => r.questions))].filter(x => !questions.includes(x)), pick = q === 'all' || questions.includes(q) || asked.includes(q) ? q : 'all';
+  const shown = rounds.slice(0, TREND).reverse(), qs = colsOf(shown), asks = (x: string) => d.questions.includes(x), pick = qs.includes(q) ? q : 'all';
   // A round closed with too few answers shows no averages: a gap in the chart, dashes in the table (#680).
   const few = shown.some(r => r.answers < MIN_ANSWERS);
   return <section className="vel" aria-labelledby="hc-trend-h">
     <SectionHead className="vel-hd" title="Trend" headingId="hc-trend-h">
-      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...questions.map(x => ({ v: x, l: x })), ...asked.map(x => ({ v: x, l: `${x} (earlier rounds)` }))]} /> : null}
+      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...qs.filter(asks).map(x => ({ v: x, l: x })), ...qs.filter(x => !asks(x)).map(x => ({ v: x, l: `${x} (earlier rounds)` }))]} /> : null}
       {shown.length ? <Segmented aria-label="Show trend as" attr="data-hc-as" value={table ? 'table' : 'chart'} onPick={v => setTable(v === 'table')}
         choices={[{ v: 'chart', label: 'Chart' }, { v: 'table', label: 'Table' }]} /> : null}
     </SectionHead>
-    {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} d={d} />
+    {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} qs={qs} d={d} />
       : <Chart shown={shown} q={pick} />}
     {few ? <p className="hint" id="hc-few">{`A round answered by fewer than ${MIN_ANSWERS} people shows no averages: with so few, they would give people's scores away.`}</p> : null}
     {shown.length && !table && (d.can_manage || shown.some(r => r.can_close)) ? <p className="hint" id="hc-manage">Reopen or delete a closed round from the Table.</p> : null}
@@ -200,8 +205,7 @@ function Chart({ shown, q }: { shown: Round[]; q: string }) {
   </figure>;
 }
 
-function TrendTable({ shown, d }: { shown: Round[]; d: Pulse }) {
-  const qs = [...new Set(shown.flatMap(r => r.questions))];
+function TrendTable({ shown, qs, d }: { shown: Round[]; qs: string[]; d: Pulse }) {
   // deleting: the closed round whose Delete question is open.
   const [deleting, setDeleting] = useState<Round | null>(null);
   // A round's ⋯ sits at its name's end, in the pinned Round column, as a person's does in the Capacity table: the
@@ -215,7 +219,7 @@ function TrendTable({ shown, d }: { shown: Round[]; d: Pulse }) {
         {d.can_manage ? <Item data-delround={r.id} className="danger" onSelect={() => setDeleting(r)}><Ico n="trash" />Delete round…</Item> : null}
       </RowMenu> : null}</span></th>
       <td data-l="Answers">{r.answers < MIN_ANSWERS ? `${r.answers}, too few for averages` : r.answers}</td>
-      {qs.map(q => { const i = r.questions.indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}</tr>)}</tbody>
+      {qs.map(q => { const i = questionCols(r.questions).indexOf(q), v = i < 0 ? null : r.scores?.[i] ?? null; return <td key={q} data-l={q}>{v ?? <span className="muted">–</span>}</td> })}</tr>)}</tbody>
   </table>
   {deleting ? <DeleteRound key={deleting.id} r={deleting} open onClose={() => setDeleting(null)} /> : null}</div>;
 }
@@ -227,10 +231,12 @@ function QuestionsDialog({ open, d, onClose }: { open: boolean; d: Pulse; onClos
   </DialogShell>;
 }
 function QuestionsForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
-  const [qs, setQs] = useState(() => d.questions.map((q, i) => ({ k: i, q }))), [busy, setBusy] = useState(false), [n, setN] = useState(d.questions.length);
+  const [qs, setQs] = useState(() => d.questions.map((q, i) => ({ k: i, q }))), [busy, setBusy] = useState(false), [n, setN] = useState(d.questions.length), [bad, setBad] = useState(false);
+  const dup = bad ? dupQuestion(qs.map(x => x.q)) : -1;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (dupQuestion(qs.map(x => x.q)) >= 0) { setBad(true); return }
     setBusy(true);
     void saveQuestions(d.team_id, qs.map(x => x.q.trim()).filter(Boolean)).then(ok => { setBusy(false); if (ok) { toast('Questions saved. The next round asks them.'); onClose() } });
   };
@@ -239,14 +245,14 @@ function QuestionsForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
   const reworded = d.rounds.length + (d.open ? 1 : 0) > 0 && qs.some(x => x.q.trim() && x.k < d.questions.length && x.q.trim() !== d.questions[x.k]);
   return <form onSubmit={submit}>
     <h2 id="hc-qs-h">{`${d.team}'s questions`}</h2>
-    <p className="hint">Each is scored 1 to 5. A change applies from the next round.</p>
-    {qs.map((x, i) => <div className="su-brow" key={x.k}>
-      <input aria-label={`Question ${i + 1}`} data-q={i} maxLength={120} value={x.q} onChange={e => setQs(xs => xs.map(y => y.k === x.k ? { ...y, q: e.target.value } : y))} />
+    <p className="hint">{`Each is scored 1 to 5. Up to ${MAX_QUESTIONS} questions of ${QUESTION_LEN} characters; one left empty isn't saved. A change applies from the next round.`}</p>
+    {qs.map((x, i) => <div className="field" key={x.k}><div className="su-brow">
+      <input aria-label={`Question ${i + 1}`} data-q={i} maxLength={QUESTION_LEN} aria-invalid={dup === i ? true : undefined} aria-describedby={dup === i ? 'hc-q-err' : undefined} value={x.q} onChange={e => setQs(xs => xs.map(y => y.k === x.k ? { ...y, q: e.target.value } : y))} />
       <IconButton type="button" icon="arrow-up" className="sm quiet" label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} />
       <IconButton type="button" icon="arrow-down" className="sm quiet" label={`Move question ${i + 1} down`} disabled={i === qs.length - 1} onClick={() => move(i, 1)} />
       <button type="button" className="btn sm" aria-label={`Remove question ${i + 1}`} disabled={qs.length === 1} onClick={() => setQs(xs => xs.filter(y => y.k !== x.k))}><Ico n="x" /></button>
-    </div>)}
-    {qs.length < 8 ? <button type="button" className="btn sm su-addb" id="hc-add-q" onClick={() => { setQs(xs => [...xs, { k: n, q: '' }]); setN(n + 1) }}><Ico n="plus" />Add a question</button> : null}
+    </div>{dup === i ? <FieldErr id="hc-q-err" msg={DUP_QUESTION + '.'} /> : null}</div>)}
+    {qs.length < MAX_QUESTIONS ? <button type="button" className="btn sm su-addb" id="hc-add-q" onClick={() => { setQs(xs => [...xs, { k: n, q: '' }]); setN(n + 1) }}><Ico n="plus" />Add a question</button> : null}
     {reworded ? <p className="hint" id="hc-reworded" role="status">A reworded question starts a new trend. The old wording stays in the trend's list, for the rounds that asked it.</p> : null}
     <div className="btns">
       <button className="btn pri" id="hc-qs-ok" type="submit" disabled={busy || !qs.some(x => x.q.trim())}><Ico n="check" />Save</button>

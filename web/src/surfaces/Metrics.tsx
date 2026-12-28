@@ -3,7 +3,7 @@
 // task with its percentiles, and throughput per week. Computed from the change log (model/flow.ts) and drawn in plain
 // SVG (no chart library, AGENTS.md rule 1).
 import { useMemo, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react';
-import { dayNum, isoDay, monDay, today } from '../../../shared/dates';
+import { dayNum, dayPair, isoDay, labelRoom, monDay, today } from '../../../shared/dates';
 import { stateOf } from '../../../shared/sprintstate';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
@@ -65,7 +65,7 @@ function Body() {
       {teams.length ? <label className="kn-f"><span>Team</span><Select id="met-team" aria-label="Team" value={team} onChange={setTeam}
         options={[{ v: ALL, l: 'All teams' }, ...teams.map(t => ({ v: t.key, l: t.name })), { v: NONE, l: 'No team' }]} /></label> : null}
       <span className="grow"></span>
-      <span className="hint" id="met-span">{`${monDay(start)} to ${monDay(end)}`}</span>
+      <span className="hint" id="met-span">{dayPair(start, end).join(' to ')}</span>
     </Toolbar>
     {!m ? <Skeleton label="Loading the plan's history" /> : <>
       <Card id="cfd" title="Cumulative flow" note="Tasks in each status at the end of each day."><Cfd days={m.days} cfd={m.cfd} /></Card>
@@ -102,7 +102,7 @@ function Card({ id, title, note, tools, children }: { id: string; title: string;
 
 /** Day labels every so often, so each has room. */
 function dayLabels(days: readonly string[], x: (i: number) => number, w: number) {
-  const every = Math.max(1, Math.ceil(64 / ((w - LEFT - RIGHT) / Math.max(1, days.length))));
+  const every = Math.max(1, Math.ceil(labelRoom(64, ...days) / ((w - LEFT - RIGHT) / Math.max(1, days.length))));
   return days.flatMap((d, i) => (days.length - 1 - i) % every === 0 ? [{ x: x(i), t: monDay(d), anchor: i === days.length - 1 ? 'end' as const : undefined }] : []);
 }
 
@@ -159,7 +159,7 @@ function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; s
   return <figure className="vel-fig" ref={fig}>
     <p className="vel-sum" id="met-ct-sum">{ps.map(p => `${p.p}% within ${p.v} days`).join(' · ') + ` (${pts.length} ${pts.length === 1 ? 'task' : 'tasks'})`}</p>
     <svg className="vel-svg" id="met-ct-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="group" aria-label={`${time === 'cycle' ? 'Cycle' : 'Lead'} time in days per finished task`}>
-      <Axis w={w} ticks={ticks} y={y} labels={[{ x: LEFT, t: monDay(start) }, { x: w - RIGHT, t: monDay(end), anchor: 'end' }]} />
+      <Axis w={w} ticks={ticks} y={y} labels={[{ x: LEFT, t: monDay(start), anchor: 'start' }, { x: w - RIGHT, t: monDay(end), anchor: 'end' }]} />
       {lines.map(([v, l]) => <g key={v}><line className="met-pct" x1={LEFT} x2={w - RIGHT} y1={y(v)} y2={y(v)} /><text className="vel-ax" x={w - RIGHT} y={y(v) - 3} textAnchor="end">{l}</text></g>)}
       <g {...marks.group}>{pts.map((p, i) => <circle key={p.t.id} className="met-dot" cx={x(p.t.done)} cy={y(p.d)} r="4" data-id={p.t.id} {...marks.mark(i, `${p.t.name}: ${p.d} days, done ${monDay(localDay(p.t.done))}`)} />)}</g>
     </svg>
@@ -169,7 +169,7 @@ function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; s
 function Bars({ weeks }: { weeks: FlowWeek[] }) {
   const [fig, w] = useChartWidth(W, LEFT * 8), { ticks, y } = scale(Math.max(0, ...weeks.map(x => x.n))), marks = useMarks(weeks.map(x => x.week));
   const band = (w - LEFT - RIGHT) / Math.max(1, weeks.length), bar = Math.max(2, Math.min(24, band - 6));
-  const every = Math.max(1, Math.ceil(64 / band)), total = weeks.reduce((s, x) => s + x.n, 0);
+  const every = Math.max(1, Math.ceil(labelRoom(64, ...weeks.map(x => x.week)) / band)), total = weeks.reduce((s, x) => s + x.n, 0);
   const avg = perWeek(weeks), part = weeks.some(x => x.part);
   if (!total) return <Empty id="met-tp-none" icon="clock">No task finished in the range while History was kept.</Empty>;
   return <figure className="vel-fig" ref={fig}>
