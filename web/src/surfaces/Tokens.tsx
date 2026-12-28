@@ -8,9 +8,11 @@ import { ago, toast } from '../state/store';
 import { people, type Role } from '../state/team';
 import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Token } from '../state/tokens';
 import { Field, FormError, Text, useSend, val } from '../ui/authForm';
+import { Confirm } from '../ui/Confirm';
 import { Segmented } from '../ui/controls';
+import { CopyField } from './CopyField';
 import { DateField } from '../ui/DateField';
-import { DialogShell, focusCancel } from '../ui/Dialog';
+import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Empty, Skeleton } from '../ui/parts';
 
@@ -23,19 +25,9 @@ const DEFAULT_DAYS = 90;
 
 /** The secret, once: Copy, the warning that it won't be shown again, and where a program sends it. */
 function Secret({ secret }: { secret: string }) {
-  const [copied, setCopied] = useState(false), [err, setErr] = useState('');
-  const copy = () => {
-    // navigator.clipboard is missing on plain-http pages reached by IP, so a missing API fails like a refusal.
-    Promise.resolve().then(() => navigator.clipboard.writeText(secret)).then(() => { setCopied(true); setErr('') }, () => setErr('Copy didn\'t work here: select the token and copy it yourself.'));
-  };
   const mcp = location.origin + '/ext/mcp', base = location.origin + '/ext/api/';
   return <>
-    <label className="field">Your token<span className="feed-row">
-      <input id="tok-secret" readOnly value={secret} onFocus={e => e.currentTarget.select()} />
-      <button type="button" className="btn" id="tok-copy" onClick={copy}><Ico n={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}</button>
-    </span></label>
-    <p className="hint" id="tok-once">Copy it now; for safety it won't be shown again. Anyone who has it can act as you until it expires or you revoke it.</p>
-    {err ? <p className="ferr" role="alert">{err}</p> : null}
+    <CopyField id="tok-secret" btnId="tok-copy" label="Your token" what="token" value={secret}><p className="hint" id="tok-once">Copy it now; for safety it won't be shown again. Anyone who has it can act as you until it expires or you revoke it.</p></CopyField>
     <label className="field">Address for an AI app (MCP)<input id="tok-mcp" readOnly value={mcp} onFocus={e => e.currentTarget.select()} /></label>
     <label className="field">Address for scripts (the API)<input id="tok-base" readOnly value={base} onFocus={e => e.currentTarget.select()} /></label>
     <p className="hint">The app or script sends the token as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
@@ -85,19 +77,10 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
 
 /** Revoke asks first: programs using the token stop at once. */
 function Revoke({ t, onClose, onDone }: { t: Token | OwnedToken; onClose: () => void; onDone: () => void }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const owner = 'person' in t ? t.person.name : '';
-  const go = () => {
-    setBusy(true); setErr('');
-    revokeToken(t.id).then(() => { onClose(); onDone(); toast(`Revoked "${t.name}".`) }, (e: Error) => { setBusy(false); setErr(e.message) });
-  };
-  return <DialogShell open onClose={onClose} className="pt-dlg" id="tok-rev-dlg" labelledBy="tok-rev-h" onOpenAutoFocus={focusCancel} dismiss="backdrop">
-    <h2 id="tok-rev-h">{`Revoke "${t.name}"?`}</h2>
+  return <Confirm id="tok-rev" okId="tok-rev-yes" title={`Revoke "${t.name}"?`} icon="trash" ok="Revoke" danger run={() => revokeToken(t.id).then(() => { onDone(); toast(`Revoked "${t.name}".`) })} onClose={onClose}>
     <p>{`${owner ? `${owner}'s programs` : 'Programs'} using this token stop working at once. This can't be undone.`}</p>
-    <FormError err={err} />
-    <div className="btns"><span className="grow"></span><button className="btn" onClick={onClose}>Cancel</button>
-      <button className="btn danger" id="tok-rev-yes" disabled={busy} onClick={go}><Ico n="trash" />Revoke</button></div>
-  </DialogShell>;
+  </Confirm>;
 }
 
 /** A list of tokens; with owners, each one's name and role first (an admin's Everyone's tokens). */

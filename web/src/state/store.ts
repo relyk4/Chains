@@ -283,6 +283,8 @@ const TOAST_MS = 4200;
 export interface ToastAct { label: string; run: () => void }
 /** Show a message; with `act`, a button too, and the toast stays a little longer so it can be reached. */
 export function toast(msg: string, act?: ToastAct) { clearTimeout(toastT); set({ toast: { msg, n: (state.toast?.n || 0) + 1, act } }); toastT = setTimeout(() => set({ toast: null }), act ? 8000 : TOAST_MS) }
+/** For a change that throws why it failed: that goes in a toast; true when it went through. */
+export const orToast = (p: Promise<unknown>): Promise<boolean> => p.then(() => true, (e: Error) => { toast(e.message); return false });
 /** Hides the toast now (a cancelled drag takes back the toast it was updating). */
 /** run, only while the plan open now is still open: for a toast's Undo, which must never land in another plan. */
 export function onThisPlan(run: () => void): () => void { const id = state.cur?.id; return () => { if (state.cur && state.cur.id === id) run() } }

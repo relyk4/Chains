@@ -367,8 +367,7 @@ type EdProps = { 'aria-label': string; onBlur: () => void };
  * adds a line; Ctrl/Cmd+Enter commits and moves down, Tab across, Esc cancels, and leaving it (a click away) commits. */
 function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string; setVal: (v: string) => void; commit: (mv: [number, number] | null) => void; cancel: () => void }) {
   const ta = useRef<HTMLTextAreaElement | null>(null), cls = usePopClass('menu gnote');
-  // Grown to fit after each change. The pop-up's portal mounts a render after the editor, so the box focuses itself as it
-  // attaches, with the caret at the end.
+  // Grown to fit as it opens and after each change. The box focuses itself as it attaches, with the caret at the end.
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px' } }, [val]);
   const attach = (el: HTMLTextAreaElement | null) => { if (el && !ta.current) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length) } ta.current = el };
   const key = (e: KeyboardEvent) => {

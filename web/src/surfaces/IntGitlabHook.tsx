@@ -1,6 +1,7 @@
 // GitLab's webhook (#541) in the GitLab card: the address GitLab calls and the secret token it sends. Save sends
 // hook_token with the card's other fields; ticking Remove sends "" to turn the webhook off.
 import { useState, type ReactNode } from 'react';
+import { copyText } from '../state/clipboard';
 import { Ico } from '../ui/Icon';
 
 const HOOK_PATH = '/api/integrations/gitlab/hook';
@@ -15,10 +16,7 @@ export function readHook(b: Record<string, unknown>): void {
 export function GitlabHook({ has, locked, ck, bad }: { has: boolean; locked: boolean; bad: { attrs: object; err: ReactNode }; ck: (k: string, l: ReactNode, sayT: ReactNode) => ReactNode }) {
   const [say, setSay] = useState('');
   const url = location.origin + HOOK_PATH;
-  const copy = () => {
-    // navigator.clipboard is missing on plain-http pages reached by IP, so a missing API fails like a refusal.
-    Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => setSay('Copied.'), () => setSay('Copy didn\'t work here: select the address and copy it yourself.'));
-  };
+  const copy = () => void copyText(url).then(ok => setSay(ok ? 'Copied.' : 'Copy didn\'t work here: select the address and copy it yourself.'));
   return <>
     <h5>Webhook</h5>
     <p className="hint">Optional: GitLab tells Chains when issues change, so plans update sooner. Checking for changes on the schedule above stays the default.</p>
