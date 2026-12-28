@@ -155,7 +155,7 @@ export function App() {
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
       {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
     </div>
-    <Editor openSettings={() => openSettings()} />
+    <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
     <PanelEdge pw="drw" controls="dr" label="Editor width" />
     {/* History and its width handle share one landmark while open (the handle must stay the panel's next sibling). */}
