@@ -51,8 +51,6 @@ interface Me { signin: boolean; person: Person | null; team: Team | null; can_cr
 
 export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', pm: 'PM', member: 'Member' };
 export const people = cell<People | null>(null);
-/** The change counter last seen; History reloads when it moves. */
-export const teamSeq = cell(0);
 /** Is the module on, for you? Off while its access level (#429) keeps it from you; never without a sign-in, where
  * modules don't apply. */
 export const moduleOn = (p: People | null, id: string) => { const m = p?.modules.find(x => x.id === id); return !!m?.on && m.can.includes('view') };
@@ -174,7 +172,7 @@ async function poll() {
     const r = await api<{ seq: number; changes: unknown[] }>('GET', '/api/team/changes' + (since === null ? '' : '?since=' + since));
     const moved = since !== null && r.changes.length > 0;
     since = r.seq;
-    if (moved) { await loadPeople(); teamSeq.set(r.seq) }
+    if (moved) await loadPeople();
   } catch { /* the plans' poll shows the connection state; try again on the next tick */ }
   pollLater();
 }

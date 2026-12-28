@@ -3,14 +3,15 @@
 // Three tabs (#428): People, a members table with a search, filters and grouping (PeopleList.tsx); Teams, a table of
 // teams (Teams.tsx); and Activity, for admins and PMs: recent changes (#135) and, for an admin, who is listed (#212).
 // Rows stay minimal; what changes them sits in dialogs from each row's ⋯ (#251).
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ago, toast } from '../state/store';
-import { people, setListSettings, teamHistory, teamSeq, type Change, type People as P, type Role } from '../state/team';
+import { people, setListSettings, teamHistory, type People as P, type Role } from '../state/team';
+import { useLoad } from '../state/useLoad';
 import { SetRow } from '../ui/controls';
 import { Checkbox, NumberField } from '../ui/fields';
 import { PeopleList } from './PeopleList';
 import { TeamsTab } from './Teams';
-import { Skeleton } from '../ui/parts';
+import { LoadState } from '../ui/parts';
 import { Tabs } from '../ui/Tabs';
 
 /** An admin decides who People & teams lists (#212): people inactive for a while, and people in no mapped group. */
@@ -28,14 +29,10 @@ function Listed({ data }: { data: P }) {
 /** Recent changes: every team's for an admin (scope null), their own team's for a PM. Reloads when the lists change,
  * here or on someone else's screen. */
 function Recent({ data, scope }: { data: P; scope: number | null }) {
-  const seq = teamSeq.use(), [list, setList] = useState<Change[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    teamHistory(scope).then(r => { if (live) setList(r) }).catch((e: Error) => toast.err('Couldn\'t load recent changes: ' + e.message));
-    return () => { live = false };
-  }, [scope, seq, data]);
+  const changes = useLoad(String(scope), () => teamHistory(scope), data), list = changes.data;
   return <section className="pt-sec" id="pt-recent"><h4 className="pt-h">{scope === null ? 'Recent changes, all teams' : 'Recent changes in your team'}</h4>
-    {!list ? <Skeleton label="Loading" /> : list.length ? <ul className="pt-list pt-log" id="pt-log">{list.map(c => <li key={c.seq} className="pt-row"><span className="pt-say">{c.summary}</span><span className="pt-meta">{ago(c.at)}</span></li>)}</ul> : <p className="hint">No changes yet.</p>}
+    <LoadState of={changes} what="recent changes" />
+    {!list ? null : list.length ? <ul className="pt-list pt-log" id="pt-log">{list.map(c => <li key={c.seq} className="pt-row"><span className="pt-say">{c.summary}</span><span className="pt-meta">{ago(c.at)}</span></li>)}</ul> : <p className="hint">No changes yet.</p>}
   </section>;
 }
 

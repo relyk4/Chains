@@ -2,49 +2,37 @@
 // plan's tasks in the sprint, day by day from the change log (model/burndown.ts), drawn in plain SVG (no chart library,
 // AGENTS.md rule 1). Burndown: what's left against the ideal line; burnup: the scope and what's done. Scope added after
 // the sprint started is marked on the day it joined.
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { burndown, idealLine, localStart, UNIT_NAME, type Burn, type BurnUnit } from '../model/burndown';
-import type { LogRow } from '../model/history';
 import type { Item } from '../model/types';
 import { round1 } from '../model/velocity';
 import { monDay } from '../../../shared/dates';
 import type { Closed } from '../../../shared/sprintstate';
-import { historySince, type PlanRef } from '../state/burndown';
+import { usePlanHistory, type PlanRef } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
-import { toast } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { Axis, scale, type Frame } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
-import { Empty, SectionHead, Skeleton } from '../ui/parts';
+import { Empty, LoadState, SectionHead } from '../ui/parts';
 
 export type BurnMode = 'down' | 'up';
 const W = 640, F: Frame = { H: 200, LEFT: 36, BOTTOM: 28, TOP: 8, RIGHT: 8 }, { H, LEFT, RIGHT } = F;
 
 type SprintSpan = Closed & { name: string };
 
-/** The open plan's burndown of `sprint` (null: none), loaded again whenever the plan is saved: undefined while the
- * history loads, null with no plan open or a sprint not started. */
-export function useBurn(sprint: SprintSpan | null, today: string, unit: BurnUnit, of?: PlanRef & { items: Item[] }): Burn | null | undefined {
-  const curId = useStore(s => s.cur?.id), curRev = useStore(s => s.cur?.rev), open = usePlan().S.items;
-  const plan = of ? of.id : curId, rev = of ? of.rev : curRev, items = of ? of.items : open;
-  const [got, setGot] = useState<{ key: string; rows: LogRow[]; base: Item[] } | null>(null);
-  const start = sprint && sprint.start <= today ? sprint.start : null, at = `${plan ?? ''}:${start ?? ''}:`, key = at + String(rev ?? 0);
-  useEffect(() => {
-    if (!plan || !start) return;
-    let live = true;
-    historySince(plan, localStart(start)).then(r => { if (live) setGot({ key, ...r }) })
-      .catch((e: Error) => { if (live) toast.err('Couldn\'t load the plan\'s history for the burndown: ' + e.message) });
-    return () => { live = false };
-  }, [plan, key, start]);
-  const fresh = got?.key.startsWith(at) ? got : null;
-  const b = useMemo(() => (fresh && sprint ? burndown(sprint, items, fresh.rows, today, unit, fresh.base) : null), [fresh, sprint, items, today, unit]);
-  return !plan || !start ? null : b ?? undefined;
+/** The open plan's (or `of`'s) burndown of `sprint` (null: none), with the history it reads: undefined until that is in,
+ * null with no plan open or a sprint not started. */
+export function useBurn(sprint: SprintSpan | null, today: string, unit: BurnUnit, of?: PlanRef & { items: Item[] }) {
+  const cur = useStore(s => !!s.cur), open = usePlan().S.items, items = of ? of.items : open, on = !!sprint && sprint.start <= today && (!!of || cur);
+  const log = usePlanHistory(on ? localStart(sprint.start) : null, of), got = log.data;
+  const b = useMemo(() => (got && sprint ? burndown(sprint, items, got.rows, today, unit, got.base) : null), [got, sprint, items, today, unit]);
+  return { b: on ? b ?? undefined : null, log };
 }
 
 /** The Capacity tab's burndown of the picked sprint. */
 export function SprintBurn({ sprint, today }: { sprint: SprintSpan; today: string }) {
   const [mode, setMode] = useState<BurnMode>('down'), [unit, setUnit] = useState<BurnUnit>('sp');
-  const b = useBurn(sprint, today, unit), open = useStore(s => !!s.cur), title = usePlan().S.title;
+  const { b, log } = useBurn(sprint, today, unit), open = useStore(s => !!s.cur), title = usePlan().S.title;
   if (!open) return null;
   return <section className="vel burn" aria-labelledby="burn-h">
     <SectionHead className="vel-hd" title={mode === 'down' ? 'Burndown' : 'Burnup'} headingId="burn-h">
@@ -52,8 +40,7 @@ export function SprintBurn({ sprint, today }: { sprint: SprintSpan; today: strin
       <Segmented id="burn-unit" aria-label="Count" attr="data-unit" value={unit} onPick={setUnit} choices={[{ v: 'sp', label: 'Story points' }, { v: 'count', label: 'Tasks' }]} />
     </SectionHead>
     {b === null ? <Empty id="burn-none" icon="clock">The burndown starts on the sprint's first day.</Empty>
-      : b === undefined ? <Skeleton label="Loading the plan's history" />
-      : <BurnView b={b} mode={mode} plan={title} />}
+      : <><LoadState of={log} what="the plan's history" />{b ? <BurnView b={b} mode={mode} plan={title} /> : null}</>}
   </section>;
 }
 
