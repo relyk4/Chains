@@ -233,6 +233,12 @@ describe('import matches import.js', () => {
     expect('ownerId' in one).toBe(false);
   });
 
+  test('the Jira download brings back the release of an objective, a milestone and an external (#565)', () => {
+    const S = smp(), pick = ['obj', 'ms', 'ext'].map(t => S.items.find(i => i.type === t)!); for (const i of pick) i.rel = S.releases[0]!.id;
+    const rows = im.parseCSV(jiraOf(S)), P = clone(S); for (const i of P.items) if (pick.some(p => p.id === i.id)) i.rel = '';
+    im.impApply(P, im.buildImport(src(rows, 'X')));
+    expect(pick.map(p => P.items.find(i => i.id === p.id)!.rel)).toEqual(pick.map(() => S.releases[0]!.id));
+  });
   test('impApply() into the sample plan from its own Jira download changes nothing', () => {
     const old = classic(), S = smp(), rows = im.parseCSV(jiraOf(S));
     const P = clone(S), x = im.impApply(P, im.buildImport(src(rows, 'X')));
