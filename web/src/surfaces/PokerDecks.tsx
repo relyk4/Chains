@@ -39,7 +39,7 @@ export function DecksDialog({ open, onClose }: { open: boolean; onClose: () => v
       <label className="field">Name<input id="pk-deck-name" maxLength={60} autoFocus value={name} onChange={e => setName(e.target.value)} /></label>
       <label className="field">Cards, in order<input id="pk-deck-vals" placeholder="1, 2, 3, 5, 8" value={vals} onChange={e => setVals(e.target.value)} /></label>
       <p className="hint">Separate cards with commas. A number card is worth its points; give another card points with =, like Day=8. The not sure card (?) is added.</p>
-      <div className="btns"><button className="btn pri" id="pk-deck-save" type="submit" disabled={!name.trim() || !vals.trim()}><Ico n="check" />Save deck</button><button className="btn" type="button" onClick={() => setEditing(null)}>Back</button></div>
+      <div className="btns"><span className="grow"></span><button className="btn" type="button" onClick={() => setEditing(null)}>Back</button><button className="btn pri" id="pk-deck-save" type="submit" disabled={!name.trim() || !vals.trim()}><Ico n="check" />Save deck</button></div>
     </form>}
     {deleting ? <Confirm id="pk-deck-del" title={`Delete ${deleting.name}?`} icon="trash" ok="Delete deck" danger run={() => deleteDeck(deleting)} onClose={() => setDeleting(null)}>
       <p>{`Its cards (${deckText(deleting.cards, deleting.sp)}) are deleted for ${deleting.team ?? 'everyone'}. Sessions using it keep its cards. This can't be undone.`}</p>

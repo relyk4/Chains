@@ -1212,7 +1212,10 @@ shape the golden tests pin against the classic model, which has no such dates.
   and shown through `state/platform.ts`'s `kl()` (`model/keys.ts`'s
   `keyLabel()`): ⌘K, ⇧, ⌥ on a Mac, iPhone or iPad (detected once from
   `navigator.userAgentData`, `platform`, then `userAgent`), Ctrl+K, Shift, Alt
-  elsewhere. The handlers take Ctrl or ⌘ on every platform.
+  elsewhere. The handlers take Ctrl or ⌘ on every platform. The keys are written
+  once, in `state/shortcuts.ts`'s `KEYS`: handlers ask `pressed(e, id)`, which
+  goes through TanStack Hotkeys' matcher (`model/keys.ts`'s `keyIs()`, decision
+  278), and the sheet, menus and tooltips show the same entry.
 
 ### Baseline compare (`model/compare.ts`, `state/baseline.ts`, decision 109)
 

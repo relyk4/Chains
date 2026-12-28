@@ -1732,6 +1732,19 @@ try {
       ok(G.$('.bk-row[data-id=t1].done') && sec() === names[i], 'done, it stays in the current sprint, struck through');
       G.$('.bk-row[data-id=t1] .bk-name').click(); await settle(); G.$('.bk-dock [data-act=assign-me]').click(); await settle();
       ok(G.$('.bk-dock #f-owner').value && !G.$('[data-act=assign-me]') && G.$('.bk-row[data-id=t1] .bk-own-n').textContent === G.$('#f-owner').value, 'Assign to me in the panel makes the task mine (#743)');
+      // #995: the owner box offers people as you type, marks none until an arrow key does, and still takes any text.
+      {const o = () => G.$('.bk-dock #f-owner'), k = key => {o().dispatchEvent(new G.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})); return settle()}, rows = () => [...G.d.querySelectorAll('.sug-m [role=option]')], mine = o().value;
+        o().focus(); G.typeTo(o(), mine.slice(0, 2).toLowerCase()); await settle();
+        const offered = rows().map(r => r.textContent), none = !o().hasAttribute('aria-activedescendant'); await k('Enter');
+        ok(offered.some(t => t.startsWith(mine)) && none && !rows().length && o().value === mine.slice(0, 2).toLowerCase(), `the owner box offers people, and Enter keeps the text as typed (${offered})`);
+        G.typeTo(o(), mine.slice(0, -1)); await settle(); await k('ArrowDown'); const at = G.d.getElementById(o().getAttribute('aria-activedescendant')); await k('Enter');
+        ok(at?.textContent.startsWith(mine) && at.getAttribute('aria-selected') === 'true' && o().value === mine && G.d.activeElement === o() && !rows().length, `an arrow key and Enter take the person, and focus stays in the box (${at?.textContent}, ${at?.getAttribute('aria-selected')}, ${o().value}, ${rows().length})`);
+        // Keys the list has no use for reach the page: Esc closes the panel, Ctrl+K opens search. With the list open, Esc closes that first.
+        await k('ArrowDown'); const listed = rows().length; await k('Escape'); const kept = !rows().length && !!o();
+        o().dispatchEvent(new G.w.KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true})); await settle(); const find = !!G.$('#qf'); G.$('#qf .qf-q')?.dispatchEvent(new G.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+        o().focus(); await k('Escape'); const shut = !o();
+        ok(listed > 1 && kept && find && shut, `from the owner box, Esc closes the list and then the panel, and Ctrl+K opens search (${listed}, ${kept}, ${find}, ${shut})`);
+        G.$('.bk-row[data-id=t1] .bk-name').click(); await settle()}
       G.$('.bk-dock [data-act=close]').click(); await settle();
       // Quick filters (#744): a person's chip narrows the rows and the counts, not the sprint's points or its warning.
       G.$('.bk-row[data-id=t1] .bk-pts').click(); await settle(); G.commit(G.$('#bk-pt-t1 input'), '900'); await settle();
@@ -2385,8 +2398,8 @@ try {
     const typeIn = async (td, v) => {td.dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(E.w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new E.w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
     E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid');
     cell('1.1.1', 'owner').dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle();
-    {const inp = cell('1.1.1', 'owner').querySelector('input'), dl = inp && E.d.getElementById(inp.getAttribute('list'));
-      ok([...dl?.options ?? []].some(o => o.value === 'Sam Member'), 'the Grid\'s Owner cell offers the people to pick from');
+    {const inp = cell('1.1.1', 'owner').querySelector('input'); inp?.click(); await settle();
+      ok([...E.d.querySelectorAll('.sug-m [role=option]')].some(o => o.textContent.startsWith('Sam Member')), 'the Grid\'s Owner cell offers the people to pick from');
       inp?.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle()}
     await typeIn(cell('1.1.1', 'owner'), 'Sam Member'); await typeIn(cell('1.1.2', 'owner'), 'Zed'); await saved();
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data, it = id => P.items.find(i => i.id === id);
@@ -2395,7 +2408,8 @@ try {
     // #825: the selection bar's Owner box does the same, for a task that was another person's too
     for (const c of ['1.1.1', '1.1.2']) cell(c, 'owner').parentNode.querySelector('td.rn').dispatchEvent(new E.w.MouseEvent('click', {bubbles: true, cancelable: true, shiftKey: true}));
     await settle(); E.$('#bulk-ow-btn').click(); await settle();
-    const offers = [...E.d.getElementById(E.$('#bulk-ow-in').getAttribute('list'))?.options ?? []].some(o => o.value === 'Pat Manager');
+    E.$('#bulk-ow-in').focus(); E.$('#bulk-ow-in').click(); await settle();
+    const offers = [...E.d.querySelectorAll('.sug-m [role=option]')].some(o => o.textContent.startsWith('Pat Manager'));
     E.typeTo(E.$('#bulk-ow-in'), 'Pat Manager'); await settle(); E.$('#bulk-ow-go').click(); await saved();
     const P2 = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
     ok(offers && P2.length === 2 && P2.every(i => i.owner === 'Pat Manager' && i.ownerId === ids[PAT]), 'the selection bar\'s Owner box offers the people and links every selected task to the one typed (#825): ' + JSON.stringify(P2.map(i => i.ownerId)));

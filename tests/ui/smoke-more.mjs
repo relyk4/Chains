@@ -603,7 +603,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(r().querySelector('.bk-pts').textContent === '3', 'the Backlog picks story points from the row');
     $('#undo').click(); await settle();
     r().querySelector('.bk-own').click(); await settle();
-    {const o = $$('.bk-owbox [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
+    {const o = $$('.picklist [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
     o.click(); await settle();
     ok(r().querySelector('.bk-own-n').textContent === who, 'the Backlog picks an owner from the row\'s list')}
     $('#undo').click(); await settle();
@@ -1169,6 +1169,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const n = $('#f-notes'), pclick2 = (el, x = 5, y = 5, x2 = x) => {fire(el, 'pointerdown', x, y); fire(el, 'pointerup', x2, y); el.dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, clientX: x2, clientY: y}))};
       pclick2($('#dr .info')); pclick2($('#tal'), 5, 5, 60); $('#tal').click(); await settle();
       ok(open(), 'clicks inside the editor, a press that moved and keyboard clicks leave it open');
+      // The suggestions are drawn outside the panel: a press on one is still the panel's (#995).
+      {const t = $('#f-labels'); t.focus(); t.click(); await settle(); const row = $('.sug-m [role=option]'), l = row?.textContent; if (row) pclick2(row); await settle();
+        ok(l && open() && $('#dr').textContent.includes(l), `a press on a suggested label takes it and leaves the editor open (${l})`)}
       n.focus(); setta(n, 'Typed before clicking away');
       pclick2($('#rail .brand')); await settle();
       ok(!open() && !$('#dr').contains(d.activeElement), 'clicking the sidebar closes the editor');
@@ -1270,9 +1273,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($$('#qf-keys dt').some(t => t.textContent === 'Page Down / Page Up'), 'the shortcuts sheet names Page Down / Page Up');
     const kt = [...$$('#qf-keys dt'), $('#srch-box')].map(t => t.textContent).join('|');
     ok($$('#qf-keys dt').some(t => t.textContent === 'Ctrl + K') && $('#srch-box kbd').textContent === 'Ctrl+K' && !/⌘|Cmd|Ctrl\//.test(kt), 'off a Mac, shortcut labels say Ctrl, never Ctrl/⌘ or Cmd');
-    key('Escape'); await settle();
-    back.focus(); key('g'); key('g'); await settle();
+    // #996: the sheet's search, by words, a group's name or a key
+    {const rows = () => $$('#qf-keys dt').length, all = rows(), find = async q => {setv($('#qf-kq'), q); await settle(); return rows()};
+      ok(d.activeElement === $('#qf-kq') && await find('fill down') === 1 && await find('scrum poker') > 3 && await find('zzq') === 0 && /No shortcut matches/.test($('#qf-keys').textContent) && await find('ctrl+z') === 2 && await find('ctrl z') === 2 && await find('') === all, 'the shortcuts sheet has a search box, with focus as it opens')}
+    {const q = $('#qf-kq'); key('?', {shiftKey: true}, q); await settle(); const kept = !!ks(); $('#qf-kg').focus(); key('?', {shiftKey: true}); await settle();
+      ok(kept && !ks(), '? in the sheet\'s search box is typed, and elsewhere in the sheet closes it')}
+    {const was = $('[role=tab][id^=tab-][aria-selected=true]').id; back.focus(); key('g'); key('g', {repeat: true}); key('g', {repeat: true}); await settle();
+      ok($('[role=tab][id^=tab-][aria-selected=true]').id === was, `a held G goes nowhere (${was})`)}
+    key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');
+    back.focus(); key('п', {code: 'KeyG'}); key('ь', {code: 'KeyM'}); await settle(); const ru = tab('map');
+    back.focus(); key('п', {code: 'KeyG'}); key('п', {code: 'KeyG'}); await settle();
+    ok(ru && tab('grid'), 'on a Russian layout the same keys work (#996)');
     $('#ttl').focus(); key('g'); key('m'); key('?', {shiftKey: true}); await settle();
     ok(tab('grid') && !ks(), 'keys typed in a field do nothing');
     back.focus(); key('k', {ctrlKey: true}); await settle();
@@ -1329,7 +1341,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const say = $('#toast')?.textContent ?? '', got = (await task(me.id)).status;
       ok(!dlg() && got === other[1] && say.includes(other[0]), `picking a status there sets it and says so (${got}: ${say})`);
       $('#undo').click(); await settle(); ok((await task(me.id)).status === me.status, 'and Undo puts it back');
-      $('#toast-act').click(); await settle(); ok((await task(me.id)).status === me.status && /changed since/.test($('#toast').textContent), 'the message\'s own Undo then takes nothing else back, and says so (#1006): ' + $('#toast').textContent);
+      $('#toast-act').click(); await settle(); ok((await task(me.id)).status === me.status && /^That is already undone: /.test($('#toast').textContent), 'the message\'s own Undo then takes nothing else back, and says so (#1006): ' + $('#toast').textContent);
+      // Two edits in a row: the first one's Undo leaves both, says which stays, and the page's Undo still takes them back.
+      {const to = async l => {$('#srch-box').click(); await settle(); setv(box(), name); await settle(); $('#qf-acts').click(); await settle(); row('Change status…').click(); await settle(); setv(box(), l); await settle(); key('Enter', {}, box()); await settle(); return $('#toast')}, two = ['Done', 'done'].includes(other[0]) ? 'In progress' : 'Done', a = await to(other[0]); await to(two); const mid = (await task(me.id)).status;
+        a.querySelector('.toast-act').click(); await settle(); const say = $('#toast').textContent, end = (await task(me.id)).status;
+        $('#undo').click(); await settle(); $('#undo').click(); await settle();
+        ok(end === mid && say.startsWith('You changed something else since, so this stays: ') && say.includes(other[0]) && /Ctrl\+Z still undoes both/.test(say) && (await task(me.id)).status === me.status, 'an Undo with a newer edit after it leaves both, says what stays, and Undo still steps back through them (#1055): ' + say)}
       // Typing to reach a step: a second Enter takes the value it has now, a held one takes nothing, and a new link waits for a choice.
       {const to = async w => {$('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); setv(box(), w); await settle(); key('Enter', {}, box()); await settle()}, now = async () => {const t = await task(me.id); return JSON.stringify([t.status, t.owner, t.sprint, t.deps])}, was = await now(), left = [];
         for (const w of ['owner', 'status', 'sprint', 'link']) {await to(w); key('Enter', {repeat: true}, box()); await settle(); const held = !!dlg(); key('Enter', {}, box()); await settle(); left.push([w, held, !!dlg(), await now() === was]); if (dlg()) {key('Escape', {}, box()); await settle()}}
@@ -1874,7 +1891,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok((await mplan()).data.items.find(i => i.id === mi.id).due > mi.due, 'Change date moves the milestone\'s due date in the plan itself');
       ok($('#rm-redo').disabled, 'a new change ends what could be redone');
       $('#rm-undo').click(); await settle(); await saved();
-      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
+      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');
+      const shown = me.label || mi.name; $(`.rm-mk[data-rm="${me.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle();
+      ok(!me.label && $('#toast .toast-m')?.textContent === `Deleted ${shown}`, 'deleting a linked entry names it as the chart does (#1055): ' + $('#toast').textContent);
+      $('#toast-act').click(); await settle(); ok($(`.rm-mk[data-rm="${me.id}"]`), 'and its Undo puts it back')}
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle();
     $('#rm-dlg [data-dlink]').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();

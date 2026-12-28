@@ -15,6 +15,7 @@ import { giveBack } from '../ui/back';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Info } from '../ui/Info';
@@ -115,7 +116,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
       <p>{`${b.team ?? 'Anyone signed in'} can start a retro with these columns, their colours and prompts. The same name replaces that template.`}</p>
       <form onSubmit={e => { e.preventDefault(); const n = tpl?.trim(); if (n) void saveTemplate(n).then(ok => { if (ok) setTpl(null) }) }}>
         <input id="rt-tpl-name" className="field" aria-label="Template name" maxLength={60} autoFocus placeholder="Template name" value={tpl ?? ''} onChange={e => setTpl(e.target.value)} />
-        <div className="btns"><button className="btn pri" id="rt-tpl-ok" type="submit" disabled={!tpl?.trim()}><Ico n="check" />Save template</button><button className="btn" type="button" onClick={() => setTpl(null)}>Cancel</button></div>
+        <FormFoot id="rt-tpl" okId="rt-tpl-ok" ok={<><Ico n="check" />Save template</>} off={!tpl?.trim()} onCancel={() => setTpl(null)} />
       </form>
     </DialogShell>
     {del ? <Confirm id="rt-del" title={`Delete ${b.name}?`} icon="trash" ok="Delete retro" danger run={() => deleteRetro(b.id)} onClose={() => setDel(false)}>
@@ -142,7 +143,7 @@ function NewColumn() {
   return name === null ? <button className="btn quiet rt-newcol" id="rt-addcol" onClick={() => setName('')}><Ico n="plus" />Add column</button>
     : <form className="rt-col rt-newcol" onSubmit={add}>
       <input id="rt-colname" aria-label="New column name" maxLength={60} autoFocus placeholder="Column name" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setName(null) }} />
-      <div className="btns"><button className="btn pri sm" type="submit" disabled={!name.trim()}>Add</button><button className="btn sm" type="button" onClick={() => setName(null)}>Cancel</button></div>
+      <div className="btns"><button className="btn sm" type="button" onClick={() => setName(null)}>Cancel</button><button className="btn pri sm" type="submit" disabled={!name.trim()}>Add</button></div>
     </form>;
 }
 

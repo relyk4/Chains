@@ -118,7 +118,7 @@ export function moveSel(k: string): boolean {
 const click = (id: string) => (document.getElementById(id) as HTMLButtonElement | null)?.click();
 const onCal = (id?: string) => () => { const s = store.get(); if (!s.v.calendar || inSettings()) return false; if (!id) return true; const b = document.getElementById(id) as HTMLButtonElement | null; return !!b && !b.disabled };
 /** The Calendar's keys: Today, previous and next, and the Week, Month and Year tabs. */
-export const CAL: Record<string, () => void> = { t: () => click('cal-today'), '[': () => click('cal-prev'), ']': () => click('cal-next'), w: () => showView('week'), m: () => showView('month'), y: () => showView('year') };
+export const CAL = { today: () => click('cal-today'), prev: () => click('cal-prev'), next: () => click('cal-next'), week: () => showView('week'), month: () => showView('month'), year: () => showView('year') };
 export const toggleLines = () => { const v = store.get().v; if (planShown() && v.view === 'map') setLines(!v.linesOn) };
 export const toggleTags = () => { const v = store.get().v; if (planShown() && v.view !== 'rel' && v.linesOn) setTags(!v.tagsOn) };
 
@@ -188,11 +188,11 @@ export const COMMANDS: Cmd[] = [
   { id: 'sel-all', g: 'view', name: 'Select all tasks, milestones and external items', icon: 'check', key: KEY.selAll, on: planShown, run: () => { mselAll() } },
   { id: 'lines', g: 'view', name: 'Dependency lines on or off', icon: 'link', key: KEY.lines, on: () => planShown() && store.get().v.view === 'map', run: toggleLines },
   { id: 'tags', g: 'view', name: 'Link tags on or off', icon: 'link', key: KEY.tags, on: () => planShown() && store.get().v.view !== 'rel' && store.get().v.linesOn, run: toggleTags },
-  { id: 'cal-today', g: 'cal', name: 'Calendar: today', icon: 'calendar', key: KEY.today, on: onCal('cal-today'), run: CAL.t! },
-  { id: 'cal-prev', g: 'cal', name: 'Calendar: previous', icon: 'chev-left', key: KEY.prev, on: onCal('cal-prev'), run: CAL['[']! },
-  { id: 'cal-next', g: 'cal', name: 'Calendar: next', icon: 'chev-right', key: KEY.next, on: onCal('cal-next'), run: CAL[']']! },
-  { id: 'cal-week', g: 'cal', name: 'Calendar: week', icon: 'calendar', key: KEY.week, on: onCal(), run: CAL.w! },
-  { id: 'cal-month', g: 'cal', name: 'Calendar: month', icon: 'calendar', key: KEY.month, on: onCal(), run: CAL.m! },
-  { id: 'cal-year', g: 'cal', name: 'Calendar: year', icon: 'calendar', key: KEY.year, on: onCal(), run: CAL.y! },
+  { id: 'cal-today', g: 'cal', name: 'Calendar: today', icon: 'calendar', key: KEY.today, on: onCal('cal-today'), run: CAL.today },
+  { id: 'cal-prev', g: 'cal', name: 'Calendar: previous', icon: 'chev-left', key: KEY.prev, on: onCal('cal-prev'), run: CAL.prev },
+  { id: 'cal-next', g: 'cal', name: 'Calendar: next', icon: 'chev-right', key: KEY.next, on: onCal('cal-next'), run: CAL.next },
+  { id: 'cal-week', g: 'cal', name: 'Calendar: week', icon: 'calendar', key: KEY.week, on: onCal(), run: CAL.week },
+  { id: 'cal-month', g: 'cal', name: 'Calendar: month', icon: 'calendar', key: KEY.month, on: onCal(), run: CAL.month },
+  { id: 'cal-year', g: 'cal', name: 'Calendar: year', icon: 'calendar', key: KEY.year, on: onCal(), run: CAL.year },
   { id: 'keys', g: 'help', name: 'Keyboard shortcuts', icon: 'help', key: KEY.sheet, on: () => true, run: () => keysOpen.set(true) },
 ];

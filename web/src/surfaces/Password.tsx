@@ -20,7 +20,7 @@ export function ChangePassword({ open, onClose }: { open: boolean; onClose: () =
     <Form id="pwd-form" onSubmit={submit} onChange={clear}>
       <ChangeFields current autoFocus errs={errs} />
       <FormError err={errs.form} />
-      <div className="btns"><Submit className="btn pri" id="pwd-save" disabled={busy}>Change password</Submit><button type="button" className="btn" onClick={close}>Cancel</button></div>
+      <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button><Submit className="btn pri" id="pwd-save" disabled={busy}>Change password</Submit></div>
     </Form>
   </DialogShell>;
 }

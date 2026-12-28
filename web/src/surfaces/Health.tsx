@@ -222,9 +222,6 @@ function QuestionsForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
     </div>{dup === i ? <FieldErr id="hc-q-err" msg={DUP_QUESTION + '.'} /> : null}</div>)}
     {qs.length < MAX_QUESTIONS ? <button type="button" className="btn sm su-addb" id="hc-add-q" onClick={() => { setQs(xs => [...xs, { k: n, q: '' }]); setN(n + 1) }}><Ico n="plus" />Add a question</button> : null}
     {reworded ? <p className="hint" id="hc-reworded" role="status">A reworded question starts a new trend. The old wording stays in the trend's list, for the rounds that asked it.</p> : null}
-    <div className="btns">
-      <button className="btn pri" id="hc-qs-ok" type="submit" disabled={busy || !qs.some(x => x.q.trim())}><Ico n="check" />Save</button>
-      <button className="btn" type="button" onClick={onClose}>Cancel</button>
-    </div>
+    <FormFoot id="hc-qs" okId="hc-qs-ok" ok={<><Ico n="check" />Save</>} off={busy || !qs.some(x => x.q.trim())} onCancel={onClose} />
   </form>;
 }
