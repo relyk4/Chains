@@ -194,7 +194,8 @@ try {
   ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[SAM]}"]`) && !$('#pt-pager'), 'the search finds people by name, with no pages for a short list');
   $('#pt-tab-people').dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})); await settle();
   ok($('#pt-tab-teams').getAttribute('aria-selected') === 'true' && $('#pt-teams [data-team]') && !$('#pt-people') && !$('#pt-new-open'), 'ArrowRight moves to the Teams tab, a table of teams; a member can\'t add one');
-  $('#pt-tab-people').click(); await settle();
+  $('#pt-tab-teams').dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'Home', bubbles: true})); await settle();
+  ok($('#pt-tab-people').getAttribute('aria-selected') === 'true' && A.w.document.activeElement === $('#pt-tab-people') && $('#pt-people'), 'Home goes back to the first tab (#999)');
   $('#ap-x').click(); await settle();
   ok(A.w.location.hash === '#settings' && $('#ap-gen') && !$('#pt-people'), 'Back on People & teams returns to the main Settings page');
   ok(A.w.document.activeElement === $('#ap-people'), 'Back from People & teams focuses the row that opened it');
@@ -1145,6 +1146,8 @@ try {
   ok(D.$$('#vel-chart g[data-sprint]').length === 8 && D.$$('#vel-chart g[data-sprint] rect').length === 24, 'the velocity chart shows planned, available and completed SP for the last 8 sprints');
   const ended = (await api(MO, 'GET', 'sprints')).sprints.filter(s => s.end < today).slice(-3), avg = Math.round(ended.reduce((n, s) => n + s.totals.completed_sp, 0) / ended.length * 10) / 10;
   ok(D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after time off/.test(D.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + D.$('#vel-next').textContent);
+  {const c = D.$('#vel-chart-btn'), t = D.$('#vel-table-btn'); c.focus(); c.dispatchEvent(new D.w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
+    ok(D.w.document.activeElement === t && t.tabIndex === 0 && c.tabIndex === -1 && c.getAttribute('aria-pressed') === 'true', 'an arrow in a row of choices moves the focus and picks nothing (#999)')}
   D.$('#vel-table-btn').click(); await settle();
   ok(!D.$('#vel-chart') && D.$$('#vel-table tbody tr').length === 8 && D.$('#vel-table-btn').getAttribute('aria-pressed') === 'true', 'Table shows the same numbers as a table');
   ok(D.$$('#vel-table td').every(c => c.getAttribute('aria-description') === `${c.dataset.l} SP`), 'cells drawn later get theirs too (#934)');

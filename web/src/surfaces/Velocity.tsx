@@ -7,6 +7,7 @@ import { AVG_OF, chartLabel, entered, niceStep, round1, velocity } from '../mode
 import { perPerson, type Sprints, type TeamVelocity } from '../state/sprints';
 import { sp } from './Capacity';
 import { useChartWidth } from '../ui/chartWidth';
+import { Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Empty, SectionHead } from '../ui/parts';
 
@@ -26,10 +27,8 @@ export function Velocity({ list, today }: { list: Sprints; today: string }) {
   const next = v.next, over = v.over === 1 ? 'sprint' : `${v.over} sprints`;
   return <section className="vel" aria-labelledby="vel-h">
     <SectionHead className="vel-hd" title="Velocity" headingId="vel-h">
-      <div className="seg" role="group" aria-label="Show velocity as">
-        <button className="btn sm" id="vel-chart-btn" aria-pressed={!asTable} onClick={() => setAsTable(false)}><Ico n="gantt" />Chart</button>
-        <button className="btn sm" id="vel-table-btn" aria-pressed={asTable} onClick={() => setAsTable(true)}><Ico n="grid" />Table</button>
-      </div>
+      <Segmented aria-label="Show velocity as" attr="data-vel-as" value={asTable ? 'table' : 'chart'} onPick={v => setAsTable(v === 'table')}
+        choices={[{ v: 'chart', id: 'vel-chart-btn', label: <><Ico n="gantt" />Chart</> }, { v: 'table', id: 'vel-table-btn', label: <><Ico n="grid" />Table</> }]} />
     </SectionHead>
     <p className="vel-sum" id="vel-avg">Average velocity: <b>{v.average} SP</b> a sprint over the last {over}{v.ratio !== null ? `, ${Math.round(v.ratio * 100)}% of the SP available after time off` : ''}.</p>
     {next ? <p className="vel-sum vel-next" id="vel-next">Based on the last {over}, the team completes about {v.average} SP. {next.name}, {v.current ? 'the sprint in progress' : 'the next sprint'}, has {next.totals.available_sp} SP available after time off
