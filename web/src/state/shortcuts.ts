@@ -46,7 +46,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['E', 'Edit the selection in the side panel'],
     ['Enter', 'On a map row or the page: open the selection in quick edit (a feature or objective in the side panel)'],
     ['Shift + Enter on a row', 'Open that row in the side panel'],
-    ['Del, or Backspace', 'On a map row or the page: delete the selection, after you confirm'],
+    ['Del, or Backspace', 'On a map row: delete that item; on the page: the selection. Asks first'],
     ['L', 'Add a dependency to the selection'],
     ['↑ ↓', 'On a map row or the page: select the previous or next item'],
     ['Shift + click', 'Select tasks, milestones and external items for bulk changes'],
@@ -68,7 +68,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Tab', 'Next cell; with no cell selected, the Grid\'s buttons (sort, collapse, add)'],
     ['Shift + Enter', 'Open the row in the side panel'],
     ['Shift + ↑ ↓', 'Select rows for bulk changes'],
-    ['Del', 'Clear the cell'],
+    ['Del', 'Clear the cell; on one that can\'t be cleared (Name, Status), delete its item, asking first'],
     ['Esc', 'Leave the cell'],
   ]],
   ['Gantt', [

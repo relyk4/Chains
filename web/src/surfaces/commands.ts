@@ -42,11 +42,17 @@ export const goSettings = () => openSettings();
 
 export function newTask() {
   if (!planShown()) return;
-  const { plan: { C }, v } = store.get(), home = addHome(C, v.sel, 'task');
+  const { plan: { C } } = store.get(), home = addHome(C, selItem(), 'task');
   if (!home) { toast('Add a feature first: a task goes in a feature.'); return }
   addItem('task', home.id);
 }
-const selItem = () => { const s = store.get(), id = s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
+/** The item with keyboard focus: a map row or mark, or the row of the Grid's selected cell. */
+function focusItem() {
+  const a = document.activeElement;
+  return a?.matches('#gridv, .gt') ? document.querySelector<HTMLElement>('#gridv td.gsel')?.dataset.id : a?.matches('#grid [data-id]') ? (a as HTMLElement).dataset.id : undefined;
+}
+/** What the item keys act on: the item with focus, before one that was only left selected (#610). */
+export const selItem = () => { const s = store.get(), id = focusItem() ?? s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
 export function editSel() { const id = selItem(); if (id) openItem(id, { full: true, key: true }) }
 export function openSel() {
   const id = selItem(); if (!id) return;
@@ -77,9 +83,8 @@ function outline(): string[] {
 }
 /** Arrow keys on the Map and the Grid: Up and Down the previous or next item; on the Map Left the parent, Right the first child. */
 export function moveSel(k: string): boolean {
-  const v = store.get().v, view = v.view, row = document.activeElement?.closest<HTMLElement>('#grid .lr[data-id]')?.dataset.id;
-  // With nothing selected, from the map row that has focus. The side panel follows only if it's open.
-  const id = selItem() ?? (row && planShown() && store.get().plan.C.map[row] ? row : null), open = v.sel === id && v.drShut !== id;
+  // The side panel follows only if it's open.
+  const v = store.get().v, view = v.view, id = selItem(), open = !!v.sel && v.drShut !== v.sel;
   if (!id || view !== 'map' && view !== 'grid') return false;
   const C = store.get().plan.C, n = C.map[id]!;
   let to: string | undefined;
