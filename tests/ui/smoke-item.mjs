@@ -84,7 +84,7 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
     ok(step() === s0 && /can't move before step \d+/.test($('#toast').textContent) && !mb().style.transform && w.location.hash === addr, 'a bar dragged too early goes back and says why');
     await drag(mb(), 0, 0, 2000, 0); await saved();
     ok(step() > s0 && (await item(it)).earliest === step(), 'a bar dragged to a later step is pinned there');
-    $('#undo')?.click(); press('z', d, {ctrlKey: true}); await saved();
+    press('z', d, {ctrlKey: true}); await saved();
     ok(step() === s0 && !(await item(it)).earliest, 'and one Undo puts it back');
     // Row tops: rows are 42px high, and a bar's ends come from its own box.
     const at = c => {const b = $$('#itp-b-map .b').find(b => b.querySelector('.cd').textContent === c); return {b, id: b.dataset.id, l: parseFloat(b.style.left), r: parseFloat(b.style.left) + parseFloat(b.style.width), y: parseFloat(b.style.top) + 14}};
