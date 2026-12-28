@@ -2205,6 +2205,16 @@ try {
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');
 
+  // A module that is off is asked for nothing, on coming back to the tab (#959).
+  {const mods = ['poker', 'retros', 'standup', 'health', 'ideas', 'objectives', 'calendar'], was = (await api('ada@demo.example', 'GET', 'me')).modules.filter(m => mods.includes(m.id) && m.on).map(m => m.id);
+    for (const m of was) await api('ada@demo.example', 'PATCH', 'modules/' + m, {on: false});
+    const P = await page(SAM, html), real = P.w.fetch, seen = [];
+    P.w.fetch = (u, o) => {seen.push(new URL(String(u), origin).pathname); return real(u, o)};
+    await P.refresh(); await until(() => seen.includes('/api/plans'), 'the plans asked for'); await settle(); await settle(); P.w.fetch = real;
+    const off = seen.filter(u => /^\/api\/(poker|retros|standups|pulse|ideas|objectives|sprints|capacity|velocity|ooo|chat)\b/.test(u));
+    ok(was.length >= 5 && !off.length, `with ${was.length} modules off, coming back to the tab asks for none of them` + (off.length ? ': ' + off.join(', ') : ''));
+    P.close(); for (const m of was) await api('ada@demo.example', 'PATCH', 'modules/' + m, {on: true})}
+
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   A.close();
 } catch (e) {
