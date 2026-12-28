@@ -76,7 +76,7 @@ export function StateButton({ s, x }: { s: Sprint; x: SprintCtx }) {
 export function ReopenItem({ s, x }: { s: Sprint; x: SprintCtx }) {
   if (!x.canEdit || !stated(s, x) || s.state !== 'closed') return null;
   const other = x.all.find(y => y.state === 'active');
-  const go = () => { reopenSprint(s).then(note => { reloadCal(); if (note !== null) toast(`${s.name} is active again.${note ? ' ' + note : ''}`) }, (e: Error) => toast(e.message)) };
+  const go = () => { reopenSprint(s).then(note => { reloadCal(); if (note !== null) toast(`${s.name} is active again.${note ? ' ' + note : ''}`) }, (e: Error) => toast.err(e.message)) };
   return <MItem data-sprint-act="reopen" disabled={!!other} tip={other ? `Close ${other.name} first` : from(s) || undefined} onSelect={go}><Ico n="undo" />Reopen sprint</MItem>;
 }
 

@@ -14,5 +14,5 @@ async function load() {
   const d = await api<OwnerOutData>('GET', '/api/ooo/out');
   if (n === asked) setOwnerOut(d);
 }
-export const reloadOwnerOut = () => { load().catch((e: Error) => toast('Couldn\'t load who is out: ' + e.message)) };
+export const reloadOwnerOut = () => { load().catch((e: Error) => toast.err('Couldn\'t load who is out: ' + e.message)) };
 people.subscribe(reloadOwnerOut);

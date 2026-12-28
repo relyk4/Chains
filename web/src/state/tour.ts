@@ -3,14 +3,14 @@ import { cell } from './cell';
 import { K, LS } from './prefs';
 import { people } from './team';
 
-/** The entry (model/news.ts) whose tour shows, and which of its steps; null when none does. */
-export const tour = cell<{ id: string; step: number } | null>(null);
+/** The entry (model/news.ts) whose tour shows, and the id of its step; null when none does. */
+export const tour = cell<{ id: string; step: string } | null>(null);
 
 const key = () => K.newsAt(people.get()?.me.id ?? 0);
 function places(): Record<string, unknown> {
   try { const v: unknown = JSON.parse(LS.get(key()) ?? '{}'); return v && typeof v === 'object' ? { ...v } : {} } catch { return {} }
 }
-/** The step to carry on from; 0 for one not begun, or finished. */
-export function leftAt(id: string): number { const n = places()[id]; return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0 }
-/** Keeps a tour's place; 0 forgets it. */
-export function keepPlace(id: string, step: number) { LS.set(key(), JSON.stringify({ ...places(), [id]: step || undefined })) }
+/** The id of the step to carry on from; '' for a tour not begun, or finished. */
+export function leftAt(id: string): string { const at = places()[id]; return typeof at === 'string' ? at : '' }
+/** Keeps a tour's place; '' forgets it. */
+export function keepPlace(id: string, step: string) { LS.set(key(), JSON.stringify({ ...places(), [id]: step || undefined })) }

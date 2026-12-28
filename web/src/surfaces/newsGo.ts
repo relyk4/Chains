@@ -45,9 +45,9 @@ function goPlace(at: NewsPlace): boolean {
 export function goStep(id: string, steps: readonly Step[], step: number, from: Page) {
   const to = steps[step]; if (!to) return;
   if (!isPlace(to.go, from, store.get().v.view) && !goPlace(to.go)) return;
-  tour.set({ id, step }); keepPlace(id, step);
+  tour.set({ id, step: to.id }); keepPlace(id, to.id);
 }
 /** Starts an entry's tour, or carries on where it was left. steps: the ones for whoever is here. */
-export function startTour({ entry, steps }: { entry: Entry; steps: readonly Step[] }, from: Page) { readNews([entry.id]); goStep(entry.id, steps, Math.min(leftAt(entry.id), steps.length - 1), from) }
+export function startTour({ entry, steps }: { entry: Entry; steps: readonly Step[] }, from: Page) { readNews([entry.id]); goStep(entry.id, steps, Math.max(0, steps.findIndex(s => s.id === leftAt(entry.id))), from) }
 /** Ends it, and offers nothing more today. done: all of it was seen, so it starts over next time. */
-export function endTour(done: boolean) { const t = tour.get(); if (!t) return; if (done) keepPlace(t.id, 0); tour.set(null); putOffNews() }
+export function endTour(done: boolean) { const t = tour.get(); if (!t) return; if (done) keepPlace(t.id, ''); tour.set(null); putOffNews() }

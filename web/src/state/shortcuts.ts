@@ -29,6 +29,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['/', 'Quick find: the same search'],
     ['Page Down / Page Up', 'In search: the next or previous group of results'],
     ['Mod + Enter', 'In search: show every match in this plan on the map, Grid or Gantt (‹ › step through them, Esc clears)'],
+    ['Mod + K', 'In search: what you can do with the marked item (change its status, owner or sprint, add a link, open or delete it); Backspace goes back'],
     ['?', 'This list of keyboard shortcuts'],
     ['Mod + Z', 'Undo the last change (outside text fields)'],
     ['Mod + Shift + Z', 'Redo what Undo took back, until you change something else (Mod + Y too)'],
@@ -121,4 +122,5 @@ export function undoesTyping(t: EventTarget | null) {
 }
 /** Item keys (Enter, Delete, arrows) only on the page itself, a map row or bar, or the Grid; never a button or link. */
 export const onItems = (t: EventTarget | null) => t === document.body || t instanceof Element && t.matches('#board, #grid, #gridv, .gt, .lr, .b, .mk, .xk');
-export const overlayOpen = () => !!document.querySelector('.ov,[role=dialog],[role=menu],[role=listbox]');
+/** A tour (#990) isn't one: the page and its keys work on under it. */
+export const overlayOpen = () => !!document.querySelector('.ov,[role=dialog]:not(#tour),[role=menu],[role=listbox]');

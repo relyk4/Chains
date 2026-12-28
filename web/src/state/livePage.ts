@@ -31,7 +31,7 @@ export function livePage<T extends { rev: number }>({ tool, path, what, off, que
       if (n === asked) { err.set(''); if (!('unchanged' in r) && !dragBusy()) data.set(r) } // under a drag the next poll brings it
     } catch (e) {
       // With nothing on screen the page itself says so, in place of the placeholder; the next poll tries again.
-      if (n === asked) { if (data.get()) toast(`Couldn't load ${what}: ${(e as Error).message}`); else err.set((e as Error).message) }
+      if (n === asked) { if (data.get()) toast.err(`Couldn't load ${what}: ${(e as Error).message}`); else err.set((e as Error).message) }
     }
     if (n === asked) pollT = setTimeout(() => void poll(), chat.get() ? CHAT_POLL : POLL);
   }

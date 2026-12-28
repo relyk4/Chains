@@ -42,7 +42,7 @@ async function load(team: number | null) {
     // the next change.
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return;
     last = undefined;
-    toast('Couldn\'t load the plan team\'s PIs and sprints: ' + (e as Error).message);
+    toast.err('Couldn\'t load the plan team\'s PIs and sprints: ' + (e as Error).message);
   }
 }
 const follow = () => { const t = teamNow(); if (t !== last) { last = t; void load(t) } };
