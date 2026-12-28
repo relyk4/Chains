@@ -169,7 +169,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
         {rm ? <CheckRow cls="ckf" id="rpt-rm" checked={withRm} onChange={on => keep({ rm: on })}
           inner={<span>High-level roadmap<span className="hint">The plan's roadmap for stakeholders, read only.</span></span>} /> : null}
         <label className="field">Summary
-          <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={s => keep({ summary: s })} /></label>
+          <LinkTextArea id="rpt-sum" aria-label="Summary" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={s => keep({ summary: s })} /></label>
         {mayChange ? <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
           <span className="hint">Saved, it stays as it is now, even after the plan changes.</span></div>
           : <p className="hint" id="rpt-ro">Only PMs and admins save reports. You can print this one.</p>}
@@ -256,8 +256,8 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     </Sec>
     {S('finished', 'Finished', d.finished, 'Finished', 'Nothing finished since.')}
     {S('slipped', 'Slipped', d.slipped, 'What moved', 'Nothing moved later.')}
-    {S('ms', 'Late and at-risk milestones', d.milestones, 'Why', 'No milestone is late or at risk.')}
-    {S('ext', 'Late and at-risk externals', d.externals, 'Why', 'No external is late or at risk.')}
+    {S('ms', 'Late, at-risk and held-up milestones', d.milestones, 'Why', 'No milestone is late, at risk or held up by late work.')}
+    {S('ext', 'Late, at-risk and held-up externals', d.externals, 'Why', 'No external is late, at risk or held up by late work.')}
     {d.groups ? S('grp', 'Late and at-risk objectives and features', d.groups, 'Why', 'No objective or feature is late or at risk.') : null}
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}

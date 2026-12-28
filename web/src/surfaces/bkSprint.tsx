@@ -90,6 +90,7 @@ function Delete({ t, cal }: { t: CapTable; cal: CalNames }) {
       if (!await deleteSprint(s)) { close(); return }
       reloadCal();
       if (its.length) mutate(P => emptySprint(P, s.name, null));
+      toast(`Sprint "${s.name}" deleted.`);
       close();
     } catch (e) { setErr((e as Error).message); setBusy(false) }
   };

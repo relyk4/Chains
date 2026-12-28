@@ -75,6 +75,7 @@ export function planRow(r: PlanRow, withData = false, me: Person | null = null):
     p.access = r.access === null ? "open" : "restricted";
     p.my_access = planLevel(me, r);
     p.manage_access = canChangeAccess(me, r);
+    p.owner = me !== null && r.creator_id === me.id;
     p.locks = normLocks(loads(r.locks ?? "[]"));
   }
   // A scenario (#409): the plan it was forked from and that plan's rev then.

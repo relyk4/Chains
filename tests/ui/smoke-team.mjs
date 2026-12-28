@@ -127,6 +127,20 @@ try {
   await A.as(SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
   await A.as(MO);
+  // What the open plan follows in another plan is shown as each person may see it: its state and dates too (#831).
+  {const back = $('#plans .rli.on[data-plan]').dataset.plan, it = o => ({parent: null, deps: [], ...o});
+    const hush = await api(MO, 'POST', 'plans', {name: 'Hush', data: {title: 'Hush', items: [it({id: 'o1', type: 'obj', name: 'O'}), it({id: 'f1', type: 'feat', parent: 'o1', name: 'F'}), it({id: 't1', type: 'task', parent: 'f1', name: 'Theirs', status: 'done', due: '2031-01-15', doneOn: '2031-01-14'})]}});
+    await api(MO, 'PUT', `plans/${hush.id}/access`, {restricted: true, grants: []});
+    const fol = await api(MO, 'POST', 'plans', {name: 'Follower', data: {title: 'Follower', items: [it({id: 'x1', type: 'ext', name: 'Their work', status: 'pending', due: '2030-03-04', xref: {plan: hush.id, item: 't1'}})]}});
+    await A.refresh(); $(`#plans [data-plan="${fol.id}"]`).click(); await until(() => $('#ttl')?.value === 'Follower', 'the plan that follows'); await saved();
+    const says = () => $('#grid .xk[data-id=x1]')?.dataset.tip ?? '';
+    const mo = says(); await A.as(SAM); await until(() => /Broken link/.test(says()), 'Sam\'s view of the followed item');
+    const sam = says(), quiet = !/Updated with/.test($('#toast')?.textContent ?? '');
+    await A.as(MO); await until(() => !/Broken link/.test(says()), 'Mo\'s view again');
+    ok(/: Delivered/.test(mo) && !/Jan/.test(sam) && says() === mo && quiet, `switching person shows a followed item as that person sees it, date and state, and says nothing changed (${mo} | ${sam} | ${says()})`);
+    $(`#plans [data-plan="${back}"]`).click(); await until(() => $('#ttl')?.value === 'Sample plan', 'the sample plan again'); await saved();
+    for (const x of [fol, hush]) {await api(MO, 'PATCH', 'plans/' + x.id, {archived: true}); await api(MO, 'DELETE', 'plans/' + x.id)}
+    await A.refresh()}
   $('#app-set').click(); await settle();
   ok($('#ap-team') && !$('#pt-people') && $('#apd .setp-idx [data-api=people]'), 'People & teams is a row in Settings and the index, leading to its own page');
   ok(!$('#ap-audit'), 'the Audit log section is for admins only (#420)');
@@ -693,7 +707,7 @@ try {
     B.$('#pio-go').click(); await settle();
     await until(() => B.$('#pio-empty #pio-add'), 'the PM\'s empty objectives page');
     ok(B.$('#pio-btn')?.getAttribute('aria-current') === 'page' && !B.$('#ooo-grid'), 'Open objectives opens its own page, marked in the sidebar');
-    B.$('#pio-add').click(); await settle();
+    B.$('#pio-add').focus(); B.$('#pio-add').click(); await settle();
     B.typeTo(B.$('#pio-title'), 'Ship search');
     // A planned BV out of 1–10 is refused under the field, never made 1 or 10 (#644).
     {const said = [];
@@ -705,6 +719,7 @@ try {
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
     B.$('#pio-save').click();
     await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
+    await until(() => B.d.activeElement?.id === 'pio-add', 'focus back on Add objective (#648)');
     ok(B.$('#pio-list .pio-kr')?.textContent === '1 key result · 25%', 'a key result shows its progress under the objective (#407)');
     const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
     ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch, 'the PM adds a committed objective with its planned BV');
@@ -718,6 +733,7 @@ try {
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
     ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team') && !$('#pio-level') && !$('#pio-list .pio-in'), 'Mo sees the objective at the current PI but can\'t add one, change the level or type a BV, and picks no team');
+    ok($('#pio-who')?.textContent === 'Everyone on the team sees your vote with your name.', 'before anyone votes, the card says the vote is seen with your name (#816)');
     // Its chat (#863): a member who only reads the objectives still talks.
     $('#chat-btn').click(); await live(() => $('#chat-none'), 'the objectives\' chat');
     A.typeTo($('#chat-in'), 'Is search in?'); $('#chat-send').click(); await live(() => B.$('#chat-btn .cnt')?.textContent === '1', 'Mo\'s message counted on Pat\'s page');
@@ -932,10 +948,11 @@ try {
       C.$('#pt-team-close').click(); await C.refresh();
       (await until(() => C.$(`#pt-teams [data-team="${tmp.id}"] .pt-mo`), 'the new team')).click(); await settle();
       C.$('#pt-del-ask').click(); await until(() => C.$('#pt-del-dlg'), 'the Delete team question');
-      ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. This can\'t be undone.',
+      ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. Afterwards only admins can open its retrospectives and poker decks, nobody can open its health checks, and people see only their own standup notes. This can\'t be undone.',
         'a team with one sprint and nobody on it says just that');
+      ok(C.d.activeElement?.textContent === 'Cancel', 'the question opens with Cancel focused, so Enter doesn\'t delete (#816)');
       C.$('#pt-del-dlg [data-del]').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
-      ok(!C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
+      ok(C.$('#toast').textContent === 'Team "QA tmp" deleted.' && !C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
         'Delete team in the question deletes the team with its sprint, then both dialogs close');
       [...C.$$('#pt-teams [data-team]')].find(r => r.dataset.team === String(t0.id)).querySelector('.pt-mo').click(); await settle()}
     // #489: an admin takes Sam off the team from its Members, adds him back with Add people, then does both in bulk.
@@ -1424,6 +1441,14 @@ try {
     // Comments (#376): the thread shows Sam's comment with its link as a chip, and the section and Grid count it.
     await until(() => G.$('[data-icm=t1] [data-comment]'), 'the item\'s comment thread');
     ok(G.$('[data-icm=t1] .icm-a').textContent === 'Sam Member' && G.$('[data-icm=t1] .lt-chip')?.dataset.link === 'f' && G.$('[data-sec=comments] .cnt')?.textContent === '11 comment' && !G.$('[data-icm=t1] [data-editcomment]'), 'an item\'s comments show who wrote them, # links as chips and a count; someone else\'s can\'t be edited');
+    // @ offers people by name; the one picked is marked in the comment, and a name that reached nobody is said (#693).
+    const box = G.$('#icm-add-t1'); box.focus(); G.typeTo(box, '@sam'); box.setSelectionRange(4, 4);
+    box.dispatchEvent(new G.w.Event('select', {bubbles: true}));
+    await until(() => G.$('.lt-pop [role=option]'), 'the people @ offers');
+    ok(G.$$('.lt-pop [role=option]').map(o => o.textContent).join() === 'Sam Member', 'typing @ in a comment offers people by name');
+    G.typeTo(box, '@Sam Member and @Zed'); box.closest('form').querySelector('button[type=submit]').click();
+    await until(() => G.$('[data-icm=t1] .lt-who'), 'the comment with its mention');
+    ok(G.$('[data-icm=t1] .lt-who').textContent === '@Sam Member' && G.$('#toast')?.textContent.includes('@Zed reached nobody'), 'a comment marks who it mentions, and the page says which @name reached nobody');
     await until(() => G.$('#f-sprint').tagName === 'BUTTON', 'the Sprint picker');
     G.$('#f-sprint').click(); await settle();
     const opts = G.$$('.sel-m [role=option]').map(o => o.dataset.v);
@@ -1697,7 +1722,7 @@ try {
     // #671: the invite link says why it doesn't open for someone on no team
     {N.w.location.hash = P.w.location.hash;
       await until(() => /^You can't open that retro: it's for a team you're not on, or it was deleted\. Ask its facilitator/.test(N.$('#toast')?.textContent ?? ''), 'Nia told why');
-      ok(!N.$('#rt-ttl') && P.w.location.hash.startsWith('#retro='), 'a team retro\'s invite link tells someone outside the team it isn\'t theirs to open, and whom to ask'); N.close()}
+      ok(!N.$('#rt-ttl') && P.w.location.hash.startsWith('#retro='), 'a team retro\'s invite link tells someone outside the team it isn\'t theirs to open, and whom to ask'); await settle(); N.close()}
     await Q.refresh();
     Q.$('#rt-btn').click(); await live(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
     {const w = Q.$('#rt-boards .rt-sec .rt-w'); // #394: the board is a widget in Sam's team's section, the first one

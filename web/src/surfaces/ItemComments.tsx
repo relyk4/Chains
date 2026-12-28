@@ -3,11 +3,12 @@
 // here goes through mutate(). Keyed by item id by its caller, so a new item starts a new thread.
 import { setWatch, watching } from '../state/inbox';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { COMMENT_MAX, COMMENTS_PER_ITEM, deleteComment, editComment, loadThread, postComment, refreshCounts, useCommentCount, type ItemComment } from '../state/comments';
+import { COMMENT_MAX, COMMENTS_PER_ITEM, deleteComment, editComment, loadThread, mentionable, postComment, refreshCounts, useCommentCount, type ItemComment } from '../state/comments';
 import { ago, dtFmt, POLL_MS, store, toast } from '../state/store';
 import { Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Arm } from './edparts';
+import { missedMentions } from '../model/textLinks';
 import { LinkText, LinkTextArea } from './LinkText';
 
 /** Comments being written, by plan and item: opening another item, one click in the Backlog (#743), loses none. */
@@ -45,16 +46,22 @@ export function ItemComments({ pid, id }: { pid: string; id: string }) {
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false }, []);
   const after = (f: (l: ItemComment[]) => ItemComment[]) => { rev.current = ''; setList(l => f(l ?? [])); void refreshCounts() };
+  const who = (q: string) => mentionable(pid, q);
+  /** A mention that reached nobody is said, once the comment is in (#693). */
+  const tell = (c: ItemComment) => {
+    const miss = missedMentions(c.body, c.mentions);
+    if (miss.length) toast(`${miss.join(', ')} reached nobody: no one who can open this plan has that name. Type @ and pick from the list.`);
+  };
   const send = async (e: FormEvent) => {
     e.preventDefault(); const t = text.trim(); if (!t || busy) return;
     setBusy(true);
-    try { const c = await postComment(pid, id, t); drafts.delete(`${pid}:${id}`); if (mounted.current && live()) { after(l => [...l, c]); setText('') } }
+    try { const c = await postComment(pid, id, t); drafts.delete(`${pid}:${id}`); tell(c); if (mounted.current && live()) { after(l => [...l, c]); setText('') } }
     catch (err) { toast('Couldn\'t post the comment: ' + (err as Error).message) }
     finally { if (mounted.current) setBusy(false) }
   };
   const save = async () => {
     if (!ed) return; const t = ed.text.trim(); if (!t) return;
-    try { const c = await editComment(pid, ed.id, t); if (mounted.current && live()) { after(l => l.map(x => x.id === c.id ? c : x)); setEd(null) } }
+    try { const c = await editComment(pid, ed.id, t); tell(c); if (mounted.current && live()) { after(l => l.map(x => x.id === c.id ? c : x)); setEd(null) } }
     catch (err) { toast('Couldn\'t save the comment: ' + (err as Error).message) }
   };
   const remove = async (c: ItemComment) => {
@@ -72,13 +79,13 @@ export function ItemComments({ pid, id }: { pid: string; id: string }) {
         {c.mine && ed?.id !== c.id ? <IconButton icon="pencil" className="sm quiet" data-editcomment={c.id} label="Edit your comment" onClick={() => setEd({ id: c.id, text: c.body })} /> : null}
         {c.can_delete ? <Arm className="btn sm quiet" data-rmcomment={String(c.id)} icon="trash" label="" aria-label={`Delete ${c.mine ? 'your' : `${c.by_name}'s`} comment`} tip="Delete" armed="Delete?" onFire={() => void remove(c)} /> : null}</div>
       {ed?.id === c.id ? <div className="icm-ed">
-        <LinkTextArea id={`icm-ed-${c.id}`} aria-label="Edit comment" maxLength={COMMENT_MAX} value={ed.text} onType={v => setEd({ id: c.id, text: v })} />
+        <LinkTextArea id={`icm-ed-${c.id}`} who={who} aria-label="Edit comment" maxLength={COMMENT_MAX} value={ed.text} onType={v => setEd({ id: c.id, text: v })} />
         <div className="icm-acts"><button type="button" className="btn sm" onClick={() => setEd(null)}>Cancel</button><button type="button" className="btn sm pri" data-savecomment={c.id} disabled={!ed.text.trim()} onClick={() => void save()}>Save</button></div>
-      </div> : <p className="icm-b"><LinkText text={c.body} /></p>}
+      </div> : <p className="icm-b"><LinkText text={c.body} mentions={c.mentions} /></p>}
     </li>)}</ul> : <p className="muted">No comments yet.</p>}
     {list.length >= COMMENTS_PER_ITEM ? <p className="hint">{`This item has the most comments it can hold (${COMMENTS_PER_ITEM}).`}</p>
       : <form className="icm-add" onSubmit={e => void send(e)}>
-        <LinkTextArea id={`icm-add-${id}`} data-comment-add={id} aria-label="Add a comment" maxLength={COMMENT_MAX} placeholder="Add a comment. Type # to link an item" value={text} onType={setText} />
+        <LinkTextArea id={`icm-add-${id}`} who={who} data-comment-add={id} aria-label="Add a comment" maxLength={COMMENT_MAX} placeholder="Add a comment. Type @ to mention someone, # to link an item" value={text} onType={setText} />
         <div className="icm-acts"><button type="submit" className="btn sm pri" data-act="comment" disabled={!text.trim() || busy}>Comment</button></div>
       </form>}
   </div>;
