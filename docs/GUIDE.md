@@ -45,7 +45,12 @@ Jira. The [README](../README.md) has the short tour.
   *Access…*, a manager ticks field groups (planned dates, status, owner,
   release, estimates, PI and sprint, dependencies, or adding, removing and
   moving items). People who can edit still change everything else; an edit to
-  a locked field is refused with a message, in the page and by the server.
+  a locked field is refused with a message, in the page and by the server. A page
+  already open picks up a new lock at its regular check; a change made just
+  before that is put back when it can't be saved, with any later change that
+  builds on it, and the rest is kept.
+  The locks are on items: a release's own name, date and status stay open to
+  everyone who can edit.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -56,7 +61,8 @@ Jira. The [README](../README.md) has the short tour.
   to restore.
 - **Baseline compare**: in History > *Versions*, *Compare* on an earlier
   version makes it the baseline. The map shows a dashed ghost where each moved
-  item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
+  item was and a step badge (+2 later, −1 earlier), marks new items *New* and,
+  with a !, a milestone that waits on nothing any more and so lost its step;
   the Gantt shows date changes only: a thin bar under each row whose dates
   changed, at its baseline dates; the Grid
   gets a *Change* column (step, dates, owner, status, links). A bar under the
@@ -177,7 +183,8 @@ Jira. The [README](../README.md) has the short tour.
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
   *Replaced by* never offers a decision this one already replaces, directly or
-  through others, so replacements can't go round in a loop).
+  through others, so replacements can't go round in a loop; a plan saved with
+  one loses the link that closes it when it opens).
   Search the list, pick one to edit it, and link it to plan items; each item's
   editor lists its decisions under *Decisions*. Decisions are part of the plan,
   so Undo, versions, the change log, plan downloads and Search include them.
@@ -381,7 +388,7 @@ can type in.
   without one). With the plan's team on the Calendar, *Current sprint* and
   *Current + next* pick for you. A task counts by its own Sprint, not its
   feature's. On the map, a link to work the filter hides ends in a small
-  ghost naming it and its sprint (click it to open that item), and shown work
+  ghost naming it and why it's hidden, its sprint or its status, say (click it to open that item), and shown work
   that waits on other shown work only through hidden tasks gets a dashed
   *via* line; its tip lists what's in between.
 - Import fills them from *PI* and *Sprint* columns, a Jira CSV's Sprint
@@ -525,7 +532,9 @@ in priority order, for grooming. Ranked tasks come first, in the order of the
 plan's priority list (the one *Priority* rows show on the map), then the rest.
 
 - **Sections**: one per sprint on the plan team's Calendar that isn't over,
-  then any other sprint a task names, then *Backlog* for tasks not in a sprint.
+  then any other sprint a task names, marked *(not on the Calendar)* when the
+  team's Calendar doesn't have it (deleted there), then *Backlog* for
+  tasks not in a sprint.
   The current sprint shows its done tasks too, struck through, so it reads
   complete; done tasks elsewhere stay hidden.
 - **A sprint's header** shows its dates, goal and the people who own its tasks,
@@ -850,8 +859,9 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
 - *Settings* > *Task box width* fixes the width of the map's
   task bars (they fill their step by default), and *Task box shows* >
   *Ticket key only* shows just each task's ticket key on them. Drag a step's
-  right edge on the map to resize just that step (Shift+drag resizes them
-  all); step widths are saved with the plan, so a wide step leaves room for
+  right edge on the map to resize just that step (Shift+drag resizes every step
+  without its own width; with the edge focused, the arrow keys do it, Shift for
+  bigger steps, Alt for every step without its own width); step widths are saved with the plan, so a wide step leaves room for
   dependency lines after fixed-width bars.
 - The account menu's *Theme* picks System (follow your computer), Light or
   Dark. It is saved in your browser, not in the plan.
@@ -1015,7 +1025,10 @@ dialog's notes say so.
 *Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
 each plan's objectives, their features and its releases, with how many of
 their tasks are done and any late or at-risk flag. A plan's own row shows
-the share of its tasks done. *Plans* picks which plans to show; the pick is
+the share of its tasks done. A month is never narrower than its label: a
+long timeline scrolls sideways under the names, and starts at today when
+today would be out of sight. Past ten years or so, the axis names fewer
+months. *Plans* picks which plans to show; the pick is
 kept in this browser, and *Show every plan* goes back to all of them. With
 no plan ticked, or when the plans you picked have since been archived,
 deleted or stopped being shared with you, the page says *No plans picked*

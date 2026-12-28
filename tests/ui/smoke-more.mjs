@@ -74,7 +74,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // Five rows moved to step 6 (#592): the three that wait on the others land after them, and the toast says so.
     {const five = ['1.1.1', '1.1.2', '1.1.3', '1.2.1', '1.2.2'], rnOf = c => cell(c, 'step').parentNode.querySelector('td.rn');
       for (const c of ['1.1.1', '1.2.2']) rnOf(c).dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, shiftKey: true}));
-      await settle(); await typeIn(cell('1.2.2', 'step'), '6'); await settle();
+      await settle();
+      // A Step cell left with nothing typed moves none of them (#832); Enter on it gives its step to all of them.
+      {const steps = () => five.map(c => cell(c, 'step').textContent).join(), was = steps(), open = async () => {cell('1.1.2', 'step').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); return cell('1.1.2', 'step').querySelector('input')};
+        (await open()).blur(); await settle();
+        ok(steps() === was && !$('#gridv td.editing'), 'with five rows selected, a Step cell opened and left without typing moves none of them (#832)');
+        (await open()).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle();
+        const all = steps(); $('#undo').click(); await settle();
+        ok(all !== was && steps() === was, 'Enter in it still gives its step to every selected row, in one Undo: ' + all)}
+      await typeIn(cell('1.2.2', 'step'), '6'); await settle();
       ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
       $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
@@ -318,10 +326,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const before = !!$('#met-team');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     const has = !!$('#f-team');
-    if (has) {typeTo($('#f-team'), 'Data platform'); await saved()}
+    if (has) {typeTo($('#f-team'), 'Data platform  '); $('#f-team').blur(); await saved()}
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
     $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
-    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved and brings up the Metrics Team picker (#608)');
+    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
     $('#dr [data-act=close]').click(); await settle()}
@@ -879,6 +887,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(d.activeElement === $('#f-pick') && !$('#f-q'), 'Close link search returns focus to its button');
     $('#f-pick').click(); await settle(); key('Escape', {}, $('#f-q')); await settle();
     ok(d.activeElement === $('#f-pick') && !$('#f-q') && $('#dr.open'), 'Esc in the link search closes only the search (#677)');
+    $('#f-labels').focus(); setv($('#f-labels'), 'half'); await settle(); key('Escape', {}, $('#f-labels')); await settle();
+    ok($('#dr.open') && !$('#f-labels').value && !$$('#dr [data-rmlab=half]').length, 'Esc in the label box drops the typed label and keeps the editor open (#616)');
+    setv($('#f-ckadd'), 'step'); await settle(); $('#dr [data-act=ck-add]').click(); await settle();
+    {const s = $('#dr .ckl li input:not([type=checkbox])'); s.focus(); setv(s, ''); await settle(); s.blur(); await settle()}
+    ok(!$('#dr .ckl li'), 'a checklist step emptied of its words goes (#616)');
     {const t = $(`#dlo-${lid}`), body = () => $('#dlk-' + lid);
       ok(body().hidden && t.getAttribute('aria-expanded') === 'false', 'a link is one compact row until edited');
       t.click(); await settle();
@@ -940,6 +953,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // History, Save version, Quick find, the shortcuts panel and Import (smoke.mjs 790-821, 852-857, 862-917)
   {    $('#hist-btn').click(); await settle();
     ok($('#hp #ver-btn') && $('#hist-btn').getAttribute('aria-pressed') === 'true', 'History opens with Save version at its top');
+    ok(d.activeElement === $('#hp'), 'opening History moves focus into it (#623)');
     ok($('#hp').parentElement.getAttribute('role') === 'complementary' && $('#hp').parentElement.querySelector('[data-pw=hpw]'), 'open History and its width handle share one landmark');
     ok($('#hp.open #hpl .hc') && /Smoke test/.test($('#hpl').textContent), 'the change log lists who changed what');
     $('#ver-btn').click(); await settle();
@@ -1564,6 +1578,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#raids') && $('#raid-empty #raid-add1') && !$('#raid-filt'), 'the Risks & issues log opens in the main area, empty: a centered New risk or issue');
     $('#raid-add1').click(); await settle();
     ok($('#raid-filt') && $('#raid-pane'), 'New risk or issue opens the form beside the list and its filters');
+    ok($('#raid-btn .cnt')?.textContent.startsWith('1'), 'the sidebar counts the new entry at once, not when it is saved (#638)');
     typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
     commit($('#raid-due'), '2020-01-02'); await settle();
     commit($('#raid-due'), '13/45/2026'); await settle();

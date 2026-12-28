@@ -3,11 +3,11 @@
 import { backlogPlace, backlogSame, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
 import { cell } from '../state/cell';
 import { usePlan } from '../state/hooks';
-import { calNames, type CalNames } from '../state/planCal';
+import { calNames, type CalNames, sprintLbl } from '../state/planCal';
 import { filterHides, mutate, store, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 
-export const secName = (s: string, cal: CalNames | null) => s === UNPLANNED ? 'Backlog' : cal?.titles[s] ?? s;
+export const secName = (s: string, cal: CalNames | null) => s === UNPLANNED ? 'Backlog' : sprintLbl(cal, s);
 /** The tasks the Backlog lists now, as its sections are cut from. */
 export const listed = () => backlogTasks(store.get().plan.C, calNames.get()?.now);
 
