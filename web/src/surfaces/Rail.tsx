@@ -39,6 +39,7 @@ import { DashboardButton } from './Dashboard';
 import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
+import { NewsButton } from './News';
 import { InboxBell } from './Inbox';
 
 /** A page of the open plan (Decision log, Risks & issues, Status report, High-level roadmap), under its releases. */
@@ -234,6 +235,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     </div>
     <div className="rail-ft">
       <Account openSettings={openSettings} />
+      <NewsButton on={page === 'news'} />
       <SettingsEntry openSettings={openSettings} />
     </div>
   </nav>;

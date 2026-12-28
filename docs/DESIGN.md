@@ -18,6 +18,7 @@ into `dist/app.css`. To see every component in light and dark, open
 | `calendar.css` | the Calendar: its sidebar button, header and tabs, the month grid, Month and Year views, time off, the PI plan |
 | `chat.css` | the chat panel beside a meeting |
 | `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart; Retrospectives' board, which reuses poker's lobby and bar |
+| `news.css` | What's new: the corner card, the page's list, the sidebar button's dot |
 | `responsive.css` | breakpoints, last so they win |
 | `palette.ts` | the feature palette `PAL` (stored on items) |
 
@@ -93,6 +94,7 @@ them.
 | Retrospectives | `--rt-col-w` / `--rt-col-max` a column's least and most width (columns share the board's width between them, then scroll; #368), `--rt-hole` / `--rt-hole-w` a hole's ring and its line, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1; picked per column in its menu (#368). A column's count is `Count` with `tone="inv"`: the accent pulled toward `--ink` as the ground, the column's ground as the text | #359, #368 |
 | Meeting chat | `--chat-w` the panel's width, `--chat-in-h` the most its box grows before it scrolls | #863 |
 | Emoji | `--font-emoji` the device's emoji font, `--emoji-lg` a message of only emoji, `--emo-w` the picker's width, `--emo-h` its list's height | what people type (decision 244), never an icon |
+| What's new | `--news-w` the corner card's width | #988 |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
@@ -933,6 +935,13 @@ blocked chain lchain`, `reached`, `committed atrisk delivered`. The link tag
 ### Toast `.toast`
 A short message at the bottom (`toast(text)`). While saving fails, a lasting one (`.savealert`, role `alert`) sits at
 the top instead, over the side panels that cover the save dot, until a save gets through (#618).
+
+### What's new `#news`, `.news-card` (`news.css`, #988)
+The page is a narrow `ToolPage` of `Card`s, newest first; an unread one carries a `.chip.news-new` in the soft accent.
+The corner card is a compact `Card` on `--raised` with one filled button and *Later*. It sits under every panel, menu
+and dialog, never comes back between one cell typed in and the next (`newsQuiet.ts`), and the page's end scrolls clear
+of it (`--news-h`). The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
+you can now do, its sentence how; a change that explains itself gets none.
 
 ## Writing
 

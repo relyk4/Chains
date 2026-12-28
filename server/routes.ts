@@ -10,6 +10,7 @@ import { offPath, refusedPath, routeModules } from "./modules";
 import { audit, routeAudit } from "./audit";
 import { forget, present, viewers } from "./presence";
 import { routeInbox, routeWatch } from "./inbox";
+import { routeNews } from "./news";
 import { routeFeed } from "./feed";
 import { routeTokens } from "./tokens";
 import { routeHolidays } from "./holidays";
@@ -86,7 +87,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (refused) return refused;
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprintStart(method, p, b, con, me) ?? routeSprints(method, p, q, b, con, me) ?? routeWorkload(method, p, q, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeChat(method, p, q, b, con, me) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me)
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeChat(method, p, q, b, con, me) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me) ?? routeNews(method, p, b, con, me)
     ?? routeTokens(method, p, q, b, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
