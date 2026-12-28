@@ -247,6 +247,11 @@ function stepLocked(snap: string): boolean {
   if (n) toast(lockedSay(n) + '.');
   return !!n;
 }
+/** For the Undo in a message about the edit just made: takes that edit back while it is still the newest, else says so. */
+export function undoThis(): () => void {
+  const h = hist.at(-1);
+  return onThisPlan(() => { if (h !== undefined && hist.at(-1) === h) undo(); else toast('Something else has changed since, so this can\'t be taken back on its own. Undo steps back through both.') });
+}
 export const canUndo = () => hist.length > 0;
 /** Puts back the edit Undo last took away; a new edit ends what can be redone. */
 export function redo() { const f = fut.at(-1); if (!f || stepLocked(f)) return; fut.pop(); hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan); pend &&= f }
