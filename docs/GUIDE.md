@@ -209,7 +209,8 @@ Jira. The [README](../README.md) has the short tour.
   to the plan, and follows it (a bar can span several features; its status
   turns red when the work is late or blocked, amber when at risk, unless you
   set it), or is *roadmap only*: typed in, and shown nowhere else in the plan.
-  *Add to plan* turns a roadmap-only entry into a real item. *Add* also draws
+  *Add to plan* turns a roadmap-only entry into a real item with its dates (a
+  bar becomes an objective with a target start and end). *Add* also draws
   on the roadmap only: a *Symbol* (diamond, circle, square, triangle, star,
   arrow up or down), *Text* for a note, and a *Line*.
   - **Start from the plan.** An empty roadmap offers *Build from the plan*:
@@ -229,8 +230,8 @@ Jira. The [README](../README.md) has the short tour.
     instead ("Retention policy" for "Approve the data retention policy").
     The whole name stays in the list under the chart and in the tooltip.
     Hover for its date and details, or tick *Show its date and details under
-    the name* in its *Look*, where *Name* also puts it above, below or in the
-    symbol. Under the chart, a legend names the symbols in use, and the
+    the name* in its *Look*, where *Name position* also puts it above, below or
+    in the symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
     *Milestones and dependencies*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
@@ -247,8 +248,8 @@ Jira. The [README](../README.md) has the short tour.
     message has *Undo*).
   - **Place anything anywhere.** Left to right is time; up and down is yours.
     Drag an entry up or down to put it where you like, on top of a bar or into
-    another lane, and it stays there (*Back in line* in its editor stacks it
-    with the others again). Dragging a roadmap-only entry across changes its
+    another lane, and it stays there, in front of what you drop it on (*Back in
+    line* in its editor stacks it with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
     taller. A release, milestone or external dependency linked to the plan
     moves too: dragging it across (or the arrow keys, or the *Date* in its
@@ -284,12 +285,15 @@ Jira. The [README](../README.md) has the short tour.
     style (solid, dashed or dotted) and arrowheads.
   - **Keyboard:** the arrow keys move a focused entry (left and right a week,
     Shift a day; up and down a few pixels, Shift one), Alt with them a bar's
-    end or its size; Enter opens it and Delete removes it; the entry's editor
-    has its dates. *More tips* under the chart lists all of this.
+    end or its size (down makes it taller); Enter opens it and Delete removes
+    it; the entry's editor has its dates. *More tips* under the chart lists all
+    of this.
   - **Time:** pick days, weeks, months, quarters or years; set the *Time
     frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
-    months) or two dates. *Export* a PNG or SVG, or print, on white: the
-    picture carries the plan's name, the day and the overall status, then the
+    months) or two dates. A roadmap wider than the window opens at *Time now*.
+    *Export* a PNG or SVG, or print, on white (the SVG
+    is made of plain shapes and text, so slides and drawing programs can place,
+    scale and edit it): the picture carries the plan's name, the day and the overall status, then the
     chart, the legend and the key dates. *Present* (beside *Export*) hides the
     sidebar, the header and everything for editing, for sharing your screen;
     *Exit* or Esc brings them back. To share it read only, tick *High-level
@@ -620,7 +624,8 @@ points (SP) per person: planned, days off, available and completed.
   off"). It follows time off: add two days of PTO and the plan drops by 2,
   with no flag.
 - **Set it by hand** by typing a number, using −/+, *Suggest* or *Copy last
-  sprint* (which copies only the numbers set by hand). That number stays as
+  sprint* (which copies only the numbers set by hand, says how many people's
+  changed, and has an *Undo*). That number stays as
   typed when time off changes. *Reset to auto* (the arrow next to the field)
   goes back to following the days. Clearing the field does the same. A 0
   means the person isn't working on the sprint.
@@ -640,7 +645,8 @@ points (SP) per person: planned, days off, available and completed.
   counted.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
-  less days off), so velocity history doesn't change.
+  less days off), so velocity history doesn't change. On the *Team* tab they
+  say *Ended* in place of free or over, and *Over capacity* leaves them out.
 - **Sprints from Jira or GitLab**: with integrations on, an admin can pick,
   per team, a Jira board (Jira card, *Sprints for the Calendar*) or a GitLab
   group (GitLab card, the same heading) the team's sprints come from. For
@@ -1128,8 +1134,10 @@ can reopen it).
 Settings) opens the retro boards.
 
 - **Start one** for a sprint of your team (from the Calendar, when it's on) or
-  under any name. Copy the invite link to bring people in; anyone signed in
-  can join, and cards show up for everyone within a second or two.
+  under any name. *Who can see it* sets who can join: your team (and admins),
+  or *Anyone signed in*. Copy the invite link to bring them in; cards show up
+  for everyone within a second or two. The link doesn't open a team's retro for
+  someone outside the team: start it for *Anyone signed in* to invite a guest.
 - **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
   pencil. The facilitator adds columns, picks each one's colour in its menu,
   and reorders them by dragging a column's header (or *Move left* and *Move
@@ -1158,6 +1166,8 @@ Settings) shows your team's check-ins for the day.
   way, and how you feel (optional). Do it before the meeting or live in it;
   everyone's check-ins show up within a few seconds. Change it any time that
   day, or up to a week back with the day picker.
+- **Whose standup**: your own team's. People on no team share one. An admin
+  picks any team, or *No team*, at the top.
 - **Who's missing**: the team members who haven't checked in yet are listed
   above the check-ins.
 - **Blockers**: type `#` in a blocker to link an item of the plan you have

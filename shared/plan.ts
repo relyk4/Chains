@@ -23,3 +23,6 @@ export const statusDef = (type: unknown) => (type === "ext" ? "pending" : "todo"
 /** A task's dates as people read them (#562), by stored field; objectives' and features' own startBy and due read the
  * same. Milestones' and externals' dates keep their own words. */
 export const DATE_LABELS = { startBy: "Target start", due: "Target end", startedOn: "Actual start", doneOn: "Actual end" } as const;
+
+/** The longest name a person can be given (#589): the server keeps this much, so the fields stop there too. */
+export const NAME_MAX = 80;
