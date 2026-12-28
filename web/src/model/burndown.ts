@@ -2,7 +2,7 @@
 // history replayed through the change log (history.ts). Each point is the end of a working day. The first day is
 // sprint planning, so the scope at its end is the baseline: what joins on day one isn't "added", and the ideal line
 // starts there. Pure, so the numbers are tested without a page.
-import { dayNum, isoDay, weekday } from '../../../shared/dates';
+import { dayAt, dayNum, isoDay, weekday } from '../../../shared/dates';
 import type { Closed } from '../../../shared/sprintstate';
 import { statesAt, type ItemState, type LogRow } from './history';
 import type { Item } from './types';
@@ -45,7 +45,7 @@ export function burndown(s: Closed & { name: string }, items: readonly Item[], r
   unit: BurnUnit = 'sp', base: readonly Item[] = [], dayStart: (day: string) => number = localStart): Burn {
   // Active past its end (#745), it burns on to today, and closed late, to the day it closed; its end and the ideal line
   // stay where they were planned.
-  const shut = s.state === 'closed' && s.closed ? s.closed : null, over = shut === null ? s.state === 'active' ? today : s.end : new Date(shut * 1000).toLocaleDateString('en-CA');
+  const shut = s.state === 'closed' && s.closed ? s.closed : null, over = shut === null ? s.state === 'active' ? today : s.end : dayAt(shut);
   const days = workingDays(s.start, over > s.end ? over : s.end), b: Burn = { sprint: s.name, start: s.start, end: s.end, unit, days, points: [], added: [] };
   if (!days.length || days[0]! > today) return b;
   const past = days.filter(d => d <= today);

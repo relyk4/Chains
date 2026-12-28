@@ -4,21 +4,20 @@
 // top, and a day with more than fit shows "+N more", listing everyone out that day. The people panel gives each
 // person's colour and days off this month, and hides or shows their bars; holidays and each type can be turned off. Editing is the Team view's: click or Enter opens a bar, right-click its menu, dragging across days
 // adds OOO, and dragging a bar or its ends moves or resizes it (oooDrag.ts). Fed by the same `calendar` data.
-import * as PO from '@radix-ui/react-popover';
-import { Fragment, useEffect, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { Fragment, useEffect, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { bareDay, dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../../shared/dates';
-import { offCount, type DayType } from '../../../shared/timeoff';
+import { offCount } from '../../../shared/timeoff';
 import { DOW, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calPick, fedCount, monthWeeks, weekMonday, weekOrder, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { people } from '../state/team';
 import { K, LS } from '../state/prefs';
-import { CheckRow } from '../ui/controls';
-import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
+import { DayPop, PopClose } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 import { addMonth, dayRange, type Form } from './Ooo';
 import { dayAtCells, oooDrag, pressBlock, pressDays, withDrag, type Marked } from './oooDrag';
-import { daysLabel, TYPE_NAME, TypeSegs } from './oooTypes';
+import { PeoplePanel, stored, usePanel } from './oooPanel';
+import { daysLabel, TypeSegs } from './oooTypes';
 
 /** A person's colour, the same wherever the Calendar shows them: a --who-N token by id. */
 export const whoColor = (id: number) => `var(--who-${(id - 1) % 9 + 1})`;
@@ -26,49 +25,13 @@ export const whoColor = (id: number) => `var(--who-${(id - 1) % 9 + 1})`;
 const LANES = 3;
 const monthDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-month .om-day[data-date]')], true);
 const firstName = (p: CalPerson) => p.name.split(' ')[0] || p.name;
-const json = <T,>(k: string, d: T): T => { try { return (JSON.parse(LS.get(k) ?? 'null') as T | null) ?? d } catch { return d } };
-
-type Show = Record<'hol' | DayType, boolean>;
-type Panel = ReturnType<typeof usePanel>;
-
-/** The people panel's choices (#191), shared by Month and Year (#223): who is hidden, and whether holidays and each
- * type show; remembered per person in this browser. */
-export function usePanel(meId: number) {
-  const [hidden, setHidden] = useState<number[]>(() => json(K.oooHide(meId), []));
-  const [show, setShow] = useState<Show>(() => ({ hol: true, pto: true, holiday: true, ooo: true, ...json(K.oooShow(meId), {}) }));
-  const hide = (ids: number[]) => { setHidden(ids); LS.set(K.oooHide(meId), JSON.stringify(ids)) };
-  const setShown = (s: Show) => { setShow(s); LS.set(K.oooShow(meId), JSON.stringify(s)) };
-  return { hidden, show, hide, setShown };
-}
-
-/** Each person's colour and days off in the `span` shown, a button hiding or showing them; then what to show. */
-export function PeoplePanel({ data, meId, panel: { hidden, show, hide, setShown }, daysOut, span }: { data: CalData; meId: number; panel: Panel; daysOut: (pid: number) => number; span: 'month' | 'year' }) {
-  return <aside className="om-side" aria-label="People and what to show">
-    <h4 className="om-h">People · days off</h4>
-    <ul className="om-people" id="om-people">{data.people.map(p => {
-      const off = hidden.includes(p.id), n = daysOut(p.id);
-      return <li key={p.id}><button className={'om-p' + (off ? ' off' : '')} data-person={p.id} aria-pressed={!off}
-        aria-label={`${p.name}${p.id === meId ? ' (you)' : ''}, ${pl(n, 'day')} off this ${span}, ${off ? 'hidden' : 'shown'}`}
-        onClick={() => hide(off ? hidden.filter(x => x !== p.id) : [...hidden, p.id])}>
-        <span className="who-dot" style={{ background: whoColor(p.id) }}></span>
-        <span className="om-pn">{p.name}{p.id === meId ? <span className="ooo-you"> (you)</span> : null}</span>
-        <span className="om-pd">{n}d</span>
-      </button></li>;
-    })}</ul>
-    <h4 className="om-h">Show</h4>
-    <div className="om-shows">
-      {(['pto', 'holiday', 'ooo'] as const).map(t => <CheckRow key={t} cls="om-show" id={'om-' + t} checked={show[t]} onChange={v => setShown({ ...show, [t]: v })} inner={<><i className={'tt-sw ' + t}></i>{t === 'ooo' ? 'OOO (part day)' : TYPE_NAME[t]}</>} />)}
-      <CheckRow cls="om-show" id="om-hol" checked={show.hol} onChange={v => setShown({ ...show, hol: v })} inner={<><i className="tt-sw fed"></i>Federal holidays</>} />
-    </div>
-  </aside>;
-}
 
 /** A day to focus once the Month view shows it: the Year view's click opens Month there (#223). */
 export const focusDay = { d: '' };
 
 /** Open the Month view on `day`'s month with `person` shown and `day` focused: a Time off month's click (#567). */
 export function openMonth(meId: number, person: number, day: string) {
-  const hidden = json<number[]>(K.oooHide(meId), []);
+  const hidden = stored<number[]>(K.oooHide(meId), []);
   if (hidden.includes(person)) LS.set(K.oooHide(meId), JSON.stringify(hidden.filter(x => x !== person)));
   focusDay.d = day;
   calPick.set({ ...calPick.get(), month: day.slice(0, 7), week: '', view: 'month' });
@@ -86,7 +49,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
   });
   const pv = oooDrag.use(), ov = overridesOf(holidayYears.use());
   const mon = weekMonday(people.use()), [from, to] = monthWeeks(month, mon), lo = dayNum(from)!, hi = dayNum(to)!, m1 = month + '-01';
-  const mEnd = isoDay(dayNum(addMonth(month, 1) + '-01')! - 1), popCls = usePopClass('menu om-pop');
+  const mEnd = isoDay(dayNum(addMonth(month, 1) + '-01')! - 1);
   const years = [...new Set([from.slice(0, 4), to.slice(0, 4)])];
   const hol = new Map(years.flatMap(y => holidays(+y, ov)).map(h => [h.date, h.name]));
   // Federal holidays (#208, #209) say how many of the people shown have them as Holiday, and who worked them.
@@ -111,7 +74,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
       <div className="om-dows" aria-hidden="true">{weekOrder(mon).map(i => <span key={DOW[i]}>{DOW[i]!.slice(0, 3)}</span>)}</div>
       {weeks.map(week)}
     </div>
-    <PeoplePanel data={data} meId={meId} panel={panel} daysOut={daysOut} span="month" />
+    <PeoplePanel data={data} meId={meId} panel={panel} heading="People · days off" pre="om" sum={pid => { const n = daysOut(pid); return { text: `${n}d`, say: `${pl(n, 'day')} off this month` } }} />
   </div>;
 
   function week(w: number) {
@@ -152,17 +115,15 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
   }
 
   function moreDay(d: string, col: number, n: number, out: OooEntry[]) {
-    return <PO.Root>
-      <PO.Trigger asChild><button className="om-more" style={{ gridColumn: col }} data-more={d} aria-label={`${n} more out on ${dayRange(d, d)}. Show everyone`}>+{n}<span className="om-more-w"> more</span></button></PO.Trigger>
-      <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`Out on ${dayRange(d, d)}`} side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}>
-        <p className="om-pop-h">{`Out on ${dayRange(d, d)}`}</p>
-        <ul className="om-pop-l">{out.map(o => {
-          const p = byId.get(o.person_id)!;
-          return <li key={o.id}><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}{o.note ? ` · ${o.note}` : ''}
-            {p.can_edit ? <PO.Close asChild><button className="lnk" data-ooo-open={o.id} onClick={() => open({ person: p.id, start: o.start, end: o.end, entry: data.ooo.find(x => x.id === o.id)! })}>Open</button></PO.Close> : null}</li>;
-        })}</ul>
-      </PO.Content></PO.Portal>
-    </PO.Root>;
+    return <DayPop className="menu om-pop" label={`Out on ${dayRange(d, d)}`}
+      trigger={<button className="om-more" style={{ gridColumn: col }} data-more={d} aria-label={`${n} more out on ${dayRange(d, d)}. Show everyone`}>+{n}<span className="om-more-w"> more</span></button>}>
+      <p className="om-pop-h">{`Out on ${dayRange(d, d)}`}</p>
+      <ul className="om-pop-l">{out.map(o => {
+        const p = byId.get(o.person_id)!;
+        return <li key={o.id}><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}{o.note ? ` · ${o.note}` : ''}
+          {p.can_edit ? <PopClose><button className="lnk" data-ooo-open={o.id} onClick={() => open({ person: p.id, start: o.start, end: o.end, entry: data.ooo.find(x => x.id === o.id)! })}>Open</button></PopClose> : null}</li>;
+      })}</ul>
+    </DayPop>;
   }
 
   function bar(seg: Seg, w: number) {

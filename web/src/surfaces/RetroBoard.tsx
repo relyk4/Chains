@@ -6,6 +6,7 @@
 // deleted.
 import { arrayMove } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { stampDay } from '../../../shared/dates';
 import { timerText } from '../model/poker';
 import { addCard, addColumn, archiveRetro, clearMyVotes, colourColumn, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, saveTemplate, setRetroOptions, type Board, type Card } from '../state/retro';
 import { orToast, toast } from '../state/store';
@@ -21,7 +22,6 @@ import { Tip } from '../ui/Tip';
 import { useMedia } from '../ui/useMedia';
 import { ChatButton, ChatPanel } from './Chat';
 import { AppBarStart } from './Main';
-import { when } from './Retro';
 import { CardView, drag, taskSay, type Drafts } from './RetroCard';
 import { TaskDialog } from './RetroTask';
 import { SearchBox } from './Search';
@@ -52,7 +52,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
       <AppBarStart />
       <div className="pk-head">
         <h2 className="pk-ttl" id="rt-ttl">{b.name}</h2>
-        {ro ? <span className="pk-pill" id="rt-done">{b.archived ? `Archived ${when(b.archived)}` : `Finished ${when(b.finished!)}`}</span>
+        {ro ? <span className="pk-pill" id="rt-done">{b.archived ? `Archived ${stampDay(b.archived)}` : `Finished ${stampDay(b.finished!)}`}</span>
           : <span className="pk-pill live" id="rt-here" aria-label={`Live, ${b.here} here`}><span className="pk-dot" /><span className="pk-wide-only">{`Live · ${b.here} here`}</span><span className="pk-narrow-only">{String(b.here)}</span></span>}
         {ro ? null : <Tip tip={`${pl(b.dots_left, 'dot')} left of ${b.dots} to vote for cards, ${pl(b.downs_left, 'hole')} left of ${b.downs} to vote against`}>
           <span className="pk-pill rt-left" id="rt-dots" role="img" tabIndex={0} aria-label={`${pl(b.dots_left, 'dot')} left of ${b.dots}, ${pl(b.downs_left, 'hole')} left of ${b.downs}`}>
