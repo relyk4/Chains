@@ -3,6 +3,7 @@
 // item deleted from the plan keeps its comments (hidden, since the page only asks for items it has), so Undo brings
 // them back. Deleting a comment only marks it, which the poll revision sees. They need a sign-in, like retros.
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import { can, type Person } from "./access";
 import { loads, now, type Dict } from "./compat";
 import type { PlanRow } from "./plans";
@@ -21,7 +22,6 @@ CREATE INDEX IF NOT EXISTS ix_item_comments ON item_comments(plan_id, item_id, i
 /** Longest comment, in characters; most comments on one item. */
 export const COMMENT_MAX = 2000, COMMENTS_PER_ITEM = 500;
 
-const ITEM_RE = /^[\w-]{1,64}$/;
 
 interface Row { id: number; item_id: string; by: number; by_name: string; body: string; created: number; edited: number | null }
 
@@ -61,7 +61,7 @@ export function routeComments(method: string, rest: string[], plan: PlanRow, q: 
   }
   if (thread) {
     const item = rest[1]!;
-    if (!ITEM_RE.test(item)) return err(400, "Item id must be 1 to 64 letters, digits, - or _");
+    if (!ID.test(item)) return err(400, "Item id must be 1 to 64 letters, digits, - or _");
     if (method === "GET") {
       const rev = revOf(con, pid, item);
       if (q.get("rev") === rev) return [{ rev, unchanged: true }, 200];

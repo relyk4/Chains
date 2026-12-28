@@ -9,7 +9,7 @@ import { PLAN_NAME_MAX, VIEW_KEYS } from "../shared/plan";
 import { normLocks } from "../shared/locks";
 import { clip, diff, type Change } from "./diff";
 import { notifySave } from "./inbox";
-import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
+import { dumps, get, head, isDict, loads, newId, now, or, BadValue, type Dict } from "./compat";
 
 const scalar = (v: unknown) => v === null || v === undefined || typeof v === "string" || typeof v === "number";
 
@@ -124,7 +124,7 @@ function sampleLog(data: Dict): { t0: number; rows: [number, Dict, string, strin
 }
 
 export function createPlan(con: Database, name: string | null, dataIn: unknown, user: string, creator: number | null = null): string {
-  const pid = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  const pid = newId();
   const ts = now();
   const data: Dict = isDict(dataIn) ? dataIn : {};
   data.title = head(or(name, or(get(data, "title"), "Untitled plan")), PLAN_NAME_MAX);

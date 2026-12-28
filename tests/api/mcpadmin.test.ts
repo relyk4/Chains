@@ -2,32 +2,14 @@
 // PM's or an admin's tools; a PM reaches only their own team; deleting a team, changing a role and turning a module off
 // are destructive; every change is in the audit log and History under the person with the token named (#708).
 import { describe, expect, test } from "bun:test";
-import { ADA, demoServer, http, inOrder, MO, PAT, SAM, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, mcpClient, MO, PAT, SAM, type Json } from "./helpers";
 
 describe("McpAdminTest", () => {
-  const d = demoServer();
-  const { as } = d;
-  const tok: Record<string, string> = {};
-
-  async function rpc(who: string, method: string, params: Json = {}): Promise<Json> {
-    const r = await http(d.port, "POST", "/ext/mcp", {
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[who]}` },
-    });
-    expect(r.status).toBe(200);
-    return r.body;
-  }
-  const tools = async (who: string) => ((await rpc(who, "tools/list")).result.tools as Json[]);
-  const tool = async (who: string, name: string, args: Json = {}) => {
-    const r = await rpc(who, "tools/call", { name, arguments: args });
-    expect(r.error).toBeUndefined();
-    return { ...r.result.structuredContent, isError: r.result.isError };
-  };
+  const { signIn, tools, tool } = mcpClient(demoServer());
 
   inOrder({
     async test_1_offered_by_role_and_marked() {
-      await as(ADA, "PATCH", "/api/modules/tokens", { on: true });
-      for (const who of [ADA, PAT, MO]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
+      await signIn(ADA, PAT, MO);
       const mine = ["team_people", "team_change_person", "team_set_role", "team_add_person", "team_list", "team_add", "team_rename", "team_delete", "team_settings", "team_change_settings",
         "team_history", "admin_modules", "admin_turn_on_module", "admin_turn_off_module", "admin_module_settings", "admin_audit", "admin_integrations"];
       const names = async (who: string) => (await tools(who)).map(t => t.name).filter(n => mine.includes(n));
