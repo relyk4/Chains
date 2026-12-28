@@ -66,6 +66,8 @@ describe('via pairs', () => {
 });
 
 test('a hidden item says why: its sprint only where the Sprint filter hides it (#616)', () => {
-  const flt: Flt = { hide: ['done'], compact: true, sprints: ['Sprint 5'], owners: ['Jo'] }, C = calc(flt), why = (id: string) => whyHidden(C, flt, C.map[id]!).word;
+  const flt: Flt = { hide: ['done'], compact: true, sprints: ['Sprint 5'], owners: ['Jo'] }, C = calc(flt), why = (id: string) => whyHidden(C, { flt }, C.map[id]!).word;
   expect(['a', 'b', 'c', 'd', 'f2'].map(why)).toEqual(['Alex Kim', 'Sprint 6', 'no sprint', 'done', 'feature']);
+  // Alex's own task, hidden by the Label filter: the owner isn't why.
+  expect(whyHidden(C, { flt: { ...flt, owners: ['alex kim'], labels: ['api'] } }, C.map.a!).word).toBe('');
 });
