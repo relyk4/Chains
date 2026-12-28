@@ -110,7 +110,7 @@ export function Ooo() {
       <button className="btn pri" id="ooo-add" aria-label="Add time off" disabled={!mine.length} onClick={add}><Ico n="plus" /><span className="bl">Add time off</span></button>
       {side ? <IconButton icon="filter" className="quiet cal-filt" id="cal-filt" label={filt ? 'Hide people and filters' : 'People and filters'} aria-expanded={filt} onClick={() => setFilt(!filt)} /> : null}
       <CalMore tip="More: holidays, subscribe, display">
-        {isTeam && list?.can_edit && list.team_id !== null ? <><Item id="plan-edit" data-m="plan-edit" onSelect={() => setPiOpen(true)}><Ico n="pencil" />Edit sprints…</Item><Sep /></> : null}
+        {isTeam && list?.can_setup && list.team_id !== null ? <><Item id="plan-edit" data-m="plan-edit" onSelect={() => setPiOpen(true)}><Ico n="pencil" />Edit sprints…</Item><Sep /></> : null}
         <Item id="hol-btn" data-m="hol" onSelect={() => setHolOpen(true)}><Ico n="flag" />Holidays…</Item>
         <Item id="feed-btn" data-m="feed" tip="Show your team's time off in your own calendar app" onSelect={() => setSubOpen(true)}><Ico n="link" />Subscribe…</Item>
         <Item id="cs-btn" data-m="calsync" tip="Bring time off in from your own Google, Outlook or other calendar" onSelect={() => setCsOpen(true)}><Ico n="calendar" />Sync my calendar…</Item>

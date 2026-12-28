@@ -694,15 +694,22 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   task* at the foot of a section, which puts it in that sprint, ranked last. It
   goes into the feature of the item you have selected (else the plan's last
   feature).
-- **Create sprint** (PMs), in the toolbar and the *Backlog* section's header,
+- **Create sprint** (PMs, and anyone they let manage sprints), in the toolbar and the *Backlog* section's header,
   suggests the next name and dates after the team's last sprint. It is the same
   sprint the Calendar shows.
 - **A sprint's ⋯**: *Edit sprint*, *Move all tasks to* another sprint or back to
   the backlog, *Open the sprint report*, *Open in Capacity* and *Delete sprint*,
   which puts its tasks back in the backlog. One Undo takes the tasks back.
+- **Complete sprint**, on the current sprint's header and in its ⋯, lists what
+  isn't done and moves it to the next sprint, another one or the backlog. When
+  the team closes its sprints by hand it closes the sprint too, and offers to
+  start the next. One Undo puts the tasks back; *Reopen sprint* is what reopens
+  the sprint. Only the open plan's tasks move. The sprint report under
+  *Calendar* > *Capacity* has the same button.
 - **Start and close**: when the team starts its sprints by hand (*Calendar* >
-  *Capacity* > ⋯), a PM has *Start sprint* or *Close sprint* in the header, and
-  *Reopen sprint* in the ⋯ of a closed one that still has tasks.
+  *Capacity* > ⋯), a PM has *Start sprint* in the header, *Close sprint* in the
+  current one's ⋯ (its tasks stay in it), and *Reopen sprint* in the ⋯ of a
+  closed one that still has tasks.
 - **Edit in the row**: status, sprint, story points and owner. Without a team
   or the Calendar, Sprint is free text.
 - **Details beside the list**: click a row (or press Enter on it) to open the
@@ -768,6 +775,13 @@ points (SP) per person: planned, days off, available and completed.
   that come from Jira or GitLab start and close as they do there; one changed
   here is listed as a difference to accept, and Chains never closes the
   tracker's sprint.
+- **Letting someone else manage the sprints**: in *People & teams*, a PM opens
+  someone's *Edit* (or the ⋯ beside them in the team's *Members*) and ticks
+  *Manage sprints*. That person can then create, edit, delete, start, close and
+  complete the team's sprints, here and on the Backlog, and nothing else: story
+  points, PIs, repeating sprints and people stay with the PM. They get a
+  *Sprints* chip. An admin can tick it for another team too. It ends when the
+  person leaves the team.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change. On the *Team* tab they

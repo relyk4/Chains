@@ -3,7 +3,7 @@
 // first shared team data (#135): each row has a rev, a stale update gets 409 with the current row, and every change
 // is logged in team_changes in the request's transaction.
 import type { Database } from "bun:sqlite";
-import { byline, can, canSetPlanTeam, isListedAdmin, ROLES, type Person, type Role } from "./access";
+import { byline, can, canSetPlanTeam, isListedAdmin, ROLES, type Grant, type Person, type Role } from "./access";
 import { audit } from "./audit";
 import { lastChangedBy, logTeamChange, routeChanges } from "./changes";
 import { modulesJson } from "./modules";
@@ -11,6 +11,7 @@ import { CFG, signinOn } from "./config";
 import { NAME_MAX } from "../shared/plan";
 import { dumps, head, lower, now, strip, toInt, type Dict } from "./compat";
 import { groupArg, groupsOn, listedFilter, routeListSettings, type Source } from "./groups";
+import { dropGrants, grantsOf, grantsText, privsArg, sameGrants, setGrants } from "./privs";
 import { err, type Reply } from "./routes";
 import { keepEndedCounted } from "./sprints";
 
@@ -40,7 +41,8 @@ export const hadStarter = (con: Database, id: number) => !!con.query("SELECT 1 F
 const teamById = (con: Database, id: number) => con.query("SELECT * FROM teams WHERE id=?").get(id) as TeamRow | null;
 
 // What the change log keeps of each record: enough to say what changed, with the name as it was shown then.
-const personRec = (p: Person): Dict => ({ id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, capacity_pct: p.capacity_pct ?? 100, cap_counted: p.cap_counted === 1, rev: p.rev });
+// privs (#748) only when the change is about them, or may be.
+const personRec = (p: Person, privs?: Grant[]): Dict => ({ id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, capacity_pct: p.capacity_pct ?? 100, cap_counted: p.cap_counted === 1, rev: p.rev, ...(privs ? { privs } : {}) });
 const teamRec = (t: TeamRow): Dict => ({ id: t.id, name: t.name, rev: t.rev, group: t.grp, pm_group: t.pm_grp, source: t.source });
 
 /** The teams whose members follow their group right now (#212): none while the server reads no groups header. */
@@ -62,13 +64,16 @@ function followGroups(con: Database, p: Person, groups: string[], ts: number): v
   // The PM role on a following team comes from its PM group, so it goes when they leave that group.
   const role: Role = p.role === "admin" ? "admin" : pm ? "pm" : p.role === "pm" && (cur || hit) ? "member" : p.role;
   if (team === p.team_id && role === p.role) return;
-  const before = personRec(p), was = { role: p.role, team: p.team_id };
+  const had = grantsOf(con, p.id), before = personRec(p, had), was = { role: p.role, team: p.team_id };
   con.query("UPDATE people SET team_id=?, role=?, rev=rev+1 WHERE id=?").run(team, role, p.id);
+  if (team !== was.team) dropGrants(con, p.id, was.team);
   Object.assign(p, { team_id: team, role, rev: p.rev + 1 });
-  logTeamChange(con, null, "person", p.id, team ?? cur?.id ?? null, before, personRec(p), ts);
+  const left = grantsOf(con, p.id);
+  logTeamChange(con, null, "person", p.id, team ?? cur?.id ?? null, before, personRec(p, left), ts);
   // Made by the sign-in proxy's groups, not a person: the audit names the groups as who.
   const who = display(p), tn = (id: number | null) => (id === null ? "No team" : teamById(con, id)?.name ?? "Deleted team");
   if (was.role !== role) audit(con, "Sign-in groups", "role", who, was.role, role);
+  if (!sameGrants(had, left)) audit(con, "Sign-in groups", "privs", who, grantsText(con, had), grantsText(con, left));
   if (was.team !== team) audit(con, "Sign-in groups", "person_team", who, tn(was.team), tn(team));
 }
 
@@ -141,7 +146,7 @@ function personCan(me: Person, p: Person, follow: Set<number>): string[] {
   const into = p.team_id !== null || me.role === "admin" || !follow.has(me.team_id ?? -1);
   if (teamOk && !followed && into) out.push("team");
   if ((!followed || me.role === "admin") && !isListedAdmin(p.login) && (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id })))) out.push("role");
-  if (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id }))) out.push("capacity");
+  if (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id }))) out.push("capacity", ...(p.id === me.id ? [] : ["privs"]));
   // Built-in accounts (#395): an admin sets anyone's temporary password; a PM only a member's on their team, never an
   // admin's, a PM's, someone --admins lists or someone who signs in through the proxy (any of those would hand the PM
   // their account).
@@ -150,11 +155,12 @@ function personCan(me: Person, p: Person, follow: Set<number>): string[] {
   return out;
 }
 
-function personJson(me: Person, p: Person, follow: Set<number>): Dict {
-  const j = { id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, ext_id: p.ext_id, created: p.created, rev: p.rev,
-    last_seen: p.last_seen, can: personCan(me, p, follow), ...(CFG.local ? { has_password: p.pw_hash !== null } : {}) };
+/** privs (#748): what they may do on a team beyond their role, for themselves and whoever may change it. */
+function personJson(con: Database, me: Person, p: Person, follow: Set<number>): Dict {
+  const may = personCan(me, p, follow), j = { id: p.id, login: p.login, name: display(p), team_id: p.team_id, role: p.role, ext_id: p.ext_id, created: p.created, rev: p.rev,
+    last_seen: p.last_seen, can: may, ...(may.includes("privs") || p.id === me.id ? { privs: grantsOf(con, p.id) } : {}), ...(CFG.local ? { has_password: p.pw_hash !== null } : {}) };
   // Default capacity (#204) and whether they count toward the team's capacity (#556) are for the PM and admins only.
-  return j.can.includes("capacity") ? { ...j, capacity_pct: p.capacity_pct ?? 100, cap_counted: p.cap_counted === 1 } : j;
+  return may.includes("capacity") ? { ...j, capacity_pct: p.capacity_pct ?? 100, cap_counted: p.cap_counted === 1 } : j;
 }
 
 function teamJson(con: Database, me: Person, t: TeamRow): Dict {
@@ -210,7 +216,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     // locked: modules --modules-off turns off, which apply to plan data without a sign-in too (the Decision log, #330).
     if (!me) return [{ signin: false, person: null, team: null, locked: [...CFG.modules_off] }, 200];
     const t = me.team_id === null ? null : teamById(con, me.team_id);
-    return [{ signin: true, person: personJson(me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin", had_starter: hadStarter(con, me.id),
+    return [{ signin: true, person: personJson(con, me, me, followingTeams(con)), team: t && teamJson(con, me, t), can_create_team: me.role === "admin", had_starter: hadStarter(con, me.id),
       ...(CFG.local ? { can_add_person: canAddPerson(me) } : {}), modules: modulesJson(con, me) }, 200];
   }
   if (!me) return err(404, "People and teams need a sign-in proxy (--trust-user-header)");
@@ -220,7 +226,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     const follow = followingTeams(con);
     const rows = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(listedFilter(con, me));
     // With limit, one page of a search (#212); without, everyone listed, as before.
-    if (!q.has("limit")) return [rows.map(x => personJson(me, x, follow)), 200];
+    if (!q.has("limit")) return [rows.map(x => personJson(con, me, x, follow)), 200];
     return pagePeople(con, q, rows, me, follow);
   }
   if (p[0] === "teams" && p.length === 1 && method === "GET") {
@@ -338,22 +344,36 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
       if (typeof b.cap_counted !== "boolean") return err(400, "cap_counted must be true or false");
       set.cap_counted = b.cap_counted ? 1 : 0;
     }
-    const conflict = stale(con, b, "person", x.rev, x.id, () => personJson(me, x, follow));
+    // What they may do on a team (#748) ends as they leave it, whatever the request lists.
+    const had = grantsOf(con, x.id), leaves = Object.hasOwn(set, "team_id") && set.team_id !== x.team_id ? x.team_id : null;
+    let privs = had;
+    if (Object.hasOwn(b, "privs")) {
+      if (!allowed.includes("privs") && x.id !== me.id) return err(403, NOT_ALLOWED);
+      const r = privsArg(con, b.privs, me, x.id, Object.hasOwn(set, "team_id") ? set.team_id as number | null : x.team_id, had);
+      if (Array.isArray(r)) return r;
+      privs = r.privs;
+    }
+    if (leaves !== null) privs = privs.filter(g => g.team_id !== leaves);
+    const regrant = !sameGrants(had, privs);
+    const conflict = stale(con, b, "person", x.rev, x.id, () => personJson(con, me, x, follow));
     if (conflict) return conflict;
     const keys = Object.keys(set).filter(k => set[k] !== x[k as keyof Person]);
-    if (keys.length) {
+    if (keys.length || regrant) {
       // Ended sprints keep counting them as they did (#556).
       if (keys.includes("cap_counted")) keepEndedCounted(con, x.id, x.cap_counted === 1);
-      con.query(`UPDATE people SET ${keys.map(k => k + "=?").join(",")}, rev=rev+1 WHERE id=?`).run(...keys.map(k => set[k] as string | number | null), x.id);
+      const ts = now();
+      if (regrant) setGrants(con, x.id, privs, me.id, ts);
+      con.query(`UPDATE people SET ${keys.map(k => k + "=?,").join("")} rev=rev+1 WHERE id=?`).run(...keys.map(k => set[k] as string | number | null), x.id);
       const moved = personById(con, x.id)!;
-      logTeamChange(con, me, "person", x.id, moved.team_id ?? x.team_id, personRec(x), personRec(moved), now());
+      logTeamChange(con, me, "person", x.id, moved.team_id ?? x.team_id, regrant ? personRec(x, had) : personRec(x), regrant ? personRec(moved, privs) : personRec(moved), ts);
       const who = moved.name || moved.login, tn = (id: number | null) => id === null ? "No team" : teamById(con, id)?.name ?? "";
       if (keys.includes("role")) audit(con, me, "role", who, x.role, moved.role);
+      if (regrant) audit(con, me, "privs", who, grantsText(con, had), grantsText(con, privs));
       if (keys.includes("team_id")) audit(con, me, "person_team", who, tn(x.team_id), tn(moved.team_id));
     }
     const after = personById(con, x.id)!;
     // Their own changes take effect for the rest of this request too.
-    return [personJson(after.id === me.id ? after : me, after, follow), 200];
+    return [personJson(con, after.id === me.id ? after : me, after, follow), 200];
   }
   return err(404, "Unknown endpoint");
 }
@@ -399,7 +419,7 @@ export function addPerson(con: Database, me: Person, b: Dict, login: string, has
   const p = personById(con, id)!;
   logTeamChange(con, me, "person", id, team, null, personRec(p), ts);
   audit(con, me, "person_add", display(p), "", `${role}${team === null ? "" : ", " + teamById(con, team)!.name}`);
-  return [personJson(me, p, follow), 201];
+  return [personJson(con, me, p, follow), 201];
 }
 
 /** 404 or 403 when `me` may not set this person's password, else null. */
@@ -435,7 +455,7 @@ export function setPassword(con: Database, me: Person, id: number, hash: string 
   con.query("DELETE FROM sessions WHERE person_id=?").run(id);
   // The password itself is never logged, only that one was set or turned off.
   audit(con, me, "password", display(x), x.pw_hash === null ? "No password" : "", hash === null ? "Password sign-in off" : "Temporary password set");
-  return [personJson(me, personById(con, id)!, followingTeams(con)), 200];
+  return [personJson(con, me, personById(con, id)!, followingTeams(con)), 200];
 }
 
 /** One page of the people list (#212): ?filter=team|none|all (team: ?team=<id>, else your own), ?q= matching a name
@@ -451,7 +471,7 @@ function pagePeople(con: Database, q: Map<string, string>, rows: Person[], me: P
   const s = lower(strip(q.get("q") ?? ""));
   if (s) out = out.filter(x => lower(display(x)).includes(s) || (q.get("by") !== "name" && lower(x.login).includes(s)));
   const limit = Math.max(1, Math.min(toInt(q.get("limit")), 200)), offset = Math.max(0, toInt(q.get("offset") ?? 0));
-  return [{ people: out.slice(offset, offset + limit).map(x => ({ ...personJson(me, x, follow), ...(personCan(me, x, follow).includes("password") && keepsPassword(con, x) ? { only_admin: true } : {}) })), total: out.length, offset, limit, team, counts }, 200];
+  return [{ people: out.slice(offset, offset + limit).map(x => ({ ...personJson(con, me, x, follow), ...(personCan(me, x, follow).includes("password") && keepsPassword(con, x) ? { only_admin: true } : {}) })), total: out.length, offset, limit, team, counts }, 200];
 }
 
 /** A team's group fields from a PATCH body (#212), into next; an error reply when they don't fit together. */

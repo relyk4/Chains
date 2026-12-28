@@ -104,6 +104,11 @@ describe("GroupsTest", () => {
       const p = await me(20, [DP_PM]);
       expect([p.team_id, p.role]).toEqual([teams.dp, "pm"]);
       await me(0); await me(1); await me(8); await me(20, ["/chains-users"]);
+      // Leaving by a group ends what they were let do on the team (#748), and the audit log says so.
+      await as(ROOT, "PATCH", `/api/people/${ids[0]}`, { privs: [{ team_id: teams.dp, priv: "sprints" }] });
+      expect((await me(0, ["/chains-users"])).privs).toEqual([]);
+      expect((await as(ROOT, "GET", "/api/audit?action=privs")).entries[0]).toMatchObject({ who: "Sign-in groups", before: "Manage sprints (Data platform)", after: "None" });
+      await me(0, groupsOf(0));
     },
 
     async test_05_manual_teams_are_untouched() {
@@ -123,7 +128,7 @@ describe("GroupsTest", () => {
       await refused(ROOT, "PATCH", `/api/people/${someone.id}`, { team_id: teams.dp });
       // The PM of a following team can't add anyone by hand either; names and capacity still change.
       const page = await as(user(8), "GET", "/api/people?filter=team&limit=50");
-      expect(page.people.find((x: Json) => x.id === ids[0]).can).toEqual(["name", "capacity"]);
+      expect(page.people.find((x: Json) => x.id === ids[0]).can).toEqual(["name", "capacity", "privs"]);
       expect((await as(user(8), "GET", `/api/people?filter=none&q=${encodeURIComponent(someone.login)}&limit=5`)).people[0].can).toEqual(["name"]);
       await as(user(8), "PATCH", `/api/people/${ids[0]}`, { name: "Zero" });
     },
