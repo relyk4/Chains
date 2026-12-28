@@ -51,6 +51,7 @@ function later() {
 }
 async function poll() {
   clearTimeout(pollT);
+  if (!on()) return;
   const n = ++asked, cur = pokerSession.get();
   try {
     if (cur && store.get().v.poker) {

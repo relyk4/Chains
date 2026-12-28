@@ -5,6 +5,7 @@
 // (decision 92): GET /api/standups?rev=N answers {rev, unchanged: true} until any check-in changed.
 import type { Database } from "bun:sqlite";
 import { dayNum, isoDay, today } from "../shared/dates";
+import { BACK_DAYS } from "../shared/standup";
 import { canSee, type Person } from "./access";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { CFG } from "./config";
@@ -21,8 +22,8 @@ CREATE TABLE IF NOT EXISTS standups(
 CREATE INDEX IF NOT EXISTS ix_standups_team ON standups(team_id, day);
 `;
 
-/** Longest answer; most blockers per check-in; how far back a check-in can be written or read in one go. */
-export const TEXT_MAX = 2000, BLOCKERS_MAX = 10, BACK_DAYS = 7, HISTORY_MAX = 90;
+/** Longest answer; most blockers per check-in; how many days of check-ins can be read in one go. */
+export const TEXT_MAX = 2000, BLOCKERS_MAX = 10, HISTORY_MAX = 90;
 /** The most entries a plan's Risks & issues keeps: norm() drops any past it (MAX_DEC in web/src/model/core.ts). */
 const RAID_MAX = 1000;
 const ID = /^[\w-]{1,64}$/;

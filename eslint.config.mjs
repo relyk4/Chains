@@ -8,6 +8,15 @@ import globals from 'globals';
 // Relative paths include ../shared/, the modules the page uses too.
 const SERVER_ONLY = { regex: '^(?!node:|bun(:|$)|\\.)', message: 'Server: Bun built-ins, node:* and shared/ only (AGENTS.md hard rule 1).' };
 
+const TITLE_ATTR = {
+  selector: 'JSXOpeningElement[name.type="JSXIdentifier"][name.name=/^[a-z]/] > JSXAttribute[name.name="title"]',
+  message: 'No browser title hints: use Tip or data-tip (docs/DESIGN.md, Tooltip).',
+};
+const SVG_TITLE = {
+  selector: 'JSXOpeningElement[name.type="JSXIdentifier"][name.name="title"]',
+  message: 'No SVG <title> hints: use data-tip, with data-tipat on a long line (docs/DESIGN.md, Tooltip).',
+};
+
 const unsafeOff = {
   '@typescript-eslint/no-unsafe-assignment': 'off',
   '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -84,13 +93,12 @@ export default tseslint.config(
       '@eslint-react/no-array-index-key': 'warn',
       // Hard rule 6: plan data reaches the page only through React.
       '@eslint-react/dom-no-dangerously-set-innerhtml': 'error',
-      'no-restricted-syntax': ['error', {
-        selector: 'JSXOpeningElement[name.type="JSXIdentifier"][name.name=/^[a-z]/] > JSXAttribute[name.name="title"]',
-        message: "No browser title hints: use Tip or data-tip (docs/DESIGN.md, Tooltip).",
-      }],
+      'no-restricted-syntax': ['error', TITLE_ATTR, SVG_TITLE],
       '@eslint-react/web-api-no-leaked-timeout': 'warn',
     },
   },
+  // The map's dependency lines keep their <title> (decision 59).
+  { files: ['web/src/surfaces/mapLayout.tsx'], rules: { 'no-restricted-syntax': ['error', TITLE_ATTR] } },
   {
     files: ['web/src/model/**/*.ts'],
     rules: {

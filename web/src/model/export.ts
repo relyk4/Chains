@@ -21,9 +21,11 @@ export const JMARK = '-- Relyk Chains --';
  * order (golden-tested), then every field added since: the roadmap, decisions, risks, statuses, filters, Grid views… */
 const FIRST = ['title', 'tl', 'msCollapsed', 'extCollapsed', 'relCollapsed', 'itemIds', 'ticketUrl', 'stepW', 'taskW', 'taskLabel', 'cal', 'releases', 'prio', 'items'] as const;
 export const exportText = (S: Plan) => JSON.stringify({ ...Object.fromEntries(FIRST.map(k => [k, S[k]])), ...S }, null, 1);
-/** One CSV cell. A value a spreadsheet would run as a formula gets a leading '. A plain negative number stays a number
- * and a "- note" bullet stays as typed; a - before anything else (-2+3+cmd|…) is a formula. */
-export const csvQ = (x: unknown) => { let v = String(x ?? ''); if (/^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
+/** A value a spreadsheet would run as a formula gets a leading '. A plain negative number stays a number and a "- note"
+ * bullet stays as typed; a - before anything else (-2+3+cmd|…) is a formula. */
+export const guard = (v: string) => /^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v) ? "'" + v : v;
+/** One CSV cell, guarded. */
+export const csvQ = (x: unknown) => { const v = guard(String(x ?? '')); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
 /** Rows as CSV text, every cell through csvQ. */
 export const csvText = (rows: unknown[][], eol = '\n') => rows.map(r => r.map(csvQ).join(',')).join(eol);
 /** Text without the characters XML 1.0 forbids (most C0 controls, lone surrogates, U+FFFE/U+FFFF), which plan text

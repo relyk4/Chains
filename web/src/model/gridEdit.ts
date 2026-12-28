@@ -9,7 +9,7 @@ type Row = Partial<Record<ItemType, CellMode>> & { all?: CellMode };
 const groups = (task: CellMode, rest: CellMode): Row => ({ obj: 'src', feat: 'src', task, all: rest });
 const taskSum = groups('edit', 'none');
 const CELLS: Record<string, Row> = Object.assign(Object.create(null) as Record<string, Row>, {
-  name: { all: 'edit' }, key: { all: 'edit' }, owner: { all: 'edit' }, due: { all: 'edit' }, rel: { all: 'edit' }, labels: { all: 'edit' }, notes: { all: 'edit' },
+  name: { all: 'edit' }, kind: { all: 'edit' }, parent: { all: 'edit', obj: 'none' }, key: { all: 'edit' }, owner: { all: 'edit' }, due: { all: 'edit' }, rel: { all: 'edit' }, labels: { all: 'edit' }, notes: { all: 'edit' },
   status: groups('edit', 'edit'), step: groups('edit', 'edit'),
   startBy: { all: 'edit', ms: 'none' }, startedOn: taskSum, doneOn: { ...taskSum, ext: 'edit' },
   pi: { all: 'edit', obj: 'none', ext: 'none' }, sprint: { all: 'edit', obj: 'none', ext: 'none' }, deps: { all: 'edit', obj: 'none' },
@@ -33,6 +33,7 @@ const KINDS: Record<ItemType, string> = { obj: 'Objectives', feat: 'Features', t
 export function whyNone(t: ItemType, k: string): string {
   if (cellMode(t, k) !== 'none' || !CELLS[k]) return '';
   if (k === 'pi' || k === 'sprint') return `${KINDS[t]} have no ${k === 'pi' ? 'PI' : 'sprint'}: ${t === 'obj' ? 'set it on their features or tasks' : 'they are another team\'s work'}`;
+  if (k === 'parent') return 'Objectives are the top level';
   if (k === 'deps') return 'Objectives don\'t wait on anything themselves: link their features or tasks';
   if (k === 'prio' || k === 'score') return `Only tasks are ${k === 'prio' ? 'prioritized' : 'scored'}`;
   if (t === 'ms') return k === 'startBy' || k === 'startedOn' || k === 'doneOn' ? 'Milestones have one date: Target end' : 'Milestones have no work of their own to estimate';

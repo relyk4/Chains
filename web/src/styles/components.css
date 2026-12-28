@@ -228,7 +228,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .lt-at{position:absolute;width:0;height:0;pointer-events:none}
 .lt-view{display:block;border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-regular);resize:none;white-space:pre-wrap;overflow-wrap:break-word;cursor:text}
 @media(hover:hover){.lt-view:hover{border-color:var(--mute)}}
-.lt-chip{max-width:var(--lt-chip-w);cursor:pointer;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
+.lt-chip{max-width:var(--lt-chip-w);font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
+button.lt-chip{cursor:pointer}
 @media(hover:hover){button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}}
 /* A saved report's link: its name as text, since it opens nothing. */
 .lt-was{font-weight:var(--w-medium)}
@@ -383,7 +384,7 @@ body:has(#bulk) .toast{bottom:calc(var(--s5) + var(--bulk-h,0px) + var(--s2))}
 .tp.FS,.tp.SS,.tp.FF,.tp.SF{color:var(--c)}
 .tp.bk{background:var(--red);border-color:var(--red);color:var(--onfill)}
 /* Bulk bar #bulk (surfaces/Bulk.tsx): floats at the foot of the window while items are picked. */
-.bulk{position:fixed;left:50%;bottom:var(--s5);transform:translateX(-50%);z-index:var(--z-panel);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s2);max-width:calc(100vw - 2*var(--s3));padding:var(--s2) var(--s3);background:var(--raised);border:1px solid var(--rim);border-radius:var(--r-3);box-shadow:var(--e2)}
+.bulk{position:fixed;left:50%;bottom:var(--s5);transform:translateX(-50%);z-index:var(--z-panel);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s2);width:max-content;max-width:calc(100vw - 2*var(--s3));padding:var(--s2) var(--s3);background:var(--raised);border:1px solid var(--rim);border-radius:var(--r-3);box-shadow:var(--e2)}
 .bulk-n{padding:0 var(--s2);font-weight:var(--w-medium);white-space:nowrap}
 .bulk-f{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s2)}
 .bulk-f .field{margin-top:0}

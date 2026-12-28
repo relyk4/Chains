@@ -46,11 +46,10 @@ export function BarBody({ e, name, w, h, lp, uid }: { e: RmShown; name: string; 
     : <polygon className={cls} points={`0,0 ${w - tip},0 ${w},${h / 2} ${w - tip},${h} 0,${h}`} style={style} />;
   const r = Math.min(7, h / 2 - 2);
   return <>
-    {name === e.label ? null : <title>{e.label}</title>}
     <Paint id={pid} fill={f} />
     {outline('rm-shape', paintOf(pid, f))}
     {/* How much of a linked bar's work is done (#571): a strip along its foot, cut to its outline. */}
-    {e.pct !== undefined && h >= 16 ? <g className="rm-pg" clipPath={`url(#${uid}c)`}><title>{`${e.pct}% of its work is done`}</title>
+    {e.pct !== undefined && h >= 16 ? <g className="rm-pg" clipPath={`url(#${uid}c)`} data-tip={`${e.pct}% of its work is done`}>
       <clipPath id={uid + 'c'}>{outline()}</clipPath>
       <rect className="rm-pgt" y={h - 4} width={w} height={4} /><rect className="rm-pgd" y={h - 4} width={w * e.pct / 100} height={4} /></g> : null}
     {r >= 4 ? <><circle className={'rm-rag ' + e.rag} cx={5 + r} cy={h / 2} r={r} /><text className="rm-ragl" x={5 + r} y={h / 2} aria-hidden="true">{e.rag[0]!.toUpperCase()}</text></> : null}
@@ -79,16 +78,17 @@ export function symPoints(shape: RmSymShape, s: number): ReactNode {
   }
 }
 
+/** What the chart leaves off a marker (#571), for its tooltip: its whole name when a shorter one is drawn, and its
+ * second line. Worded as in its accessible name, so a screen reader doesn't hear it twice. */
+export const markTip = (e: RmShown) => [e.short ? e.label : '', e.quiet ? subText(e) : ''].filter(Boolean).join(', ') || undefined;
+
 /** A marker or symbol s tall: its shape, its state's glyph, and its name, second line and dates where they go; flip:
  * a name beside it is on its left. */
 export function MarkBody({ e, s, lp, lx, flip, uid }: { e: RmShown; s: number; lp: RmLabelAt; lx: number; flip?: boolean; uid: string }) {
   const pid = uid + 'p', ls = lines(e, true), n = ls.length, lh = RMS.LH, f = e.fill;
   const sym = symPoints((e.shape as RmSymShape | undefined) ?? symDefault(e.kind), s);
   const glyph = RM_GLYPH[e.state];
-  // On hover, what the chart leaves off (#571): its whole name when a shorter one is drawn, and its second line.
-  const tip = [e.short ? e.label : '', e.quiet ? subText(e) : ''].filter(Boolean).join(' · ');
   return <>
-    {tip ? <title>{tip}</title> : null}
     <Paint id={pid} fill={f} down />
     <rect className="rm-hit" x={-Math.max(12, s / 2)} y={0} width={Math.max(24, s)} height={s} />
     <g className={'rm-symg' + (f ? ' f-' + f : '')} style={paintOf(pid, f)}>{sym}</g>
@@ -103,7 +103,7 @@ export function MarkBody({ e, s, lp, lx, flip, uid }: { e: RmShown; s: number; l
 
 /** A note: its text at its size, from its left, as far as it fits (text). */
 export function TextBody({ e, text, w, h }: { e: RmShown; text: string; w: number; h: number }) {
-  return <>{text === e.label ? null : <title>{e.label}</title>}<rect className="rm-hit" x={-2} y={0} width={Math.max(0, w + 4)} height={h} />
+  return <><rect className="rm-hit" x={-2} y={0} width={Math.max(0, w + 4)} height={h} />
     <text className="rm-tx" x={0} y={h / 2} style={{ fontSize: e.h ?? RM_SIZE.text[2] }}>{text}</text></>;
 }
 

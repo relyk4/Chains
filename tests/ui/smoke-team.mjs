@@ -1865,8 +1865,26 @@ try {
     Q.$(`[data-down="${cid}"]`).click(); await live(() => Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s hole');
     ok(Q.$(`[data-down="${cid}"] .rt-hole`) && !Q.$('.rt-card [data-undot], .rt-card [data-undown]'), 'a hole is a ring, and a card has no take-back button');
     Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
-    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false', 'Sam\'s votes cleared');
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'Sam\'s votes cleared and the question closed');
+    await settle(); // the question gives the focus back a moment after it goes, which would close the card's menu
     ok(Q.$('#rt-dots').getAttribute('aria-label') === '5 dots left of 5, 3 holes left of 3', 'Clear my votes, from the Retro menu, gives back your dots and holes');
+    // #684: the writer rewords a card, the menu groups without a drag, and a used-up allowance says so instead of failing.
+    await until(() => Q.$(`[data-dot="${cid}"]`) && !P.$('.rt-card [data-editcard]'), 'the card');
+    Q.$(`[data-card="${cid}"] .rt-cmb`).click(); await until(() => Q.$(`[data-editcard="${cid}"]`), 'the card\'s menu'); Q.$(`[data-editcard="${cid}"]`).click(); await until(() => Q.d.activeElement === Q.$(`[data-words="${cid}"]`), 'the words field, with the focus');
+    Q.typeTo(Q.$(`[data-words="${cid}"]`), 'Write the runbook');
+    // Mo moves the card meanwhile: the words typed stay.
+    {const col = c => api(MO, 'PATCH', `retros/${P.w.location.hash.split('=')[1]}/cards/${cid}`, {col: c}), at = () => Q.$(`[data-card="${cid}"]`)?.closest('.rt-col').dataset.col;
+      await col('improve'); await live(() => at() === 'improve', 'the card moved');
+      ok(Q.$(`[data-words="${cid}"]`)?.value === 'Write the runbook', 'a card moved by someone else keeps the words its writer is typing');
+      await col('actions'); await live(() => at() === 'actions', 'the card moved back')}
+    Q.$('.rt-words').requestSubmit();
+    ok(await live(() => P.$(`[data-card="${cid}"] .rt-ct`)?.textContent === 'Write the runbook', 'the new words on Mo\'s page') && await live(() => !Q.$('.rt-words') && Q.d.activeElement?.matches(`[data-card="${cid}"] .rt-cmb`), 'the focus back on the card\'s menu'), 'a card\'s writer changes its words in place');
+    for (let i = 5; i > 0; i--) {await live(() => Q.$('#rt-dots').getAttribute('aria-label').startsWith(`${i} dot`), 'a dot used'); Q.$(`[data-dot="${cid}"]`).click()}
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-disabled') === 'true', 'no dots left');
+    Q.$(`[data-dot="${cid}"]`).click(); await settle();
+    ok(/^No dots left\. Clear my votes/.test(Q.$('#toast').textContent), 'with no dots left the button is off and says how to get them back');
+    Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'the dots back'); await settle();
     Q.$(`[data-comments="${cid}"]`).click(); await settle();
     Q.typeTo(Q.$(`[data-comment-add="${cid}"]`), 'Who owns it?'); Q.$(`[data-thread="${cid}"] .rt-add button`).click();
     await live(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
@@ -1887,7 +1905,7 @@ try {
     P.$('#rt-tk-ok').click(); await live(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
     const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
     const made = await items();
-    ok(made.length === 1 && made[0].name === 'Write a runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
+    ok(made.length === 1 && made[0].name === 'Write the runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
     P.$('#toast-act').click(); await live(async () => (await items()).length === 0 && !P.$(`[data-card="${cid}"] .rt-task`), 'Undo taking the task back out');
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();
@@ -1914,9 +1932,18 @@ try {
     ok(P.$$('#chat-log .chat-t').length === 1, 'the day\'s standup has a chat of its own, open where the panel was left open');
     P.$('#su-prev').click(); await until(() => P.$('#su-today'), 'the day before'); await settle();
     ok(!P.$('#chat-btn') && !P.$('#chat'), 'a day that is over has no chat');
+    // #684: a day too far back is read only, without a Delete the server would refuse. The page is told today is nine days on.
+    {const f = P.w.fetch; P.w.fetch = async (u, o) => {
+      const r = await f(u, o); if (!/^\/api\/standups(\?|$)/.test(String(u)) || !r.ok) return r;
+      const j = await r.json(), t = new Date(j.day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 9);
+      return new Response(JSON.stringify({...j, today: t.toISOString().slice(0, 10)}), {status: r.status, headers: r.headers})};
+      P.$('#su-today').click(); await until(() => P.$('#su-old') && P.$('#su-entries')?.textContent.includes('Ship it'), 'Mo\'s check-in as an old day');
+      ok(!P.$('#su-save') && !P.$('#su-more'), 'your check-in of a day too far back to change offers neither Save nor Delete');
+      P.w.fetch = f}
     Q.close(); // on the chat it asks every second, and a page only opens once the others are quiet
     // #672: on a team there's one standup to open, so no picker; an admin picks any team or No team; a failed load says so and leaves the placeholder.
-    {const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
+    {const second = await api('ada@demo.example', 'POST', 'teams', {name: 'Second'});
+      const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
       for (const X of [A2, G]) {X.$('#su-btn').click(); await until(() => X.$('#su-mine'), 'the Standup page')}
       ok([P, G].every(X => !X.$('#su-team') && X.$('#su-team-name')?.textContent === 'Data platform') && A2.$('#su-team'), 'a member and a PM see their team\'s name and aren\'t offered No team; an admin has the Team picker');
       await A2.pick(A2.$('#su-team'), 'none'); await until(() => A2.$('#su-none'), 'No team\'s day');
@@ -1925,6 +1952,12 @@ try {
       G.$('#su-prev').click(); await until(() => G.$('#su-err'), 'the failed load');
       ok(G.$('#su-err').textContent.startsWith('Couldn\'t load the standup') && !G.$('#standup [role=status]'), 'a standup that can\'t load says so instead of loading for ever');
       G.w.fetch = f; G.$('#su-retry').click(); ok(await until(() => !G.$('#su-err') && G.$('#su-mine'), 'the day after Try again'), 'Try again loads it');
+      // #684: Undo of a team's default, clicked once another team is shown, leaves that team's dashboard up.
+      A2.$('#db-btn').click(); await until(() => A2.$('#db-team') && A2.$('#db-more') && !A2.$('#db-more').disabled, 'the admin\'s dashboard');
+      A2.$('#db-more').click(); await until(() => A2.$('#db-share'), 'the options'); A2.$('#db-share').click(); await until(() => /team's default is now/.test(A2.$('#toast')?.textContent ?? ''), 'the default shared');
+      const undo = A2.$('#toast-act'); await A2.pick(A2.$('#db-team'), String(second.id)); await until(() => A2.$('#db-none'), 'the second team\'s dashboard');
+      undo.click(); await until(() => /back as it was/.test(A2.$('#toast')?.textContent ?? ''), 'the default undone'); await settle();
+      ok(A2.$('#db-none') && !A2.$('#dash [aria-busy]'), 'Undo of one team\'s default leaves the other team\'s dashboard, now on screen, as it is');
       A2.close(); G.close()}
     P.close()}
 
@@ -2142,10 +2175,10 @@ try {
     E.close()}
 
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
-  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05', custom: {n1: 5}}];
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05', custom: {n1: 5}}, {id: 'f2', type: 'feat', parent: 'o1', name: 'Later'}];
     const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items, fields: [{id: 'n1', name: 'Reach', type: 'number'}], score: {model: 'custom', w: {n1: 2}}}});
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
-    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates']});
+    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates', 'structure']});
     const E = await page(SAM, html), card = () => E.$('#kanv .kn-card[data-id="t1"]'), say = () => E.$('#toast')?.textContent ?? '';
     E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=board]').click(); await until(card, 'the Board');
     // Shift+Right takes the same placeCard() as a drop on another column
@@ -2160,7 +2193,11 @@ try {
     E.$('[data-view=grid]').click(); await until(() => cell('1.1', 'step'), 'the Grid'); await open('1.1', 'step'); E.$('#gsp [data-shift="1"]').click(); await settle();
     ok(/^Planned dates are locked on this plan/.test(say()), 'moving a feature\'s Step the Planned dates lock refuses says the lock: ' + say()); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     const s0 = cell('1.1.1', 'score').textContent; await open('1.1.1', 'score'); E.commit(E.$('#gsp [data-src=n1]'), 'abc'); await settle();
-    ok(s0 === '10' && say() === 'Reach takes a number.' && cell('1.1.1', 'score').textContent === s0, 'a Score input that isn\'t a number says so: ' + say() + ' ' + s0);
+    ok(s0 === '10' && say() === 'Reach takes a number.' && cell('1.1.1', 'score').textContent === s0, 'a Score input that isn\'t a number says so: ' + say() + ' ' + s0); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    cell('1.1.1', 'name').click(); await settle(); E.$('#gridv .gt').dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(/locked on this plan/.test(say()) && !/^Moved/.test(say()) && cell('1.1.1', 'name').textContent.includes('Wire validation'), 'Alt+Down past a feature\'s end, refused by a lock, says the lock, not that it moved: ' + say());
+    cell('1.1.1', 'due').click(); await settle(); {const e = new E.w.Event('paste', {bubbles: true, cancelable: true}); e.clipboardData = {getData: () => '2027-04-01'}; E.$('#gridv .gt').dispatchEvent(e); await settle()}
+    ok(/^Planned dates are locked on this plan/.test(say()) && cell('1.1.1', 'due').textContent.startsWith('Mar 5'), 'a paste the lock refuses says the lock, not that it pasted: ' + say());
     E.close()}
 
   // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made
@@ -2224,6 +2261,16 @@ try {
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');
+
+  // A module that is off is asked for nothing, on coming back to the tab (#959).
+  {const mods = ['poker', 'retros', 'standup', 'health', 'ideas', 'objectives', 'calendar'], was = (await api('ada@demo.example', 'GET', 'me')).modules.filter(m => mods.includes(m.id) && m.on).map(m => m.id);
+    for (const m of was) await api('ada@demo.example', 'PATCH', 'modules/' + m, {on: false});
+    const P = await page(SAM, html), real = P.w.fetch, seen = [];
+    P.w.fetch = (u, o) => {seen.push(new URL(String(u), origin).pathname); return real(u, o)};
+    await P.refresh(); await until(() => seen.includes('/api/plans'), 'the plans asked for'); await settle(); await settle(); P.w.fetch = real;
+    const off = seen.filter(u => /^\/api\/(poker|retros|standups|pulse|ideas|objectives|sprints|capacity|velocity|ooo|chat)\b/.test(u));
+    ok(was.length >= 5 && !off.length, `with ${was.length} modules off, coming back to the tab asks for none of them` + (off.length ? ': ' + off.join(', ') : ''));
+    P.close(); for (const m of was) await api('ada@demo.example', 'PATCH', 'modules/' + m, {on: true})}
 
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   A.close();
