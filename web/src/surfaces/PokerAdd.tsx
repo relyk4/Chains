@@ -11,6 +11,7 @@ import { toast } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Skeleton } from '../ui/parts';
 import { SearchField } from '../ui/SearchField';
@@ -43,7 +44,7 @@ export function AddStories({ tab, onTab, s }: { tab: AddTab | null; onTab: (t: A
 }
 
 const Buttons = ({ ok, n, done }: { ok: string; n: boolean; done: () => void }) =>
-  <div className="btns"><button className="btn pri" id="pk-add-ok" type="submit" disabled={!n}><Ico n="plus" />{ok}</button><button className="btn" type="button" onClick={done}>Cancel</button></div>;
+  <FormFoot id="pk-add" okId="pk-add-ok" ok={<><Ico n="plus" />{ok}</>} off={!n} onCancel={done} />;
 
 function loadPlan(data: unknown): Loaded {
   const S = norm(data); if (!S) throw new Error('that plan could not be read');
