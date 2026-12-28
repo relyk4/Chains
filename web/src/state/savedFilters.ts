@@ -1,10 +1,10 @@
-// Saved filters (#387): a name and a query, picked from any view's Filter. Private ones are per plan in this browser
+// Saved filters (#387): a name and a query, picked from any view's Filter. Private ones are per person and plan in this browser
 // (prefs K.qf); shared ones are the plan's `filters`, changed through mutate() so Undo, versions and History see them.
 import { nid } from '../model/core';
 import { MAX_SF, normFilters } from '../model/query';
 import type { SFilter } from '../model/types';
 import { cell } from './cell';
-import { K, LS } from './prefs';
+import { K, LS, person } from './prefs';
 import { mutate, store, toast } from './store';
 
 const mine = cell<{ pid: string; list: SFilter[] }>({ pid: '', list: [] });
@@ -13,9 +13,9 @@ const okId = (x: unknown) => { const s = String(x); return /^[\w-]{1,64}$/.test(
 // A different plan opened: load its private filters.
 store.subscribe(() => {
   const pid = store.get().cur?.id || '';
-  if (pid !== mine.get().pid) mine.set({ pid, list: pid ? normFilters(parse(LS.get(K.qf(pid))), okId) : [] });
+  if (pid !== mine.get().pid) mine.set({ pid, list: pid ? normFilters(parse(LS.get(K.qf(person.get(), pid))), okId) : [] });
 });
-function putMine(list: SFilter[]) { const { pid } = mine.get(); if (pid) LS.set(K.qf(pid), JSON.stringify(list)); mine.set({ pid, list }) }
+function putMine(list: SFilter[]) { const { pid } = mine.get(); if (pid) LS.set(K.qf(person.get(), pid), JSON.stringify(list)); mine.set({ pid, list }) }
 
 /** This browser's saved filters for the open plan. */
 export const useMyFilters = () => mine.use().list;

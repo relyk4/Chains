@@ -41,8 +41,11 @@ export const goHealth = () => press('hc-btn');
 export const goIdeas = () => press('id-btn');
 export const goSettings = () => openSettings();
 
+/** False, and says so, on a plan you can only view: the key asks nothing it would then refuse (#631). */
+const mayEdit = () => canEdit(store.get()) || (toast(VIEW_ONLY), false);
+
 export function newTask() {
-  if (!planShown()) return;
+  if (!planShown() || !mayEdit()) return;
   const { plan: { C } } = store.get(), home = addHome(C, selItem(), 'task');
   if (!home) { toast('Add a feature first: a task goes in a feature.'); return }
   addItem('task', home.id);
@@ -63,6 +66,7 @@ export function openSel() {
 }
 export function linkSel() {
   const id = selItem(); if (!id) return false;
+  if (!mayEdit()) return true;
   openItem(id, { full: true });
   requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('f-pick')?.click()));
   return true;
@@ -72,8 +76,7 @@ export function linkSel() {
 export function delSel() {
   const s = store.get(), id = selItem(), k = gridCell()?.dataset.k;
   if (!id || s.v.msel.length || k !== undefined && k !== 'name' && k !== 'status') return;
-  if (!canEdit(s)) { toast(VIEW_ONLY); return }
-  delAsk.set(id);
+  if (mayEdit()) delAsk.set(id);
 }
 /** The Delete confirmation's text, as the item menu's Delete says it. */
 export function delText(id: string) {
@@ -116,9 +119,11 @@ export const toggleTags = () => { const v = store.get().v; if (v.view !== 'rel' 
 
 interface Cmd { id: string; name: string; icon: string; key?: string; on: () => boolean; run: () => void }
 const hasPlan = () => !!store.get().cur;
+/** The open plan is yours to edit: what only changes it isn't offered to a viewer. */
+const can = () => hasPlan() && canEdit(store.get());
 /** The command palette's actions, by name. Each is offered only where it would do something. */
 export const COMMANDS: Cmd[] = [
-  { id: 'new-task', name: 'New task', icon: 'plus', key: KEY.newTask, on: planShown, run: newTask },
+  { id: 'new-task', name: 'New task', icon: 'plus', key: KEY.newTask, on: () => planShown() && can(), run: newTask },
   { id: 'go-map', name: 'Go to Dependency map', icon: 'map', key: KEY.map, on: hasPlan, run: () => goView('map') },
   { id: 'go-grid', name: 'Go to Grid', icon: 'grid', key: KEY.grid, on: hasPlan, run: () => goView('grid') },
   { id: 'go-gantt', name: 'Go to Gantt', icon: 'gantt', key: KEY.gantt, on: hasPlan, run: () => goView('gantt') },
@@ -135,18 +140,18 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-ideas', name: 'Go to Ideas', icon: 'help', on: () => !!document.getElementById('id-btn'), run: goIdeas },
   { id: 'go-objectives', name: 'Go to Objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
   { id: 'go-decisions', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
-  { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
+  { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => can() && !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
   { id: 'go-raid', name: 'Go to Risks & issues', icon: 'alert', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) showRaid() } },
-  { id: 'new-raid', name: 'New risk or issue', icon: 'plus', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) addRaid() } },
+  { id: 'new-raid', name: 'New risk or issue', icon: 'plus', on: () => can() && !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) addRaid() } },
   { id: 'go-roadmap', name: 'Go to the High-level roadmap', icon: 'gantt', on: () => !!document.getElementById('rm-btn'), run: () => { if (leaveSettings()) showRoadmap() } },
   { id: 'go-report', name: 'Go to the Status report', icon: 'list-checks', on: () => !!document.getElementById('rpt-btn'), run: () => { if (leaveSettings()) showReport() } },
   { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
-  { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => hasPlan() && canUndo(), run: undo },
-  { id: 'redo', name: 'Redo', icon: 'redo', key: KEY.redo, on: () => hasPlan() && canRedo(), run: redo },
+  { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => can() && canUndo(), run: undo },
+  { id: 'redo', name: 'Redo', icon: 'redo', key: KEY.redo, on: () => can() && canRedo(), run: redo },
   { id: 'open', name: 'Open the selection', icon: 'pencil', key: 'Enter', on: () => !!selItem(), run: openSel },
   { id: 'edit', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
-  { id: 'link', name: 'Add a dependency to the selection', icon: 'link', key: KEY.link, on: () => !!selItem(), run: () => { linkSel() } },
-  { id: 'del', name: 'Delete the selection', icon: 'trash', key: KEY.del, on: () => !!selItem(), run: delSel },
+  { id: 'link', name: 'Add a dependency to the selection', icon: 'link', key: KEY.link, on: () => can() && !!selItem(), run: () => { linkSel() } },
+  { id: 'del', name: 'Delete the selection', icon: 'trash', key: KEY.del, on: () => can() && !!selItem(), run: delSel },
   { id: 'sel-all', name: 'Select all tasks, milestones and externals', icon: 'check', key: KEY.selAll, on: planShown, run: () => { mselAll() } },
   { id: 'lines', name: 'Dependency lines on or off', icon: 'link', key: KEY.lines, on: () => planShown() && store.get().v.view === 'map', run: toggleLines },
   { id: 'tags', name: 'Link tags on or off', icon: 'link', key: KEY.tags, on: () => planShown() && store.get().v.view !== 'rel' && store.get().v.linesOn, run: toggleTags },

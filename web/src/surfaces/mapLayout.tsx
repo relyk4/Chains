@@ -27,15 +27,16 @@ import type { Comparison } from '../model/compare';
 import { cmpLayer } from './mapCompare';
 
 /** Layout options for an item's own map (#754): only these rows and steps, with no Work breakdown column, timeline or
- * Releases row, no link tags or saved nudges, markers named beside themselves, and each line told in words. move: its
- * bars and markers can be dragged. Without them (null) the map is the plan's. */
-export interface MapOnly { rows: Item[]; steps: number[]; move: boolean }
+ * Releases row, no link tags or saved nudges, markers named beside themselves, and each line told in words. Without them (null) the map
+ * is the plan's. */
+export interface MapOnly { rows: Item[]; steps: number[] }
 
-/** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
-export type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'> & Pick<ViewCtx, 'who'>;
+/** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. ro only words a line's tip. */
+export type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'> & Pick<ViewCtx, 'who'> & { ro?: boolean };
 /** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
-/** What only restyles or labels rows, so never reroutes: critOn, msel, the RAID flags (#328) and the follow links (#621). */
-type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo>; xr?: Record<string, XrefInfo> };
+/** What only restyles or labels rows, so never reroutes: critOn, msel, the RAID flags (#328), the follow links (#621)
+ * and ro, a plan you can only view: no add buttons, grips or drag tips (#631). */
+type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo>; xr?: Record<string, XrefInfo>; ro?: boolean };
 type MapV = LinkV & StyleV;
 
 interface PtGeo { l: number; r: number; y: number; h: number; row: number }
@@ -170,7 +171,7 @@ function rowBits({ C, v, only, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
   const cdir = (id: string) => !SC || SC.base.has(id) ? '' : SC.up.has(id) ? 'fup' : SC.down.has(id) ? 'fdn' : '', dirTip = (id: string) => cdir(id) ? `. ${cdir(id) === 'fup' ? 'Upstream' : 'Downstream'} of ${C.lbl[sel!]}` : '';
   const dirPill = (id: string) => { const c = cdir(id); return c ? <i data-tip={c === 'fup' ? `Upstream: ${C.lbl[sel!]} waits on this` : `Downstream: this waits on ${C.lbl[sel!]}`} className={`chip dir ${c}`}>{(c === 'fup' ? 'Up' : 'Down') + (LW0 < 300 ? '' : 'stream')}</i> : null };
   const brokenOf = (id: string) => v.xr?.[id]?.state === 'unavailable';
-  const mv = !only || only.move ? '. Drag to move' : '';
+  const mv = v.ro ? '' : '. Drag to move';
   const pt: Record<string, PtGeo> = {}, ptM = (id: string, i: number) => { const x = bx(step(id)); pt[id] = { l: x - 16 * zf, r: x + 16 * zf, y: cy(i), h: 20 * zf, row: i } };
   const msMark = (m: Item, i: number, key: string) => {
     ptM(m.id, i); const g = step(m.id), ef = C.eff[m.id]!, cls = [ef, lateHeld(C, m.id) ? 'lchain' : '', held(C, m.id) ? 'chain' : '', C.df[m.id]?.od ? 'late' : C.df[m.id]?.rk ? 'risk' : '', v.critOn && C.crit.has(m.id) ? 'crit' : '', sel === m.id ? 'on' : '', v.msel.includes(m.id) ? 'msel' : '', cdir(m.id), F && !F.has(m.id) ? 'dim' : ''].join(' ');
@@ -203,7 +204,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
     }
     if (row.type === 'nph') {
       BG.push(<div key={'bg' + row.id} className="rbg nph" style={{ top: y, height: RH }}></div>); const n = C.order.filter(t => !C.rank[t.id]).length;
-      L.push(<div key={row.id} data-tip="Tasks with no priority yet, in outline order. Drag a task here to take it off the priority list" className="lr nph" style={padSt(RH)}><span className="nm">Not prioritized</span><span className="ow">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span></div>); return;
+      L.push(<div key={row.id} data-tip={'Tasks with no priority yet, in outline order' + (v.ro ? '' : '. Drag a task here to take it off the priority list')} className="lr nph" style={padSt(RH)}><span className="nm">Not prioritized</span><span className="ow">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span></div>); return;
     }
     BG.push(<div key={'bg' + row.id} className={`rbg ${row.type}`} style={{ top: y, height: RH }}></div>);
     if (row.type === 'msh') {
@@ -217,12 +218,12 @@ function mapRows(K: Ctx, hid: HidLinks) {
     const ef = itemState(C, it), chn = leaf && (held(C, it.id) || heldUp(C, it)) ? ' chain' : '';
     const relN = it.type === 'task' ? S.releases.find(r => r.id === C.relOf[it.id])?.name : it.type === 'feat' ? S.releases.find(r => r.id === it.rel)?.name : '';
     const icon = leaf ? <KindGlyph C={C} n={it} rich broken={brokenOf(it.id)} /> : <button className="car" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${cd}`} data-tip={it.collapsed ? 'Expand' : 'Collapse'}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button>;
-    const add = it.type === 'obj' || it.type === 'feat' ? <button data-tip={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`} className="lra" data-addto={it.id} aria-label={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`}><Ico n="plus" /></button> : null;
+    const add = !v.ro && (it.type === 'obj' || it.type === 'feat') ? <button data-tip={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`} className="lra" data-addto={it.id} aria-label={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`}><Ico n="plus" /></button> : null;
     const rk = PM && C.rank[it.id], fp = PM && it.type === 'task' ? map[it.parent!] : undefined, fc = fcol(C, it);
     const fpl = fp ? <i data-tip={`Feature: ${C.lbl[fp.id]} ${fp.name}`} className="fpl" style={fc ? { '--fpc': fc } as CSSProperties : undefined}><b>{C.lbl[fp.id]}</b><span>{fp.name || 'Untitled'}</span></i> : null;
     L.push(<div key={it.id} className={`lr ${it.type}${PM ? ' pm' : ''}${on}${dim}${rdn(it.id)}`} data-id={it.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, it, brokenOf(it.id))} style={{ height: RH, paddingLeft: pad }}>
       <Fcs C={C} n={it} />
-      {PM && it.type !== 'task' ? null : <span data-tip={`Drag up or down to ${PM ? 'change its priority' : 'reorder'}. Or use Move up and Move down in its editor`} className="grip" style={{ left: pad - 13 * zf }} aria-hidden="true"><Ico n="grip" /></span>}
+      {v.ro || PM && it.type !== 'task' ? null : <span data-tip={`Drag up or down to ${PM ? 'change its priority' : 'reorder'}. Or use Move up and Move down in its editor`} className="grip" style={{ left: pad - 13 * zf }} aria-hidden="true"><Ico n="grip" /></span>}
       {rk ? <span data-tip={`Priority ${rk}`} className="prk">{`${rk} ·`}</span> : null}
       {icon}
       {idk(C, it.id) ? <Tk S={S} it={it} cls="cd idk">{cd}</Tk> : <span className="cd">{cd}</span>}
@@ -403,7 +404,7 @@ function drawLinks(K: Base, lk: Links, gr: GhostRow[]) {
     if (hd) continue;
     R!.ks.forEach((k, j) => {
       const lim = R!.lim[k]; if (!k || !lim || lim[2] - lim[1] < 1) return; const [x1, y1] = R!.p[j]!, [x2, y2] = R!.p[j + 1]!, vv = 'xab'.includes(k), adj = !!(l.nudge as Record<string, number> | undefined)?.[k];
-      NH.push(<line key={li + k} className={`lnh ${vv ? 'v' : 'h'}`} data-li={li} data-k={k} x1={x1} y1={y1} x2={x2} y2={y2}><title>{`${tip}. Drag ${vv ? 'left or right' : 'up or down'} to nudge this line${adj ? '; double-click to put it back' : ''}`}</title></line>);
+      NH.push(<line key={li + k} className={`lnh ${vv ? 'v' : 'h'}`} data-li={li} data-k={k} x1={x1} y1={y1} x2={x2} y2={y2}><title>{v.ro ? tip : `${tip}. Drag ${vv ? 'left or right' : 'up or down'} to nudge this line${adj ? '; double-click to put it back' : ''}`}</title></line>);
     });
   }
   const GS = drawHidden(K, lk, gr, E, T, spot, keep);

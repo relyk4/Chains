@@ -43,12 +43,12 @@ interface Pending { person: number; team: number; w: Widget[] | null; t: ReturnT
 const pending = new Map<string, Pending>();
 const DEBOUNCE = 800;
 
-function send(key: string) {
+async function send(key: string) {
   const p = pending.get(key);
   if (!p) return;
   clearTimeout(p.t);
   pending.delete(key);
-  api('PUT', '/api/dashboard/layout?team=' + p.team, { widgets: p.w }).then(() => {
+  await api('PUT', '/api/dashboard/layout?team=' + p.team, { widgets: p.w }).then(() => {
     // A newer change waits its turn; this one only marks the copy synced when it is still the copy.
     if (!pending.has(key)) cache(p.person, p.team, p.w, true);
   }, (e: Error) => toast('Couldn\'t save your dashboard layout: ' + e.message));
@@ -59,11 +59,11 @@ export function saveLayout(person: number, team: number, w: Widget[] | null) {
   const key = `${person}.${team}`, was = pending.get(key);
   if (was) clearTimeout(was.t);
   cache(person, team, w, false);
-  pending.set(key, { person, team, w, t: setTimeout(() => send(key), DEBOUNCE) });
+  pending.set(key, { person, team, w, t: setTimeout(() => void send(key), DEBOUNCE) });
 }
 
-/** Sends every change still waiting, as the page leaves the dashboard. */
-export function flushLayouts() { for (const k of [...pending.keys()]) send(k) }
+/** Sends every change still waiting, as the page leaves the dashboard or the person leaves. */
+export const flushLayouts = () => Promise.all([...pending.keys()].map(send));
 
 /** Settles this browser's copy against the server's: the server's wins, except over a change made here that wasn't
  * sent yet (#683: the page reloaded or closed within the pause before sending), which is sent now. A copy from before
