@@ -3,6 +3,7 @@
 // same way; null without a sign-in. Who may change them comes from the server (`can_edit`), which enforces it.
 import type { Cadence } from '../../../shared/cadence';
 import { today } from '../../../shared/dates';
+import { currentSprint, type SprintState } from '../../../shared/sprintstate';
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { calendar, calPick } from './ooo';
@@ -11,8 +12,11 @@ import { moduleOn, people } from './team';
 
 /** workdays: Mon–Fri from start to end, minus the team's holidays. ext_id and board_id: a tracker's ids, for later.
  * pi_id: the PI it belongs to (#227), or null. goal: the sprint goal (#381), one sentence, or null. objectives: how many
- * objectives the team set for it (#582). */
-export interface Sprint { id: number; team_id: number; name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; rev: number; workdays: number; repeats: boolean; pi_id: number | null; objectives: number }
+ * objectives the team set for it (#582). state (#745): planned, active or closed, the server's answer; started and
+ * closed (Unix seconds) and who, for one started and closed by hand or by its tracker; planned_end: the end it had before
+ * it closed early. */
+export interface Sprint { id: number; team_id: number; name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; rev: number; workdays: number; repeats: boolean; pi_id: number | null; objectives: number;
+  state: SprintState; started: number | null; closed: number | null; started_by: string | null; closed_by: string | null; planned_end: string | null; tracker: 'jira' | 'gitlab' | null }
 /** "Sprint 4 · Payments": the name, then the optional label (#359). */
 export const sprintTitle = (s: { name: string; label?: string | null }) => (s.label ? `${s.name} · ${s.label}` : s.name);
 /** A PI (#227): a name for consecutive sprints (sprint_ids, in date order), one of them maybe its IP sprint; start, end
@@ -24,7 +28,9 @@ export interface Pi { id: number; team_id: number; name: string; ext_id: string 
 export interface Totals { planned_sp: number; available_sp: number; completed_sp: number; flagged: number; completed_n: number; not_counted: number }
 /** The team's sprint cadence (#203): the server keeps the running sprint and the next `ahead` made. */
 export interface SprintCadence extends Cadence { team_id: number; rev: number }
-export interface Sprints { team_id: number | null; can_edit: boolean; cadence: SprintCadence | null; sprints: (Sprint & { totals: Totals })[]; pis: Pi[] }
+export interface Sprints { team_id: number | null; can_edit: boolean; cadence: SprintCadence | null;
+  /** The team starts and closes its sprints by hand (#745); missing with no team. */
+  by_hand?: boolean; sprints: (Sprint & { totals: Totals })[]; pis: Pi[] }
 /** One person's SP in a sprint; rev 0 until anything is set. ooo_days: their OOO working days in the sprint. From the
  * server's one rule (#106, #493): available_sp (1 SP per working day less days off, never below 0); planned_auto when
  * planned_sp follows available because nothing was typed; and flag, on a typed plan only: 'open' when planned is above
@@ -51,17 +57,12 @@ export const perPerson = cell<TeamVelocity | null>(null);
 
 /** One tracker value that differs from what's in Chains now (#201, #539): a sprint's name, start or end, or a person's
  * completed SP. The PM accepts it, or leaves the hand-typed value. jira holds GitLab's value too. */
-export interface JiraPending { sprint_id: number; sprint: string; field: 'name' | 'start' | 'end' | 'completed_sp'; person_id?: number; name?: string; have: string | number | null; jira: string | number }
+export interface JiraPending { sprint_id: number; sprint: string; field: 'name' | 'start' | 'end' | 'state' | 'completed_sp'; person_id?: number; name?: string; have: string | number | null; jira: string | number }
 /** The team's sprint sync from a Jira board (#201) or GitLab iterations (#539, board_id holding the group): null when
  * integrations are off or the team has neither. unmatched and skipped are only for the PM. note: why GitLab sent none. */
 export interface JiraSync { source: 'jira' | 'gitlab'; note?: string; team_id: number; enabled: boolean; board_id: string | null; can_sync: boolean; ts: number | null; error: string | null;
   error_ts: number | null; unmatched: { sprint: string; who: string; sp: number }[]; skipped: { sprint: string; why: string }[]; trimmed?: { sprint: string; end: string }[]; pending: JiraPending[] }
 export const jiraSync = cell<JiraSync | null>(null);
-
-/** The sprint today falls in, else the next one, else the last. */
-export function currentSprint(list: readonly Sprint[], today: string): Sprint | undefined {
-  return list.find(s => s.end >= today) ?? list[list.length - 1];
-}
 
 /** The team's sprint sync, asked only when integrations are on (#255), so a server without them logs no 403; null then,
  * or with neither a Jira board nor a GitLab group. A Jira board wins over a GitLab group. With the tracker itself turned
@@ -101,16 +102,22 @@ calPick.subscribe(reload);
 calendar.subscribe(reload);
 capPick.subscribe(reload);
 
-/** Make a change, then load again. A 409 means someone saved first: say who, and show theirs. Other errors reach the
- * caller, which shows them by the form. */
-async function change(method: string, url: string, body: unknown, what: string) {
-  try { await api(method, url, body) } catch (e) {
-    if (!(e instanceof ApiError) || e.status !== 409) throw e;
+/** Make a change, then load again. A 409 means someone saved first: say who, and show theirs; null then. Other errors
+ * reach the caller, which shows them by the form. */
+async function send<T>(method: string, url: string, body: unknown, what: string): Promise<T | null> {
+  let out: T | null = null;
+  try { out = await api<T>(method, url, body) } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 409 || e.body.error !== 'conflict') throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
     toast(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
   }
   await loadSprints();
+  return out;
 }
+/** send(), as whether it saved. */
+const change = async (method: string, url: string, body: unknown, what: string) => await send(method, url, body, what) !== null;
+/** One sprint as it is now, to try again after a 409. */
+export const sprintNow = (id: number) => api<Sprint>('GET', '/api/sprints/' + id);
 interface SprintFields { name: string; label: string | null; goal: string | null; start: string; end: string }
 export async function addSprint(team: number, f: SprintFields) {
   const s = await api<Sprint>('POST', '/api/sprints', { team_id: team, ...f });
@@ -121,6 +128,16 @@ export async function deleteSprint(s: Sprint) {
   await change('DELETE', '/api/sprints/' + s.id, { rev: s.rev }, s.name);
   if (capPick.get() === s.id) capPick.set(null);
 }
+/** Start a planned sprint with the dialog's edits, close the active one, or open a closed one again (#745). Errors reach
+ * the caller; reopenSprint gives the server's note when the planned end no longer fits, null when a 409 refused it. */
+export const startSprint = (s: Sprint, f: Omit<SprintFields, 'label'>) => change('POST', `/api/sprints/${s.id}/start`, { ...f, rev: s.rev }, s.name);
+export const closeSprint = (s: Sprint) => change('POST', `/api/sprints/${s.id}/close`, { rev: s.rev }, s.name);
+export async function reopenSprint(s: Sprint): Promise<string | null> {
+  const r = await send<{ note?: string }>('POST', `/api/sprints/${s.id}/reopen`, { rev: s.rev }, s.name);
+  return r && (r.note ?? '');
+}
+/** Whether the team starts and closes its sprints by hand, or they go by their dates. */
+export const setByHand = (team: number, on: boolean) => change('PUT', '/api/sprints/mode', { team_id: team, by_hand: on }, 'how sprints start and close');
 /** Set the team's cadence (a new one, or a change: the repeating sprints that haven't started are made again). */
 export const setCadence = (team: number, c: Cadence, was: SprintCadence | null) =>
   change('PUT', '/api/sprints/cadence', { team_id: team, ...c, rev: was?.rev ?? 0 }, 'the sprint cadence');

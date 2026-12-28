@@ -2,6 +2,7 @@
 // and renames, closed and future sprints, people matched by email or display name and the rest listed, hand-typed
 // values kept until the PM accepts Jira's, and velocity from the synced numbers.
 import { describe, expect, test } from "bun:test";
+import { dateState } from "../../shared/sprintstate";
 import { ARGS, Base, sday } from "./fakes";
 import { inOrder, type Json } from "./helpers";
 
@@ -71,7 +72,10 @@ describe("JiraSprintsTest", () => {
       // Velocity counts the synced numbers.
       const v = await ok("pat", "GET", `/api/velocity?team=${team}`);
       const priya = v.people.find((p: Json) => p.name === "Priya");
-      expect(priya.sprints.map((s: Json) => s.completed_sp)).toEqual([8, 0]);
+      // PLAT 2 is past its end but still active in Jira, so it hasn't ended (#745).
+      expect(priya.sprints.map((s: Json) => s.completed_sp)).toEqual([8]);
+      expect((await sprints()).map((s) => [s.name, s.state, s.tracker])).toEqual([["PLAT 1", "closed", "jira"], ["PLAT 2", "active", "jira"], ["PLAT 3", "planned", "jira"],
+        ["PLAT 5", "planned", "jira"], ["PLAT 6", "planned", "jira"]]);
       // With a Jira board the team's cadence makes no sprints of its own (DECISIONS 88).
       const before = (await sprints()).length;
       await ok("pat", "PUT", "/api/sprints/cadence", { team_id: team, weeks: 2, first: sday("2026-11-02"), pattern: "Sprint {n}", first_n: 1, ahead: 3 });
@@ -119,6 +123,45 @@ describe("JiraSprintsTest", () => {
       // Every synced change is in the team's history.
       const h = await ok("pat", "GET", `/api/team/history?team=${team}&limit=50`);
       expect(JSON.stringify(h)).toContain("PLAT 3 (Jira)");
+    },
+
+    async test_4b_its_state_follows_jira_until_someone_changes_it_here() {
+      const at = async (n: number) => (await sprints())[n]!, state = async (n: number) => (await at(n)).state;
+      // Completed early in Jira: closed here, ending that day, with its planned end kept. Nobody here closed it.
+      Object.assign(b.fake.agile.sprints[1], { state: "closed", completeDate: sday("2026-11-24T10:00:00.000Z") });
+      expect((await sync()).pending).toEqual([]);
+      expect(await at(1)).toMatchObject({ state: "closed", end: sday("2026-11-24"), planned_end: sday("2026-11-27"), closed_by: null });
+      // Started here first: that stays, and Jira's differs until the PM takes it.
+      const s3 = await at(2);
+      await ok("pat", "POST", `/api/sprints/${s3.id}/start`, { rev: s3.rev });
+      const st = await sync();
+      expect([await state(2), st.pending]).toEqual(["active", [{ sprint_id: s3.id, sprint: s3.name, field: "state", have: "active", jira: "planned" }]]);
+      await ok("pat", "POST", "/api/integrations/jira/sprints/accept", { team_id: team, sprint_id: s3.id, field: "state" });
+      expect(await state(2)).toBe("planned");
+      // Its state is Jira's whatever the team's setting, and nothing here ever writes to Jira.
+      await ok("pat", "PUT", "/api/sprints/mode", { team_id: team, by_hand: false });
+      expect(await state(1)).toBe("closed");
+      b.fake.agile.sprints[2]!.state = "active";
+      await sync();
+      expect(await state(2)).toBe("active");
+      expect(b.fake.writes()).toEqual([]);
+    },
+
+    async test_4c_a_sprint_jira_no_longer_updates_goes_by_the_teams_own_setting() {
+      const { today } = await ok("pat", "GET", "/api/health");
+      const plat1 = b.fake.agile.sprints[0]!, st1 = plat1.state;
+      plat1.state = "active";
+      await sync();
+      const said = async () => (await sprints()).map(s => [s.state, s.tracker]), was = await said(), dates = (await sprints()).map(s => [dateState(s as { start: string; end: string }, today), null]);
+      expect([was[0], dates[0]]).toEqual([["active", "jira"], ["closed", null]]);
+      await b.setupJira({ enabled: false });
+      expect(await said()).toEqual(dates);
+      await b.setupJira({ boards: { [team]: "9" } });
+      expect(await said()).toEqual(dates);
+      await b.setupJira({ boards: { [team]: "7" } });
+      expect(await said()).toEqual(was);
+      plat1.state = st1;
+      await sync();
     },
 
     async test_5_hand_made_sprint_on_the_same_dates_is_linked() {

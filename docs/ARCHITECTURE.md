@@ -122,7 +122,7 @@ those semantics.
 | `people.ts`, `access.ts`, `groups.ts` | people and teams, who may see and change what (`can()`), teams from sign-in groups (#212) |
 | `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
-| `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
+| `sprints.ts`, `sprintstate.ts`, `sprintstart.ts`, `pis.ts` | sprints, capacity, cadence and flags; whether a sprint is planned, active or closed (the one answer, #745), and starting and closing one by hand; PIs |
 | `objectives.ts` | Objectives at a team's time level and the confidence vote (#331, #370) |
 | `comments.ts` | comments on plan items (#376): the `item_comments` table and `/api/plans/<id>/comments`, `/api/plans/<id>/items/<item>/comments` |
 | `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
@@ -526,6 +526,12 @@ those semantics.
   everyone People & teams lists into the store's `who`, which
   `computeAll()` passes as `ViewCtx.who`; `fltSet()` finds a task's team
   through its owner (`ownerOf()`) and My work's set with `mineSet()`.
+- **A sprint's state** (#745, decision 235): the server's `sprintState()`
+  (`server/sprintstate.ts`) says planned, active or closed: the tracker's word
+  for a synced sprint, `started`/`closed` for a team by hand
+  (`teams.sprint_mode`), else its dates. It goes out as `state` on every sprint,
+  and the page asks only `shared/sprintstate.ts` (`activeSprint()`,
+  `currentSprint()`, `hasEnded()`, `pastEnd()`), never the dates.
 - **Sprints and capacity** (#105, decision 67; `server/sprints.ts`,
   `web/src/state/sprints.ts`, `surfaces/Capacity.tsx`): `sprints(id,
   team_id, name, start, end, ext_id, board_id, created, updated, rev,

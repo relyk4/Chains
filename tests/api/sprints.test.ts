@@ -2,6 +2,7 @@
 // their working days, planned SP per person with the OOO days beside it, copying forward, who may change what, the
 // change log and revisions (#135), and the tracker ids kept for a later Jira sync.
 import { describe, expect, test } from "bun:test";
+import { dayNum, isoDay } from "../../shared/dates";
 import { ADA, demoServer, inOrder, MO, NIA, PAT, type Json } from "./helpers";
 
 describe("SprintsTest", () => {
@@ -154,5 +155,98 @@ describe("SprintsTest", () => {
     expect((await as(PAT, "GET", `/api/capacity?sprint=${s.id}`)).sprint.objectives).toBe(1);
     await as(PAT, "DELETE", `/api/sprints/${s.id}`, {});
     await refused(PAT, "GET", `/api/objectives?team=${s.team_id}&period=sprint:${s.id}`, undefined, 400, "That sprint isn't this team's");
+  });
+});
+
+// Starting and closing by hand (#745), on its own server: these change the sample team's sprints.
+describe("SprintsByHandTest", () => {
+  const { call, as } = demoServer();
+  const list = async (): Promise<Json[]> => (await as(PAT, "GET", "/api/sprints")).sprints;
+  const at = async (name: string): Promise<Json> => (await list()).find(s => s.name === name);
+  const act = async (name: string, what: string, body: Json = {}, who = PAT) => { const s = await at(name); return call(who, "POST", `/api/sprints/${s.id}/${what}`, { rev: s.rev, ...body }); };
+  const ended = async () => (await as(PAT, "GET", "/api/velocity")).sprints.map((s: Json) => s.name);
+  let day = "", planned = "", team = 0;
+
+  inOrder({
+    async test_1_the_sample_team_goes_by_dates_and_a_new_one_by_hand() {
+      day = (await as(PAT, "GET", "/api/health")).today;
+      const r = await as(PAT, "GET", "/api/sprints");
+      team = r.team_id;
+      expect([r.by_hand, r.sprints.map((s: Json) => s.state).join()]).toEqual([false, [...Array(8).fill("closed"), "active", "planned"].join()]);
+      expect((await act("Sprint 9", "close"))[1].error).toMatch(/^This team's sprints start and close by their dates/);
+      const t = await as(ADA, "POST", "/api/teams", { name: "Newcomers" });
+      expect((await as(ADA, "GET", `/api/sprints?team=${t.id}`)).by_hand).toBe(true);
+    },
+
+    async test_2_only_a_pm_switches_and_nothing_moves_when_they_do() {
+      const before = await list(), was = await ended();
+      expect((await call(MO, "PUT", "/api/sprints/mode", { by_hand: true }))[0]).toBe(403);
+      expect((await call(PAT, "PUT", "/api/sprints/mode", { by_hand: "yes" }))[0]).toBe(400);
+      const r = await as(PAT, "PUT", "/api/sprints/mode", { by_hand: true });
+      expect(r.by_hand).toBe(true);
+      expect(r.sprints.map((s: Json) => [s.name, s.state, s.totals])).toEqual(before.map(s => [s.name, s.state, s.totals]));
+      expect(await ended()).toEqual(was);
+      expect((await as(PAT, "GET", `/api/team/history?team=${team}&limit=1`))[0].summary).toBe("Pat Manager set the team's sprints to start and close by hand");
+    },
+
+    async test_3_one_active_sprint_and_who_may_start_and_close() {
+      for (const what of ["start", "close", "reopen"]) expect((await act("Sprint 9", what, {}, MO))[0]).toBe(403);
+      expect(await act("Sprint 10", "start")).toEqual([409, { error: "Close Sprint 9 first" }]);
+      expect((await act("Sprint 10", "close"))[0]).toBe(409);
+      expect(await act("Sprint 9", "close", { rev: 99 })).toMatchObject([409, { error: "conflict" }]);
+    },
+
+    async test_4_closing_early_ends_it_today_and_reopening_puts_the_end_back() {
+      const s = await at("Sprint 9"), next = await at("Sprint 10");
+      planned = s.end;
+      const mo = (await as(PAT, "GET", "/api/me")).person.id, avail = async () => (await as(PAT, "GET", `/api/capacity?sprint=${s.id}`)).rows.find((r: Json) => r.person_id === mo).available_sp;
+      await as(PAT, "PATCH", `/api/capacity/${s.id}/${mo}`, { planned_sp: 9 });
+      const [c, r] = await act("Sprint 9", "close");
+      expect([c, r.state, r.closed_by]).toEqual([200, "closed", "Pat Manager"]);
+      if (day < planned) {
+        expect([r.end, r.planned_end, r.workdays < s.workdays]).toEqual([day, planned, true]);
+        expect(await avail()).toBeLessThanOrEqual(r.workdays);
+      }
+      expect(await at("Sprint 10")).toMatchObject({ start: next.start, end: next.end, state: "planned" });
+      expect((await ended()).at(-1)).toBe("Sprint 9");
+      const [, o] = await act("Sprint 9", "reopen");
+      expect(o).toMatchObject({ state: "active", end: planned, planned_end: null, closed: null, closed_by: null });
+      const h = (await as(PAT, "GET", `/api/team/history?team=${team}&limit=2`)).map((x: Json) => x.summary);
+      expect(h[0]).toMatch(/^Pat Manager reopened Sprint 9/);
+      expect(h[1]).toMatch(/^Pat Manager closed Sprint 9/);
+    },
+
+    async test_5_past_its_end_it_stays_active_until_closed() {
+      // Its days moved into the past, as if its end had come and gone, over the one before, which is made room for.
+      const s8 = await at("Sprint 8"), s9 = await at("Sprint 9");
+      await as(PAT, "DELETE", `/api/sprints/${s8.id}`, {});
+      const r = await as(PAT, "PATCH", `/api/sprints/${s9.id}`, { start: s8.start, end: s8.end });
+      expect([r.end < day, r.state]).toEqual([true, "active"]);
+      expect((await as(PAT, "GET", `/api/capacity?sprint=${s9.id}`)).ended).toBe(false);
+      expect(await ended()).not.toContain("Sprint 9");
+      expect((await as(PAT, "GET", "/api/workload")).sprints[0].name).toBe("Sprint 9");
+      // Closed after its end, the end stays: the days since may be another sprint's.
+      const [, c] = await act("Sprint 9", "close");
+      expect([c.end, c.planned_end, c.closed > 0]).toEqual([s8.end, null, true]);
+      expect(await ended()).toContain("Sprint 9");
+    },
+
+    async test_6_starting_takes_the_dialogs_edits_and_a_planned_end_that_no_longer_fits_stays() {
+      const [c, r] = await act("Sprint 10", "start", { name: "Sprint 10b", goal: "Ship it", start: day, end: planned > day ? planned : day });
+      expect([c, r.state, r.name, r.goal, r.started_by]).toEqual([200, "active", "Sprint 10b", "Ship it", "Pat Manager"]);
+      expect((await act("Sprint 10b", "start"))[0]).toBe(409);
+      expect((await act("Sprint 9", "reopen"))[1].error).toBe("Close Sprint 10b first");
+    },
+  }, test);
+
+  test("a planned end another sprint has taken since stays where the closing put it", async () => {
+    const t = (await as(ADA, "POST", "/api/teams", { name: "Early" })).id, on = (d: number) => isoDay(dayNum(day)! + d);
+    const a = await as(ADA, "POST", "/api/sprints", { team_id: t, name: "A", start: on(-5), end: on(5) });
+    await as(ADA, "POST", `/api/sprints/${a.id}/start`, {});
+    await as(ADA, "POST", `/api/sprints/${a.id}/close`, {});
+    await as(ADA, "POST", "/api/sprints", { team_id: t, name: "B", start: on(1), end: on(9) });
+    const r = await as(ADA, "POST", `/api/sprints/${a.id}/reopen`, {});
+    expect([r.state, r.end]).toEqual(["active", day]);
+    expect(r.note).toContain("no longer fits. That overlaps B");
   });
 });
