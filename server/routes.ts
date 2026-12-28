@@ -28,6 +28,7 @@ import { routeSprintStart } from "./sprintstart";
 import { routeWorkload } from "./workload";
 import { routeObjectives } from "./objectives";
 import { routePis } from "./pis";
+import { teamName } from "./teamscope";
 import { routeSearch } from "./search";
 import { routePortfolio } from "./portfolio";
 import { routeReports } from "./reports";
@@ -193,7 +194,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         }
         if (t) {
           if (t.team !== r.team_id) {
-            const old = r.team_id === null ? "" : (con.query("SELECT name FROM teams WHERE id=?").get(r.team_id) as { name: string } | null)?.name ?? "";
+            const old = teamName(con, r.team_id) ?? "";
             con.query("UPDATE plans SET team_id=? WHERE id=?").run(t.team, pid);
             audit(con, me ?? user, "plan_team", r.name, old || "No team", t.name || "No team", pid);
             logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Team", old, t.name]);

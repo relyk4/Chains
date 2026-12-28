@@ -8,6 +8,7 @@ import { dumps, loads, toInt, type Dict } from "./compat";
 import { offKinds } from "./modules";
 import { grantsOf } from "./privs";
 import type { Reply } from "./routes";
+import { teamName } from "./teamscope";
 import { tally, type DaySpec } from "../shared/timeoff";
 
 // No foreign keys: the history of a deleted team or person stays readable.
@@ -239,7 +240,8 @@ export function lastChangedBy(con: Database, kind: string, recordId: number | st
   return r?.person_id == null ? null : byline(name(r.person_id), r.via_token);
 }
 
-const latest = (con: Database) => (con.query("SELECT COALESCE(MAX(seq), 0) n FROM team_changes").get() as { n: number }).n;
+/** The counter: moved on by every logged change to the people, the teams and what they share. */
+export const latest = (con: Database) => (con.query("SELECT COALESCE(MAX(seq), 0) n FROM team_changes").get() as { n: number }).n;
 
 /** What of the calendar someone who manages another team's sprints (#748) hears of there. */
 const SPRINT_KINDS = new Set(["sprint", "sprint_mode", "cadence"]);
@@ -284,14 +286,14 @@ export function routeChanges(method: string, p: string[], q: Map<string, string>
       args.push(toInt(q.get("before")));
     }
     const rows = con.query(sql + " ORDER BY seq DESC LIMIT ?").all(...args, lim) as ChangeRow[];
-    const teamName = (id: unknown) => (typeof id === "number" ? (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? "a deleted team" : "no team");
+    const nameOf = (id: unknown) => (typeof id === "number" ? teamName(con, id) ?? "a deleted team" : "no team");
     return [rows.map(r => {
       const before = r.before === null ? null : loads(r.before) as Dict, after = r.after === null ? null : loads(r.after) as Dict;
       const who = r.person_id === null ? "The server" : byline(names(r.person_id), r.via_token);
       return { seq: r.seq, at: r.at, by: r.person_id === null ? null : who, via_token: r.via_token === null ? null : { name: r.via_token },
         kind: r.kind, record_id: r.record_id, team_id: r.team_id, before, after,
         // self: the change was to the changer's own record (a person's own row, or their own OOO).
-        summary: KINDS[r.kind]?.describe(who, before, after, teamName, r.person_id !== null && (r.kind === "person" ? String(r.person_id) === r.record_id : (after ?? before)?.person_id === r.person_id)) ?? `${who} changed a ${r.kind}` };
+        summary: KINDS[r.kind]?.describe(who, before, after, nameOf, r.person_id !== null && (r.kind === "person" ? String(r.person_id) === r.record_id : (after ?? before)?.person_id === r.person_id)) ?? `${who} changed a ${r.kind}` };
     }), 200];
   }
   return null;

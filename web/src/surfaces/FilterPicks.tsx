@@ -1,12 +1,26 @@
-// The filter's lists that both the toolbar's Filter menu and the Backlog's quick filters show (#744): labels, releases and
-// features, each with how many tasks it has. They set the one shared filter (v.flt).
+// The filter's lists that more than one menu shows, each with how many tasks it has: what tasks are (the toolbar and the
+// Grid), and labels, releases and features (the toolbar and the Backlog's quick filters, #744). They set the one shared
+// filter (v.flt).
+import { FST, taskState } from '../model/compute';
 import { labKey, planLabels } from '../model/labels';
 import type { Computed, Flt, Plan } from '../model/types';
 import { flip, putFlt } from '../state/flt';
+import { useStore } from '../state/hooks';
+import { setFlt, setHide } from '../state/store';
 import { CheckRow } from '../ui/controls';
 
 interface P { C: Computed; flt: Flt }
 const inner = (l: string, n: number) => <><span className="fl1">{l}</span><span className="fc">{n}</span></>;
+
+/** What tasks are, in the toolbar's Filter and the Grid's Default view (decision 101); Owner out only while the plan flags
+ * absent owners. */
+export function StatusFilter({ C, flt }: P) {
+  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), oo = useStore(s => s.plan.oo), c: Record<string, number> = {};
+  C.order.forEach(t => { const k = taskState(C, t); c[k] = (c[k] || 0) + 1 });
+  return <><p className="fh">Show tasks that are</p>
+    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => setHide(k, on)} inner={<><span className={'dot ' + k}></span>{inner(l, c[k] || 0)}</>} />)}
+    {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={inner('Owner out', oo.size)} /> : null}</>;
+}
 
 /** Labels on tasks, as the filter matches them; saved ones gone from the plan stay, at 0, so they can be unticked. */
 export function LabelPicks({ C, flt }: P) {

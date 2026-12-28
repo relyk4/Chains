@@ -6,7 +6,8 @@ import type { PlanMeta } from '../state/api';
 import { compared } from '../state/baseline';
 import { useCanEdit, useStore } from '../state/hooks';
 import { applyScenario, compareLive, discardScenario, forkScenario, listScenarios } from '../state/scenarios';
-import { dtFmt, openPlan, toast } from '../state/store';
+import { dtFmt, openPlan } from '../state/store';
+import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Empty, Skeleton } from '../ui/parts';
@@ -47,10 +48,9 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
 export function ScenarioBar() {
   const sc = useStore(s => s.cur?.scenario), name = useStore(s => s.plan.S.title), plans = useStore(s => s.plans), edit = useCanEdit();
   const c = compared.use(), on = !!sc && c?.meta.plan === sc.of;
-  const [ask, setAsk] = useState<'apply' | 'discard' | null>(null), [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<'apply' | 'discard' | null>(null);
   if (!sc) return null;
   const live = plans.find(p => p.id === sc.of)?.name ?? 'the live plan';
-  const run = (fn: () => Promise<void>) => { setBusy(true); fn().then(() => { setBusy(false); setAsk(null) }, (e: Error) => { setBusy(false); toast(e.message) }) };
   return <div className="sc-bar" id="sc-bar" role="region" aria-label="Scenario">
     <Ico n="copy" />
     <p><b>{`Scenario: ${name}`}</b><span className="muted">{` · a draft of ${live}. Edits here don't change it until you apply.`}</span></p>
@@ -62,13 +62,10 @@ export function ScenarioBar() {
       {on ? <button type="button" className="btn sm pri" id="sc-apply" onClick={() => setAsk('apply')}>Apply to live plan</button> : null}
     </> : null}
     <BaselineBar nested />
-    {ask ? <DialogShell open onClose={() => setAsk(null)} className="sc-dlg" id="sc-confirm" labelledBy="sc-ch" dismiss="form" dirty={false}>
-      <h2 id="sc-ch">{ask === 'apply' ? `Apply to ${live}?` : 'Discard this scenario?'}</h2>
+    {ask ? <Confirm id="sc-confirm" title={ask === 'apply' ? `Apply to ${live}?` : 'Discard this scenario?'} ok={ask === 'apply' ? 'Apply' : 'Discard'} danger={ask === 'discard'} run={ask === 'apply' ? applyScenario : discardScenario} onClose={() => setAsk(null)}>
       <p>{ask === 'apply'
         ? `${live} takes this scenario's items, links and releases${on && c ? ` (${pl(c.items.length, 'item')} differ)` : ''}, saved as one version you can restore from its History. Then the scenario is deleted.`
         : 'The scenario and its edits are deleted. The live plan stays as it is.'}</p>
-      <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={() => setAsk(null)}>Cancel</button>
-        <button type="button" className={'btn ' + (ask === 'apply' ? 'pri' : 'danger')} id="sc-confirm-ok" disabled={busy} onClick={() => run(ask === 'apply' ? applyScenario : discardScenario)}>{ask === 'apply' ? 'Apply' : 'Discard'}</button></div>
-    </DialogShell> : null}
+    </Confirm> : null}
   </div>;
 }

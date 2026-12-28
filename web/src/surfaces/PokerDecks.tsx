@@ -5,8 +5,9 @@ import { useState, type FormEvent } from 'react';
 import { deckText, parseDeck } from '../model/poker';
 import { deleteDeck, pokerDecks, saveDeck, type TeamDeck } from '../state/poker';
 import { toast } from '../state/store';
+import { Confirm } from '../ui/Confirm';
 import { IconButton } from '../ui/controls';
-import { DialogShell, focusCancel } from '../ui/Dialog';
+import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Meta } from '../ui/parts';
 
@@ -14,10 +15,8 @@ export function DecksDialog({ open, onClose }: { open: boolean; onClose: () => v
   const decks = pokerDecks.use();
   // editing: null for the list, '' for a new deck, else the deck's id.
   const [editing, setEditing] = useState<string | null>(null), [name, setName] = useState(''), [vals, setVals] = useState('');
-  // deleting: the deck whose Delete question is open (#646): a deck is the whole team's, typed card by card, and has no
-  // Undo; the question closes once it's gone.
-  const [deleting, setDeleting] = useState<TeamDeck | null>(null), [busy, setBusy] = useState(false);
-  const del = (d: TeamDeck) => { setBusy(true); void deleteDeck(d).then(ok => { setBusy(false); if (ok) setDeleting(null) }) };
+  // deleting: the deck whose Delete question is open (#646): a deck is the whole team's, typed card by card, and has no Undo.
+  const [deleting, setDeleting] = useState<TeamDeck | null>(null);
   const edit = (d: TeamDeck | null) => { setEditing(d?.id ?? ''); setName(d?.name ?? ''); setVals(d ? deckText(d.cards, d.sp) : '') };
   const close = () => { setEditing(null); onClose() };
   const save = (e: FormEvent) => {
@@ -42,11 +41,8 @@ export function DecksDialog({ open, onClose }: { open: boolean; onClose: () => v
       <p className="hint">Separate cards with commas. A number card is worth its points; give another card points with =, like Day=8. The not sure card (?) is added.</p>
       <div className="btns"><button className="btn pri" id="pk-deck-save" type="submit" disabled={!name.trim() || !vals.trim()}><Ico n="check" />Save deck</button><button className="btn" type="button" onClick={() => setEditing(null)}>Back</button></div>
     </form>}
-    <DialogShell open={!!deleting} onClose={() => setDeleting(null)} dismiss="backdrop" labelledBy="pk-deck-del-h" onOpenAutoFocus={focusCancel} id="pk-deck-del-dlg" className="sm">
-      {deleting ? <><h2 id="pk-deck-del-h">{`Delete ${deleting.name}?`}</h2>
-        <p>{`Its cards (${deckText(deleting.cards, deleting.sp)}) are deleted for ${deleting.team ?? 'everyone'}. Sessions using it keep its cards. This can't be undone.`}</p>
-        <div className="btns"><button className="btn danger" id="pk-deck-del-ok" disabled={busy} onClick={() => del(deleting)}><Ico n="trash" />Delete deck</button>
-          <button className="btn" onClick={() => setDeleting(null)}>Cancel</button></div></> : null}
-    </DialogShell>
+    {deleting ? <Confirm id="pk-deck-del" title={`Delete ${deleting.name}?`} icon="trash" ok="Delete deck" danger run={() => deleteDeck(deleting)} onClose={() => setDeleting(null)}>
+      <p>{`Its cards (${deckText(deleting.cards, deleting.sp)}) are deleted for ${deleting.team ?? 'everyone'}. Sessions using it keep its cards. This can't be undone.`}</p>
+    </Confirm> : null}
   </DialogShell>;
 }

@@ -2,30 +2,27 @@
 // corner that says something is new. What the entries are is model/news.ts; how far you have got, state/news.ts.
 import { useCallback, useEffect, useRef, useState, type FocusEvent } from 'react';
 import { monDay, today } from '../../../shared/dates';
-import { ENTRIES, suits, unread, type Entry, type Seat } from '../model/news';
-import { chatOn } from '../state/chat';
+import { ENTRIES, suits, unread, type Entry } from '../model/news';
 import { useCanEdit, useStore } from '../state/hooks';
 import { news, newsLater, putOffNews, readNews, showNews } from '../state/news';
 import type { Page } from '../state/page';
 import { usePlanModOn } from '../state/planModules';
 import { leaveSettings } from '../state/route';
-import { moduleOn, people } from '../state/team';
+import { people } from '../state/team';
 import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Card, CardHead, Empty } from '../ui/parts';
-import { goPlace } from './newsGo';
+import { goPlace, seatNow } from './newsGo';
 import { NewsPicture } from './NewsPicture';
 import { ToolPage } from './ToolPage';
 import { useHeldBack } from './newsQuiet';
 
-const CHATS = ['poker', 'retros', 'standup', 'objectives'];
 /** The entries for you, oldest first, and which of them are new to you. */
 function useNews(): { mine: Entry[]; fresh: Set<string> } {
-  const p = people.use(), seen = news.use(), plan = useStore(s => s.cur !== null), edit = useCanEdit(), rm = usePlanModOn('roadmap');
-  // Asked once a render: a tablet that gains a mouse is read again as anything else changes.
-  const seat: Seat = { plan, edit: plan && edit, team: !!p && p.me.team_id !== null, mouse: !window.matchMedia?.('(pointer:coarse)').matches,
-    chat: CHATS.some(m => moduleOn(p, m) && chatOn(p, m)), module: id => id === 'roadmap' ? rm : moduleOn(p, id) };
-  const mine = ENTRIES.filter(e => suits(e.need, seat)), all = unread(ENTRIES, seen);
+  const seen = news.use();
+  // What seatNow() reads: it is asked again when any of it changes.
+  people.use(); useCanEdit(); usePlanModOn('roadmap'); useStore(s => s.cur !== null && s.plan.S.items.length > 0); useStore(s => s.cur !== null);
+  const seat = seatNow(), mine = ENTRIES.filter(e => suits(e, seat)), all = unread(ENTRIES, seen);
   return { mine, fresh: new Set(mine.filter(e => all.has(e.id)).map(e => e.id)) };
 }
 const updatesN = (n: number) => n === 1 ? '1 new update' : `${n} new updates`;
@@ -56,6 +53,9 @@ export function NewsPage() {
 /** Pages the card stays off: a live session, one full of forms, and the list itself. */
 const OFF: ReadonlySet<Page> = new Set(['poker', 'retro', 'settings', 'news']);
 
+/** Opens the page from the card, which goes: focus moves on to the page, once it is there. */
+function openPage() { showNews(); requestAnimationFrame(() => document.getElementById('news')?.focus({ preventScroll: true })) }
+
 /** The card in the corner: what is new, Show me, and Later until tomorrow. It waits while the note over a
  * starter or sample plan shows, so the two never talk over each other. */
 export function NewsCard({ page }: { page: Page }) {
@@ -77,7 +77,7 @@ export function NewsCard({ page }: { page: Page }) {
     <p className="news-t"><Ico n="megaphone" />{ups.length ? updatesN(ups.length) : 'New here? Take a short tour'}</p>
     <p className="news-p">{ups.length > 1 ? `${first.title}, and more` : first.title}</p>
     <div className="btns">
-      <button type="button" className="btn sm pri" id="news-go" onClick={showNews}>Show me</button>
+      <button type="button" className="btn sm pri" id="news-go" onClick={openPage}>Show me</button>
       <button type="button" className="btn sm" id="news-later" onClick={put}>Later</button>
     </div>
   </section>;

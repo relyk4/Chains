@@ -3,7 +3,7 @@
 // The drawn views (map, Gantt, Grid rows, releases) have hundreds of hinted elements, so they carry data-tip instead and
 // share TipLayer's one tooltip, which follows the pointer or keyboard focus to them.
 import * as T from '@radix-ui/react-tooltip';
-import { useEffect, useState, type FocusEvent as RFocusEvent, type MouseEvent as RMouseEvent, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FocusEvent as RFocusEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
 /** True while focus is moving by Tab, or by arrows along a chart's marks ([data-rove]): only then does focus show a tip. Focus put back on a menu's button as it closes,
@@ -28,6 +28,9 @@ export function TipProvider({ children }: { children: ReactNode }) {
  */
 export function Tip({ tip, side = 'top', wrap, children, ...pass }: { tip?: ReactNode; side?: 'top' | 'bottom' | 'left' | 'right'; wrap?: boolean; children: ReactElement } & Record<string, unknown>) {
   const has = tip !== undefined && tip !== null && tip !== false && tip !== '', [open, setOpen] = useState(false);
+  // Set while the pointer rests on a control that lost focus (a click opened its menu): Radix would show the tip again at
+  // the next move, over what just opened. It waits for the pointer to leave, or for Tab to come back.
+  const quiet = useRef(false);
   // Radix would take Esc for itself (closing only the tip, and keeping it from a dialog, menu or page shortcut). The tip
   // is closed first, from window's capture phase, so its layer is gone before the key reaches the document.
   useEffect(() => {
@@ -36,11 +39,12 @@ export function Tip({ tip, side = 'top', wrap, children, ...pass }: { tip?: Reac
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
   }, [open]);
-  return <T.Root open={has && open} onOpenChange={setOpen}>
-    <T.Trigger asChild data-tipsay={typeof tip === 'string' && tip || undefined} {...pass} onFocus={(e: RFocusEvent<HTMLElement>) => { (pass.onFocus as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); if (!tabbed) e.preventDefault() }}
+  return <T.Root open={has && open} onOpenChange={o => setOpen(o && !quiet.current)}>
+    <T.Trigger asChild data-tipsay={typeof tip === 'string' && tip || undefined} {...pass} onFocus={(e: RFocusEvent<HTMLElement>) => { (pass.onFocus as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); if (tabbed) quiet.current = false; else e.preventDefault() }}
       // Blur, or a click by key (Enter, which Radix doesn't close on as it does a press), ends the tip: the control may
       // have moved away under it (the phone sidebar closing).
-      onBlur={(e: RFocusEvent<HTMLElement>) => { (pass.onBlur as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); setOpen(false) }}
+      onBlur={(e: RFocusEvent<HTMLElement>) => { (pass.onBlur as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); quiet.current = e.currentTarget.matches(':hover'); setOpen(false) }}
+      onPointerLeave={(e: RPointerEvent<HTMLElement>) => { (pass.onPointerLeave as ((e: RPointerEvent<HTMLElement>) => void) | undefined)?.(e); quiet.current = false }}
       onClick={(e: RMouseEvent<HTMLElement>) => { (pass.onClick as ((e: RMouseEvent<HTMLElement>) => void) | undefined)?.(e); setOpen(false) }}>{wrap ? <span className="tipw">{children}</span> : children}</T.Trigger>
     {has ? <T.Portal><T.Content className="tip" side={side} sideOffset={6} collisionPadding={8}>{tip}</T.Content></T.Portal> : null}
   </T.Root>;
