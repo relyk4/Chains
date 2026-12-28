@@ -119,5 +119,5 @@ export function boardPlace(S: Plan, C: Computed, L: readonly PStatus[], cell: re
   if (stOf(L, t).id !== col) stampStatus(t, col, L);
   const pos = new Map(C.order.map((x, i) => [x.id, i]));
   const own = byRank(C, [...cell, id].map(x => C.map[x]!).filter(Boolean).sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0)));
-  if (at !== null && own.findIndex(x => x.id === id) !== at) rankPlace(S, C, cell, id, cell[at] ?? null);
+  if (at !== null && own.findIndex(x => x.id === id) !== at) rankPlace(S, C, cell, id, cell[at] ?? null, true);
 }

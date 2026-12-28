@@ -18,6 +18,7 @@ function addMonths(n: number, k: number) {
   const d = dObj(n), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1 + k, last = dObj(ymdNum(y, m + 1, 0)).getUTCDate();
   return ymdNum(y, m, Math.min(d.getUTCDate(), last));
 }
+const NO_MARK = { why: '', value: '' };
 const longDate = (n: number) => { const d = dObj(n); return `${DOW[wd(n)]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}` };
 /**
  * onChange runs while typing whenever the text is a whole date (for soft() edits) and on a pick or clear; onCommit when
@@ -27,7 +28,9 @@ const longDate = (n: number) => { const d = dObj(n); return `${DOW[wd(n)]}, ${MO
  * min..max, else the range), and the date from before the typing is put back if typing had changed it. `check` is the
  * field's own rule (an end after its start, #612): the message for a date it refuses, '' for one it takes; a picked
  * day goes through it too. A `required` field has no clear button and refuses being left empty. With onRefuse the
- * caller says why instead (the Grid's toast) and no message shows. onFocus also runs as the calendar opens, so a
+ * caller says why instead (the Grid's toast) and no message shows. A refused text also makes the input invalid to its
+ * form (#826), so a dialog's Save doesn't submit the date from before: the browser stops it and the field gets focus. A
+ * button that uses a date field's value therefore submits a <form> around both. onFocus also runs as the calendar opens, so a
  * picked date has its undo snapshot. `label` names the input alone (give it an id); without one, use aria-label.
  */
 export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, outside, check, required, clearable = !required, label, ref, id, disabled, ...rest }: {
@@ -37,10 +40,19 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
 } & Data) {
   const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, onRefuse, min, max, outside, check, required });
   // from: the value before this edit's typing; keep: a value put back after a refusal, which leaves the typed text up;
-  // refused: the text refused, so the mark goes once it's changed.
-  const from = useRef<string | null>(null), keep = useRef<string | null>(null), refused = useRef('');
-  const [open, setOpen] = useState(false), [bad, setBad] = useState(''), cls = usePopClass('menu dcal'), uid = useId(), errId = (id ?? uid) + '-err';
+  // refused: the text refused and why, so the mark goes while the text is another and is back if it's typed again.
+  const from = useRef<string | null>(null), keep = useRef<string | null>(null), refused = useRef({ text: '', why: '' });
+  const [open, setOpen] = useState(false), [mark, setMark] = useState(NO_MARK), cls = usePopClass('menu dcal'), uid = useId(), errId = (id ?? uid) + '-err';
   useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max, outside, check, required } });
+  /** What the text means now: its date, or why it's refused. */
+  const read = (text: string) => {
+    const c = cb.current, empty = c.required && !text.trim(), v = empty ? null : readDate(text, false, c.min, c.max);
+    return { v, why: empty ? DATE_NEEDED : v === null ? dateWhy(text, c.min, c.max, c.outside) : v && c.check ? c.check(v) : '' };
+  };
+  // value: what the field held when it refused. Another value since (Undo, a quick pick) replaced the refused text.
+  if (mark.why && mark.value !== value) setMark(NO_MARK);
+  const bad = mark.why;
+  useLayoutEffect(() => { inp.current!.setCustomValidity(bad) }, [bad]);
   // Show the value when it changed elsewhere (Undo, Use today), but not over a typed text that already means it.
   useEffect(() => {
     const el = inp.current!;
@@ -50,22 +62,31 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
   useEffect(() => {
     const el = inp.current!;
     el.onchange = () => {
-      const c = cb.current, empty = c.required && !el.value.trim(), v = empty ? null : readDate(el.value, false, c.min, c.max), f = from.current ?? c.value;
+      const c = cb.current, { v, why } = read(el.value), f = from.current ?? c.value;
       from.current = null;
-      const why = empty ? DATE_NEEDED : v === null ? dateWhy(el.value, c.min, c.max, c.outside) : v && c.check ? c.check(v) : '';
       if (why || v === null) {
         if (f !== c.value) { keep.current = f; c.onChange?.(f) }
-        refused.current = el.value; setBad(why); c.onRefuse?.(why); return;
+        // Set at once too: Enter submits the form right after this event, before the page renders again.
+        refused.current = { text: el.value, why }; setMark({ why, value: f }); el.setCustomValidity(why); c.onRefuse?.(why); return;
       }
-      setBad(''); el.value = v; if (v !== c.value) c.onChange?.(v); c.onCommit?.(v);
+      refused.current = { text: '', why: '' }; setMark(NO_MARK); el.setCustomValidity(''); el.value = v; if (v !== c.value) c.onChange?.(v); c.onCommit?.(v);
     };
     return () => { el.onchange = null };
   }, []);
+  // A refused text left in the field is read again when what decides it changes (the other end's date, the year shown):
+  // valid now, it goes in as if just typed; else the message follows. Runs each render, since check is new each time.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- it settles: a mark is set only when its message changed
+  useEffect(() => {
+    const el = inp.current!; if (!bad || el.value !== refused.current.text) return;
+    const { v, why } = read(el.value); if (why === bad) return;
+    if (!why && v !== null) { el.onchange?.(new Event('change')); return }
+    refused.current.why = why; setMark({ why, value });
+  });
   const put = (v: string) => {
     const el = inp.current!, why = v && check ? check(v) : '';
     from.current = null; el.value = v;
-    if (why) { refused.current = v; setBad(why); onRefuse?.(why); return }
-    setBad(''); if (v !== value) onChange?.(v); onCommit?.(v);
+    if (why) { refused.current = { text: v, why }; setMark({ why, value }); onRefuse?.(why); return }
+    refused.current = { text: '', why: '' }; setMark(NO_MARK); if (v !== value) onChange?.(v); onCommit?.(v);
   };
   const setRef = (el: HTMLInputElement | null) => { inp.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el };
   const say = bad && !onRefuse, desc = [rest['aria-describedby'], say ? errId : ''].filter(Boolean).join(' ') || undefined;
@@ -73,8 +94,15 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
     <PO.Anchor asChild><span className="datef">
       <input {...rest} ref={setRef} id={id} type="text" defaultValue={value} disabled={disabled} autoComplete="off" spellCheck={false}
         placeholder={rest.placeholder ?? 'YYYY-MM-DD'} onFocus={onFocus} aria-invalid={bad ? true : rest['aria-invalid']} aria-describedby={desc}
+        onInvalid={e => {
+          // Focus in place of the browser's own bubble; the message is already under the field.
+          e.preventDefault();
+          const el = e.currentTarget, first = [...el.form?.elements ?? []].find(x => (x as HTMLInputElement).validity?.valid === false);
+          if (first === el) el.focus();
+        }}
         onChange={e => {
-          if (bad && e.currentTarget.value !== refused.current) setBad('');
+          const r = refused.current;
+          if (r.why) setMark({ why: e.currentTarget.value === r.text ? read(r.text).why : '', value });
           from.current ??= value;
           const v = readDate(e.currentTarget.value, true, min, max); if (v !== null && v !== value && (v ? !check?.(v) : !required)) onChange?.(v);
         }} aria-required={required || undefined} />
