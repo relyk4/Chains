@@ -66,6 +66,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     pclick($('#gridv [data-sort=due]')); await settle();
     ok($('#gridv th[data-col=due]').getAttribute('aria-sort') === 'ascending', 'a sort click after a column drag that dropped nowhere still sorts');
     $('#gridv [data-sort=due]').click(); await settle(); $('#gridv [data-sort=due]').click(); await settle()}
+  // A finger's sideways swipe on a header scrolls the Grid (#1046); a mouse's drag moves the column.
+  {const cols = () => $$('#gridv th[data-col]').map(t => t.dataset.col), was = cols(), over = $(`#gridv th[data-col=${was[2]}]`), view = JSON.stringify(was);
+    const drag = async pointerType => {const th = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => over;
+      at(th, 'pointerdown', 100, 5, {pointerType}); at(w, 'pointermove', 210, 5, {pointerType}); const taken = d.documentElement.classList.contains('gcdrag'); at(w, 'pointerup', 210, 5, {pointerType}); await settle(); delete d.elementFromPoint; return taken};
+    ok(!await drag('touch') && JSON.stringify(cols()) === view, 'swiping sideways on a column header by touch leaves the column where it is');
+    ok(await drag('mouse') && cols()[1] === was[2] && cols()[2] === was[1], 'the same with a mouse moves the column');
+    const back = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => $(`#gridv th[data-col=${was[2]}]`);
+    at(back, 'pointerdown', 210, 5); at(w, 'pointermove', 100, 5); at(w, 'pointerup', 100, 5); await settle(); delete d.elementFromPoint;
+    ok(JSON.stringify(cols()) === view, 'and dragging it back restores the order')}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'grid dependencies show the ID and link type');

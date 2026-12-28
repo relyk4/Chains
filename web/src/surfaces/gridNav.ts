@@ -65,9 +65,9 @@ export const sortBy = (k: string, add: boolean) => editGridView(v => {
 });
 
 /** Dragging a column header onto another moves the column there (Name stays first); a press without a drag sorts.
- * dragged(): whether a drag just ended (and forgets it), so the click that follows it isn't a sort. */
+ * A finger scrolls the Grid sideways from there instead. */
 export function headerDown(e: RPointerEvent) {
-  const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || tg.closest('.gcw,[data-gwrap]')) return;
+  const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || e.pointerType === 'touch' || tg.closest('.gcw,[data-gwrap]')) return;
   const k = th.dataset.col!, root = document.documentElement.classList;
   press(e, {
     el: th, axis: 'x', start: () => root.add('gcdrag'), move: () => {},

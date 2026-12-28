@@ -297,8 +297,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
 }
 
 // Every other column's header: a button sorting by it (Shift+click: another sort key), dragged to move the column, and a
-// right edge dragged to resize it (ui/Resizer.tsx). The
-// drag sets the header's width directly while it moves; the view gets the width once, on release.
+// right edge dragged to resize it (ui/Resizer.tsx). The drag sets the header's width directly while it moves; the view gets the width once, on release.
 const cwStyle = (w?: number) => w ? { width: w + 'px', minWidth: w + 'px', maxWidth: w + 'px' } : undefined;
 const setCw = (k: string, w: number | null) => editGridView(v => { const c = v.cols.find(c => c.k === k); if (!c) return; if (w === null) delete c.w; else c.w = Math.max(CWMIN, Math.min(CWMAX, Math.round(w))) });
 /** Column k's edge, for its handle: th, the column's header, takes the width directly while it's dragged, the view once on release. */
@@ -321,8 +320,10 @@ function EdgeTwin({ cols, i }: { cols: Col[]; i: number }) {
 function ColEdge({ c }: { c: Col }) {
   // The drawn width, for keyboard steps and aria-valuenow when the view sets none.
   const [drawn, setDrawn] = useState(0), ref = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- measuring the laid-out header
-  useLayoutEffect(() => { const w = ref.current?.parentElement?.offsetWidth || 0; if (w !== drawn) setDrawn(w) });
+  useEffect(() => {
+    const th = ref.current!.parentElement!, ro = new ResizeObserver(() => setDrawn(th.offsetWidth));
+    ro.observe(th); return () => ro.disconnect();
+  }, []);
   return <Resizer ref={ref} {...cwEdge(c, el => el.parentElement!)} label={`${c.l} column width`} now={c.cw ?? (drawn || c.w)} min={CWMIN} max={CWMAX} onStep={n => setCw(c.k, n)} />;
 }
 type Sort = { k: string; dir: 'asc' | 'desc' }[];
