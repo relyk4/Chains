@@ -4,7 +4,7 @@
 //   cd tests/ui && npm ci --ignore-scripts && node smoke-team.mjs
 // Server: as smoke.mjs (bun run server/main.ts after building web/dist, or PLANNER_SERVER_CMD).
 import {JSDOM} from 'jsdom';
-import {dateTxt, startServer, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
+import {dateTxt, startServer, fields, instrument, pageFetch, reloads, restore, settle, saved, stored, until} from './lib.mjs';
 
 let server, origin;
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example', NIA = 'new@demo.example';
@@ -13,6 +13,8 @@ let fails = 0;
 const errors = [];
 // Every address the pages asked for: with integrations off, none is under /api/integrations/jira (#255).
 const asked = [];
+// Stands in for the server on some addresses: a reply for the address asked, or undefined.
+let fake = null;
 const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
 // Another person's change reaches a page by its live poll (1 s, or 3 s for a list): run it rather than wait it out.
 const live = (fn, label) => until(fn, label, undefined, 3000);
@@ -20,8 +22,11 @@ const api = async (who, method, p, body) => (await fetch(origin + 'api/' + p, {m
 
 /** A page signed in as `who` (the demo switcher's last choice in this browser). */
 async function page(who, html, at = '') {
+  let w, d, asksReload;
+  const load = async (url, was) => {
   let loaded;
-  const dom = new JSDOM(html, {url: origin + at, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
+  const {virtualConsole, asked: asks} = reloads(); asksReload = asks;
+  const dom = new JSDOM(html, {url, virtualConsole, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {}; w.scrollTo = () => {}; w.scrollBy = () => {};
     w.Element.prototype.hasPointerCapture = () => false; w.Element.prototype.releasePointerCapture = () => {};
@@ -46,19 +51,21 @@ async function page(who, html, at = '') {
     // ...and the Week view's hour grid is those 960 px high, so the opening scroll lands on an hour.
     Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {configurable: true, get() {return this.matches('#ooo-week .wk-grid') ? 960 : 0}});
     const send = pageFetch(origin);
-    w.fetch = (u, o) => {asked.push(String(u)); return send(u, o)};
-    w.localStorage.setItem('planner.demo', who);
-    w.localStorage.setItem('planner.theme', 'light');
+    w.fetch = (u, o) => {const f = fake?.(u, o); if (f) return f; asked.push(String(u)); return send(u, o)};
+    if (was) restore(w, was); else {w.localStorage.setItem('planner.demo', who); w.localStorage.setItem('planner.theme', 'light')}
     w.addEventListener('error', e => errors.push(e.message));
     w.onunhandledrejection = e => errors.push(String(e.reason && e.reason.stack || e.reason));
     const ce = w.console.error; w.console.error = (...a) => {errors.push(a.map(String).join(' ')); ce(...a)};
     instrument(w);
     loaded = new Promise(r => w.addEventListener('load', r));
   }});
-  await loaded; await saved();
-  const w = dom.window, d = w.document, $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)];
+  await loaded;
+  w = dom.window; d = w.document;
+  };
+  await load(origin + at); await saved();
+  const $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)];
   const ptr = (el, type, o = {}) => el.dispatchEvent(new w.PointerEvent(type, {bubbles: true, cancelable: true, button: 0, ...o}));
-  const {typeTo, commit, pick} = fields(w);
+  const typeTo = (el, v) => fields(w).typeTo(el, v), commit = (el, v) => fields(w).commit(el, v), pick = (el, v) => fields(w).pick(el, v);
   // The page checks for others' changes on a timer and at once when it becomes visible again.
   const refresh = async () => {d.dispatchEvent(new w.Event('visibilitychange')); await settle()};
   const row = id => $(`#ooo-grid tr[data-person="${id}"]`);
@@ -68,9 +75,11 @@ async function page(who, html, at = '') {
   // The Calendar's secondary actions sit in its More menu (#249): open it, then pick one by id.
   const more = async id => {$('#cal-more-btn').click(); await settle(); $('#' + id).click(); await settle()};
   const inMore = async id => {$('#cal-more-btn').click(); await settle(); const has = !!$('#' + id); $('#cal-more-btn').click(); await settle(); return has};
-  // The demo switcher sits in the account menu (#514): open it, pick the person, close it again.
-  const as = async id => {$('#acct-btn').click(); await settle(); await pick($('#demo-as'), id); $('#acct-btn').click(); await settle()};
-  return {w, d, $, $$, ptr, typeTo, commit, pick, as, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
+  // A reload: a fresh page at the same address with this browser's storage.
+  const reload = async () => {const was = stored(w), url = w.location.href; w.close(); await load(url, was); await settle()};
+  // The demo switcher sits in the account menu (#514): open it and pick the person; the page loads again as them (#679).
+  const as = async id => {$('#acct-btn').click(); await settle(); await pick($('#demo-as'), id); await until(() => asksReload(), 'the page to load again'); await reload()};
+  return {get w() {return w}, get d() {return d}, reload, asksReload: () => asksReload(), $, $$, ptr, typeTo, commit, pick, as, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
 }
 
 try {
@@ -1015,10 +1024,34 @@ try {
   C.close();
   // an admin's team pick doesn't stay with the next person signed in
   await api('ada@demo.example', 'POST', 'teams', {name: 'Web'});
-  await A.as('ada@demo.example'); await settle();
+  // The month doesn't poll objectives every second, which would keep page() waiting.
+  const calMonth = async () => {$('#cal-btn').click(); await settle(); $('#plan-zoom [data-zoom=month]').click(); await settle()};
+  // #679: a layout changed just before switching person is saved as the one who changed it, not as the next
+  {const team = (await api(MO, 'GET', 'me')).team.id, layout = who => api(who, 'GET', 'dashboard/layout?team=' + team).then(r => r.widgets), n = (await layout(MO)).length;
+    $('#db-btn').click(); await until(() => $('#db-add') && !$('#db-add').disabled, 'the dashboard'); await saved();
+    $('#db-add').click(); await settle(); $('#db-add-dlg [data-kind=progress]').click(); await settle();
+    $('#acct-btn').click(); await settle(); $('#demo-as').click(); await settle();
+    const sam = $$('.sel-m [role=option]').find(o => o.dataset.v === SAM); $('#db-pin').click(); sam.click();
+    await until(() => A.asksReload(), 'the page to load again'); await A.reload();
+    ok($('#me-n').textContent === 'Sam Member' && (await layout(MO)).length === n + 1 && await layout(SAM) === null, 'a dashboard change made just before switching person is saved as the one who made it; the next person\'s layout is untouched')}
+  // While the plan can't be saved, switching person asks before its edits are lost; Cancel stays.
+  {const X = await page(MO, html), t = X.$('#ttl').value; fake = (u, o) => o?.method === 'PUT' && /^\/api\/plans\/[^/]+$/.test(String(u)) ? Promise.resolve(new Response('{"error": "disk full"}', {status: 500})) : undefined;
+    X.typeTo(X.$('#ttl'), 'Not saved yet'); X.$('#ttl').blur(); await settle();
+    X.$('#acct-btn').click(); await settle(); await X.pick(X.$('#demo-as'), SAM); await until(() => X.$('#leave-dlg'), 'the question'); await settle();
+    const asks = X.$('#leave-h').textContent === 'Switch person without saving?' && X.d.activeElement.textContent === 'Cancel' && !X.asksReload();
+    X.d.activeElement.click(); await settle();
+    ok(asks && !X.asksReload() && X.$('#ttl').value === 'Not saved yet' && X.w.localStorage.getItem('planner.demo') === MO, 'switching person while the plan can\'t be saved asks first, with Cancel focused, and Cancel stays');
+    fake = null; X.typeTo(X.$('#ttl'), t); X.$('#ttl').blur(); await saved(); X.close()}
+  await A.as('ada@demo.example');
+  $('#db-btn').click(); await until(() => $('#db-team'), 'the dashboard as Ada');
+  const web = String((await api('ada@demo.example', 'GET', 'teams')).find(t => t.name === 'Web').id);
+  await A.pick($('#db-team'), web); await saved();
+  await calMonth();
   await A.pick($('#cal-team'), String((await api('ada@demo.example', 'GET', 'teams')).find(t => t.name === 'Web').id));
   ok($$('#ooo-grid tbody tr').length === 0, 'an admin can look at another team\'s calendar');
-  await A.as(MO); await settle();
+  await A.as(MO); $('#db-btn').click(); await until(() => $('#db-pins'), 'the dashboard as Mo');
+  ok(!$('#db-team') && $$('#db-pins .dw').length > 0, 'after switching person the dashboard is their own team\'s, not the one picked before (#679)');
+  await calMonth();
   ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast').textContent), 'switching person goes back to their own team');
 
   // sprints and capacity (#105): the PM adds a sprint, copies SP forward and sets it; members don't get the tab (#429)
@@ -1027,11 +1060,11 @@ try {
   const capRow = (P, pid) => P.$(`#cap-table tr[data-person="${pid}"]`);
   ok(D.$('#cal-tab-cap').getAttribute('aria-selected') === 'true' && D.$$('#cap-table tbody tr').length === 4, 'the Capacity tab shows a row per person in the sprint');
   // The Jira sprint sync failing to load says so instead of leaving the line out (#290).
-  {const f0 = A.w.fetch, fake = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
-    A.w.fetch = (u, o) => String(u).endsWith('/api/integrations') ? fake({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? fake({error: 'Jira is down'}, 502) : f0(u, o);
-    await A.as('ada@demo.example'); await settle(); await A.as(MO); await settle();
+  {const json = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
+    fake = u => String(u).endsWith('/api/integrations') ? json({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? json({error: 'Jira is down'}, 502) : undefined;
+    await A.reload(); await calMonth();
     ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
-    A.w.fetch = f0}
+    fake = null; await A.reload(); await calMonth()}
   ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,Available SP,Days off,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = D.$$('#who-out li').map(x => x.textContent);
     ok(D.$('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || D.$('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
@@ -1739,6 +1772,10 @@ try {
     ok(Q.$$('[data-col="actions"] .rt-card').length === 1, 'pressing Enter twice in the card field posts the card once');
     await live(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Sam\'s card on Mo\'s page');
     ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
+    // #679: switching person drops the last one's board: Sam's hidden words aren't Mo's to see
+    await Q.as(MO); await live(() => Q.$('[data-col="actions"] .rt-card'), 'the board as Mo');
+    ok(Q.$('[data-col="actions"] .rt-card.hid') && !Q.$('#retro').textContent.includes('runbook'), 'after switching person on a retro, the last person\'s hidden card is hidden');
+    await Q.as(SAM); await live(() => Q.$('[data-col="actions"] .rt-card:not(.hid)'), 'the board as Sam again');
     // Chat in the retro (#863): the panel says it isn't hidden as the cards are.
     P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the retro\'s chat');
     ok(P.$('#chat-note')?.textContent === 'Chat shows your name.', 'while cards are hidden the chat says it shows your name');
@@ -1792,6 +1829,10 @@ try {
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
     ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
+    // #679: another person on the same page gets their own check-in form, not the last one's words
+    await P.as(SAM); P.$('#su-btn').click(); await until(() => P.$('#su-mine') && P.$('#su-entries'), 'Standup as Sam');
+    ok(P.$('#su-t').value === '' && P.$('#su-save').textContent === 'Check in', 'after switching person, the check-in form is empty for someone who hasn\'t checked in');
+    await P.as(MO); P.$('#su-btn').click(); await until(() => P.$('#su-mine') && P.$('#su-t').value === 'Ship it', 'Standup as Mo again');
     // Its chat (#863): the panel Mo left open in the retro opens here too, on the standup's own room; another day has none.
     await live(() => P.$('#chat-none') && Q.$('#chat-btn'), 'the standup\'s chat');
     P.typeTo(P.$('#chat-in'), 'Starting in five'); P.$('#chat-send').click(); await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count on Sam\'s Standup');
@@ -1846,6 +1887,14 @@ try {
       const seen = [await api(PAT, 'GET', 'pulse'), await api(SAM, 'GET', 'pulse')];
       ok(seen.every(r => r.open.mine === null && !JSON.stringify(r).includes(MO) && !('person' in r.open)) && !(await api(PAT, 'GET', 'export')).team_data,
         'the PM and a teammate receive no one\'s answer or sign-in, and only an admin\'s backup holds them')}
+    // #679: the form follows your answer: one sent elsewhere shows up, and another person never gets the last one's
+    {const form = () => P.$$('#hc-open .hc-q').map(q => q.querySelector('[data-score][aria-pressed=true]')?.dataset.score ?? '').join('');
+      ok(await live(() => form() === '33333', 'Mo\'s answer on the page'), 'an answer sent from another tab shows in the form');
+      await P.as(SAM); P.$('#hc-btn').click(); await until(() => P.$('#hc-open'), 'the round as Sam');
+      ok(form() === '' && P.$('#hc-send').textContent === 'Send answer' && P.$('#hc-send').disabled, 'after switching person, the form is empty for someone who hasn\'t answered');
+      P.$('#hc-open [data-score="5"]').click(); await settle();
+      await P.as(MO); P.$('#hc-btn').click(); await until(() => P.$('#hc-open'), 'the round as Mo');
+      ok(form() === '33333', 'switching back shows your own answer, not what the other person had picked')}
     // #680: Close round asks first, saying how many of the team answered and that under 3 no averages show; a closed
     // round says why it has none, and reopens from the trend's table (Mo started it); the PM deletes a closed round.
     {const l = await api(MO, 'GET', 'pulse'), rid = l.open.id, scores = l.open.questions.map(() => 4);

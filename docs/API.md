@@ -15,7 +15,10 @@ proxy, from an address not in `--trusted-proxies`) is signed in by its
 `planner_session` cookie instead; without one it gets 401 *Not signed in*, and
 while that person's password is temporary every call but `/api/health` and
 `/api/auth/*` gets 403 `{error: "Change your temporary password first",
-must_change: true}`. `X-User` is ignored then too. The server
+must_change: true}`. `X-User` is ignored then too. Behind a sign-in every
+reply carries `X-Chains-Person`, the id of the person signed in; a request may
+send one, and gets 412 when it isn't theirs (the page does, so one left open by
+the last person can't save as the next, #679). The server
 answers only to a `Host` that is an IP address, `localhost`, this machine's
 name or one in `--allowed-hosts` (403 otherwise). Writes (POST, PUT, PATCH,
 DELETE) must send `Content-Type: application/json` (415 otherwise), and one

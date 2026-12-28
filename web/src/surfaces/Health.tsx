@@ -122,7 +122,10 @@ function CloseRound({ r, size, open, onClose }: { r: Round; size: number; open: 
 
 function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: boolean; mine: boolean }) {
   const [ask, setAsk] = useState(false), [closing, setClosing] = useState(false);
-  const [s, setS] = useState<string[]>(() => r.questions.map((_, i) => String(r.mine?.[i] ?? ''))), [busy, setBusy] = useState(false);
+  const answer = () => r.questions.map((_, i) => String(r.mine?.[i] ?? '')), saved = r.mine?.join() ?? '';
+  const [s, setS] = useState<string[]>(answer), [was, setWas] = useState(saved), [busy, setBusy] = useState(false);
+  // Your answer changed under the form (sent from another tab or device): show that one (#679).
+  if (saved !== was) { setWas(saved); setS(answer()) }
   const full = s.every(Boolean);
   const submit = (e: FormEvent) => {
     e.preventDefault();
