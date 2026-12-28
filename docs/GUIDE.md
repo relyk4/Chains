@@ -141,7 +141,9 @@ Jira. The [README](../README.md) has the short tour.
   dates, not from the day it was done, so a task finished late can give a copy
   that is already due; a monthly one keeps its days (a 31st goes to the 28th in
   February and back to the 31st in March; a task from the 29th to the 31st is
-  on the 28th in February and back to the 29th to the 31st in March). The copy
+  on the 28th in February and back to the 29th to the 31st in March). Moving one
+  monthly copy to other days by hand doesn't move the series: the copy after it
+  is back on the series' days. The copy
   depends on the same items as the original; items that depended on the
   original still do. Only marking
   it done in this page makes a copy: one already done in a loaded, imported or

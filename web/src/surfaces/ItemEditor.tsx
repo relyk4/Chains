@@ -44,6 +44,7 @@ import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
 import { openItem } from './QuickEdit';
 import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
+import { ownerChoices, readOwner, sameText, type OutPerson } from '../model/ownerout';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -126,25 +127,28 @@ function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
   return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
     {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
 }
-/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
-export function putOwner(o: Item, v: string, ps: readonly { id: number; name: string }[] | undefined) {
-  o.owner = v;
-  const p = ps?.find(x => x.name === v.trim());
-  if (p) o.ownerId = p.id; else delete o.ownerId;
+/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see);
+ * `was` is the one linked before the typing, who keeps the link when several share the name. */
+export function putOwner(o: Item, v: string, ps: readonly OutPerson[] | undefined, was = o.ownerId) {
+  const r = readOwner(v, ps ?? [], was);
+  o.owner = r.owner;
+  if (r.id !== undefined) o.ownerId = r.id; else delete o.ownerId;
 }
 /** The people an owner box offers (#200), those from People & teams the user may see, when the owner-out flags are on:
  * `list` for the box's `list` attribute (none without people) and the datalist to render beside it. */
 export function usePeopleList(id: string) {
   const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
-  return { ps, list, el: list ? <datalist id={list}>{ps!.map(p => <option key={p.id} value={p.name}>{p.login}</option>)}</datalist> : null };
+  return { ps, list, el: list ? <datalist id={list}>{ownerChoices(ps!).map(({ p, v }) => <option key={p.id} value={v}>{p.login}</option>)}</datalist> : null };
 }
 /** The owner field (#200): text, with the people from People & teams to pick from when the owner-out flags are on.
- * Typing or picking a person's exact name links the item to them (ownerId); other text unlinks it. */
+ * Typing or picking a person's name links the item to them (ownerId); other text unlinks it. The box keeps the text as
+ * typed while you are in it, the plan the name it means. */
 export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const { ps, list, el } = usePeopleList(id);
-  const onChange = (v: string) => soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps) });
+  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
+  const shown = typed !== null && sameText(typed, it.owner) ? typed : it.owner;
+  const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps, was.current) }) };
   return <>
-    <input id={id} data-f="owner" value={it.owner} list={list} autoComplete="off" onFocus={beginEdit} onChange={e => onChange(e.target.value)} {...rest} />
+    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
     {el}
   </>;
 }
