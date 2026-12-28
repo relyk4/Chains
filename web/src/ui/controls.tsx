@@ -20,9 +20,9 @@ export function Count({ n, tone, label, id }: { n: number; tone?: 'late'; label?
   return label ? <span className={cls} id={id}><span aria-hidden="true">{n}</span><span className="vh">{label}</span></span> : <span className={cls} id={id}>{n}</span>;
 }
 
-/** A side panel's or panel-like dialog's header: its title and a close button. */
-export function PanelHeader({ title, close }: { title: ReactNode; close: { label: string; onClick: () => void; ref?: Ref<HTMLButtonElement> } & Data }) {
-  return <div className="panel-hd"><h2>{title}</h2><IconButton icon="x" tip="Close" {...close} /></div>;
+/** A side panel's or panel-like dialog's header: its title, any buttons (children) and a close button. */
+export function PanelHeader({ title, close, children }: { title: ReactNode; children?: ReactNode; close: { label: string; onClick: () => void; ref?: Ref<HTMLButtonElement> } & Data }) {
+  return <div className="panel-hd"><h2>{title}</h2>{children}<IconButton icon="x" tip="Close" {...close} /></div>;
 }
 
 interface Choice<K extends string> { v: K; label: ReactNode; tip?: string }

@@ -435,8 +435,10 @@ those semantics.
   184), and the arrows between entries (`roadmap.arrows`). The chart is one SVG
   beside a sticky lane column, `RoadmapChart.tsx` placing and dragging what
   `RoadmapShapes.tsx` draws, each entry in its layer (`zOf()`); an entry's look
-  is edited in `RoadmapLook.tsx`. Export reuses the map's `snapSvg()`
-  (`state/mapExport.ts`) on the white `--paper`; the Status report can freeze
+  is edited in `RoadmapLook.tsx`. The PNG reuses the map's `snapSvg()`
+  (`state/mapExport.ts`) on the white `--paper`; the SVG is written by
+  `plainSvg()` (`state/plainSvg.ts`, `model/svgOut.ts`, decision 223) with plain
+  attributes, for programs that aren't browsers; the Status report can freeze
   the resolved roadmap into a saved report, whose look fields are all optional.
   Roadmap-only entries are never read outside these files, and deleting an
   item leaves the links in place so the entry can say it's gone. What
@@ -1253,8 +1255,12 @@ shape the golden tests pin against the classic model, which has no such dates.
   fits. An imported item's parent may therefore be a plan id; `impTree()` puts
   such items at the top. `impMatch()` also matches an objective or feature by
   name anywhere in the plan when exactly one has it (live sync too), and
-  reports a name on several as `amb`; the dialog keeps the rows under such a
-  group unticked (`Pick a feature`) until a parent is picked for them.
+  reports an item that could be several as `amb` (decision 216). Those and what
+  would be added under them are `skip`: the import does nothing with them, except
+  for a live pull (`Built.live`), which adds them. With rows picked, `Built.all`
+  holds the whole file's items, and those decide the matches. The dialog keeps the
+  rows under such a group the import makes up unticked (`Pick a feature`) until a
+  parent is picked for them.
 - Per-viewer `LS` keys, never in plan data (prefix kept by decision 24):
   `planner.user`, `planner.last`, `planner.demo` (demo person picked),
   `planner.flt.<planId>`, `planner.rows.<planId>`

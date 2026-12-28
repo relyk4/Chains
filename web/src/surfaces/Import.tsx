@@ -117,7 +117,8 @@ function useSrc(f: File_, m: FieldMap, sp: Spots, under: ReadonlyMap<number, str
 }
 
 /** Per node: where it goes (the Goes under cell) and the rows that can't be placed until a parent is picked for them:
- * under an objective or feature the import makes up whose name is on more than one in the plan. An item already in
+ * under an objective or feature the import makes up whose name is on more than one in the plan. Under one a row of the
+ * file makes, they stay ticked and are left out with it, unless a parent is picked for them. An item already in
  * the plan stays where it is, so it gets no pick (unless one put it there: under, the picks, can undo it). */
 function useGoes(nodes: readonly PNode[], res: readonly Res[] | null, C: Computed, under: ReadonlyMap<number, string>) {
   return useMemo(() => {
@@ -126,9 +127,9 @@ function useGoes(nodes: readonly PNode[], res: readonly Res[] | null, C: Compute
       const own = res?.[i]!.e;
       if (own && !under.has(n.rows[0] ?? -1)) { const p = C.map[own]?.parent; return { v: '', l: p ? lbl(p) : '' } }
       if (res && n.rows.length && (n.type === 'task' || n.type === 'feat')) {
-        for (let j = n.par; j >= 0 && !res[j]!.e; j = nodes[j]!.par) if (res[j]!.amb && !nodes[j]!.rows.length) {
-          for (const r of n.rows) blocked.add(r);
-          return { v: 'pick', l: n.type === 'task' ? 'Pick a feature' : 'Pick an objective' };
+        for (let j = n.par; j >= 0 && !res[j]!.e; j = nodes[j]!.par) if (res[j]!.amb) {
+          const row = nodes[j]!.rows.length > 0; if (!row) for (const r of n.rows) blocked.add(r);
+          return { v: row ? 'left' : 'pick', l: n.type === 'task' ? 'Pick a feature' : 'Pick an objective' };
         }
       }
       const pn = nodes[n.par], e = pn ? res?.[n.par]!.e : n.pid;
@@ -156,10 +157,10 @@ function Loaded({ f }: { f: File_ }) {
   // What the import does with each item of the file. A group it made up and then has no use for (what goes in it is in
   // the plan already) is not listed, and when no row needs a "go in" choice it isn't offered (#663).
   const done = useMemo(() => dry && impResults(S, full, dry), [dry, S, full]);
-  const nodes = useMemo(() => impTree(full, src, done ? new Set(full.items.filter(i => { const x = done.get(i.id); return !!x && !x.e && !x.add }).map(i => i.id)) : undefined), [full, src, done]);
+  const nodes = useMemo(() => impTree(full, src, done ? new Set(full.items.filter(i => { const x = done.get(i.id); return !!x && !x.e && !x.add && !x.skip }).map(i => i.id)) : undefined), [full, src, done]);
   const res = useMemo<Res[] | null>(() => done && nodes.map(n => {
     const x = n.type ? done.get(n.id) : undefined;
-    return !x ? { k: '', code: '', e: '', amb: false, clash: '' } : { k: !x.e ? 'new' : x.same ? 'same' : 'upd', code: C.lbl[x.e] || '', e: x.e, amb: x.amb, clash: x.clash };
+    return !x ? { k: '', code: '', e: '', amb: false, skip: false, clash: '' } : { k: x.skip ? '' : !x.e ? 'new' : x.same ? 'same' : 'upd', code: C.lbl[x.e] || '', e: x.e, amb: x.amb, skip: x.skip, clash: x.clash };
   }), [done, C, nodes]);
   const loose = useMemo(() => done ? impLoose(full, done) : full.loose, [done, full]);
   // The rows whose item the plan has, with that item: a ticked row's link to one that isn't ticked is still made.
@@ -169,7 +170,7 @@ function Loaded({ f }: { f: File_ }) {
   const TT = useMemo<Ticks>(() => blocked.size ? { on: new Set([...T.on].filter(r => !blocked.has(r))), own: T.own } : T, [T, blocked]);
   const opts = useMemo(() => {
     const plan = cur ? { feat: C.feats.map(x => ({ v: 'f:' + x.id, l: `${C.lbl[x.id]} ${x.name}` })), obj: (C.kids.root || []).filter(x => x.type === 'obj').map(x => ({ v: 'o:' + x.id, l: `${C.lbl[x.id]} ${x.name}` })) } : null;
-    const file = (t: string) => nodes.flatMap((n, i) => n.type === t && n.rows.length && !res?.[i]!.e ? [{ v: 'r:' + n.rows[0], l: `${n.key ? n.key + ' ' : ''}${n.name}${res ? ' (new)' : ''}` }] : []);
+    const file = (t: string) => nodes.flatMap((n, i) => n.type === t && n.rows.length && !res?.[i]!.e && !res?.[i]!.skip ? [{ v: 'r:' + n.rows[0], l: `${n.key ? n.key + ' ' : ''}${n.name}${res ? ' (new)' : ''}` }] : []);
     return { plan, pick: { feat: [...plan?.feat ?? [], ...file('feat')], obj: [...plan?.obj ?? [], ...file('obj')] } };
   }, [cur, C, nodes, res]);
   const pickUnder = useCallback((ri: number, v: string) => setUnder(u => { const n = new Map(u); if (v) n.set(ri, v); else n.delete(ri); return n }), []);
@@ -185,7 +186,7 @@ function Loaded({ f }: { f: File_ }) {
     // A plan too large to open is not made, and one large enough to be slow is said first (#655).
     const big = impSize(x ? S.items.length + x.add.length : b.items.length);
     // One of the app's own downloads into a new plan: what the file doesn't hold is said with the notes (#661).
-    return { b, stop: !!big?.stop || !!x && impIdle(b, S, x), sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(big ? [big.say] : []), ...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
+    return { b, stop: !!big?.stop || !!x && impIdle(x), sum: impSummary(b, cur ? S : null, left, C.lbl, x), notes: [...(big ? [big.say] : []), ...(f.warn ? [f.warn] : []), ...impNotes(b, x), ...(f.lost && !cur ? [f.lost] : [])], none: left === nodes.reduce((s, n) => s + n.rows.length, 0) };
   }, [src, full, dry, nodes, dT, cur, S, C, has, f.lost, f.warn]);
   const pickDest = (v: string) => { setDest(v); if (v === 'new') setT(T => tickParents(nodes, T)) };
   const go = async () => {

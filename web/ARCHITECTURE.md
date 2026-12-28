@@ -74,7 +74,8 @@ web/
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
-                        qePlace), Timeline, Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog, Editor (+ ItemEditor,
+                        qePlace), Timeline, Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog (+ bkSection, bkRow, bkMove,
+                        bkAdd, bkPickers), Editor (+ ItemEditor,
                         ReleaseEditor, PlanSettings, edparts), PanelEdge, History, Import (+ ImportPick), Find, Search
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
@@ -104,6 +105,7 @@ classic page had:
 | Board | `#kanv` | `v.view === 'board'` (`v.bdSprint`: the sprint picked, null the current one) |
 | Backlog | `#bkv` | `v.view === 'backlog'` |
 | Editor drawer, Plan settings | `aside#dr` (App.tsx) | `v.sel`, `v.selRel` or `v.calOpen` |
+| Item editor docked in the Backlog | the same `aside#dr`, in `.bk-dock` (Backlog.tsx) | `v.sel` on the Backlog from 900px wide, unless `v.drFull` (`state/dock.ts`) |
 | History | `aside#hp` | `v.histOpen` |
 | Import dialog | new `Dialog` in App.tsx, overlay `#impd` | `v.importOpen` |
 | Quick find, shortcuts sheet | new `Dialog`s | `v.findOpen`; the sheet: `keysOpen` (a cell in `commands.ts`) |

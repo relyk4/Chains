@@ -14,9 +14,10 @@ import { rowKeys, useWindow } from '../ui/useWindow';
 const ROW = 'tr[data-imk]';
 
 /** What importing into the open plan does to a node's item (k '' when importing into a new plan, or for a row that
- * makes nothing); e is the item it matches and code that item's label; amb: its name is on more than one in the plan;
+ * makes nothing); e is the item it matches and code that item's label; amb: it could be more than one in the plan; skip:
+ * nothing is done with it, for that or because it goes under one that could;
  * clash: the kind of the plan's item that already has its ticket key ('' for none, #663). */
-export interface Res { k: 'new' | 'upd' | 'same' | ''; code: string; e: string; amb: boolean; clash: ItemType | '' }
+export interface Res { k: 'new' | 'upd' | 'same' | ''; code: string; e: string; amb: boolean; skip: boolean; clash: ItemType | '' }
 /** Why a row of the file makes nothing: in its Name cell, and on its greyed box. */
 const WHY = { name: ['No name: not imported', 'has no name'], dup: ['Repeated key: not imported', 'repeats a ticket key from a row above'] } as const;
 interface Act { tick: (i: number, v: boolean) => void; fold: (k: string) => void; also: (i: number) => void; under: (row: number, v: string) => void }
@@ -30,8 +31,8 @@ function Mark({ n }: { n: PNode }) {
 
 /** at: the row's place in the whole list, counted as a screen reader does, the head as 1 (#859). g: where the node goes
  * (the Goes under cell): l as shown; v the parent as the cell's Select names it ('f:id' or 'o:id' an item of the plan,
- * 'r:row' an item a row of the file makes, 'a' a group the import makes up, 'pick' none yet). opts: the parents a row may
- * pick; over: one is picked. */
+ * 'r:row' an item a row of the file makes, 'a' a group the import makes up, 'pick' none yet, 'left'
+ * none, so it is left out). opts: the parents a row may pick; over: one is picked. */
 const Row = memo(function Row({ n, i, at, st, open, res, warn, wn, act, g, opts, over }: {
   n: PNode; i: number; at: number; st: number; open: boolean | null; res: Res | null; warn: string; wn: number; act: Act; g: Opt; opts: readonly Opt[] | null; over: boolean;
 }) {
@@ -56,7 +57,7 @@ const Row = memo(function Row({ n, i, at, st, open, res, warn, wn, act, g, opts,
         : <button type="button" className="sel" role="combobox" aria-haspopup="listbox" aria-expanded={false} aria-label={`${what} goes under`} value={g.v}
           onClick={() => setLive(true)} onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setLive(true) } }}><span>{opts.find(o => o.v === g.v)?.l ?? g.l}</span></button>}</td>
       <td>{n.fstatus}</td><td>{n.owner}</td><td>{n.due}</td>
-      {res ? <td className="imres">{res.amb ? <span className="muted">Several match</span> : res.k === 'new' && res.clash ? <span className="chip late">{`New: key in use (${KIND[res.clash].toLowerCase()})`}</span> : res.k === 'new' ? <span className="chip ok">New</span> : res.k === 'upd' ? `Updates ${res.code}` : res.k === 'same' ? <span className="muted">No change</span> : null}</td> : null}
+      {res ? <td className="imres">{res.amb ? <span className="muted">Several match</span> : res.skip ? <span className="muted">Skipped</span> : res.k === 'new' && res.clash ? <span className="chip late">{`New: key in use (${KIND[res.clash].toLowerCase()})`}</span> : res.k === 'new' ? <span className="chip ok">New</span> : res.k === 'upd' ? `Updates ${res.code}` : res.k === 'same' ? <span className="muted">No change</span> : null}</td> : null}
     </tr>
     {warn ? <tr className="imw" data-imw={n.k}><td></td><td colSpan={res ? 8 : 7}><Ico n="alert" />{`Depends on ${warn} (not selected)`}<button type="button" className="lnk inl" onClick={() => act.also(i)}>{wn === 1 ? 'Also select it' : 'Also select them'}</button></td></tr> : null}
   </>;
