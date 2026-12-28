@@ -109,10 +109,12 @@ export function CtxMenu({ trigger, onClose, onCloseAutoFocus, children }: { trig
     </CM.Portal>
   </CM.Root>;
 }
-/** One of a few choices, side by side in a context menu, which stays open. */
-export function CtxPick<K extends string>({ label, value, choices, attr, onPick }: { label: string; value: K; choices: { v: K; label: string; icon: string }[]; attr: `data-${string}`; onPick: (v: K) => void }) {
-  return <CM.RadioGroup className="seg cm-seg" value={value} aria-label={label}>
-    {choices.map(c => <CM.RadioItem key={c.v} asChild value={c.v} onSelect={e => { e.preventDefault(); onPick(c.v) }}><button {...{ [attr]: c.v }}><Ico n={c.icon} />{c.label}</button></CM.RadioItem>)}
+/** Above | Below at the top of the context menu's Add list; picking one keeps the menu open. */
+export function CtxWhere({ below, onPick }: { below: boolean; onPick: (below: boolean) => void }) {
+  const pick = (b: boolean) => (e: Event) => { e.preventDefault(); onPick(b) };
+  return <CM.RadioGroup className="seg cm-seg" value={below ? 'below' : 'above'} aria-label="Where">
+    <CM.RadioItem asChild value="above" onSelect={pick(false)}><button data-ins="above"><Ico n="arrow-up" />Above</button></CM.RadioItem>
+    <CM.RadioItem asChild value="below" onSelect={pick(true)}><button data-ins="below"><Ico n="arrow-down" />Below</button></CM.RadioItem>
   </CM.RadioGroup>;
 }
 /** A context menu item, as Item: a <button role=menuitem>; onSelect runs as the menu closes. onFocus and onBlur follow

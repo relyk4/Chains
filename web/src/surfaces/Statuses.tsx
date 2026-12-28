@@ -11,6 +11,7 @@ import { IconButton } from '../ui/controls';
 import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 
 const open = cell(false);
@@ -71,12 +72,7 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
         <button type="button" className="btn sm" id="st-add" disabled={rows.length >= MAX_ST} onClick={() => setRows(rs => [...rs, { id: nid(), name: '', cat: 'doing', fresh: true }])}><Ico n="plus" />Add status</button>
         <button type="button" className="btn sm quiet" id="st-reset" onClick={() => setRows(DEF_ST.map(s => ({ ...s })))}>Use the defaults</button>
       </div>
-      {err ? <p className="ferr" id="st-err" role="alert">{err}</p> : null}
-      <div className="btns">
-        <span className="grow"></span>
-        <button type="button" className="btn" id="st-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="st-save">Save</button>
-      </div>
+      <FormFoot id="st" err={err} ok="Save" onCancel={onClose} />
     </form>
   </DialogShell>;
 }
