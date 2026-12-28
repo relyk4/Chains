@@ -100,13 +100,13 @@ every feature. Add `--demo-users` to try the team features as sample people.
 4. `bun run test:api`: the API contract suite, black-box HTTP against
    `bun run server/main.ts` (or `PLANNER_SERVER_CMD=dist/relyk-chains-linux-x64`),
    with fake Jira, GitHub and GitLab servers. Needs a built page (`web/dist`).
-5. `bun run test:ui`: the jsdom smoke tests (Node 18+), all three at once
+5. `bun run test:ui`: the jsdom smoke tests (Node 18+), all at once
    (`tests/ui/run.mjs` builds the page once and streams their outputs,
-   each line tagged `[smoke]`, `[more]` or `[team]`; `node smoke.mjs` runs one).
+   each line tagged with its file, such as `[more]`; `node smoke.mjs` runs one).
    `smoke.mjs` (summary, filters, the map, menus) and `smoke-more.mjs` (Grid,
    Gantt, Board, plan list, settings, imports, logs) run without a sign-in, each
    on its own sample plan; `smoke-team.mjs` with `--demo-users` as several people
-   (People & teams, the Calendar). Add an `ok(...)` line or two per new
+   (People & teams, the Calendar), and `smoke-item.mjs` on an item's own page. Add an `ok(...)` line or two per new
    feature, in the file that can see it, unless an API or unit test already
    pins it. `startServer()` in
    `tests/ui/lib.mjs` builds the page, starts a server on a free port with a
