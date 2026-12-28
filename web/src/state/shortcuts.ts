@@ -134,4 +134,7 @@ export function undoesTyping(t: EventTarget | null) {
 }
 /** Item keys (Enter, Delete, arrows) only on the page itself, a map row or bar, or the Grid; never a button or link. */
 export const onItems = (t: EventTarget | null) => t === document.body || t instanceof Element && t.matches('#board, #grid, #gridv, .gt, .lr, .b, .mk, .xk');
-export const overlayOpen = () => !!document.querySelector('.ov,[role=dialog],[role=menu],[role=listbox]');
+/** A tour (#990) isn't one: the page and its keys work on under it, but for the two that ask touring(). */
+export const overlayOpen = () => !!document.querySelector('.ov,[role=dialog]:not(#tour),[role=menu],[role=listbox]');
+/** A tour is showing: Ctrl+A and Delete wait, as they act on many items or remove one. */
+export const touring = () => !!document.getElementById('tour');

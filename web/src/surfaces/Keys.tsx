@@ -7,7 +7,7 @@ import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings,
 import { del } from '../state/items';
 import { leaveItemPage, onItemPage } from '../state/itemRoute';
 import { inSettings } from '../state/route';
-import { goStart, onItems, overlayOpen, pressed, singleKeys, typingIn, undoesTyping, watchTyping, type KeyId } from '../state/shortcuts';
+import { goStart, onItems, overlayOpen, pressed, singleKeys, touring, typingIn, undoesTyping, watchTyping, type KeyId } from '../state/shortcuts';
 import { redo, setView, store, undo } from '../state/store';
 import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
@@ -45,7 +45,7 @@ function planKey(e: KeyboardEvent, single: boolean): boolean {
     const arrow = ARROWS.find(a => a === e.key);
     if (arrow) return !e.shiftKey && moveSel(arrow);
     if (is('open')) { if (!it) return false; openSel(); return true }
-    if (is('del') || is('del2')) { if (!it) return false; delSel(); return true }
+    if (is('del') || is('del2')) { if (!it || touring()) return false; delSel(); return true }
   }
   if (!single) return false;
   if (is('newTask')) { newTask(); return true }
@@ -67,11 +67,13 @@ function keydown(e: KeyboardEvent) {
   if (is('find')) { run(openFind); return }
   if (undoKey || redoKey) { run(undoKey ? undo : redo); return }
   if (e.key === 'Escape') { esc(); return }
-  if (is('selAll') && !typingIn(e.target) && !overlayOpen() && mselAll()) { e.preventDefault(); return }
+  if (is('selAll') && !typingIn(e.target) && !overlayOpen() && !touring() && mselAll()) { e.preventDefault(); return }
   // AltGr (Ctrl+Alt on Windows) types [ and ] on many layouts: not a modifier here.
   if ((e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph') || typingIn(e.target) || overlayOpen()) return;
   const s = store.get(), single = singleKeys.get() && e.key.length === 1;
   if (single) {
+    // A held G is one press: its repeats aren't the second G.
+    if (e.repeat && goStart(e)) { e.preventDefault(); return }
     // A G waits for one more key: a letter that goes nowhere is swallowed, not run.
     if (gAt && performance.now() - gAt < G_WAIT) { gAt = 0; e.preventDefault(); GO.find(([id]) => is(id))?.[1](); return }
     gAt = 0;

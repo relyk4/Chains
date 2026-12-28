@@ -603,7 +603,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(r().querySelector('.bk-pts').textContent === '3', 'the Backlog picks story points from the row');
     $('#undo').click(); await settle();
     r().querySelector('.bk-own').click(); await settle();
-    {const o = $$('.pick [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
+    {const o = $$('.picklist [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
     o.click(); await settle();
     ok(r().querySelector('.bk-own-n').textContent === who, 'the Backlog picks an owner from the row\'s list')}
     $('#undo').click(); await settle();
@@ -1260,7 +1260,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // #996: the sheet's search, by words, a group's name or a key
     {const rows = () => $$('#qf-keys dt').length, all = rows(), find = async q => {setv($('#qf-kq'), q); await settle(); return rows()};
       ok(d.activeElement === $('#qf-kq') && await find('fill down') === 1 && await find('scrum poker') > 3 && await find('zzq') === 0 && /No shortcut matches/.test($('#qf-keys').textContent) && await find('ctrl+z') === 2 && await find('ctrl z') === 2 && await find('') === all, 'the shortcuts sheet has a search box, with focus as it opens')}
-    key('Escape'); await settle();
+    {const q = $('#qf-kq'); key('?', {shiftKey: true}, q); await settle(); const kept = !!ks(); $('#qf-kg').focus(); key('?', {shiftKey: true}); await settle();
+      ok(kept && !ks(), '? in the sheet\'s search box is typed, and elsewhere in the sheet closes it')}
+    {const was = $('[role=tab][id^=tab-][aria-selected=true]').id; back.focus(); key('g'); key('g', {repeat: true}); key('g', {repeat: true}); await settle();
+      ok($('[role=tab][id^=tab-][aria-selected=true]').id === was, `a held G goes nowhere (${was})`)}
     back.focus(); key('g'); key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');
     back.focus(); key('п', {code: 'KeyG'}); key('ь', {code: 'KeyM'}); await settle(); const ru = tab('map');

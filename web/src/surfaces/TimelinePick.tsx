@@ -8,8 +8,8 @@ import { cell } from '../state/cell';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { mutate, store, VIEW_ONLY } from '../state/store';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
-import { Ico } from '../ui/Icon';
 import { PopAt } from '../ui/menus';
+import { SearchField } from '../ui/SearchField';
 import { openItem } from './QuickEdit';
 
 /** The open picker: its milestone or external, the plan and view it was opened in (leaving either closes it). */
@@ -57,7 +57,7 @@ function Body({ C, m }: { C: Computed; m: Item }) {
       <IconButton icon="x" id="tlpk-x" label="Close" onClick={() => picking.set(null)} /></div>
     <p className="tlpk-s"><span className="nm">{name}</span><span id="tlpk-n" aria-live="polite">{ms ? `${done} of ${on.length} done` : pl(on.length, 'task')}</span></p>
     {why ? <p className="hint" id="tlpk-why">{why}</p> : null}
-    {all.length > SEARCH ? <span className="srch"><Ico n="search" /><input id="tlpk-q" type="search" aria-label="Find a task" placeholder="Search tasks" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span> : null}
+    {all.length > SEARCH ? <SearchField id="tlpk-q" label="Find a task" placeholder="Search tasks" value={q} onChange={setQ} /> : null}
     <div className="pick">
       {[...by].map(([f, xs]) => <Fragment key={f}><p className="fh">{`${C.lbl[f]} ${C.map[f]!.name || 'Untitled'}`}</p>{xs.map(x => <TaskRow key={x.t.id} C={C} m={m} x={x} off={!!why} />)}</Fragment>)}
       {shown.length ? null : <p className="empty">{all.length ? 'Nothing matches.' : 'This plan has no tasks yet.'}</p>}

@@ -10,6 +10,7 @@ import { sprints } from '../state/sprints';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Empty, Meter } from '../ui/parts';
+import { cx } from '../ui/cx';
 import { dayRange } from './Ooo';
 
 /** counted (#556): whether the sprint's team totals include them; muted when not. */
@@ -71,7 +72,7 @@ export function Workload() {
 function WlCell({ c, sprint }: { c: Cell; sprint: string }) {
   const over = c.available_sp !== null && c.assigned_sp > c.available_sp;
   const tip = `${round1(c.assigned_sp)} SP assigned in ${pl(c.tasks, 'task')}${c.done ? ` (${c.done} done)` : ''}; ${c.available_sp === null ? 'no SP planned on Capacity' : `${c.available_sp} SP available`}${c.counted ? '' : '; not counted in the team\'s capacity'}`;
-  return <td data-l={sprint} data-tip={tip} className={[over && 'wl-over', !c.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined}>
+  return <td data-l={sprint} data-tip={tip} className={cx(over && 'wl-over', !c.counted && 'cap-nc')}>
     <span className="wl-n">{`${round1(c.assigned_sp)} / ${c.available_sp ?? '–'}`}</span>
     {c.available_sp ? <Meter className="wl-bar" value={c.assigned_sp} max={c.available_sp} tone={over ? 'late' : undefined} label={`${round1(c.assigned_sp)} of ${c.available_sp} SP assigned`} /> : null}
   </td>;

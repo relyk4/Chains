@@ -9,6 +9,7 @@ import { setView } from '../state/store';
 import { useBack } from '../ui/back';
 import { PanelHeader } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
+import { SearchField } from '../ui/SearchField';
 import { findItem, keysOpen, selItem } from './commands';
 
 /** Focus moves into the dialog, so the item the actions are for is noted first. */
@@ -42,7 +43,7 @@ const SCROLL: Record<string, number> = { ArrowDown: .15, ArrowUp: -.15, PageDown
 
 export function Shortcuts() {
   const open = keysOpen.use(), box = useRef<HTMLInputElement>(null);
-  const key = (e: KeyboardEvent) => { if (e.key === '?') { e.preventDefault(); keysOpen.set(false) } };
+  const key = (e: KeyboardEvent) => { if (e.key === '?' && e.target !== box.current) { e.preventDefault(); keysOpen.set(false) } };
   return <Wrap id="qf-keys" label="Keyboard shortcuts" open={open} onClose={() => keysOpen.set(false)} onKey={key} focus={() => box.current}><Sheet box={box} /></Wrap>;
 }
 /** Mounted as the dialog opens, so each time starts with every shortcut. */
@@ -51,7 +52,7 @@ function Sheet({ box }: { box: RefObject<HTMLInputElement | null> }) {
   const scroll = (e: KeyboardEvent) => { const by = SCROLL[e.key], el = list.current; if (by && el) { e.preventDefault(); el.scrollTop += by * el.clientHeight } };
   return <>
     <PanelHeader title="Keyboard shortcuts" close={{ label: 'Close', 'data-qfx': '', onClick: () => keysOpen.set(false) }} />
-    <div className="qf-kq"><input ref={box} type="search" id="qf-kq" value={q} maxLength={100} autoComplete="off" placeholder="Search shortcuts" aria-label="Search shortcuts" aria-controls="qf-kg" onChange={e => { setQ(e.target.value); if (list.current) list.current.scrollTop = 0 }} onKeyDown={scroll} /></div>
+    <div className="qf-kq"><SearchField ref={box} id="qf-kq" label="Search shortcuts" value={q} maxLength={100} placeholder="Search shortcuts" aria-controls="qf-kg" onChange={v => { setQ(v); if (list.current) list.current.scrollTop = 0 }} onKeyDown={scroll} /></div>
     <p className="vh" role="status">{q.trim() ? `${n} ${n === 1 ? 'shortcut' : 'shortcuts'}` : ''}</p>
     <div className="qf-kg" id="qf-kg" ref={list} tabIndex={0} role="region" aria-label="Shortcuts by group">{groups.map(([g, rows]) => <section key={g} aria-labelledby={'qf-kh-' + g.replace(/\W/g, '')}>
       <h3 className="qf-kh" id={'qf-kh-' + g.replace(/\W/g, '')}>{g}</h3>

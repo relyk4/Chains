@@ -757,6 +757,16 @@ try {
       B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
       {const ov = B.$('#pi-dlg').parentElement; B.ptr(ov, 'pointerdown'); B.ptr(ov, 'click'); await settle()}
       ok(B.$('#pi-name')?.value === 'PI X' && /unsaved changes/.test(B.$('#pi-dlg .dlg-nudge').textContent), 'a click outside the PI form keeps what was typed and says there are unsaved changes (#992)');
+      await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); const asked = B.$('#pi-drop-dlg p')?.textContent;
+      {const key = t => !B.d.activeElement.dispatchEvent(new B.w.KeyboardEvent(t, {key: 'Enter', bubbles: true, cancelable: true})), same = key('keypress'); key('keydown');
+        ok(same && !key('keypress'), 'the Enter that picked the PI doesn\'t also press Cancel; the next one does (#1030)')}
+      await cancel(B);
+      ok(/^What you changed in the new PI isn't saved yet/.test(asked) && !B.$('#pi-drop-dlg') && B.$('#pi-name').value === 'PI X' && B.d.activeElement?.id === 'pi-pick', 'picking another PI asks before it drops what was typed, and Cancel keeps it, back on the list (#1030)');
+      B.$('#pi-cap').click(); await settle(); const asksCap = !!B.$('#pi-drop-dlg'); if (asksCap) await cancel(B);
+      ok(asksCap && B.$('#pi-name')?.value === 'PI X' && B.$('#cal-tab-team').getAttribute('aria-selected') === 'true', 'the Capacity tab link asks too, and Cancel stays (#1030)');
+      await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); B.$('#pi-drop-ok').click(); await settle();
+      ok(B.$('#pi-name').value === p1 && !B.$('#pi-drop-dlg'), 'Drop changes shows the PI picked (#1030)');
+      await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
       const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
       theirs.click(); await settle(); B.$('#pi-save').click(); await settle();
       ok(B.$('#pi-dlg') && B.$('#pi-move')?.textContent.includes(`in ${p1}, which keeps`) && B.$('#pi-save').textContent === 'Move and save' && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
@@ -1697,7 +1707,12 @@ try {
         ok(offered.some(t => t.startsWith(mine)) && none && !rows().length && o().value === mine.slice(0, 2).toLowerCase(), `the owner box offers people, and Enter keeps the text as typed (${offered})`);
         G.typeTo(o(), mine.slice(0, -1)); await settle(); await k('ArrowDown'); const at = G.d.getElementById(o().getAttribute('aria-activedescendant')); await k('Enter');
         ok(at?.textContent.startsWith(mine) && at.getAttribute('aria-selected') === 'true' && o().value === mine && G.d.activeElement === o() && !rows().length, `an arrow key and Enter take the person, and focus stays in the box (${at?.textContent}, ${at?.getAttribute('aria-selected')}, ${o().value}, ${rows().length})`);
-        o().blur(); await settle()}
+        // Keys the list has no use for reach the page: Esc closes the panel, Ctrl+K opens search. With the list open, Esc closes that first.
+        await k('ArrowDown'); const listed = rows().length; await k('Escape'); const kept = !rows().length && !!o();
+        o().dispatchEvent(new G.w.KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true})); await settle(); const find = !!G.$('#qf'); G.$('#qf .qf-q')?.dispatchEvent(new G.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+        o().focus(); await k('Escape'); const shut = !o();
+        ok(listed > 1 && kept && find && shut, `from the owner box, Esc closes the list and then the panel, and Ctrl+K opens search (${listed}, ${kept}, ${find}, ${shut})`);
+        G.$('.bk-row[data-id=t1] .bk-name').click(); await settle()}
       G.$('.bk-dock [data-act=close]').click(); await settle();
       // Quick filters (#744): a person's chip narrows the rows and the counts, not the sprint's points or its warning.
       G.$('.bk-row[data-id=t1] .bk-pts').click(); await settle(); G.commit(G.$('#bk-pt-t1 input'), '900'); await settle();
@@ -2030,6 +2045,8 @@ try {
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('[data-colmenu=improve]').click(); await settle(); P.$('[data-rmcol=improve]').click(); await settle(); await asks(P, 'rt-rmcol', 'Remove column');
     P.$('#rt-rmcol-ok').click(); await until(() => !P.$('[data-col=improve]') && !P.$('#rt-rmcol-ok'), 'the column gone'); await kept(P, 'Removing a column');
+    {const at = 'retros/' + (await api(MO, 'GET', 'retros')).boards[0].id; await api(MO, 'POST', at + '/columns', {name: 'Spare'}); const col = await until(() => P.$$('.rt-col').find(c => c.querySelector('h3')?.textContent === 'Spare')?.dataset.col, 'the empty column');
+      P.$(`[data-colmenu="${col}"]`).click(); await settle(); P.$(`[data-rmcol="${col}"]`).click(); await until(() => !P.$(`[data-col="${col}"]`), 'the empty column gone'); await kept(P, 'Removing an empty column')} // #1030
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); await asks(P, 'rt-end', 'Finish retro'); P.$('#rt-end-ok').click();
     await live(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board'); await settle();
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');

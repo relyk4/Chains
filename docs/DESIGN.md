@@ -267,6 +267,10 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
 | `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
+| `Avatar` (`ui/Avatar.tsx`) | `.av(.sm/.lg)(.who)` | A person's initials in a circle, a person icon without a name. `who` puts it on their Calendar colour (null: the accent, for a name that is no person here); without it, the sidebar's grey. 28px, `sm` 22, `lg` 30. Decoration: say the name beside it. |
+| `SearchField` (`ui/SearchField.tsx`) | `.srch` > icon + `input[type=search]` | A search box over a list or a picker. `label` is its accessible name; `className` goes on the box, the rest on the input. |
+
+Class names are joined with `cx` (`ui/cx.ts`).
 
 Tokens: `--pg-w`, `--pg-w-wide` and `--pg-gap` (the two page widths and their gaps), `--pick-w` (a
 picker's least width in a toolbar or card head), `--skel-h`, `--meter-h`.
@@ -990,8 +994,14 @@ the top instead, over the side panels that cover the save dot, until a save gets
 The page is a narrow `ToolPage` of `Card`s, newest first; an unread one carries a `.chip.news-new` in the soft accent.
 The corner card is a compact `Card` on `--raised` with one filled button and *Later*. It sits under every panel, menu
 and dialog, never comes back between one cell typed in and the next (`newsQuiet.ts`), and the page's end scrolls clear
-of it (`--news-h`). The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
+of it (`--news-h`). An entry's pictures (`.news-pic`) are stills in the page's theme; one that moves has a *Play* button
+in its corner and plays once. A still shows the thing being done, from whole rows to whole rows, with no word cut at
+its top or left. The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
 you can now do, its sentence how; a change that explains itself gets none.
+
+### Tour `#tour`, `.tour-ring` (`news.css`, #990)
+A popover beside a 2px accent ring round the real control, at most `--news-w` wide: a title, a sentence or two, *Back*
+and *Next*. The page isn't dimmed or locked. Never point at something that isn't a control the reader uses next.
 
 ## Writing
 
