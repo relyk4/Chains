@@ -1781,13 +1781,14 @@ try {
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // #631: on a plan you can only view, nothing offers a change the server would refuse
-  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', startBy: '2027-03-01', due: '2027-03-05'}, {id: 'm1', type: 'ms', name: 'Beta', due: '2027-03-09'}];
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', startBy: '2027-03-01', due: '2027-03-05'}, {id: 't2', type: 'task', parent: 'f1', name: 'Ship', startBy: '2027-03-08', due: '2027-03-09', deps: [{id: 't1'}]}, {id: 'm1', type: 'ms', name: 'Beta', due: '2027-03-09'}];
     const pl = await api(MO, 'POST', 'plans', {name: 'Look only', data: {title: 'Look only', items}}), at = 'plans/' + pl.id;
     for (const note of ['One', 'Two']) await api(MO, 'POST', at + '/versions', {note, base_rev: (await api(MO, 'GET', at)).rev});
     await api(MO, 'PUT', at + '/access', {restricted: true, grants: [{person: ids[SAM], level: 'view'}]});
     const V = await page(SAM, html), say = () => V.$('#toast')?.textContent ?? '', key = (el, k, o = {}) => el.dispatchEvent(new V.w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge') && V.$('#grid .lr[data-id="f1"]'), 'the viewer\'s map');
     ok(!V.$('#grid .lra') && !V.$('#grid .grip') && V.$('#views[data-ro] #grid .b[data-id="t1"]') && !/Drag to/.test(V.$('#grid .mk').dataset.tip), 'a viewer\'s map has no add buttons, no reorder grips and nothing that says to drag it');
+    {const l = V.$('#grid .lnh'); ok(l && V.w.getComputedStyle(l).display !== 'none' && /^1\.1\.1 → 1\.1\.2: Finish to start/.test(l.textContent) && !/nudge/.test(l.textContent), 'a dependency line tells a viewer what it connects, and doesn\'t say to drag it: ' + l?.textContent)}
     V.$('#srch-box').click(); await until(() => V.$('#qf-q'), 'Search');
     const find = async q => {V.typeTo(V.$('#qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
     ok(/Go to Grid/.test(acts) && !/New task|New decision|New risk/.test(acts), 'Search offers a viewer no New commands');

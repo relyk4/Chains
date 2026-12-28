@@ -26,8 +26,8 @@ import { Timeline, tlLayout } from './Timeline';
 import type { Comparison } from '../model/compare';
 import { cmpLayer } from './mapCompare';
 
-/** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
-type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'> & Pick<ViewCtx, 'who'>;
+/** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. ro only words a line's tip. */
+type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'> & Pick<ViewCtx, 'who'> & { ro?: boolean };
 /** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
 /** What only restyles or labels rows, so never reroutes: critOn, msel, the RAID flags (#328), the follow links (#621)
  * and ro, a plan you can only view: no add buttons, grips or drag tips (#631). */
@@ -390,7 +390,7 @@ function drawLinks(K: Base, lk: Links, gr: GhostRow[]) {
     if (hd) continue;
     R!.ks.forEach((k, j) => {
       const lim = R!.lim[k]; if (!k || !lim || lim[2] - lim[1] < 1) return; const [x1, y1] = R!.p[j]!, [x2, y2] = R!.p[j + 1]!, vv = 'xab'.includes(k), adj = !!(l.nudge as Record<string, number> | undefined)?.[k];
-      NH.push(<line key={li + k} className={`lnh ${vv ? 'v' : 'h'}`} data-li={li} data-k={k} x1={x1} y1={y1} x2={x2} y2={y2}><title>{`${tip}. Drag ${vv ? 'left or right' : 'up or down'} to nudge this line${adj ? '; double-click to put it back' : ''}`}</title></line>);
+      NH.push(<line key={li + k} className={`lnh ${vv ? 'v' : 'h'}`} data-li={li} data-k={k} x1={x1} y1={y1} x2={x2} y2={y2}><title>{v.ro ? tip : `${tip}. Drag ${vv ? 'left or right' : 'up or down'} to nudge this line${adj ? '; double-click to put it back' : ''}`}</title></line>);
     });
   }
   const GS = drawHidden(K, lk, gr, E, T, spot, keep);
