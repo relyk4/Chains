@@ -656,9 +656,12 @@ try {
     for (const v of ['f', 'm', 'x', 'o', 't']) await B.pick(B.$('#pio-item'), v);
     ok(B.$$('#pio-items [data-item]').map(x => x.dataset.item + ':' + x.querySelector('.lnk').textContent).join() === 'f:Index,m:Beta,x:Vendor,o:Goal,t:Crawl', 'an objective links a feature, a milestone, an external and an objective of a plan as well as a task');
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
+    // Esc with something typed is refused with the nudge (#647).
+    B.$('#pio-title').dispatchEvent(new B.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(B.$('#pio-title')?.value === 'Ship search' && /unsaved changes/.test(B.$('#pio-dlg .dlg-nudge').textContent), 'Esc keeps an objective being typed and says there are unsaved changes');
     B.$('#pio-save').click();
     await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
-    ok(B.$('#pio-list .pio-kr')?.textContent === '1 key result · 25%', 'a key result shows its progress under the objective (#407)');
+    ok(B.$('#pio-list button.pio-kr')?.textContent === '1 key result · 25%' && B.$('#pio-list .pio-kr').dataset.tip === 'Queries served: 25 of 100 (25%)', 'a key result shows its progress under the objective (#407)');
     const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
     ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch && sec.objectives[0].items.map(i => i.type).join() === 'feat,ms,ext,obj,task', 'the PM adds a committed objective with its planned BV and its linked items');
     await api(PAT, 'PATCH', 'plans/' + lk.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + lk.id);
@@ -1406,6 +1409,10 @@ try {
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');
     ok(P.$('[data-final="13"][aria-pressed=true]'), 'Undo takes the points off the task and leaves the pick to the room');
     press(P, 'v'); await live(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round again, by V');
+    // Nobody voted: nothing is picked, and Enter writes nothing to the task (#647).
+    press(P, 'r'); await live(() => P.$('#pk-save'), 'the reveal with no votes'); press(P, 'Enter'); await settle();
+    ok(P.$('#pk-save').disabled && !P.$('[data-final][aria-pressed=true]') && await t2() === undefined, 'a reveal with no votes picks no estimate, and Enter saves none');
+    press(P, 'v'); await live(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round once more');
     press(P, '8'); Q.$('[data-card="13"]').click(); await live(() => P.$('#pk-status')?.textContent === '2 of 2 voted', 'both voted again');
     press(P, 'r'); await live(() => P.$('#pk-saved'), 'the reveal by R');
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back again');

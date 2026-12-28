@@ -9,7 +9,7 @@ import { blank, norm } from '../model/core';
 import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
-import { spText } from '../model/poker';
+import { pulledSay } from '../model/pulledSay';
 import { planDelta, type Delta } from '../model/conflict';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
@@ -571,16 +571,12 @@ function pullIn(p: PlanDoc) {
   const keep = <K extends (typeof VIEW_KEYS)[number]>(k: K) => { if (k in mine) n[k] = mine[k]; else Reflect.deleteProperty(n, k) };
   for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
-  const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
+  const same = unview(n) === unview(mine), syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
   lastSaved = theirs; hist = []; fut = []; behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
-  // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
-  const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
-  const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
-  if (pk && sp.length === 1) { toast(sp[0]!.sp === undefined ? `${pk[1]} cleared the points via Scrum poker` : `${pk[1]} set ${spText(sp[0]!.sp)} SP via Scrum poker`); return }
-  const who = p.updated_by && p.updated_by !== 'me' ? p.updated_by + "'s" : "someone else's";
-  toast(`Updated with ${who} changes (${tmFmt(p.updated || Date.now() / 1000)})`);
+  const say = pulledSay(mine, n, p.updated_by, same, tmFmt(p.updated || Date.now() / 1000));
+  if (say) toast(say);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 // Leaving a plan field loads a version that waited for it.

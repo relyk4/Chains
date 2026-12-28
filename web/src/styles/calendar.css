@@ -683,13 +683,15 @@ button.plan-cb:hover{background:var(--hover)}
 /* Objectives (#331, #370): the summary under a PI on the Team tab, and their own page (#357). */
 .pio-sum{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin:var(--s5) 0 0;padding-top:var(--s4);border-top:1px solid var(--hair);font-variant-numeric:tabular-nums}
 .pio-sum .ico{color:var(--mute)}
-.pio-content{flex:1;gap:var(--s5)}
+.pio-content{flex:1;gap:var(--s5);container-type:inline-size}
 .pio-page .appbar .sel{width:auto;flex:none;--fh:var(--ctl-sm)}
 .pio-empty{flex:1;justify-content:center;padding-block:var(--s7)}
 .pio-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s4)}
 .pio-head h3{margin:0;font-size:var(--t-md)}
 .pio-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--s5);align-items:start}
-@media(max-width:900px){.pio-body{grid-template-columns:minmax(0,1fr)}}
+/* By the page's own width, not the window's: the sidebar takes its share (#647). The vote goes under the table before the
+   table is narrower than --obj-min. */
+@container(max-width:940px){.pio-body{grid-template-columns:minmax(0,1fr)}}
 .pio-card{padding:var(--s4) var(--s5);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane)}
 .pio-t{width:100%;min-width:var(--obj-min);border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
 .pio-t .pio-cbv{width:var(--obj-bv)}.pio-t .pio-cst{width:var(--obj-st)}.pio-t .pio-cit{width:var(--obj-it)}
@@ -718,8 +720,8 @@ button.plan-cb:hover{background:var(--hover)}
 /* Who reads the answer (#645): close under the question, with the form's gap before the average. */
 .pio-why+.hint{margin:calc(-1 * var(--s2)) 0 var(--s3)}
 .pio-nums{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--s3) var(--s5);margin-top:var(--s4)}
-.pio-grp{align-self:stretch;font-weight:var(--w-regular);display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
-.pio-grp>:not(.btn){align-self:stretch}
+div.pio-grp{align-self:stretch;font-weight:var(--w-regular);display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1)}
+div.pio-grp>:not(.btn){align-self:stretch}
 .pio-nums .field{margin:0}
 .pio-nums .numf{width:var(--w-field-sm)}
 .pio-avg{margin:0 0 var(--s2);font-weight:var(--w-bold)}
@@ -734,8 +736,8 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-link{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
 .pio-facts{color:var(--mute)}
 .pio-scroll{overflow-x:auto}
-/* Under 600px each objective is a block: its title on a line of its own, then its BVs, status and items, labelled. */
-@media(max-width:600px){
+/* Too narrow for the table, each objective is a block: its title on a line of its own, then its BVs, status and items, labelled. */
+@container(max-width:610px){
   .pio-card{padding-inline:var(--s4)}
   .pio-t{min-width:0}
   .pio-t,.pio-t tbody,.pio-t tr,.pio-t th,.pio-t td{display:block}
@@ -802,7 +804,7 @@ button.plan-cb:hover{background:var(--hover)}
 @media (max-width:600px){.pf-row{--pf-name-sm:var(--pf-name-xs)}.pf-name{flex-wrap:wrap;padding:var(--s1) var(--s2) var(--s1) var(--s3)}.pf-k-feat .pf-name{padding-left:var(--s4)}.pf-name .pf-open,.pf-ph .pf-name b{flex:0 1 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}}
 
 /* Key results (#407): their progress under an objective's title, and the list in its details. */
-.pio-kr{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.lnk.pio-kr{flex:none;display:flex;width:100%;padding:0;align-items:center;gap:var(--s2);margin-top:var(--s1);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .pio-kri{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
 .pio-kri .pio-krn{flex:1;min-width:0}
 .pio-kri input.pio-krn{height:var(--ctl-sm)}

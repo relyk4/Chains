@@ -93,7 +93,7 @@
 .pk-empty{align-items:center;justify-content:center;gap:var(--s4);color:var(--mute);text-align:center}
 .pk-empty p{margin:0}
 .pk-acts2{display:flex;flex-wrap:wrap;gap:var(--s3)}
-.pk-cur{padding:var(--s4) var(--s5);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.pk-cur{padding:var(--s4) var(--s5);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg);overflow-wrap:anywhere}
 .pk-cur h3{margin:var(--s2) 0 0;font-size:var(--t-xl);font-weight:var(--w-bold);text-wrap:balance}
 .pk-curh{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4)}
 .pk-curh h3{flex:1;min-width:0}
