@@ -2,7 +2,7 @@
 // for everyone to read. Admins turn a holiday off for that year, turn it back on, add a day off with a name, or
 // remove one; the server checks it and logs it (#135), and the change shows for everyone. Floating holidays (#149):
 // an admin sets how many everyone gets a year, and a PM or admin gives one person a different number.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { addDayOff, dropOverride, holidayYears, turnOff, wantYear, type YearHolidays } from '../state/holidays';
 import { calendar, setBanking, setFloatDefault, setFloatOwn, type Banking } from '../state/ooo';
 import { toast } from '../state/store';
@@ -64,7 +64,7 @@ function Year({ data, onDirty }: { data: YearHolidays; onDirty: (d: boolean) => 
 function AddDay({ year, onDirty }: { year: number; onDirty: (d: boolean) => void }) {
   const [date, setDate] = useState(''), [name, setName] = useState(''), [err, setErr] = useState('');
   // A half-filled day off holds the dialog against a backdrop click (#211).
-  useEffect(() => { onDirty(!!date || !!name.trim()) }, [date, name, onDirty]);
+  useLayoutEffect(() => { onDirty(!!date || !!name.trim()) }, [date, name, onDirty]); // see PiForm in Plan.tsx
   useEffect(() => () => onDirty(false), [onDirty]);
   const add = () => {
     if (!date || !name.trim()) { setErr('Pick a day and give it a name.'); return }

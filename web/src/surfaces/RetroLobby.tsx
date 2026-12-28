@@ -14,6 +14,7 @@ import { IconButton, Segmented, CheckRow } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Item, Sep } from '../ui/menus';
 import { Empty, ErrorRetry, Meta, RowMenu, SectionHead, Skeleton } from '../ui/parts';
+import { SearchField } from '../ui/SearchField';
 import { toneOf } from './RetroBoard';
 import { StartDialog } from './RetroStart';
 import { PageHeader } from './ToolPage';
@@ -54,7 +55,7 @@ export function Lobby() {
     <div className="content rt-lobby">
       <div className="rt-tools" role="toolbar" aria-label="Boards">
         <Meta as="span" id="rt-nteams">{pl(teams, 'team')}</Meta><Meta as="span" id="rt-nboards">{pl(all.length, 'board')}</Meta>
-        <label className="srch rt-q"><Ico n="search" /><input id="rt-q" type="search" placeholder="Filter your boards" aria-label="Filter boards by name or sprint" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></label>
+        <SearchField className="rt-q" id="rt-q" placeholder="Filter your boards" label="Filter boards by name or sprint" value={q} onChange={setQ} />
         <span className="grow"></span>
         <Segmented id="rt-view" aria-label="View" attr="data-rtview" choices={VIEWS} value={view} onPick={pickView} />
         <Segmented id="rt-order" aria-label="Order" attr="data-rtorder" choices={ORDERS} value={order} onPick={setOrder} />

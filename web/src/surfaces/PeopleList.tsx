@@ -11,11 +11,13 @@ import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { RowMenu, Skeleton } from '../ui/parts';
 import { Tip } from '../ui/Tip';
+import { Avatar } from '../ui/Avatar';
+import { SearchField } from '../ui/SearchField';
 import { NOT_COUNTED_TIP } from './Capacity';
 import { AddPerson, PasswordDialog } from './PeopleAuth';
 import { PersonEdit } from './PersonEdit';
 import { PrivChip } from './Privileges';
-import { Avatar, BulkBar } from './TeamMembers';
+import { BulkBar } from './TeamMembers';
 
 /** People per page of the list. */
 const PAGE = 25;
@@ -58,7 +60,7 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
   const open = (e: MouseEvent<HTMLTableRowElement>) => { const t = e.target as Element; if (!dlg && e.currentTarget.contains(t) && !t.closest('button')) setDlg('edit') };
   return <tr className={'pt-person' + (edit ? ' pt-click' : '')} data-person={p.id} onClick={edit ? open : undefined}>
     {picked === null ? null : <td className="pt-c-sel"><Checkbox checked={picked} aria-label={`Select ${who}`} onChange={v => onPick(p, v)} /></td>}
-    <td className="pt-who"><Avatar p={p} />
+    <td className="pt-who"><Avatar name={p.name || p.login} who={p.id} size="lg" />
       <span className="pt-nm"><span className="pt-name" data-tip={who} data-tipcut>{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
     <td className="pt-c-role"><span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}
@@ -125,7 +127,7 @@ export function PeopleList({ data }: { data: P }) {
     <div className="pt-tools">
       {/* Finding on the left wraps within itself, so Group by and Add person keep their place on the right. */}
       <div className="pt-find">
-        <label className="srch pt-q"><Ico n="search" /><input id="pt-q" type="search" placeholder="Search by name or username" aria-label="Search people" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); setOffset(0) }} /></label>
+        <SearchField className="pt-q" id="pt-q" placeholder="Search by name or username" label="Search people" value={q} onChange={v => { setQ(v); setOffset(0) }} />
         <div className="pt-chips" role="group" aria-label="Filters">
           <Chip id="team" label="Team" value={f.team === '' ? '' : String(f.team)} onPick={v => set({ team: v === '' || v === 'none' ? v : +v })}
             choices={[...data.teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team', n: got?.none }]} />
