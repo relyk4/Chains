@@ -4,7 +4,7 @@ import type { Horizon } from '../model/discovery';
 import { api } from './api';
 import { cell } from './cell';
 import { flush, openPlan, setView, store, toast } from './store';
-import { moduleOn, onSwitch, people } from './team';
+import { moduleOn, people } from './team';
 
 export type IdeaStatus = 'new' | 'considering' | 'planned' | 'declined';
 export const STATUS_LABEL: Record<IdeaStatus, string> = { new: 'New', considering: 'Considering', planned: 'Planned', declined: 'Declined' };
@@ -67,9 +67,8 @@ export async function promoteIdea(id: string, b: { plan: string; type: 'task' | 
 }
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
-onSwitch(() => { clearTimeout(pollT); asked++; ideas.set(null) });
 people.subscribe(() => {
-  if (on()) { if (!ideas.get()) void poll(true); return }
+  if (on()) return;
   clearTimeout(pollT); ideas.set(null);
   if (shown()) { setView({ tool: null }); if (people.get()) toast('Ideas were turned off.') }
 });

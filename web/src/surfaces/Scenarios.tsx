@@ -45,7 +45,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
 
 /** Shown while the open plan is a scenario. */
 export function ScenarioBar() {
-  const sc = useStore(s => s.cur?.scenario), name = useStore(s => s.cur?.name), plans = useStore(s => s.plans), edit = useCanEdit();
+  const sc = useStore(s => s.cur?.scenario), name = useStore(s => s.plan.S.title), plans = useStore(s => s.plans), edit = useCanEdit();
   const c = compared.use(), on = !!sc && c?.meta.plan === sc.of;
   const [ask, setAsk] = useState<'apply' | 'discard' | null>(null), [busy, setBusy] = useState(false);
   if (!sc) return null;
@@ -53,7 +53,7 @@ export function ScenarioBar() {
   const run = (fn: () => Promise<void>) => { setBusy(true); fn().then(() => { setBusy(false); setAsk(null) }, (e: Error) => { setBusy(false); toast(e.message) }) };
   return <div className="sc-bar" id="sc-bar" role="region" aria-label="Scenario">
     <Ico n="copy" />
-    <p><b>{`Scenario: ${name ?? ''}`}</b><span className="muted">{` · a draft of ${live}. Edits here don't change it until you apply.`}</span></p>
+    <p><b>{`Scenario: ${name}`}</b><span className="muted">{` · a draft of ${live}. Edits here don't change it until you apply.`}</span></p>
     <span className="grow"></span>
     {on ? null : <button type="button" className="btn sm pri" id="sc-compare" onClick={() => void compareLive()}>Compare with live plan</button>}
     <button type="button" className="btn sm" id="sc-back" onClick={() => void openPlan(sc.of)}><Ico n="chev-left" />Back to live plan</button>
