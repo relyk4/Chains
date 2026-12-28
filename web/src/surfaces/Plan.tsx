@@ -20,6 +20,7 @@ import { Confirm } from '../ui/Confirm';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr, NumberField, Select } from '../ui/fields';
+import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
@@ -251,14 +252,10 @@ function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: S
   const now = JSON.stringify([name, ext, ids.toSorted(), ip]), [first] = useState(now), dirty = now !== first;
   useEffect(() => { onDirty(dirty) }, [dirty, onDirty]);
   // nameErr: the name's refusal, under it; sure: the move of sprints from other PIs was said, so Save makes it (#588).
-  const [err, setErr] = useState(''), [nameErr, setNameErr] = useState(''), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  const { busy, err, run } = useBusy(), [nameErr, setNameErr] = useState(''), [sure, setSure] = useState(false);
   const toggle = (id: number) => { const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; setIds(next); setSure(false); if (ip !== null && !next.includes(ip)) setIp(null) };
   // The ticked sprints another PI has, by that PI: saving takes them from it.
   const taken = list.pis.filter(p => p.id !== pi?.id).map(p => ({ p, ss: list.sprints.filter(s => s.pi_id === p.id && ids.includes(s.id)) })).filter(x => x.ss.length);
-  const run = async (f: () => Promise<unknown>, after: number | null) => {
-    setBusy(true); setErr('');
-    try { await f(); onDone(after) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
   // asking: the PI as just read, while Delete PI's question is open. The PI is read again first, so objectives added
   // since the list loaded are counted.
   const [asking, setAsking] = useState<Pi | null>(null);
@@ -266,18 +263,14 @@ function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: S
     if (!await deletePi(p)) return; // someone changed it first, which has been said
     onDone(list.pis.find(x => x.id !== p.id)?.id ?? null); toast(`PI "${p.name}" deleted.`);
   };
-  const ask = async (p: Pi) => {
-    setBusy(true); setErr('');
-    try { const now = await api<Pi>('GET', '/api/pis/' + p.id); if (bare(now)) await del(now); else setAsking(now) }
-    catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
+  const ask = (p: Pi) => run(async () => { const now = await api<Pi>('GET', '/api/pis/' + p.id); if (bare(now)) await del(now); else setAsking(now) });
   const save = () => {
     if (!name.trim()) { setNameErr('Give the PI a name.'); return }
     // Plan items keep their PI by name, so two of one name would be one PI to them (#588).
     if (list.pis.some(p => p.id !== pi?.id && sameName(p.name, name))) { setNameErr(`${name.trim()} is already a PI's name. Give this one its own: plan items keep their PI by name.`); return }
     if (taken.length && !sure) { setSure(true); return }
     const f = { name: name.trim(), ext_id: ext.trim() || null, sprint_ids: ids, ip_sprint_id: ip };
-    void run(() => (pi ? editPi(pi, f) : addPi(list.team_id!, f)), null);
+    void run(async () => { await (pi ? editPi(pi, f) : addPi(list.team_id!, f)); onDone(null) });
   };
   const piName = (id: number | null) => list.pis.find(p => p.id === id)?.name;
   return <form onSubmit={e => { e.preventDefault(); save() }}>
@@ -297,13 +290,9 @@ function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: S
       options={[{ v: '', l: 'None' }, ...list.sprints.filter(s => ids.includes(s.id)).map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label>
     <p className="hint">Sprint dates and the cadence are on the <button type="button" className="lnk" id="pi-cap" onClick={() => { onClose(); showView('cap') }}>Capacity tab</button>.</p>
     {sure ? <p className="hint" id="pi-move" role="alert">{taken.map(({ p, ss }) => `${ss.map(s => s.name).join(', ')} ${ss.length === 1 ? 'is' : 'are'} in ${p.name}, which keeps ${pl(p.sprint_ids.length - ss.length, 'sprint')}.`).join(' ') + ' Saving moves them here.'}</p> : null}
-    {err ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
-    <div className="btns">
+    <FormFoot id="pi" err={err} ok={sure ? 'Move and save' : pi ? 'Save' : 'Add PI'} off={busy} onCancel={onClose}>
       {pi ? <button type="button" className="btn danger" id="pi-del" onClick={() => { if (!busy) void ask(pi) }}><Ico n="trash" />Delete PI</button> : null}
-      <span className="grow"></span>
-      <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Cancel</button>
-      <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{sure ? 'Move and save' : pi ? 'Save' : 'Add PI'}</button>
-    </div>
+    </FormFoot>
     {asking ? <Confirm id="pi-del" title={`Delete ${asking.name}?`} icon="trash" ok="Delete PI" danger run={() => del(asking)} onClose={() => setAsking(null)}><p>{piGoes(asking)}</p></Confirm> : null}
   </form>;
 }

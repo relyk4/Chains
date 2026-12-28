@@ -8,11 +8,12 @@ import { daysLabel } from './oooTypes';
 import { ago } from '../state/store';
 import { CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
+import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { pl } from '../model/core';
 
 export function CalSyncDialog({ onClose }: { onClose: () => void }) {
-  const [st, setSt] = useState<CalSync | null>(null), [err, setErr] = useState(''), [say, setSay] = useState(''), [busy, setBusy] = useState(false);
+  const [st, setSt] = useState<CalSync | null>(null), { busy, err, setErr, run: send } = useBusy(), [say, setSay] = useState('');
   const [kw, setKw] = useState(''), [allDay, setAllDay] = useState(false), [free, setFree] = useState(true), [dirty, setDirty] = useState(false);
   const url = useRef<HTMLInputElement>(null);
   const show = (s: CalSync) => { setSt(s); setKw(s.filters.keywords); setAllDay(s.filters.all_day_only); setFree(s.filters.include_free); setDirty(false) };
@@ -20,15 +21,13 @@ export function CalSyncDialog({ onClose }: { onClose: () => void }) {
     let live = true;
     getCalSync().then(s => { if (live) show(s) }).catch((e: Error) => { if (live) setErr(e.message) });
     return () => { live = false };
-  }, []);
-  const run = async (f: () => Promise<void>) => {
-    setBusy(true); setErr(''); setSay('');
-    try { await f() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
+  }, [setErr]);
+  const run = (work: () => Promise<void>) => { setSay(''); return send(work) };
   const sync = async () => {
     const r = await syncCal();
     show(r.state);
-    if (r.error) setErr(r.error); else setSay('Synced.');
+    if (r.error) throw new Error(r.error);
+    setSay('Synced.');
   };
   const save = () => void run(async () => {
     const typed = url.current?.value.trim() ?? '';
