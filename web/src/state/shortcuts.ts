@@ -21,7 +21,7 @@ export const KEY = {
 /** A tooltip with its key: "Undo (Ctrl+Z)", "Undo (⌘Z)". */
 export const withKey = (tip: string, k: keyof typeof KEY) => `${tip} (${KEY[k]})`;
 
-type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Board' | 'Backlog' | 'Calendar' | 'Poker';
+type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Gantt' | 'Board' | 'Backlog' | 'Calendar' | 'Poker';
 /** The sheet, by group. A key's text splits at ", or ", ", ", " + " and " then " into separate keys; each goes through kl(). */
 export const SHEET: [Group, [string, string][]][] = [
   ['General', [
@@ -35,6 +35,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Esc', 'Close a dialog, menu or the editor (the item stays selected); press again to clear the selection; cancel a drag; leave full screen'],
     ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board, Backlog and Metrics'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
+    ['Alt + ← →', 'On a step\'s edge on the map: resize every step without its own width'],
   ]],
   ['Go to', [
     ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'], ['G then K', 'Backlog'], ['G then I', 'Metrics'],
@@ -45,7 +46,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['E', 'Edit the selection in the side panel'],
     ['Enter', 'On a map row or the page: open the selection in quick edit (a feature or objective in the side panel)'],
     ['Shift + Enter on a row', 'Open that row in the side panel'],
-    ['Del, or Backspace', 'On a map row or the page: delete the selection, after you confirm'],
+    ['Del, or Backspace', 'On a map row: delete that item; on the page: the selection. Asks first'],
     ['L', 'Add a dependency to the selection'],
     ['↑ ↓', 'On a map row or the page: select the previous or next item'],
     ['Shift + click', 'Select tasks, milestones and external items for bulk changes'],
@@ -64,14 +65,21 @@ export const SHEET: [Group, [string, string][]][] = [
     ['↑ ↓ ← →', 'Move between cells'],
     ['Esc', 'Leave the cell first: while a cell is selected, letters (G and N too) type into it'],
     ['Enter, or F2', 'Edit the cell'],
-    ['Tab', 'Next cell'],
-    ['Del', 'Clear the cell'],
+    ['Tab', 'Next cell; with no cell selected, the Grid\'s buttons (sort, collapse, add)'],
+    ['Shift + Enter', 'Open the row in the side panel'],
+    ['Shift + ↑ ↓', 'Select rows for bulk changes'],
+    ['Del', 'Clear the cell; on one that can\'t be cleared (Name, Status), delete its item, asking first'],
     ['Esc', 'Leave the cell'],
+  ]],
+  ['Gantt', [
+    ['← →', 'On a bar or marker: move its dates a day (Shift for a week)'],
+    ['Alt + ← →', 'On a bar: move only its end'],
   ]],
   ['Board', [
     ['↑ ↓ ← →', 'Move between cards'],
     ['Shift + ← →', 'Move the card to the column before or after: its status changes'],
     ['Enter', 'Open the card'],
+    ['E', 'Open the card in the side panel'],
   ]],
   ['Backlog', [
     ['↑ ↓', 'Move between tasks'],
@@ -92,5 +100,5 @@ export function typingIn(t: EventTarget | null) {
   return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
 }
 /** Item keys (Enter, Delete, arrows) only on the page itself, a map row or bar, or the Grid; never a button or link. */
-export const onItems = (t: EventTarget | null) => t === document.body || t instanceof Element && t.matches('#board, #grid, #gridv, .lr, .b, .mk, .xk');
+export const onItems = (t: EventTarget | null) => t === document.body || t instanceof Element && t.matches('#board, #grid, #gridv, .gt, .lr, .b, .mk, .xk');
 export const overlayOpen = () => !!document.querySelector('.ov,[role=dialog],[role=menu],[role=listbox]');

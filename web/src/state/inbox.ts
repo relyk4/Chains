@@ -4,7 +4,7 @@
 import { api } from './api';
 import { cell } from './cell';
 import { store, toast } from './store';
-import { onSwitch, people } from './team';
+import { people } from './team';
 
 export interface InboxEntry { id: number; at: number; kind: 'change' | 'comment' | 'mention' | 'assign'; by: string; read: boolean;
   plan: { id: string; name: string }; items: { id: string; name: string | null }[]; n: number; comment?: string }
@@ -22,7 +22,9 @@ async function count() {
   later();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(t); else if (people.get()) void count() });
-people.subscribe(() => { if (people.get()) { if (inboxN.get() === null) void count() } else { clearTimeout(t); inboxN.set(null) } });
+// Someone else signed in (a demo switch): the count starts over, theirs (#831).
+let whose: number | undefined;
+people.subscribe(() => { const me = people.get()?.me.id; if (me !== whose) { whose = me; inboxN.set(null) } if (people.get()) { if (inboxN.get() === null) void count() } else { clearTimeout(t); inboxN.set(null) } });
 
 export const loadInbox = () => api<{ entries: InboxEntry[]; unread: number }>('GET', '/api/inbox?limit=50');
 /** Marks entries read (all of them without ids) and takes the new count. */
@@ -33,14 +35,12 @@ export async function markRead(ids?: number[]) {
 type W = { plan: boolean; items: string[] };
 const url = (pid: string) => `/api/plans/${encodeURIComponent(pid)}/watch`;
 let wFor: string | null = null;
-function follow() {
+store.subscribe(() => {
   const id = people.get() ? store.get().cur?.id ?? null : null;
   if (id === wFor) return;
   wFor = id; watching.set(null);
   if (id) api<W>('GET', url(id)).then(w => { if (wFor === id) watching.set({ plan: id, whole: w.plan, items: w.items }) }).catch((e: Error) => toast('Couldn\'t load what you watch: ' + e.message));
-}
-store.subscribe(follow);
-onSwitch(() => { clearTimeout(t); inboxN.set(null); wFor = null; follow() });
+});
 /** Watch the open plan (no item) or one of its items, or stop. */
 export async function setWatch(on: boolean, item?: string) {
   const id = store.get().cur?.id; if (!id) return;

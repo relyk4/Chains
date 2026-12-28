@@ -2,10 +2,10 @@
 // its rollup progress and late flags, and an objective's or feature's own Start and Due (#557) with its late flag. Read
 // only: a row opens its item (or release) in its plan, where its dates are edited. The pick is a per-browser saved set;
 // the server leaves out any plan you can't view (#375).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { MON, today } from '../../../shared/dates';
 import { dn, fd, norm, pl } from '../model/core';
-import { portfolio, type PfOwn, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
+import { pfMonths, portfolio, type PfOwn, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
 import { openRel } from '../state/actions';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -72,15 +72,16 @@ export function Portfolio() {
     const next = on ? plans.filter(p => p.id === id || ids.includes(p.id)).map(p => p.id) : ids.filter(x => x !== id);
     setPick(next); LS.set(K.portfolio, JSON.stringify(next));
   };
-  const all = () => { setPick(null); LS.del(K.portfolio) };
+  // The button goes off, or away, once every plan shows: focus moves to `next` in its place.
+  const all = (next: string) => { document.querySelector<HTMLElement>(next)?.focus(); setPick(null); LS.del(K.portfolio) };
   // A pick that named plans but none came back: they were archived, deleted or are no longer shared with this person.
-  const picked = <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans picked" action={<button className="btn" onClick={all}>Show every plan</button>}>
+  const picked = <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans picked" action={<button className="btn" onClick={() => all('#pf-pick-btn')}>Show every plan</button>}>
     {pick?.length ? 'The plans you picked are no longer available to you. Pick others with the Plans button above.' : 'Pick the plans to show with the Plans button above.'}</Empty>;
   return <main className="main pf-page" id="pf">
     <PageHeader icon="gantt" title="Portfolio" titleId="pf-h" search={false} bar={
       <Pop id="pf-pick" label="Plans in the portfolio" trigger={<button className="btn sm" id="pf-pick-btn"><Ico n="filter" />{`Plans: ${pick === null ? 'all' : ids.length}`}<Ico n="chev-down" c="cv" /></button>}>
         <div className="pf-picks">
-          <button className="btn sm quiet" id="pf-all" disabled={pick === null} onClick={all}>Show every plan</button>
+          <button className="btn sm quiet" id="pf-all" disabled={pick === null} onClick={() => all('#pf-pick [data-pf]')}>Show every plan</button>
           {plans.map(p => <CheckRow key={p.id} cls="fo" data-pf={p.id} checked={ids.includes(p.id)} onChange={(v: boolean) => toggle(p.id, v)} inner={<span className="pf-pn">{p.name || 'Untitled plan'}{dup(p) ? <span className="muted">{dup(p)}</span> : null}</span>} />)}
         </div>
       </Pop>} />
@@ -96,21 +97,21 @@ export function Portfolio() {
   </main>;
 }
 
-/** The month starts between lo and hi, as day numbers. */
-function months(lo: number, hi: number): number[] {
-  const d = new Date(lo * 864e5), out: number[] = [];
-  for (let y = d.getUTCFullYear(), m = d.getUTCMonth(); ; m++) { const n = Date.UTC(y, m, 1) / 864e5; if (n > hi) break; if (n >= lo) out.push(n) }
-  return out;
-}
-
 function Chart({ plans, lo: lo0, hi: hi0 }: { plans: PfPlan[]; lo: number | null; hi: number | null }) {
   const t = dn(today())!, lo = Math.min(lo0 ?? t, t) - 7, hi = Math.max(hi0 ?? t, t) + 7, w = hi - lo + 1;
   const x = (n: number) => `${((n - lo) / w) * 100}%`;
-  return <div className="pf-chart" id="pf-chart" role="table" aria-label="Portfolio timeline">
+  const mos = pfMonths(lo, hi), ref = useRef<HTMLDivElement>(null);
+  // A long timeline is wider than the page and scrolls: when today is off its right edge, start with today in view.
+  useLayoutEffect(() => {
+    const box = ref.current!.parentElement!, name = ref.current!.querySelector('.pf-axis .pf-name')!, now = ref.current!.querySelector('.pf-now')!;
+    const b = box.getBoundingClientRect(), n = now.getBoundingClientRect().left, l = name.getBoundingClientRect().right;
+    if (n > b.right) box.scrollLeft += n - l - (b.right - l) / 4;
+  }, []);
+  return <div className="pf-chart" id="pf-chart" ref={ref} style={{ '--pf-n': mos.length } as CSSProperties} role="table" aria-label="Portfolio timeline">
     <div className="pf-row pf-axis" role="row"><span className="pf-name" role="columnheader">Plan and item</span>
       <span className="pf-num" role="columnheader">Done</span><span className="pf-flag" role="columnheader"><span className="vh">Status</span></span>
       <span className="pf-track" role="columnheader" aria-label="Timeline">
-        {months(lo, hi).map(m => <span key={m} className="pf-mo" style={{ left: x(m) }}>{MON[new Date(m * 864e5).getUTCMonth()]}</span>)}
+        {mos.map(m => <span key={m.at} className="pf-mo" style={{ left: x(m.at) }}>{m.year !== null ? <b>{m.year}</b> : null}{MON[m.month]}</span>)}
       </span></div>
     {plans.map(p => <div key={p.id} className="pf-plan" role="rowgroup" data-pf-plan={p.id}>
       <div className="pf-row pf-ph" role="row">
@@ -131,11 +132,12 @@ const ownSay = (o: PfOwn) => [o.sb !== null ? 'Start ' + fd(o.sb) : '', o.due !=
 
 function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) => string; now: string }) {
   const what = r.kind === 'rel' ? 'Release' : r.kind === 'obj' ? 'Objective' : 'Feature', o = r.own;
-  const when = r.a === null || r.b === null ? 'no dates' : r.a === r.b ? fd(r.a) : `${fd(r.a)} – ${fd(r.b)}`;
+  const when = r.a === null || r.b === null ? '' : r.a === r.b ? fd(r.a) : `${fd(r.a)} – ${fd(r.b)}`;
+  const say = `${what} ${r.name}: ${o ? ownSay(o) + ', tasks ' : ''}${when}, ${r.done} of ${pl(r.total, 'task')} done`;
   const ownTip = o ? [ownSay(o), o.flag].filter(Boolean).join('. ') : '';
   return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
     <span className="pf-name" role="rowheader">
-      <button className="lnk pf-open" title={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
+      <button className="lnk pf-open" data-tip={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
       {/* Its own Due (else Start), late or at risk by them; edited in its plan, which the name opens. */}
       {o ? <Tip tip={ownTip}><span className={'chip pf-due' + (o.late ? ' late' : o.risk ? ' late rk' : '')} tabIndex={0} data-pf-due={r.id}>
         {o.due !== null ? `Due ${fd(o.due)}` : `Start ${fd(o.sb!)}`}</span></Tip> : null}
@@ -145,11 +147,11 @@ function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) =>
     <span className="pf-track" role="cell">
       <span className="pf-now" style={{ left: now }} />
       {o?.due != null ? <span className={'pf-dl' + (o.late ? ' bad' : '')} style={{ left: x(o.due) }} aria-hidden="true" /> : null}
-      {r.a !== null && r.b !== null ? <Tip tip={`${what} ${r.name}: ${o ? ownSay(o) + ', tasks ' : ''}${when}, ${r.done} of ${pl(r.total, 'task')} done`}>
-        {r.kind === 'rel' ? <span className={'pf-mark' + (r.od || r.rk ? ' bad' : '')} style={{ left: x(r.a) }} />
-          : <span className={'pf-bar' + (r.od || r.ls ? ' bad' : r.rk ? ' rk' : '')} style={{ left: x(r.a), width: `calc(${x(r.b + 1)} - ${x(r.a)})` }}>
+      {r.a !== null && r.b !== null ? <Tip tip={say}>
+        {r.kind === 'rel' ? <span className={'pf-mark' + (r.od || r.rk ? ' bad' : '')} role="img" aria-label={say} tabIndex={0} style={{ left: x(r.a) }} />
+          : <span className={'pf-bar' + (r.od || r.ls ? ' bad' : r.rk ? ' rk' : '')} role="img" aria-label={say} tabIndex={0} style={{ left: x(r.a), width: `calc(${x(r.b + 1)} - ${x(r.a)})` }}>
             <i style={{ width: `${r.total ? (r.done / r.total) * 100 : 0}%` }} /></span>}
-      </Tip> : null}
+      </Tip> : <span className="vh">No dates</span>}
     </span>
   </div>;
 }

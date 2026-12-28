@@ -212,6 +212,10 @@
 /* Not counted toward the team's totals (#556): the row keeps its numbers, muted, with a quiet chip; a late number
    (over, under) stays late. The PM's ⋯ for it sits at the name's end. */
 .cap-t tr.cap-nc>:is(th,td),.cap-t td.cap-nc:not(.wl-over,.vel-under),.plan-c.cap-nc,.ooo-g tr.cap-nc .ooo-nm{color:var(--mute)}
+/* A long name ends in … (#589), so the figures keep their place. */
+.cap-nm{display:inline-block;max-width:calc(var(--cal-who)*1.25);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+/* On the Team tab the chip takes the line under the name. */
+.plan-cap .ooo-nm+.chip.cap-ncc{margin:0 0 0 calc(var(--s3) + var(--s4))}
 .chip.cap-ncc{margin-left:var(--s2);border-color:var(--line);color:var(--mute)}
 .cap-whoi{display:flex;align-items:center;justify-content:space-between;gap:var(--s1)}
 /* The sprint line, its copy action and the table share one width, so the action sits at the table's edge. */
@@ -230,7 +234,7 @@
 /* The Calendar's notes (#249): one quiet line under the toolbar, no box: the capacity change, the November Holiday
    reminder, December's payout, and the empty states. */
 .cal-note{display:flex;align-items:flex-start;gap:var(--s2);margin:0 0 var(--s3);color:var(--mute);font-size:var(--t-sm)}
-.cal-note p{flex:1;margin:0}
+.cal-note p{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 .cal-note>.ico{flex:none;margin-top:calc(var(--s1) / 2);color:var(--mute)}
 #fl-remind>.ico{color:var(--ok)}
 .cal-note.accent{padding-left:var(--s3);border-left:2px solid var(--accent)}
@@ -286,8 +290,8 @@
 .ooo-wrap{position:relative}
 .ooo-b.mv{cursor:grab}
 .ooo-h{position:absolute;top:0;bottom:0;width:var(--s2);cursor:ew-resize;opacity:0}
-.ooo-h.l{left:0;z-index:1;border-left:var(--bar-w) solid var(--ink)}
-.ooo-h.r{right:0;z-index:1;border-right:var(--bar-w) solid var(--ink)}
+.ooo-h.l{left:0;z-index:2;border-left:var(--bar-w) solid var(--ink)}
+.ooo-h.r{right:0;z-index:2;border-right:var(--bar-w) solid var(--ink)}
 .ooo-b.mv:hover .ooo-h,.ooo-b.dragging .ooo-h{opacity:1}
 .ooo-hint{position:absolute;right:0;bottom:100%;z-index:2;margin:0 0 var(--s1);padding:var(--s1) var(--s3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--raised);font-size:var(--t-sm);font-weight:var(--w-medium);box-shadow:var(--e1)}
 .ooo-hint.bad{border-color:var(--red);color:var(--red)}
@@ -374,6 +378,8 @@
 .hb-n.none{color:var(--late)}
 .ooo-g td.fed{padding:0 var(--s1)}
 .hb-c{display:block;width:100%;height:calc(var(--ctl) - 2*var(--s2));padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--cal-holink);font:inherit;font-size:var(--t-xs);font-weight:var(--w-bold);cursor:pointer;overflow:hidden}
+/* Inside a time-off block (#589) the chip sits over it, under the block's resize handles. */
+.ooo-g td.fed>.hb-c{position:relative;z-index:1}
 .hb-c:hover,.hb-c[data-state=open]{box-shadow:inset 0 0 0 1px var(--cal-holink)}
 .hb-c.worked{border:1px dashed var(--cal-holink);border-radius:var(--r-1);font-weight:var(--w-medium)}
 .hb-c.worked.off{border-color:var(--mute);color:var(--mute)}
@@ -465,7 +471,7 @@
 .to-t thead th{background:var(--pane);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium);line-height:1.3}
 .to-t tbody tr:hover>*{background:var(--raised2)}
 .to-grp th{text-align:center}
-.to-t .to-who{position:sticky;left:0;z-index:1;width:calc(var(--s6) * 7);border-right:1px solid var(--line);text-align:left}
+.to-t .to-who{position:sticky;left:0;z-index:1;width:calc(var(--s6) * 7);border-right:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
 .to-hb{border-left:1px solid var(--line)}
 .to-n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .to-h{display:block}
@@ -523,10 +529,10 @@
 .to-mo-bar h4{margin:0;font-size:var(--t-sm)}
 .to-mo-bar .om-show{flex:none}
 .to-mo-t{min-width:calc(var(--s6) * 44);table-layout:fixed}
-.to-t .to-lbl{width:calc(var(--s6) * 2.5);color:var(--mute);text-align:left}
+.to-t .to-lbl{width:calc(var(--s6) * 5);color:var(--mute);text-align:left}
 .to-lbl span{display:block}
 .to-mo-t tbody td{padding:0}
-.to-mo-t tbody td.to-lbl{padding:var(--s2)}
+.to-mo-t tbody td:is(.to-lbl,.to-yr:not(:has(.to-mc))){padding:var(--s2)}
 .to-mc{display:block;width:100%;padding:var(--s2);border:0;background:none;color:inherit;font:inherit;text-align:right;cursor:pointer}
 .to-mc:focus-visible{outline-offset:-2px}
 @media(hover:hover){.to-mc:hover{background:var(--hover)}}
@@ -555,17 +561,20 @@
   .cap-t.cal-stack{--stack-cols:2}
   .cap-t.cal-stack :is(th,td){width:auto;height:auto;min-height:var(--ctl)}
   .cap-t.cal-stack .cap-who{position:static;width:auto;border-right:0;white-space:normal;overflow-wrap:anywhere}
+  .cap-t.cal-stack .cap-nm{max-width:none;white-space:normal}
   .cap-t.cal-stack tr.cap-open{box-shadow:var(--sel-bar-late)}
   .cap-t.cal-stack tr.cap-open .cap-who{box-shadow:none}
   .cap-t.cal-stack td.cap-av:has(.cap-flag){grid-column:1/-1;min-width:0}
   .cap-t.cal-stack .cap-flag{flex-wrap:wrap;justify-content:flex-start}
   .cap-t.cal-stack .cap-flag-t{align-items:flex-start}
   .vel-pp.cal-stack,.vel-t.cal-stack{--stack-cols:3}
-  .to-mo-t.cal-stack{--stack-cols:4}
+  .to-mo-t.cal-stack{--stack-cols:3}
   .to-mo-t.cal-stack tbody td{padding:var(--s2)}
   .to-mo-t.cal-stack .to-mc{padding:0;text-align:left}
   .to-mo-t.cal-stack .to-lbl{display:none}
-  .to-mo-t.cal-stack .to-h[data-k]::before{content:attr(data-k) ": ";color:var(--mute)}
+  .to-mo-t.cal-stack .to-h{display:block;white-space:nowrap}
+  .to-mo-t.cal-stack .to-h[data-k]::before{content:attr(data-k) ":";display:block;color:var(--mute);font-size:var(--t-xs)}
+  .plan-cap .ooo-nm+.chip.cap-ncc{margin-left:0}
   .cal-stack td[data-l]::before{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .to-chip{white-space:normal}
 }
@@ -580,6 +589,7 @@
 .who-out h3{margin:0 0 var(--s1);font-size:var(--t-sm)}
 .who-out h3 .muted{font-weight:var(--w-regular)}
 .who-out ul{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);margin:0;padding:0;list-style:none;font-size:var(--t-sm)}
+.who-out li{min-width:0;overflow-wrap:anywhere}
 .who-out li.now{font-weight:var(--w-medium)}
 .who-out .hint{margin:0}
 .cal-tip-out{display:block;margin-top:var(--s1)}
@@ -758,10 +768,10 @@ div.pio-grp>:not(.btn){align-self:stretch}
 .pf-picks{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);max-width:var(--pf-name)}
 .pf-pn{display:flex;flex-direction:column;min-width:0}
 .pf-pn>.muted{font-size:var(--t-xs)}
-.pf-chart{min-width:var(--pf-min);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.pf-chart{width:max-content;min-width:max(100%,var(--pf-min));border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
 .pf-page{height:100dvh}
 .pf-content{flex:1;min-height:0;overflow:auto}
-.pf-row{display:grid;grid-template-columns:var(--pf-name) var(--pf-num) var(--pf-flag) minmax(0,1fr);min-height:var(--pf-row)}
+.pf-row{display:grid;grid-template-columns:var(--pf-name) var(--pf-num) var(--pf-flag) minmax(calc(var(--pf-n)*var(--pf-month)),1fr);min-height:var(--pf-row)}
 .pf-row>[role=cell]:only-child,.pf-row>.pf-name.muted{grid-column:1/-1}
 .pf-row:not(.pf-axis):not(.pf-ph):hover{background:var(--hover)}
 .pf-row:not(.pf-ph):focus-within{background:var(--hover)}
@@ -782,13 +792,14 @@ div.pio-grp>:not(.btn){align-self:stretch}
 .pf-meter{width:var(--pf-meter)}
 .pf-track{position:relative;border-left:1px solid var(--line)}
 .pf-axis{position:sticky;top:calc(var(--s4) * -1);z-index:2;background:var(--bg);color:var(--mute);font-size:var(--t-xs);border-bottom:1px solid var(--line);border-radius:var(--r-3) var(--r-3) 0 0}
-.pf-mo{position:absolute;top:0;bottom:0;padding-left:var(--s2);border-left:1px solid var(--line);display:flex;align-items:center}
+.pf-mo{position:absolute;top:0;bottom:0;padding-left:var(--s2);border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:var(--s1);line-height:1.1}
+.pf-mo b{color:var(--ink);font-weight:var(--w-medium)}
 .pf-plan+.pf-plan{border-top:1px solid var(--line)}
 .pf-ph{min-height:calc(var(--pf-row) + var(--s2));padding-top:var(--s2)}
 .pf-ph .pf-name b{overflow:hidden;text-overflow:ellipsis;font-weight:var(--w-bold)}
 .pf-pct:focus-visible{outline:var(--focus);outline-offset:var(--focus-w);border-radius:var(--r-1)}
 .pf-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--late)}
-.pf-bar{position:absolute;top:50%;height:var(--pf-bar);transform:translateY(-50%);border-radius:var(--r-1);background:var(--accent-soft);border:1px solid var(--accent-line);overflow:hidden}
+.pf-bar{position:absolute;top:50%;height:var(--pf-bar);transform:translateY(-50%);border-radius:var(--r-1);background:var(--accent-soft);border:1px solid var(--accent);overflow:hidden}
 .pf-bar i{display:block;height:100%;background:var(--accent)}
 .pf-bar.bad{border-color:var(--late);background:var(--late-soft)}
 .pf-bar.bad i{background:var(--late)}
@@ -796,10 +807,10 @@ div.pio-grp>:not(.btn){align-self:stretch}
 .pf-mark{position:absolute;top:50%;width:var(--pf-rel);height:var(--pf-rel);transform:translate(-50%,-50%) rotate(45deg);background:var(--accent)}
 .pf-mark.bad{background:var(--late)}
 /* An objective's or feature's own Due (#557): a chip by its name and a dashed tick on its track, late in red. */
-.pf-due:focus-visible{outline:var(--focus);outline-offset:var(--focus-w)}
+:is(.pf-due,.pf-bar,.pf-mark):focus-visible{outline:var(--focus);outline-offset:var(--focus-w)}
 .pf-dl{position:absolute;top:var(--s1);bottom:var(--s1);border-left:2px dashed var(--mark)}
 .pf-dl.bad{border-left-color:var(--late)}
-@media (max-width:900px){.pf-row{grid-template-columns:var(--pf-name-sm) var(--pf-num) var(--pf-flag) minmax(0,1fr)}.pf-chart{min-width:var(--pf-min-sm)}.pf-content{--pf-edge:var(--s4)}}
+@media (max-width:900px){.pf-row{grid-template-columns:var(--pf-name-sm) var(--pf-num) var(--pf-flag) minmax(calc(var(--pf-n)*var(--pf-month)),1fr)}.pf-chart{min-width:max(100%,var(--pf-min-sm))}.pf-content{--pf-edge:var(--s4)}}
 /* On a phone the names leave the timeline half the screen: they wrap, a Due chip goes under its name. */
 @media (max-width:600px){.pf-row{--pf-name-sm:var(--pf-name-xs)}.pf-name{flex-wrap:wrap;padding:var(--s1) var(--s2) var(--s1) var(--s3)}.pf-k-feat .pf-name{padding-left:var(--s4)}.pf-name .pf-open,.pf-ph .pf-name b{flex:0 1 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}}
 

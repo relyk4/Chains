@@ -4,8 +4,9 @@
 // shown and on the plans' timer otherwise. Nothing polls while the tab is hidden.
 import { api, ApiError } from './api';
 import { cell } from './cell';
+import { pollChat } from './chat';
 import { POLL_MS, setView, store, toast } from './store';
-import { moduleOn, onSwitch, people } from './team';
+import { moduleOn, people } from './team';
 
 export interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
 export interface Story { id: string; title: string; key: string; desc: string; sp: number | null; skipped: boolean; plan: PlanRef | null }
@@ -53,6 +54,7 @@ async function poll() {
   const n = ++asked, cur = pokerSession.get();
   try {
     if (cur && store.get().v.poker) {
+      void pollChat();
       const r = await api<Session | { rev: number; unchanged: true }>('GET', `${base(cur.s.id)}?rev=${cur.s.rev}`);
       if (n === asked && pokerSession.get()?.s.id === cur.s.id && !('unchanged' in r)) pokerSession.set({ s: r, at: performance.now() });
     }
@@ -146,21 +148,13 @@ export const setOptions = (o: Partial<Options>) => act('/options', o);
 // Who is signed in and which modules are on decide what polls. An invite link (#poker=<id>) joins its session once
 // poker is known to be on; poker turned off while open goes back to the plan.
 let invite = /^#poker=([\w-]{1,64})$/.exec(location.hash)?.[1] ?? null, opened = false;
-// Someone else signed in here: what was on screen was the last person's to see. The session open then opens again as them.
-let again: string | null = null;
-onSwitch(() => {
-  const cur = pokerSession.get();
-  clearTimeout(pollT); asked++; listAt = -Infinity; pokerList.set(null); pokerErr.set(''); pokerDecks.set(null);
-  if (cur) { again = store.get().v.poker ? cur.s.id : null; gone() }
-});
 people.subscribe(() => {
   if (!on()) {
-    again = null; clearTimeout(pollT); pokerList.set(null); pokerSession.set(null);
+    clearTimeout(pollT); pokerList.set(null); pokerSession.set(null);
     if (store.get().v.poker) { setView({ poker: false }); if (people.get()) toast('Scrum poker was turned off.') }
     return;
   }
   if (invite && !opened) { opened = true; void joinSession(invite); return }
-  if (again) { const id = again; again = null; void joinSession(id); return }
   void poll();
 });
 // The plan the page opens at start switches to the plan view; an invited session that has joined by then comes back.

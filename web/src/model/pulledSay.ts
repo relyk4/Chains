@@ -3,6 +3,8 @@ import { norm } from './core';
 import { spText } from './poker';
 import type { Plan } from './types';
 
+/** Who a save is by when nobody gave a name: the page's own stand-in, the server's, or none. */
+export const NAMELESS: ReadonlySet<string> = new Set(['me', 'unknown', '']);
 /** A plan's content as norm() writes it, whatever order its fields were set in. */
 const whole = (p: Plan) => JSON.stringify(norm(JSON.parse(JSON.stringify(p))));
 
@@ -17,5 +19,5 @@ export function pulledSay(was: Plan, now: Plan, by: string | undefined, time: st
     if (sp.length === 1) return sp[0]!.sp === undefined ? `${pk} cleared the points via Scrum poker` : `${pk} set ${spText(sp[0]!.sp)} SP via Scrum poker`;
   }
   const who = pk ?? by;
-  return `Updated with ${who && who !== 'me' ? who + "'s" : "someone else's"} changes (${time})`;
+  return `Updated with ${who && !NAMELESS.has(who) ? who + "'s" : "someone else's"} changes (${time})`;
 }

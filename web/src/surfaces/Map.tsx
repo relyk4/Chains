@@ -16,24 +16,25 @@ const fullW = (b: HTMLElement) => b.clientWidth + (parseFloat(getComputedStyle(b
 export function MapView({ hidden }: { hidden: boolean }) {
   const P = usePlan(), { S, C } = P, sz = useSizes();
   const sel = useStore(s => s.v.sel), selRel = useStore(s => s.v.selRel), focus = useStore(s => s.v.focus), flt = useStore(s => s.v.flt), prioRows = useStore(s => s.v.prioRows);
-  const critOn = useStore(s => s.v.critOn), linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), msel = useStore(s => s.v.msel), cmp = compared.use();
+  const critOn = useStore(s => s.v.critOn), linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), who = useStore(s => s.who), msel = useStore(s => s.v.msel), cmp = compared.use();
   const board = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), geo = useRef<Geo | null>(null);
   const [W, setW] = useState(0), [nonce, redraw] = useReducer((n: number) => n + 1, 0);
   const posts = useRef<(() => void)[]>([]);
   // Where things were at the last draw, for keeping the timeline's scroll and the zoom's anchor point.
   const last = useRef<{ z: number; tsl: number | null; tst: number; chartTop: number; chartLeft: number; LW: number; hdr: number } | null>(null);
   const taskLabel = S.taskLabel, kw = useMemo(() => hidden ? 0 : keyW(taskLabel, C), [hidden, C, taskLabel]);
+  const ro = !useCanEdit();
   // Redrawn only when what it reads changed; nonce is a redraw() call (the window's height moved the timeline's limit).
   // Routing and tag placement (the costly part) don't rerun for critOn or msel, which only restyle.
-  const pre = useMemo(() => hidden ? null : mapPre(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ }, sz, W || 960, kw, P.oo),
+  const pre = useMemo(() => hidden ? null : mapPre(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, who, ro }, sz, W || 960, kw, P.oo),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nonce isn't read: redraw() asks for a new layout
-    [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, sz, W, kw, nonce]);
+    [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, who, ro, sz, W, kw, nonce]);
   // Routes are kept while what they read (pre.key) is the same, as it mostly is after a selection (#325).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on pre.key: any pre with that key routes the same
   const routes = useMemo(() => pre && mapRoutes(pre), [pre?.key]);
   const stage = useMemo(() => pre && routes && mapDraw(pre, routes), [pre, routes]);
   // The baseline comparison (#335) and RAID flags are layers on top of the stage: they never rerun routing.
-  const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), ro = !useCanEdit(), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf, xr, ro }, cmp), [stage, critOn, msel, rf, xr, ro, cmp]);
+  const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf, xr, ro }, cmp), [stage, critOn, msel, rf, xr, ro, cmp]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.

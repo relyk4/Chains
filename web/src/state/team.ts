@@ -11,6 +11,8 @@ export type Role = 'admin' | 'pm' | 'member';
 export interface Person { id: number; login: string; name: string; team_id: number | null; role: Role; rev: number; can: ('name' | 'team' | 'role' | 'capacity' | 'password')[];
   /** Built-in sign-in (#395): they can sign in with a password. */
   has_password?: boolean;
+  /** The only admin who can sign in, so their password can't be turned off (#691); on the people page's rows. */
+  only_admin?: boolean;
   /** Default capacity in percent (#204); only for the team's PM and admins (with 'capacity' in can). */
   capacity_pct?: number;
   /** Counted toward the team's capacity totals (#556); likewise only with 'capacity' in can. */
@@ -117,9 +119,10 @@ export async function setListSettings(patch: Partial<Omit<ListSettings, 'groups'
   await api('PATCH', '/api/teams/settings', patch);
   await loadPeople();
 }
-/** One page of the people list: a filter, a search and where the page starts. */
-export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number, team?: number): Promise<PeoplePage> {
-  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit), ...team === undefined ? {} : { team: String(team) } });
+/** One page of the people list: a filter, a search and where the page starts. byName: the search looks at names only, for
+ * lists that don't show the sign-in id. */
+export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number, team?: number, byName = false): Promise<PeoplePage> {
+  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit), ...team === undefined ? {} : { team: String(team) }, ...byName ? { by: 'name' } : {} });
   return api<PeoplePage>('GET', '/api/people?' + s.toString());
 }
 /** Every page of a filter and search, for filters and grouping the server doesn't do (#428). */
@@ -165,15 +168,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // Whoever is signed in decides what loads: on boot, and on every demo switch.
 let seen: string | null = null;
-const switches: (() => void)[] = [];
-/** Runs f as someone else signs in here without a reload (demo sign-in), before their lists load: drop what the page
- * holds of the last person's (their answers, votes, what they may do), so it is neither shown nor sent as the new one's.
- * A poll by revision doesn't do it: the revision is the same for everyone, so it answers "unchanged" (#679). */
-export const onSwitch = (f: () => void) => { switches.push(f) };
 store.subscribe(() => {
   const s = store.get().signin;
   if (s === seen) return;
-  if (seen !== null) for (const f of switches) f();
   seen = s; since = null; clearTimeout(pollT);
   loadPeople().then(() => poll()).catch((e: Error) => { people.set(null); toast('Couldn\'t load people and teams: ' + e.message) });
 });

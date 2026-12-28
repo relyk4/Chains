@@ -66,7 +66,7 @@ export function Dashboard() {
     let live = true;
     fetchLayout(tid).then(w => { if (live) setMine({ key: `${me}.${tid}`, w: reconcile(me, tid, w), ready: true, err: '' }) },
       (e: Error) => { if (live) setMine({ key: `${me}.${tid}`, w: cachedLayout(me, tid).w, ready: false, err: e.message }) });
-    return () => { live = false; flushLayouts() };
+    return () => { live = false; void flushLayouts() };
   }, [me, tid, tries]);
   const lay = mine?.key === key ? mine : null, own = lay?.w ?? null, ready = !!lay?.ready, layErr = lay?.err ?? '';
   // The team's default stands in only once it's known that there is no layout of one's own.
