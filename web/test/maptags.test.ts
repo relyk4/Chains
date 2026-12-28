@@ -56,7 +56,7 @@ function synth(k: number): Plan {
   return norm({ ...base, items, releases: JSON.parse(fix(JSON.stringify(base.releases), 0)) })!;
 }
 const V0 = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, prioRows: false, linesOn: true, tagsOn: true, mapZ: 1 };
-const SZ = { gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { drw: null, hpw: null } };
+const SZ = { gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { drw: null, hpw: null, bkw: null } };
 async function stage(S: Plan) {
   const { mapStage } = await import('../src/surfaces/mapLayout');
   const { C } = recalc(S, { ...V0, view: 'map', relHide: null, relPage: null } satisfies ViewCtx);

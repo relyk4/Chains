@@ -2,6 +2,7 @@
 // they count toward the team's capacity (#556), each only when it's in the person's `can`. Save sends what changed in
 // one edit and closes once it's taken.
 import { useState } from 'react';
+import { NAME_MAX } from '../../../shared/plan';
 import { editPerson, ROLE_LABEL, type People as P, type Person, type Role } from '../state/team';
 import { CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
@@ -42,7 +43,7 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
     <h2 id="pt-edit-h">{`Edit ${who}`}</h2>
     <p className="hint">{`Username: ${p.login}`}</p>
     <form className="pt-form" onSubmit={e => { e.preventDefault(); save() }}>
-      {may('name') ? <label className="field">Display name<input aria-label={`Display name for ${p.login}`} value={name} placeholder={p.login} autoComplete="off" onChange={e => { setName(e.target.value); setErr('') }} /></label> : null}
+      {may('name') ? <label className="field">Display name<input aria-label={`Display name for ${p.login}`} value={name} maxLength={NAME_MAX} placeholder={p.login} autoComplete="off" onChange={e => { setName(e.target.value); setErr('') }} /></label> : null}
       {may('role') ? <div className="field">Role<Select aria-label={`Role for ${p.name}`} value={role} onChange={v => { setRole(v as Role); setErr('') }} options={roles.map(r => ({ v: r, l: ROLE_LABEL[r] }))}
         aria-invalid={roleErr ? true : undefined} aria-describedby={roleErr ? 'pt-role-err' : undefined} /><FieldErr id="pt-role-err" msg={roleErr} /></div> : null}
       {may('team') ? <div className="field">Team<Select aria-label={`Team for ${p.name}`} value={team} onChange={setTeam}
