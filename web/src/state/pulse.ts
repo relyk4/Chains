@@ -14,16 +14,16 @@ export interface Pulse { rev: number; team_id: number; team: string; team_size: 
 export const pulseTeam = cell('');
 const page = livePage<Pulse>({ tool: 'health', path: '/api/pulse', what: 'the health check', off: 'Health check was turned off.',
   // Someone on no team has no health check of their own; an admin picks a team.
-  query: () => { const team = pulseTeam.get(); return team ? new URLSearchParams({ team }) : people.get()?.me.team_id === null ? null : new URLSearchParams() } }), { act } = page;
+  query: () => { const team = pulseTeam.get(); return team ? new URLSearchParams({ team }) : people.get()?.me.team_id === null ? null : new URLSearchParams() } }), { act, send } = page;
 export const pulse = page.data, pulseErr = page.err, retryPulse = page.reload, showHealth = page.show;
 export function pickPulseTeam(team: string) { pulseTeam.set(team); page.reload() }
 
 const round = (id: string) => '/api/pulse/' + encodeURIComponent(id);
 export const startRound = (b: { name: string; team_id: number } | { sprint_id: number }) => act('POST', '/api/pulse', b, 'start the round');
 export const answerRound = (id: string, scores: number[]) => act('PUT', round(id) + '/answer', { scores }, 'save your answer');
-export const closeRound = (id: string) => act('POST', round(id) + '/close', {}, 'close the round');
+export const closeRound = (id: string) => send('POST', round(id) + '/close', {}, 'close the round');
 export const reopenRound = (id: string) => act('POST', round(id) + '/reopen', {}, 'reopen the round');
-export const deleteRound = (id: string) => act('DELETE', round(id), {}, 'delete the round');
+export const deleteRound = (id: string) => send('DELETE', round(id), {}, 'delete the round');
 export const saveQuestions = (team: number, questions: string[]) => act('PUT', '/api/pulse/questions', { team_id: team, questions }, 'save the questions');
 
 // The team picked was deleted, or you no longer are an admin: back to your own.

@@ -4,7 +4,7 @@
 import { api } from './api';
 import { cell } from './cell';
 import { chat, pollChat } from './chat';
-import { dragBusy, setView, store, toast, type TeamTool } from './store';
+import { dragBusy, orToast, setView, store, toast, type TeamTool } from './store';
 import { moduleOn, people, type Person } from './team';
 
 /** Every second while a chat is on the page (#863), so a message shows about as soon as in the other meetings. */
@@ -41,12 +41,13 @@ export function livePage<T extends { rev: number }>({ tool, path, what, off, que
     setView({ tool, retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
     void poll(true);
   }
-  /** Make a change; true when it went through. The list with it in follows, and isn't waited for. */
-  async function act(method: string, url: string, body: unknown, doing: string): Promise<boolean> {
-    try { await api(method, url, body) } catch (e) { toast(`Couldn't ${doing}: ${(e as Error).message}`); return false }
+  /** Make a change; the list with it in follows, and isn't waited for. Throws why it failed, as the page says it. */
+  async function send(method: string, url: string, body: unknown, doing: string) {
+    try { await api(method, url, body) } catch (e) { throw new Error(`Couldn't ${doing}: ${(e as Error).message}`, { cause: e }) }
     void poll(true);
-    return true;
   }
+  /** send, with a failure in a toast; true when it went through. */
+  const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
   // What you may see goes by your team and by being an admin, so losing either drops the list at once (#985). Any other new
@@ -61,5 +62,5 @@ export function livePage<T extends { rev: number }>({ tool, path, what, off, que
     if (!me) { setView({ tool: null }); if (p) toast(off) }
     else if (old) toast('Your team or role changed, so this page shows what you can see now.');
   });
-  return { data, err, reload, show, act };
+  return { data, err, reload, show, send, act };
 }

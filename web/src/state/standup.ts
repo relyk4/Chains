@@ -28,18 +28,17 @@ export const standupTeams = (p: People | null): { v: string; l: string }[] => {
 };
 
 const page = livePage<Day>({ tool: 'standup', path: '/api/standups', what: 'the standup', off: 'Standup was turned off.',
-  query: () => { const a = standupAt.get(); return new URLSearchParams({ ...(a.team ? { team: a.team } : {}), ...(a.day ? { day: a.day } : {}) }) } }), { act } = page;
+  query: () => { const a = standupAt.get(); return new URLSearchParams({ ...(a.team ? { team: a.team } : {}), ...(a.day ? { day: a.day } : {}) }) } }), { act, send } = page;
 export const standupDay = page.data, standupErr = page.err, retryStandup = page.reload, showStandup = page.show;
 export function pickStandup(team: string, day: string | null) { standupAt.set({ team, day }); page.reload() }
 
 const dayUrl = (day: string) => '/api/standups/' + encodeURIComponent(day);
 /** Write your check-in for the day shown; true when it saved. */
 export const saveCheckIn = (day: string, c: CheckIn) => act('PUT', dayUrl(day), c, 'save your check-in');
-/** Delete your check-in for the day; true when it did. */
-export async function deleteCheckIn(day: string): Promise<boolean> {
-  const ok = await act('DELETE', dayUrl(day), undefined, 'delete your check-in');
-  if (ok) toast('Check-in deleted.');
-  return ok;
+/** Delete your check-in for the day. */
+export async function deleteCheckIn(day: string) {
+  await send('DELETE', dayUrl(day), undefined, 'delete your check-in');
+  toast('Check-in deleted.');
 }
 /** Raise a blocker as an issue in the plan's Risks & issues; true when it did. */
 export async function raiseBlocker(entry: string, blocker: string, plan: string, planName: string): Promise<boolean> {

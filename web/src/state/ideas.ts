@@ -15,13 +15,13 @@ export interface Idea { id: string; team_id: number | null; team: string | null;
 export interface IdeaScore { model: 'rice' | 'wsjf'; v: Record<string, number>; value: number | null }
 interface List { rev: number; ideas: Idea[] }
 
-const page = livePage<List>({ tool: 'ideas', path: '/api/ideas', what: 'the ideas', off: 'Ideas were turned off.' }), { act } = page;
+const page = livePage<List>({ tool: 'ideas', path: '/api/ideas', what: 'the ideas', off: 'Ideas were turned off.' }), { act, send } = page;
 export const ideas = page.data, ideasErr = page.err, retryIdeas = page.reload, showIdeas = page.show;
 const one = (id: string) => '/api/ideas/' + encodeURIComponent(id);
 export const addIdea = (b: { title: string; description: string; asked_by: string; team_id: number | null }) => act('POST', '/api/ideas', b, 'add the idea');
 export const editIdea = (id: string, b: Partial<Pick<Idea, 'title' | 'description' | 'asked_by' | 'status' | 'horizon' | 'value' | 'effort'>> & { score?: Omit<IdeaScore, 'value'> | null }) => act('PATCH', one(id), b, 'change the idea');
 export const voteIdea = (id: string, v: boolean) => act('POST', one(id) + '/vote', { on: v }, 'vote');
-export const deleteIdea = (id: string) => act('DELETE', one(id), {}, 'delete the idea');
+export const deleteIdea = (id: string) => send('DELETE', one(id), {}, 'delete the idea');
 /** Make the idea a task (under a feature) or a feature (under an objective) in the plan. */
 export async function promoteIdea(id: string, b: { plan: string; type: 'task' | 'feat'; parent: string }, planName: string): Promise<boolean> {
   if (!await planReady(b.plan) || !await act('POST', one(id) + '/promote', b, 'promote the idea')) return false;

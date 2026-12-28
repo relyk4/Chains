@@ -13,6 +13,7 @@ import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, retryStandup, saveChec
 import { people } from '../state/team';
 import { openPlan, setView, store, toast } from '../state/store';
 import { showRaid, useRaidOn } from '../state/raid';
+import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
 import { DateField } from '../ui/DateField';
 import { Select } from '../ui/fields';
@@ -115,12 +116,9 @@ function MyCheckIn({ day, entry, old, draft, setDraft }: { day: string; entry: E
         <Item id="su-del" className="danger" onSelect={() => setDel(true)}><Ico n="trash" />Delete check-in…</Item>
       </RowMenu></> : null}
     </div>}
-    <DialogShell open={del} onClose={() => setDel(false)} dismiss="backdrop" labelledBy="su-del-h" className="sm">
-      <h2 id="su-del-h">Delete your check-in?</h2>
+    {del ? <Confirm id="su-del" title="Delete your check-in?" icon="trash" ok="Delete check-in" danger run={() => deleteCheckIn(day).then(() => setDraft(null))} onClose={() => setDel(false)}>
       <p>Your yesterday, today, blockers and mood for this day go for good.</p>
-      <div className="btns"><button type="button" className="btn danger" id="su-del-ok" disabled={busy} onClick={() => { setBusy(true); void deleteCheckIn(day).then(ok => { setBusy(false); if (ok) { setDel(false); setDraft(null) } }) }}><Ico n="trash" />Delete check-in</button>
-        <button type="button" className="btn" onClick={() => setDel(false)}>Cancel</button></div>
-    </DialogShell>
+    </Confirm> : null}
   </Card>;
 }
 
