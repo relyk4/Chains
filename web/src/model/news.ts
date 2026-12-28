@@ -149,6 +149,20 @@ export const ENTRIES: readonly Entry[] = [
       { go: 'roadmap', at: '#rm-exp-btn', title: 'Export', pic: 0,
         text: 'Choose PNG or SVG for a picture, or Print for paper or a PDF. It comes out as the roadmap looks now, once there is something on it.' },
     ] },
+  { id: 'search-actions', kind: 'update', date: '2026-12-28', title: 'Change things from search', need: { edit: true, items: true },
+    text: 'Find an item in search, then change its status, owner or sprint, or add a link, without opening it. Search goes to every page and setting too.',
+    pictures: [],
+    steps: [
+      { go: 'map', at: '#srch-box', title: 'Find it, then change it',
+        text: 'Open search and type part of a task\'s name. With it marked, press Ctrl+K (Cmd+K on a Mac) or choose Actions, and pick what to do.' },
+    ] },
+  { id: 'undo-stays', kind: 'update', date: '2026-12-28', title: 'Undo stays until its time is up', need: { edit: true, items: true },
+    text: 'After a change, the message with Undo no longer goes when the next one comes. Its time stands still while you point at it, and each Undo takes back its own change.',
+    pictures: [],
+    steps: [
+      { go: 'map', at: '#undo', title: 'Two ways back',
+        text: 'The message at the bottom takes back that one change; F8 goes to the newest. This button goes back through your edits one at a time.' },
+    ] },
 ];
 
 const can = (n: Need, s: Seat) => (!n.edit || s.edit) && (!n.items || s.items) && (!n.team || s.team) && (!n.mouse || s.mouse) && (!n.calendar || s.module('calendar'));

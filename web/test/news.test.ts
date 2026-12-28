@@ -31,7 +31,7 @@ test('a person gets only what they can do', () => {
   expect(ids(seat({ items: false }))).toEqual(['welcome', 'backlog-sprints', 'meeting-chat', 'roadmap-export']);
   expect(ids(seat({ mouse: false }))).not.toContain('gantt-links');
   expect(ids(seat({ team: false }))).not.toContain('backlog-sprints');
-  expect(ids(seat({ module: () => false }))).toEqual(['welcome', 'gantt-links', 'grid-paste', 'item-page']);
+  expect(ids(seat({ module: () => false }))).toEqual(['welcome', 'gantt-links', 'grid-paste', 'item-page', 'search-actions', 'undo-stays']);
   expect(ids(seat({ plan: false, items: false, edit: false }))).toEqual(['meeting-chat']);
 });
 
