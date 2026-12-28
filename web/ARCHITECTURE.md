@@ -105,6 +105,7 @@ classic page had:
 | Board | `#kanv` | `v.view === 'board'` (`v.bdSprint`: the sprint picked, null the current one) |
 | Backlog | `#bkv` | `v.view === 'backlog'` |
 | Editor drawer, Plan settings | `aside#dr` (App.tsx) | `v.sel`, `v.selRel` or `v.calOpen` |
+| Item editor docked in the Backlog | the same `aside#dr`, in `.bk-dock` (Backlog.tsx) | `v.sel` on the Backlog from 900px wide, unless `v.drFull` (`state/dock.ts`) |
 | History | `aside#hp` | `v.histOpen` |
 | Import dialog | new `Dialog` in App.tsx, overlay `#impd` | `v.importOpen` |
 | Quick find, shortcuts sheet | new `Dialog`s | `v.findOpen`; the sheet: `keysOpen` (a cell in `commands.ts`) |

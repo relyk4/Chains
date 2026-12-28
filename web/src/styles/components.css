@@ -88,6 +88,7 @@
    70% of the window, and never wider than the window. */
 .panel,.drh,.board,.pk-body,.toolbar,.appbar{--pw:min(100%,max(var(--dr-min),min(var(--drw,var(--dr-min)),70vw)))}
 .panel.aux,.panel.aux+.drh{--pw:min(100%,max(var(--dr-min),min(var(--hpw,var(--dr-min)),70vw)))}
+.panel.docked{--pw:max(var(--bk-min),min(var(--bkw,var(--bk-min)),50vw))}
 .panel{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-panel);width:var(--pw);overflow:auto;padding:0 var(--s5) 40px;background:var(--bg);border-left:1px solid var(--rim);transform:translateX(105%);visibility:hidden;transition:transform var(--dur) ease-out,visibility 0s var(--dur);container-type:inline-size}
 .panel.aux{z-index:var(--z-panel-aux)}
 .panel.open{transform:none;visibility:visible;box-shadow:var(--e3);transition:transform var(--dur) ease-out}

@@ -713,7 +713,11 @@ and status shape on the first line, the ID and name as a button, then the releas
 and feature chips, the owner's avatar and the points pill; under them the Status
 and Sprint pickers (`.bk-pk`, quiet until hovered) and the target end. A done
 row's name is struck through. The foot (`.bk-ft`) has *Create task* and the sums.
-Under 900px the row wraps: the whole name first, then the pickers, then the chips.
+In a list narrower than 720px (a container query) the row wraps: the whole name
+first, then the pickers, then the chips. The item editor docks beside the list
+(`.bk-split`: `.bk-col` and `.bk-dock`, #743): the drawer's own `.panel` with
+`.docked`, framed like a section and kept under the toolbar while the list
+scrolls. Its width is `--bkw` (`planner.bkw`), from 400px to half the window.
 
 ### Text with links `LinkTextArea` / `.lt` (#353)
 `LinkTextArea` and `LinkText` in `surfaces/LinkText.tsx`. Typing `#` or `[[` at

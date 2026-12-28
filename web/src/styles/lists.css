@@ -401,7 +401,20 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-sum{margin-left:auto;font-variant-numeric:tabular-nums}
 .bk-newf{display:flex;align-items:center;gap:var(--s2);flex:1;max-width:36em}
 .bk-newf input{--fh:var(--ctl-sm);flex:1;min-width:0}
-@media(max-width:900px){
+/* The list, and the item's details docked beside it (#743): the same .panel as the drawer, in the page and staying in
+   view under the toolbar while the list scrolls. */
+.bk-split{display:flex;align-items:flex-start;gap:var(--s4)}
+.bk-col{display:flex;flex-direction:column;gap:var(--s4);flex:1;min-width:0;container:bk/inline-size}
+.bk-dock{position:sticky;top:calc(var(--stk,0px) + var(--s3));flex:none}
+.bk-dock[hidden]{display:none}
+.panel.docked{position:static;max-height:calc(100vh - var(--stk,0px) - var(--s5));border:1px solid var(--hair);border-radius:var(--r-3);transform:none;box-shadow:none;transition:none}
+.bk-dock>.drh{position:absolute;right:auto;left:calc(-1*var(--grab)/2 - var(--s1))}
+.panel.docked .panel-hd h2{flex:1}
+/* A viewer reads the panel: buttons that would do nothing step aside. */
+.panel.docked .edfs:disabled :is(.btn,.acts){display:none}
+.ownr{position:relative}
+.asg-me{position:absolute;top:calc(-1*var(--s1));right:0;min-height:0;height:var(--ctl-xs);padding:0 var(--s2)}
+@container bk (max-width:720px){
   /* The row wraps: the whole name with its owner and points, then the pickers and the chips. The second line of the
      header goes under the first, and its points under that. */
   .bk-sh{flex-wrap:wrap}.bk-shl{flex-basis:100%}.bk-shr{flex:1;padding-left:calc(var(--s2)*2 + var(--t-md))}.bk-shr .bk-sm{margin-left:auto}

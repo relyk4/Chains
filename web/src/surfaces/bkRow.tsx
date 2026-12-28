@@ -5,6 +5,7 @@ import type { BkSection } from '../model/backlog';
 import { days, dn, fd } from '../model/core';
 import { grpFlagT, grpLate, grpSay } from '../model/grpDates';
 import type { Computed, Item, Plan } from '../model/types';
+import { dockOpen } from '../state/dock';
 import { useStore } from '../state/hooks';
 import type { CalNames } from '../state/planCal';
 import { DragHandle, useSortableItem } from '../ui/dnd';
@@ -13,7 +14,7 @@ import { Ico } from '../ui/Icon';
 import { Item as MItem, Sep } from '../ui/menus';
 import { RowMenu } from '../ui/parts';
 import { mselToggle } from './Bulk';
-import { bkMove, bkStep, secName } from './bkMove';
+import { afterPress, bkMove, bkStep, secName } from './bkMove';
 import { OwnerPick, PointsPick, SprintPick, StatusPick } from './bkPickers';
 import { openItem } from './QuickEdit';
 import { fcol, KindGlyph } from './rowbits';
@@ -29,7 +30,10 @@ export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
     e.preventDefault();
     if (e.shiftKey) { if (edit) bkStep(secs, t.id, e.key === 'ArrowUp' ? -1 : 1); return }
     const all = [...document.querySelectorAll<HTMLElement>('#bkv .bk-name')], i = all.indexOf(e.currentTarget);
-    all[i + (e.key === 'ArrowUp' ? -1 : 1)]?.focus();
+    const to = all[i + (e.key === 'ArrowUp' ? -1 : 1)], id = to?.closest<HTMLElement>('.bk-row')?.dataset.id;
+    to?.focus();
+    // The panel open beside the list follows (#743).
+    if (id && dockOpen()) openItem(id, { el: to });
   };
   const rk = C.rank[t.id], rel = S.releases.find(r => r.id === C.relOf[t.id]), due = dn(t.due), od = C.df[t.id]?.od;
   return <li ref={setNode} style={style} data-id={t.id} aria-current={sel ? 'true' : undefined}
@@ -39,7 +43,7 @@ export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
     <KindGlyph C={C} n={t} rich />
     <div className="bk-main">
       <div className="bk-l1">
-        <button type="button" className="bk-name" data-tip={rk ? `Priority ${rk}` : 'Not prioritized'} onClick={e => openItem(t.id, { el: e.currentTarget })} onKeyDown={key}>
+        <button type="button" className="bk-name" data-tip={rk ? `Priority ${rk}` : 'Not prioritized'} onClick={e => openItem(t.id, { el: e.currentTarget, full: e.metaKey || e.ctrlKey })} onKeyDown={key}>
           <span className="bk-key">{C.lbl[t.id]}</span><span className="bk-tt">{t.name || 'Untitled'}</span>
         </button>
         <span className="bk-chips">
@@ -53,7 +57,7 @@ export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
       </div>
       <div className="bk-l2">
         <StatusPick t={t} label={l} edit={edit} />
-        <SprintPick t={t} label={l} edit={edit} cal={cal} onPick={(to, focus) => bkMove(t.id, to, null, focus)} />
+        <SprintPick t={t} label={l} edit={edit} cal={cal} onPick={(to, focus) => afterPress(() => bkMove(t.id, to, null, focus))} />
         {due === null ? null : <span className={'bk-due' + (od ? ' late' : '')} data-tip={od ? `Overdue by ${days(od)}` : undefined}>{`Target end ${fd(due)}`}</span>}
       </div>
     </div>

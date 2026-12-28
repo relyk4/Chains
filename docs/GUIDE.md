@@ -581,8 +581,16 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   goes into the feature of the item you have selected (else the plan's last
   feature).
 - **Edit in the row**: status, sprint, story points and owner. Without a team
-  or the Calendar, Sprint is free text. Click the name to open the task, or the
-  feature chip to open its feature.
+  or the Calendar, Sprint is free text.
+- **Details beside the list**: click a row (or press Enter on it) to open the
+  task on the right, in the same fields as the full editor, with Status, Sprint,
+  Story points, Priority, Feature, Release, Labels and Owner at the top. Up and
+  Down in the list move the panel along; changing Sprint there moves the row. A
+  feature chip opens its feature the same way. Drag the panel's left edge to
+  resize it, press Esc or ✕ to close it, and *Full editor* (or Ctrl/Cmd+click
+  on a row) to open the side panel over the page. Where the page
+  beside the sidebar is narrower than 900px, a click opens that side panel
+  instead.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
   release, dates, delete).
 - The *Filter* (status, owner, team, My work) applies here too.
