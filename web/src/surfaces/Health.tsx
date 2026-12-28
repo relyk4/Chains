@@ -71,7 +71,7 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
   useEffect(() => {
     if (!calOn) return;
     let live = true;
-    api<Sprints>('GET', '/api/sprints?team=' + d.team_id).then(r => { if (live) setSp(r) }, (e: Error) => toast('Couldn\'t load the sprints: ' + e.message));
+    api<Sprints>('GET', '/api/sprints?team=' + d.team_id).then(r => { if (live) setSp(r) }, (e: Error) => toast.err('Couldn\'t load the sprints: ' + e.message));
     return () => { live = false };
   }, [calOn, d.team_id]);
   const sprints = calOn && sp?.team_id === d.team_id ? [...sp.sprints].reverse() : [];

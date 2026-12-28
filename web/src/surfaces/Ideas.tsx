@@ -152,7 +152,7 @@ function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
       if (!live) return;
       const all = norm(r.data)?.items ?? [], of = (t: string) => all.filter(i => i.type === t).map(i => ({ id: i.id, name: i.name || 'Untitled' }));
       setItems({ plan, feats: of('feat'), objs: of('obj') });
-    }, (e: Error) => toast('Couldn\'t load that plan: ' + e.message));
+    }, (e: Error) => toast.err('Couldn\'t load that plan: ' + e.message));
     return () => { live = false };
   }, [plan]);
   const list = items && items.plan === plan ? (type === 'task' ? items.feats : items.objs) : null, pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';

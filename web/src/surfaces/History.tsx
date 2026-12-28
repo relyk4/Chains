@@ -47,11 +47,11 @@ function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
     if (armed !== id) { setArmed(id); clearTimeout(t.current); t.current = setTimeout(() => setArmed(null), 3500); return }
     setArmed(null); await flush();
     try { const r = await api<{ data: unknown; rev: number }>('POST', planUrl('restore'), { version_id: id, when: dtFmt(ts) }); restored(r.data, r.rev); reload(); toast('Version restored. The plan before the restore is kept as a version too.') }
-    catch (e) { toast('Restore failed: ' + (e as Error).message) }
+    catch (e) { toast.err('Restore failed: ' + (e as Error).message) }
   };
   const dl = async (id: number) => {
     try { const v = await api<{ id: number; data: unknown }>('GET', planUrl('versions/' + id)); download(`relyk-chains-${fileSafe(store.get().plan.S.title)}-version-${v.id}.json`, JSON.stringify(v.data, null, 1)) }
-    catch (e) { toast((e as Error).message) }
+    catch (e) { toast.err((e as Error).message) }
   };
   if (!vs.length) return <p className="muted">No saved versions yet.{edit ? ' Use Save version to name a point you can come back to.' : ''}</p>;
   return <>{vs.map((v, i) => <div key={v.id} className="hv">
@@ -131,7 +131,7 @@ export function SaveVersion() {
       await flush();
       const r = await api<{ rev: number }>('POST', planUrl('versions'), { note, base_rev: store.get().cur!.rev }); versionSaved(r.rev); vdl.set(false); toastWithBack('Version saved: ' + note + '.');
       if (store.get().v.histOpen) { tab.set('versions'); reloadHist(); setTimeout(() => document.getElementById('ver-btn')?.focus()) }
-    } catch (e) { const err = e as ApiError; if (err.status === 409) { vdl.set(false); conflict(err.body) } else toast('Could not save the version: ' + err.message) }
+    } catch (e) { const err = e as ApiError; if (err.status === 409) { vdl.set(false); conflict(err.body) } else toast.err('Could not save the version: ' + err.message) }
     finally { setBusy(false) }
   };
   return <DialogShell open={open} onClose={() => vdl.set(false)} ovId="vdl" labelledBy="vdh" dismiss="form" dirty={dirty} onOpenAutoFocus={back.onOpenAutoFocus} onCloseAutoFocus={back.onCloseAutoFocus}>

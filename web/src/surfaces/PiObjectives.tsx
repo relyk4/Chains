@@ -45,7 +45,7 @@ export function PiSummary({ pi, team }: { pi: number; team: number }) {
   const [level, setLevel] = useState<{ team: number; level: Level } | null>(null), seq = levelSeq.use();
   useEffect(() => {
     let live = true;
-    getLevel(team).then(r => { if (live) setLevel({ team, level: r.level }) }, (e: Error) => toast('Couldn\'t load the team\'s objectives level: ' + e.message));
+    getLevel(team).then(r => { if (live) setLevel({ team, level: r.level }) }, (e: Error) => toast.err('Couldn\'t load the team\'s objectives level: ' + e.message));
     return () => { live = false };
   }, [team, seq]);
   if (level?.team !== team) return null;
@@ -109,7 +109,7 @@ function ObjectiveRow({ o, edit, onOpen }: { o: Objective; edit: boolean; onOpen
     const t = el.value.trim(), n = t === '' ? null : Number(t), was = o.actual_bv === null ? '' : String(o.actual_bv);
     if (t === was) return;
     if (n !== null && (!Number.isInteger(n) || n < 0 || n > BV_MAX)) { el.value = was; toast(`Actual business value is a whole number from 0 to ${BV_MAX}, or empty.`); return }
-    editObjective(o, { actual_bv: n }).catch((e: Error) => { el.value = was; toast('Couldn\'t save the actual business value: ' + e.message) });
+    editObjective(o, { actual_bv: n }).catch((e: Error) => { el.value = was; toast.err('Couldn\'t save the actual business value: ' + e.message) });
   };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') e.currentTarget.blur();
@@ -131,7 +131,7 @@ function ObjectiveRow({ o, edit, onOpen }: { o: Objective; edit: boolean; onOpen
 export function VotePanel({ s }: { s: PiSection }) {
   const v = s.vote, [reason, setReason] = useState(v.mine?.reason ?? ''), [was, setWas] = useState(v.mine?.reason ?? null);
   if ((v.mine?.reason ?? null) !== was) { setWas(v.mine?.reason ?? null); setReason(v.mine?.reason ?? '') }
-  const fail = (e: Error) => toast('Couldn\'t save your vote: ' + e.message);
+  const fail = (e: Error) => toast.err('Couldn\'t save your vote: ' + e.message);
   const max = Math.max(1, ...v.counts), why = new Map(v.reasons.map(r => [r.person_id, r.reason]));
   return <section className="pio-card pio-vote" id="pio-vote" aria-labelledby="pio-vh">
     <div className="pio-head"><h3 id="pio-vh">Confidence vote</h3>
@@ -139,7 +139,7 @@ export function VotePanel({ s }: { s: PiSection }) {
         <p className="cal-info-t">The vote isn&apos;t anonymous: everyone on the team sees who voted what. A 1 or 2 can say what would raise your confidence, and the team sees that answer too.</p></Info>
       <span className={'chip' + (v.open ? ' doing' : '')} id="pio-vstate">{v.open ? 'Open' : 'Closed'}</span>
       <span className="grow"></span>
-      {s.can_edit ? <button className="btn sm" id="pio-close" onClick={() => setVoteOpen(s, !v.open).catch((e: Error) => toast('Couldn\'t change the vote: ' + e.message))}>{v.open ? 'Close vote' : 'Reopen vote'}</button> : null}
+      {s.can_edit ? <button className="btn sm" id="pio-close" onClick={() => setVoteOpen(s, !v.open).catch((e: Error) => toast.err('Couldn\'t change the vote: ' + e.message))}>{v.open ? 'Close vote' : 'Reopen vote'}</button> : null}
     </div>
     {s.can_vote && v.open ? <Segmented className="pio-fist" id="pio-fist" aria-label="Your confidence, 1 to 5" aria-describedby="pio-who" attr="data-fist" value={String(v.mine?.value ?? '')}
       choices={FIST.map(n => ({ v: String(n), label: n, say: `${n}, ${FIST_SAY[n - 1]}` }))}

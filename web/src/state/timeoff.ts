@@ -59,7 +59,7 @@ export async function loadTimeOff(): Promise<void> {
   const r = await api<TimeOff>('GET', `/api/timeoff?${y === null ? '' : 'year=' + y}${t}`);
   if (n === asked) timeOff.set(r);
 }
-const reload = () => { loadTimeOff().catch((e: Error) => toast('Couldn\'t load time off: ' + e.message)) };
+const reload = () => { loadTimeOff().catch((e: Error) => toast.err('Couldn\'t load time off: ' + e.message)) };
 calPick.subscribe(reload);
 calendar.subscribe(reload);
 toYear.subscribe(reload);

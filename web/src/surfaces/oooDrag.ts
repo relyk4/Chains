@@ -132,7 +132,7 @@ async function save(o: OooEntry, start: string, end: string, whose: string) {
     const saved = await editOoo(o, { start, end });
     if (saved) toast(`${verb} ${whose} time off to ${dayRange(start, end)}`, { label: 'Undo', run: () => void undoOoo(saved, o) });
   } catch (e) {
-    toast((e as Error).message);
+    toast.err((e as Error).message);
   } finally {
     oooDrag.set(null);
   }

@@ -89,6 +89,6 @@ async function saveMove(o: OooEntry, bl: Block, to: Move, whose: string) {
     const saved = await editOoo(o, fields);
     if (saved) toast(`Moved ${whose} OOO to ${monDay(day)}, ${longSpan(f, t)}`, { label: 'Undo', run: () => void undoOoo(saved, o) });
   } catch (e) {
-    toast((e as Error).message);
+    toast.err((e as Error).message);
   }
 }

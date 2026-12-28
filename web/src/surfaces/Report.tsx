@@ -54,7 +54,7 @@ export function Report({ plan }: { plan: string }) {
   const [list, setList] = useState<SavedMeta[] | null>(null), [open, setOpen] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
-    listReports(plan).then(r => { if (live) setList(r) }).catch((e: Error) => { if (live) { setList([]); toast('Couldn\'t load the saved reports: ' + e.message) } });
+    listReports(plan).then(r => { if (live) setList(r) }).catch((e: Error) => { if (live) { setList([]); toast.err('Couldn\'t load the saved reports: ' + e.message) } });
     return () => { live = false };
   }, [plan]);
   const [showArch, setShowArch] = useState(false), mayChange = usePlanModCan('reports');
@@ -117,7 +117,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   useEffect(() => {
     let live = true;
     api<Version[]>('GET', `/api/plans/${encodeURIComponent(plan)}/versions?limit=2000`).then(r => { if (live) setGot({ all: r, now: Date.now() / 1000 }) })
-      .catch((e: Error) => { if (live) { setGot({ all: [], now: 0 }); toast('Couldn\'t load the versions: ' + e.message) } });
+      .catch((e: Error) => { if (live) { setGot({ all: [], now: 0 }); toast.err('Couldn\'t load the versions: ' + e.message) } });
     return () => { live = false };
   }, [plan]);
   const since = got && vs ? (pick !== null && !bad.includes(pick) ? pick : defaultSince(vs, lastAt, got.now)) : null;
@@ -128,7 +128,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
       const B = norm(v.data);
       if (!B) throw new Error('that version could not be read');
       if (live) setBase({ vid: since, S: B, C: planCalc(B) });
-    }).catch((e: Error) => { if (live) { setBad(b => [...b, since]); toast('Couldn\'t load that version, so the report compares with another: ' + e.message) } });
+    }).catch((e: Error) => { if (live) { setBad(b => [...b, since]); toast.err('Couldn\'t load that version, so the report compares with another: ' + e.message) } });
     return () => { live = false };
   }, [plan, since]);
   const ready = vs !== null && (since === null || base?.vid === since);
@@ -151,7 +151,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
       toast('Report saved.');
       SS.del(K.rptDraft(person.get(), plan));
       onSaved(m);
-    } catch (e) { toast('Couldn\'t save the report: ' + (e as Error).message) } finally { setBusy(false) }
+    } catch (e) { toast.err('Couldn\'t save the report: ' + (e as Error).message) } finally { setBusy(false) }
   };
   return <>
     <aside className="rpt-side" aria-label="Reports">
@@ -198,12 +198,12 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
       setR(x => x && { ...x, archived: m.archived });
       onChange(m);
       toast(on ? 'Report archived.' : 'Report restored.');
-    } catch (e) { toast('Couldn\'t change that report: ' + (e as Error).message) } finally { setBusy(false) }
+    } catch (e) { toast.err('Couldn\'t change that report: ' + (e as Error).message) } finally { setBusy(false) }
   };
   const del = async () => {
     setBusy(true);
     try { await deleteReport(plan, id); toast('Report deleted.'); onGone(id) }
-    catch (e) { setBusy(false); toast('Couldn\'t delete that report: ' + (e as Error).message) }
+    catch (e) { setBusy(false); toast.err('Couldn\'t delete that report: ' + (e as Error).message) }
   };
   return <>
     <aside className="rpt-side" aria-label="Reports">

@@ -4,6 +4,7 @@
 import { today } from '../../../shared/dates';
 import { LOG_MAX, nid, replacedVia } from '../model/core';
 import { withTextLinks } from '../model/textLinks';
+import { replacements, restoreDecision, trail, type Replaced } from '../model/trail';
 import type { DecStatus, Plan } from '../model/types';
 import { mutate, onThisPlan, setView, soft, store, toast } from './store';
 import { usePlanModOn } from './planModules';
@@ -43,12 +44,13 @@ export function linkDecision(id: string, item: string, on: boolean) {
 export function archiveDecision(id: string, on: boolean) {
   mutate(S => { const d = find(S, id); if (!d) return; if (on) d.archived = true; else delete d.archived });
 }
+const drop = trail<Replaced>(l => [l.from, l.by]);
 /** Delete it; decisions it replaced keep their Superseded status without a replacement. A toast's Undo puts it back
  * where it was, with those replacements (links to items deleted since dropped). */
 export function deleteDecision(id: string) {
-  const all = store.get().plan.S.decisions ?? [], at = all.findIndex(d => d.id === id), was = all[at];
+  const all = store.get().plan.S.decisions ?? [], was = all.find(d => d.id === id);
   if (!was) return;
-  const replaced = all.filter(d => d.supersededBy === id).map(d => d.id);
+  const cut = drop(store.get().cur?.id ?? '', all.map(d => d.id), [id], replacements(all, id));
   mutate(S => {
     const rest = (S.decisions ?? []).filter(d => d.id !== id);
     for (const d of rest) if (d.supersededBy === id) delete d.supersededBy;
@@ -57,11 +59,7 @@ export function deleteDecision(id: string) {
   if (store.get().v.selDec === id) setView({ selDec: null });
   toast(`Deleted ${was.title.trim() || 'the decision'}`, { label: 'Undo', run: onThisPlan(() => {
     if (find(store.get().plan.S, id)) { toast('That decision is already back.'); return }
-    mutate(S => {
-      const xs = S.decisions ??= [], has = new Set(S.items.map(t => t.id));
-      xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
-      for (const d of xs) if (replaced.includes(d.id) && d.status === 'superseded' && !d.supersededBy) d.supersededBy = id;
-    });
+    mutate(S => restoreDecision(S, was, cut));
     showDecisions(id);
   }) });
 }

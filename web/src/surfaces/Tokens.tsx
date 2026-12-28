@@ -105,8 +105,8 @@ export function Tokens() {
   const reload = () => setSeq(n => n + 1);
   useEffect(() => {
     let live = true;
-    myTokens().then(l => { if (live) setMine(l) }, (e: Error) => { if (live) { setMine(l => l ?? []); toast('Couldn\'t load your tokens: ' + e.message) } });
-    if (admin) allTokens().then(l => { if (live) setAll(l) }, (e: Error) => { if (live) toast('Couldn\'t load everyone\'s tokens: ' + e.message) });
+    myTokens().then(l => { if (live) setMine(l) }, (e: Error) => { if (live) { setMine(l => l ?? []); toast.err('Couldn\'t load your tokens: ' + e.message) } });
+    if (admin) allTokens().then(l => { if (live) setAll(l) }, (e: Error) => { if (live) toast.err('Couldn\'t load everyone\'s tokens: ' + e.message) });
     return () => { live = false };
   }, [seq, admin]);
   if (!me) return <Skeleton label="Loading" />;

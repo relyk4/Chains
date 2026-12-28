@@ -38,7 +38,7 @@ export async function compareWith(m: BaseMeta): Promise<boolean> {
     base.set({ ...meta, live: m.plan, plan: id, S, C: planCalc(S) });
     return false;
   } catch (e) {
-    if (n === asked) toast('Could not compare with that version: ' + (e as Error).message);
+    if (n === asked) toast.err('Could not compare with that version: ' + (e as Error).message);
     return e instanceof ApiError && e.status === 404;
   }
 }

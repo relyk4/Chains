@@ -84,7 +84,7 @@ function newNamed(S: Plan, name: string) {
 }
 function PlansPrefs() {
   const server = useStore(s => s.server);
-  const backup = async () => { try { download('relyk-chains-backup-' + today() + '.json', JSON.stringify(await db.exportAll())) } catch (e) { toast((e as Error).message) } };
+  const backup = async () => { try { download('relyk-chains-backup-' + today() + '.json', JSON.stringify(await db.exportAll())) } catch (e) { toast.err((e as Error).message) } };
   return <>
     <SetRow label="Storage" help={<span>{server.up ? `The server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</span>}><Conn id="ap-conn" /></SetRow>
     <SetRow label="Backup" help={<>To restore one, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data.</>}>
@@ -104,7 +104,7 @@ function PeopleRow() {
   useEffect(() => {
     if (!ps) return;
     let live = true;
-    peoplePage('all', '', 0, 1).then(p => { if (live) setN(p.total) }).catch((e: Error) => toast(e.message));
+    peoplePage('all', '', 0, 1).then(p => { if (live) setN(p.total) }).catch((e: Error) => toast.err(e.message));
     return () => { live = false };
   }, [ps]);
   const t = ps?.teams.length;

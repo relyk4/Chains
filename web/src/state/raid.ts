@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { today } from '../../../shared/dates';
 import { LOG_MAX, nid, raidFlags, type RaidFlagInfo } from '../model/core';
 import { withTextLinks } from '../model/textLinks';
+import { putIn, trail } from '../model/trail';
 import type { Plan, Raid, RaidType } from '../model/types';
 import { cell } from './cell';
 import { useStore } from './hooks';
@@ -45,17 +46,19 @@ export function linkRaid(id: string, item: string, on: boolean) {
 }
 /** Archive the entry (#355), or bring it back: archived ones leave the flags, search and the Status report. */
 export const archiveRaid = (id: string, on: boolean) => setRaid(id, r => { if (on) r.archived = true; else delete r.archived });
+const drop = trail();
 /** Delete it, then a toast whose Undo puts it back where it was (links to items deleted since dropped). */
 export function deleteRaid(id: string) {
-  const all = store.get().plan.S.raid ?? [], at = all.findIndex(r => r.id === id), was = all[at];
+  const all = store.get().plan.S.raid ?? [], was = all.find(r => r.id === id);
   if (!was) return;
+  const { order } = drop(store.get().cur?.id ?? '', all.map(r => r.id), [id]);
   mutate(S => { const rest = (S.raid ?? []).filter(r => r.id !== id); if (rest.length) S.raid = rest; else delete S.raid });
   if (store.get().v.selRaid === id) setView({ selRaid: null });
   toast(`Deleted ${was.title.trim() || 'the entry'}`, { label: 'Undo', run: onThisPlan(() => {
     if (find(store.get().plan.S, id)) { toast('That entry is already back.'); return }
     mutate(S => {
       const xs = [...S.raid ?? []], has = new Set(S.items.map(t => t.id));
-      xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
+      putIn(xs, { ...was, items: was.items.filter(x => has.has(x)) }, order);
       S.raid = xs;
     });
     showRaid(id);

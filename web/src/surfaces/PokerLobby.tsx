@@ -60,7 +60,7 @@ function StartForm({ onClose }: { onClose: () => void }) {
     if (busy) return;
     setBusy(true);
     newSession(name.trim() || defaultName()).then(() => { toast('Session started. Copy the invite link to bring people in.'); onClose() },
-      (x: Error) => { toast('Couldn\'t start the session: ' + x.message); setBusy(false) });
+      (x: Error) => { toast.err('Couldn\'t start the session: ' + x.message); setBusy(false) });
   };
   return <>
     <h2 id="pk-start-h">Start a session</h2>
@@ -77,7 +77,7 @@ function StartForm({ onClose }: { onClose: () => void }) {
 
 function ArchiveList({ items }: { items: ArchivedSummary[] }) {
   const [open, setOpen] = useState(true), [view, setView] = useState<Archived | null>(null);
-  const show = (id: string) => { getArchived(id).then(setView, (e: Error) => toast('Couldn\'t open that session: ' + e.message)) };
+  const show = (id: string) => { getArchived(id).then(setView, (e: Error) => toast.err('Couldn\'t open that session: ' + e.message)) };
   return <Section title={<button className="pk-fold" id="pk-arch" aria-expanded={open} aria-controls="pk-archive" onClick={() => setOpen(o => !o)}>
       <Ico n={open ? 'chev-down' : 'chev-right'} />Archive</button>} count={items.length} countLabel={`${items.length} ended ${items.length === 1 ? 'session' : 'sessions'}`}>
     {open ? <ul className="pk-arch" id="pk-archive">

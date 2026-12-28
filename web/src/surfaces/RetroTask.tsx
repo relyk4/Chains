@@ -31,7 +31,7 @@ function TaskForm({ card, onClose }: { card: Card; onClose: () => void }) {
       const list = items.filter(i => i.type === 'feat').map(i => ({ id: i.id, name: i.name || 'Untitled feature' }));
       setFeats({ plan, list });
       setFeat(list[0]?.id ?? '');
-    }, (e: Error) => toast('Couldn\'t load that plan: ' + e.message));
+    }, (e: Error) => toast.err('Couldn\'t load that plan: ' + e.message));
     return () => { live = false };
   }, [plan]);
   const list = feats && feats.plan === plan ? feats.list : null;

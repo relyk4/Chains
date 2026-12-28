@@ -29,7 +29,7 @@ function StartForm({ team0, onClose }: { team0: number | 'none'; onClose: () => 
   useEffect(() => {
     if (!calOn || team === null) return;
     let live = true;
-    api<Sprints>('GET', '/api/sprints?team=' + team).then(r => { if (live) setSp(r) }, (e: Error) => toast('Couldn\'t load the sprints: ' + e.message));
+    api<Sprints>('GET', '/api/sprints?team=' + team).then(r => { if (live) setSp(r) }, (e: Error) => toast.err('Couldn\'t load the sprints: ' + e.message));
     return () => { live = false };
   }, [calOn, team]);
   // Newest first: the sprint just ended is the one a retro is usually for.
@@ -37,7 +37,7 @@ function StartForm({ team0, onClose }: { team0: number | 'none'; onClose: () => 
   const [tpls, setTpls] = useState<Template[]>([]), [tpl, setTpl] = useState('default'), [tplN, setTplN] = useState(0);
   useEffect(() => {
     let live = true;
-    retroTemplates().then(r => { if (live) setTpls(r) }, (e: Error) => toast('Couldn\'t load the retro templates: ' + e.message));
+    retroTemplates().then(r => { if (live) setTpls(r) }, (e: Error) => toast.err('Couldn\'t load the retro templates: ' + e.message));
     return () => { live = false };
   }, [tplN]);
   const picked = tpls.find(x => x.id === tpl);
@@ -49,7 +49,7 @@ function StartForm({ team0, onClose }: { team0: number | 'none'; onClose: () => 
     setBusy(true);
     const template = picked && tpl !== 'default' ? { template: tpl } : {};
     newRetro(sprint !== 'name' ? { sprint_id: Number(sprint), ...template } : { name: name.trim() || defaultName(), team_id: team, ...template })
-      .then(() => { toast('Retro started. Copy the link to bring people in.'); onClose() }, (x: Error) => { toast('Couldn\'t start the retro: ' + x.message); setBusy(false) });
+      .then(() => { toast('Retro started. Copy the link to bring people in.'); onClose() }, (x: Error) => { toast.err('Couldn\'t start the retro: ' + x.message); setBusy(false) });
   };
   return <>
     <h2 id="rt-start-h">Start a retro</h2>

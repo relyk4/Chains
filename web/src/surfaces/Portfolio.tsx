@@ -63,7 +63,7 @@ export function Portfolio() {
       try {
         const r = await api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(key));
         if (live) setGot({ key, P: portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] })), err: '' });
-      } catch (e) { if (live) { setGot({ key, P: null, err: (e as Error).message }); toast('Couldn\'t load the portfolio: ' + (e as Error).message) } }
+      } catch (e) { if (live) { setGot({ key, P: null, err: (e as Error).message }); toast.err('Couldn\'t load the portfolio: ' + (e as Error).message) } }
     })();
     return () => { live = false };
   }, [key, tries, none, rev]);
