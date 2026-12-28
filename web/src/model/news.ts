@@ -151,9 +151,9 @@ export const ENTRIES: readonly Entry[] = [
     ] },
   { id: 'search-actions', kind: 'update', date: '2026-12-28', title: 'Change things from search', need: { edit: true, items: true },
     text: 'Find an item in search, then change its status, owner or sprint, or add a link, without opening it. Search goes to every page and setting too.',
-    pictures: [],
+    pictures: [{ name: 'search-actions', alt: 'Search showing what can be done to one task: open it, change its status, owner or sprint, add a link, delete it' }],
     steps: [
-      { go: 'map', at: '#srch-box', title: 'Find it, then change it',
+      { go: 'map', at: '#srch-box', title: 'Find it, then change it', pic: 0,
         text: 'Open search and type part of a task\'s name. With it marked, press Ctrl+K (Cmd+K on a Mac) or choose Actions, and pick what to do.' },
     ] },
   { id: 'undo-stays', kind: 'update', date: '2026-12-28', title: 'Undo stays until its time is up', need: { edit: true, items: true },
