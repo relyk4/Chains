@@ -97,10 +97,10 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
   const legAt = (on: SVGElement, clientX: number) => isoDay(Math.max(v.lo, Math.min(v.hi - 1, v.lo + Math.floor((clientX - on.ownerSVGElement!.getBoundingClientRect().left) / L.ppd))));
   const arrowDown = (a: RmArrow) => (ev: PointerEvent<SVGElement>) => {
     if (ev.button !== 0) return;
-    ev.stopPropagation(); const el = ev.currentTarget; let leg = '';
+    ev.stopPropagation(); const el = ev.currentTarget, was = legAt(el, ev.clientX); let leg = was;
     press(ev, {
       axis: 'x', move: at => { leg = legAt(el, at.x); setArrowDrag({ id: a.id, leg }) },
-      end: ok => { setArrowDrag(null); if (ok) setArrow(a.id, x => { x.leg = leg }) },
+      end: ok => { setArrowDrag(null); if (ok && leg !== was) setArrow(a.id, x => { x.leg = leg }) },
     });
   };
 

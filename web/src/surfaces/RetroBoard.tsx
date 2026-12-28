@@ -44,7 +44,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
   const colOf = (id: string) => b.columns.find(c => c.id === id)!, stacked = useMedia('(max-width: 900px)');
   // A reply on its way can take away a column being carried.
   const nameOf = (id: string) => b.columns.find(c => c.id === id)?.name ?? 'Column';
-  const moveTo = (id: string, to: number) => { const next = arrayMove(ids, ids.indexOf(id), to); setPut(next); void moveColumn(id, next[to + 1] ?? null).then(() => setPut(null)) };
+  const moveTo = (id: string, to: number) => { const next = arrayMove(ids, ids.indexOf(id), to); setPut(next); void moveColumn(id, next[to + 1] ?? null).then(() => setPut(p => p === next ? null : p)) };
   const [words, setWords] = useState<Record<string, string>>({});
   const drafts: Drafts = { of: words, set: (id, t) => setWords(w => t === null ? Object.fromEntries(Object.entries(w).filter(([k]) => k !== id)) : { ...w, [id]: t }) };
   const waiting = b.hidden && !b.revealed && !ro, voted = b.dots_left < b.dots || b.downs_left < b.downs;

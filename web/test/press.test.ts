@@ -1,15 +1,17 @@
 // The rules every drag of a shape or an edge shares (ui/press.ts), on a window of plain event targets with frames run by hand.
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { dragging, edgeScroll, press, pressed, SLOP, twice, type At, type Drag } from '../src/ui/press';
+import { dragging, edgeScroll, letGo, press, pressed, SLOP, twice, type At, type Drag } from '../src/ui/press';
 
 const real = { window: globalThis.window, raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame };
 let win: EventTarget, frames: Map<number, () => void>, seen: string[], captured: number[], ids = 0;
 /** What the page would get: a listener behind the helper's, on the same window. */
 const reaches = (type: string) => { let n = 0; win.addEventListener(type, () => { n++ }, { once: true }); return () => n > 0 };
 const frame = () => { const f = [...frames.values()]; frames.clear(); for (const x of f) x() };
-const send = (type: string, o: object = {}) => { const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0, ...o }); win.dispatchEvent(e); return e };
+const send = (type: string, o: object = {}) => { const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 0, clientY: 0, ...o }); win.dispatchEvent(e); return e };
 const to = (x: number, y = 0, pointerId = 1) => send('pointermove', { clientX: x, clientY: y, pointerId });
-const el = { setPointerCapture: (id: number) => { captured.push(id) } } as unknown as Element;
+/** The view the dragged thing is in. */
+const view = { id: 'cal-p-week', isConnected: true, hidden: false, closest: (s: string) => s === '[hidden]' && view.hidden ? view : null };
+const el = { setPointerCapture: (id: number) => { captured.push(id) }, closest: () => view } as unknown as Element;
 const say = (w: string) => (a: At) => { seen.push(`${w} ${a.dx},${a.dy}`) };
 /** A press at 0,0 whose drag writes down what it is told. */
 const down = (o: Partial<Drag> = {}, e: object = {}) => {
@@ -20,7 +22,7 @@ const down = (o: Partial<Drag> = {}, e: object = {}) => {
 const swallowed = () => { const got = reaches('click'); send('click'); return !got() };
 
 beforeEach(() => {
-  win = new EventTarget(); frames = new Map(); seen = []; captured = [];
+  Object.assign(view, { id: 'cal-p-week', isConnected: true, hidden: false }); win = new EventTarget(); frames = new Map(); seen = []; captured = [];
   Object.assign(globalThis, { window: win, requestAnimationFrame: (f: () => void) => { frames.set(++ids, f); return ids }, cancelAnimationFrame: (id: number) => { frames.delete(id) } });
 });
 afterEach(() => { send('pointercancel'); send('pointerdown'); Object.assign(globalThis, { window: real.window, requestAnimationFrame: real.raf, cancelAnimationFrame: real.caf }) });
@@ -71,7 +73,21 @@ describe('called off', () => {
   });
   test('a cancelled pointer puts it back', () => { down(); to(10); send('pointercancel'); send('pointerup'); expect(seen.slice(2)).toEqual(['back 10,0']) });
   test('so does the window losing focus', () => { down(); to(10); send('blur'); send('pointerup'); expect(seen.slice(2)).toEqual(['back 10,0']) });
-  test('so does its caller, once', () => { const stop = down(); to(10); stop(); stop(); expect(seen.slice(2)).toEqual(['back 10,0']) });
+  test('so does letGo(), once, whichever finger pressed since', () => {
+    down({}, { pointerId: 5 }); to(10, 0, 5); down({}, { pointerId: 6 }); letGo(); letGo();
+    expect(seen.slice(2)).toEqual(['back 10,0']); expect(dragging()).toBe(false);
+  });
+  for (const [how, go] of [['leaves the page', { isConnected: false }], ['is hidden', { hidden: true }], ['gives its place to another', { id: 'cal-p-month' }]] as const) {
+    test(`a view that ${how} saves nothing on release`, () => { down(); to(10); Object.assign(view, go); send('pointerup', { clientX: 10 }); expect(seen.slice(2)).toEqual(['back 10,0']) });
+    test(`nor is anything drawn once it ${how}`, () => { down(); to(10); frame(); Object.assign(view, go); to(50); expect(seen.slice(2)).toEqual(['back 50,0']) });
+  }
+  test('a mouse or pen that moves with no button down was let go unseen; a finger has none to tell by', () => {
+    for (const pointerType of ['mouse', 'pen']) {
+      seen = []; down({}, { pointerType }); send('pointermove', { pointerType, clientX: 10, buttons: 1 }); send('pointermove', { pointerType, clientX: 90, buttons: 0 });
+      expect(seen.at(-1)).toBe('back 10,0'); send('pointerup', { button: 2 }); expect(seen.at(-1)).toBe('back 10,0');
+    }
+    seen = []; down({}, { pointerType: 'touch' }); send('pointermove', { pointerType: 'touch', clientX: 10, buttons: 0 }); expect(dragging()).toBe(true);
+  });
   test('Esc with nothing pressed is the page\'s', () => { down(); send('pointerup'); const got = reaches('keydown'); send('keydown', { key: 'Escape' }); expect(got()).toBe(true) });
 });
 

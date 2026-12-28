@@ -122,6 +122,16 @@ const SCENES: Record<string, Scene> = {
     await s.glide(await s.mid('.bk-col >> text=Nothing planned yet'), 14); await s.keep(500); s.hold(); await s.p.mouse.up(); await s.p.waitForTimeout(500); await s.keep(1200);
   } },
   'meeting-chat': { w: 600, async run(s) { await s.p.click('#su-btn'); await s.p.click('#chat-btn'); await size(s.p, 600, 375); await s.p.locator('#chat-btn[aria-expanded=false]').click({ timeout: 2000 }).catch(() => {}); await s.p.waitForTimeout(500) } },
+  'search-actions': { w: 672, async run(s) {
+    await size(s.p, 1600, 700); await s.p.keyboard.press('Control+k'); await s.p.keyboard.type('take pay', { delay: 30 }); await s.p.waitForTimeout(500);
+    await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(400); await s.aim('#qf', 16, 0);
+  } },
+  'undo-stays': { w: 704, async run(s) {
+    await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
+    await size(s.p, 704, 440); await s.p.waitForTimeout(4500); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
+    for (const what of ['Launch day', 'Payment contract']) { await s.p.locator(`[data-rm][role=button][aria-label*="${what}"]`).focus(); await s.p.keyboard.press('Delete'); await s.p.waitForTimeout(400) }
+    s.at = { x: 0, y: 0 };
+  } },
   'roadmap-export': { w: 680, async run(s) {
     await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
     await size(s.p, 928, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); s.at = { x: 248, y: 0 };
@@ -197,7 +207,7 @@ try {
         const css = document.createElement('style');
         // A headless page draws no pointer: this one follows the mouse. The keys said to be pressed stand in the corner.
         css.textContent = `#pic-c,#pic-k{position:fixed;z-index:2147483647;pointer-events:none;display:none}html.pic-on #pic-c{display:block}
-          #pic-k{padding:6px 12px;border-radius:8px;background:#1c2024;color:#fff;font:500 14px var(--font);box-shadow:0 2px 8px #0006}.toast,#demo-bar{display:none!important}`;
+          #pic-k{padding:6px 12px;border-radius:8px;background:#1c2024;color:#fff;font:500 14px var(--font);box-shadow:0 2px 8px #0006}.toasts:not(.pic-msg .toasts),#demo-bar{display:none!important}`;
         document.head.append(css);
         const c = document.createElement('div'), k = document.createElement('div'); c.id = 'pic-c'; k.id = 'pic-k';
         c.innerHTML = '<svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2v18l5-4.5 3.2 7.5 3.6-1.6-3.2-7.2H18z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
