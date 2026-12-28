@@ -8,6 +8,7 @@ import { audit } from "./audit";
 import { lastChangedBy, logTeamChange, routeChanges } from "./changes";
 import { modulesJson } from "./modules";
 import { CFG, signinOn } from "./config";
+import { NAME_MAX } from "../shared/plan";
 import { dumps, head, lower, now, strip, toInt, type Dict } from "./compat";
 import { groupArg, groupsOn, listedFilter, routeListSettings, type Source } from "./groups";
 import { err, type Reply } from "./routes";
@@ -175,10 +176,10 @@ function teamJson(con: Database, me: Person, t: TeamRow): Dict {
   return j;
 }
 
-/** A team or person name from the body: text, trimmed, at most 80 characters. */
+/** A team or person name from the body: text, trimmed, at most NAME_MAX characters. */
 function nameArg(v: unknown, what: string, blank: boolean): string | Reply {
   if (typeof v !== "string") return err(400, `${what} must be text`);
-  const s = head(strip(v), 80);
+  const s = head(strip(v), NAME_MAX);
   if (!s && !blank) return err(400, `${what} can't be blank`);
   return s;
 }
@@ -220,7 +221,7 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     const rows = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(listedFilter(con, me));
     // With limit, one page of a search (#212); without, everyone listed, as before.
     if (!q.has("limit")) return [rows.map(x => personJson(me, x, follow)), 200];
-    return pagePeople(q, rows, me, follow);
+    return pagePeople(con, q, rows, me, follow);
   }
   if (p[0] === "teams" && p.length === 1 && method === "GET") {
     const rows = con.query("SELECT * FROM teams ORDER BY name COLLATE NOCASE").all() as TeamRow[];
@@ -420,23 +421,26 @@ function otherAdmin(con: Database, id: number): boolean {
   return rows.some(r => r.pw_hash !== null || (proxy && (r.signin_via === "proxy" || (CFG.demo && CFG.users.has(lower(r.login))))));
 }
 
+/** Turning off this person's password would leave no admin who can sign in. */
+const keepsPassword = (con: Database, x: Person) => CFG.local && x.role === "admin" && x.pw_hash !== null && !otherAdmin(con, x.id);
+
 /** Set a temporary password (hash) or turn password sign-in off (null) for someone; their sessions end either way. */
 export function setPassword(con: Database, me: Person, id: number, hash: string | null): Reply {
   const denied = passwordDenied(con, me, id);
   if (denied) return denied;
   const x = personById(con, id)!;
   // Turning off the last admin's password would leave a server nobody can administer.
-  if (hash === null && x.role === "admin" && x.pw_hash !== null && !otherAdmin(con, id)) return err(400, lastAdmin("Give another admin a password"));
+  if (hash === null && keepsPassword(con, x)) return err(400, lastAdmin("Give another admin a password"));
   con.query("UPDATE people SET pw_hash=?, pw_temp=? WHERE id=?").run(hash, hash === null ? 0 : 1, id);
   con.query("DELETE FROM sessions WHERE person_id=?").run(id);
   // The password itself is never logged, only that one was set or turned off.
-  audit(con, me, "password", display(x), x.pw_hash === null ? "No password" : "Password", hash === null ? "Password sign-in off" : "Temporary password set");
+  audit(con, me, "password", display(x), x.pw_hash === null ? "No password" : "", hash === null ? "Password sign-in off" : "Temporary password set");
   return [personJson(me, personById(con, id)!, followingTeams(con)), 200];
 }
 
 /** One page of the people list (#212): ?filter=team|none|all (team: ?team=<id>, else your own), ?q= matching a name
- * or sign-in id, ?limit= and ?offset=. counts are before the search, for the filter's labels. */
-function pagePeople(q: Map<string, string>, rows: Person[], me: Person, follow: Set<number>): Reply {
+ * or sign-in id (by=name: only the name shown), ?limit= and ?offset=. counts are before the search, for the filter's labels. */
+function pagePeople(con: Database, q: Map<string, string>, rows: Person[], me: Person, follow: Set<number>): Reply {
   const f = q.get("filter") ?? "all";
   if (!["team", "none", "all"].includes(f)) return err(400, "filter must be team, none or all");
   const t = q.get("team");
@@ -445,9 +449,9 @@ function pagePeople(q: Map<string, string>, rows: Person[], me: Person, follow: 
   const counts = { team: rows.filter(inTeam).length, none: rows.filter(x => x.team_id === null).length, all: rows.length };
   let out = f === "team" ? rows.filter(inTeam) : f === "none" ? rows.filter(x => x.team_id === null) : rows;
   const s = lower(strip(q.get("q") ?? ""));
-  if (s) out = out.filter(x => lower(display(x)).includes(s) || lower(x.login).includes(s));
+  if (s) out = out.filter(x => lower(display(x)).includes(s) || (q.get("by") !== "name" && lower(x.login).includes(s)));
   const limit = Math.max(1, Math.min(toInt(q.get("limit")), 200)), offset = Math.max(0, toInt(q.get("offset") ?? 0));
-  return [{ people: out.slice(offset, offset + limit).map(x => personJson(me, x, follow)), total: out.length, offset, limit, team, counts }, 200];
+  return [{ people: out.slice(offset, offset + limit).map(x => ({ ...personJson(me, x, follow), ...(personCan(me, x, follow).includes("password") && keepsPassword(con, x) ? { only_admin: true } : {}) })), total: out.length, offset, limit, team, counts }, 200];
 }
 
 /** A team's group fields from a PATCH body (#212), into next; an error reply when they don't fit together. */

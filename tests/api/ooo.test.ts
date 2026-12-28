@@ -102,7 +102,7 @@ describe("OooTest", () => {
       await bad({ start: "2030-02-30", end: "2030-03-01" }, "start must be a date, YYYY-MM-DD");
       await bad({ start: "2030-03-02", end: "2030-03-01" }, "end can't be before start");
       await bad({ start: "2030-01-01", end: "2031-01-02" }, "OOO can cover at most 366 days");
-      await bad({ start: "2030-03-05", end: "2030-03-10" }, "That overlaps OOO already marked from 2030-03-04 to 2030-03-06");
+      await bad({ start: "2030-03-05", end: "2030-03-10" }, "That overlaps time off already booked, Mar 4 to Mar 6, 2030");
       await bad({ start: "2030-07-01", end: "2030-07-01", note: 5 }, "note must be text");
       expect((await call(MO, "POST", "/api/ooo", { person_id: 9999, start: "2030-07-01", end: "2030-07-01" }))[0]).toBe(404);
       expect((await call(MO, "GET", "/api/ooo?from=2030-02-01&to=2030-01-01"))[0]).toBe(400);

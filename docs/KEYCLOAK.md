@@ -185,9 +185,11 @@ Calendar, Capacity or Velocity.
 3. Start Chains with `--groups-header X-Forwarded-Groups` as well (or
    `PLANNER_GROUPS_HEADER=X-Forwarded-Groups`). It needs
    `--trust-user-header`.
-4. As an admin, open *Settings > People & teams*. Under each team, type its
-   Keycloak group and, optionally, its PM group, then pick **From Keycloak
-   group**. From each person's next sign-in, they are on the team (as its PM
+4. As an admin, open *Settings > People & teams > Manage*, then the *Teams*
+   tab, and click a team's row. Under *People come from*, pick **From Keycloak group**;
+   the fields *Keycloak group* and *PM group* (optional) then appear. Type the
+   group's path in each. There is no Save: the choice and each field count at
+   once, so type the group straight after the choice. From each person's next sign-in, they are on the team (as its PM
    if they are in the PM group), and someone who left the group leaves the
    team. A team left on **Managed in Chains** works as before: admins and its
    PM add people by hand, and groups never move anyone on it. A team that
@@ -331,6 +333,30 @@ it from the person's own computer; Outlook on the web fetches it from
 Microsoft's servers, so there it works only if those can reach `chains.corp`.
 Leave the flag out and everything else works; the feed just doesn't load.
 
+### Integrations
+
+Following Jira, GitHub or GitLab, calendar sync and chat posts are off until
+Chains is started with `--integrations` and an **admin token** of 16 characters
+or more. Keycloak plays no part in it: people named in `--admins` need the token
+too, to change *Settings > Integrations*. Put the token in a root-only file and
+let systemd hand it over, in the Chains unit (step 5):
+
+```sh
+sudo sh -c 'umask 077; openssl rand -base64 24 > /etc/chains/integrations-token'
+```
+
+```ini
+LoadCredential=integrations-token:/etc/chains/integrations-token
+ExecStart=/usr/local/bin/relyk-chains … --integrations --integrations-admin-token-file %d/integrations-token
+```
+
+What each integration calls and stores is in
+[HOSTING.md](HOSTING.md#integrations). GitLab's optional webhook calls
+`/api/integrations/gitlab/hook` with its own secret and no sign-in, so
+oauth2-proxy has to let that one path through:
+`--skip-auth-route='POST=^/api/integrations/gitlab/hook'`, with a `$` at the end
+of the pattern (`$$` in a systemd unit).
+
 ### AI access
 
 With *Access tokens* turned on (see [HOSTING.md](HOSTING.md#ai-access)), an
@@ -437,7 +463,12 @@ keeps it in `/var/lib/private/relyk-chains`, linked from there).
 - Back that folder up with whatever you use for other servers. For a copy you
   can open anywhere: *Settings > Plans and storage > Back up every plan*. Signed
   in as an admin, that file also holds people, teams, OOO, holidays and sprints.
-- To restore: stop Chains, put `planner.db` back, start it.
+- To restore: stop Chains, put `planner.db` back, start it. If you use
+  integrations, put `secrets.json` from the same folder back too: it holds the
+  tracker tokens, the webhook address and people's calendar addresses, and is
+  not in `planner.db` or `backups/`. Without it an admin types the tokens again
+  and people paste their calendar addresses again. Keep copies of it as safe as
+  a password.
 
 The secrets in `/etc/chains` aren't in those backups; keep a copy of that folder
 somewhere safe as well.

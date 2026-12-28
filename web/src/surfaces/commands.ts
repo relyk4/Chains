@@ -83,7 +83,10 @@ export function moveSel(k: string): boolean {
   if (k === 'ArrowUp' || k === 'ArrowDown') { const o = outline(), i = o.indexOf(id); to = i < 0 ? undefined : o[i + (k === 'ArrowDown' ? 1 : -1)] }
   else if (view === 'map') to = k === 'ArrowLeft' ? (n.parent && C.map[n.parent] ? n.parent : undefined) : C.kids[id]?.[0]?.id;
   if (!to) return view === 'map' || k === 'ArrowUp' || k === 'ArrowDown';
+  // With the panel shut (Esc), it stays shut: Enter or E opens the item moved to.
+  const shut = store.get().v.drShut === id;
   go(to);
+  if (shut) setView({ drShut: to });
   // A moved selection takes focus with it, so Enter opens the row now selected.
   if (view === 'map') requestAnimationFrame(() => document.querySelector<HTMLElement>(`#grid .lr[data-id="${to}"]`)?.focus({ preventScroll: true }));
   return true;
