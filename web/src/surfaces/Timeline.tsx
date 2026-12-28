@@ -6,9 +6,9 @@ import { FOLLOWED_HINT } from '../../../shared/xref';
 import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
-import { isoDay, MON } from '../../../shared/dates';
+import { isoDay, MON, today } from '../../../shared/dates';
 import { featsOf, held, heldUp, idk, isBlocked, lvlOf, tasksUnder, tlDates } from '../model/compute';
-import { offBy, offTxt } from '../model/taskDates';
+import { itemDateWhy, offBy, offTxt } from '../model/taskDates';
 import { grpFlagT, grpLate, grpRisk, grpSay, grpSet, isGrp, setGrpDate } from '../model/grpDates';
 import type { Computed, GrpDates, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
@@ -105,6 +105,8 @@ function tdEnd(cancel: boolean) {
 /** A task's, milestone's or external's new dates from a drag or a key: s and en for a bar moved or drawn, else the one `mode` changes. */
 function barCommit(id: string, mode: string, s: number, en: number) {
   const C = store.get().plan.C, n = C.map[id]!, c = C.lbl[id];
+  // An external's marker is its target end, which stays on or after its target start (#565), as its editor has it.
+  const why = mode === 'd' ? itemDateWhy(n, 'due', isoDay(s), today()) : ''; if (why) { toast(why); return }
   // Refused by a field lock (#421): the lock's message stays, not the dates the drag showed (#629).
   if (!mutate(() => { if (mode === 'd') n.due = isoDay(s); else if (mode === 's') n.startBy = isoDay(s); else if (mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
   toast(mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : mode === 's' ? `${c} target start ${fd(s)}.` : mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);

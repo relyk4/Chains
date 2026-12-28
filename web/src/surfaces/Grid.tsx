@@ -34,6 +34,7 @@ import { stampStatus } from '../model/core';
 import { DEF_ST, statuses, stOf, type PStatus } from '../model/statuses';
 import { hrs, isTime, rollup, timeOf } from '../model/time';
 import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
+import { cellEditable, whyNone } from '../model/gridEdit';
 import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { clearGridFilters, editGridView, gridViewNow, useGridView } from '../state/gridViews';
@@ -51,7 +52,6 @@ import { GRP_ORDER, grpActTxt, grpEnd, grpFlagT, grpLate, grpOrderOk, grpRisk, g
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
 
-const GEDIT: Record<string, string[]> = { obj: ['name', 'key', 'owner', 'startBy', 'due', 'labels', 'notes'], feat: ['name', 'key', 'owner', 'startBy', 'due', 'rel', 'pi', 'sprint', 'deps', 'labels', 'notes'], task: ['name', 'key', 'owner', 'status', 'startBy', 'due', 'startedOn', 'doneOn', 'rel', 'pi', 'sprint', 'deps', 'prio', 'step', 'sp', 'est', 'logged', 'left', 'labels', 'notes'], ms: ['name', 'owner', 'status', 'step', 'due', 'pi', 'sprint', 'deps', 'labels', 'notes'], ext: ['name', 'key', 'owner', 'status', 'step', 'due', 'doneOn', 'deps', 'labels', 'notes'] };
 // The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
 // step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
 let gn: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null, gnRaf = 0, gnTap: { ts: number; x: number } | null = null;
@@ -93,9 +93,6 @@ function NameEdge({ w, W }: { w: number; W: number }) {
   const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setGnW(gnWidth(gnW()) + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10), gnW()) };
   return <div data-tip="Drag to resize the Name column. Double-click to reset it" className="gnw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Name column width" aria-valuemin={GNMIN} aria-valuemax={gnMax(W)} aria-valuenow={w} onPointerDown={down} onKeyDown={key} onClick={e => e.stopPropagation()}></div>;
 }
-// A custom field (#360) is editable on every kind of item. A followed item's step comes from its plan (#506).
-/** ro: the plan is view only for you (#375), so no cell is. */
-const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!(it && !(it.xref && (k === 'step' || FOLLOWED_KEYS.includes(k))) && (k.startsWith(CF) || GEDIT[it.type]?.includes(k)));
 const DATES: Record<string, true> = { startBy: true, due: true, startedOn: true, doneOn: true };
 // Reads and writes an item's text fields by column id.
 const fld = (it: Item) => it as Item & Record<string, string>;
@@ -143,13 +140,14 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
   const rn = (id?: string) => S.releases.find(r => r.id === id)?.name;
   const cf = cfOfKey(S, k);
   if (cf) { const v = cellVal(C, statuses(S), it, k); return cf.type === 'date' ? dv(v) : !wrap && cf.type === 'text' && v.includes('\n') ? <span data-tip={v}>{v.split('\n')[0]}</span> : <>{v}</> }
+  const no = whyNone(it.type, k); if (no) return <span className="gna" data-tip={no}>—<span className="vh">{`, doesn't apply. ${no}`}</span></span>;
   if (it.xref && FOLLOWED_KEYS.includes(k)) return <FollowedCell id={it.id}><Ico n="link" />{k === 'status' ? <XrefFlag id={it.id}><StatusCell C={C} it={it} /></XrefFlag> : dv(fld(it)[k])}</FollowedCell>;
   switch (k) {
     case 'key': return <Tk S={S} it={it}>{(it.type === 'ext' ? it.ref : it.key) || ''}</Tk>;
     case 'kind': return <>{kindTxt(it)}</>;
     case 'owner': return <>{it.owner}</>;
     case 'status': return <StatusCell C={C} it={it} />;
-    case 'startBy': case 'due': return isGrp(it) ? <GrpDate C={C} it={it} k={k} /> : it.type === 'task' || k === 'due' && (it.type === 'ms' || it.type === 'ext') ? dv(it[k]) : null;
+    case 'startBy': case 'due': return isGrp(it) ? <GrpDate C={C} it={it} k={k} /> : dv(it[k]);
     case 'startedOn': case 'doneOn': {
       // An objective's or feature's Actual dates are worked out from its tasks (#562), muted, labelled as the editor's Dates box.
       if (isGrp(it)) {
@@ -157,17 +155,16 @@ function Cell({ S, C, it, k, wrap }: { S: Plan; C: Computed; it: Item; k: string
         const t = k === 'startedOn' ? g.afrom !== null ? fd(g.afrom) : '' : grpEnd(g);
         return t ? <span className="muted" data-tip={grpActTxt(g)}>{t}</span> : null;
       }
-      return it.type === 'task' || k === 'doneOn' && it.type === 'ext' ? dv(it[k]) : null;
+      return dv(it[k]);
     }
     case 'rel': {
-      if (it.type === 'feat') return <>{rn(it.rel) || ''}</>;
-      if (it.type !== 'task') return null;
+      if (it.type !== 'task') return <>{rn(it.rel) || ''}</>;
       const own = it.rel === '-' ? 'None' : rn(it.rel), inh = rn(C.relOf[it.id]);
       return own ? <>{own}</> : inh ? <span className="muted">{inh}</span> : null;
     }
     case 'pi': case 'sprint': return <>{it[k] || ''}</>;
     case 'labels': return <LabelChips ls={it.labels} />;
-    case 'deps': return ['task', 'feat', 'ms', 'ext'].includes(it.type) ? <>{depsText(C, it)}</> : null;
+    case 'deps': return <>{depsText(C, it)}</>;
     case 'step': {
       // A pinned step (#506) is marked, so the Grid shows which steps are fixed.
       if (it.type !== 'task' && !C.isP(it.id)) return null;
