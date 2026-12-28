@@ -1,13 +1,12 @@
 // Settings > Access tokens (#710): make, see and revoke your access tokens (#707), and for an admin everyone's. Shown
 // only while the module is on and you may use it. The secret shows once, in the dialog that made it, as the calendar
 // feed's address does (Subscribe.tsx): the server keeps only its hash.
-import * as Form from '@radix-ui/react-form';
 import { useEffect, useState, type FormEvent } from 'react';
 import { dayNum, isoDay, today } from '../../../shared/dates';
 import { ago, toast } from '../state/store';
 import { people, type Role } from '../state/team';
 import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Token } from '../state/tokens';
-import { Field, FormError, Text, useSend, val } from '../ui/authForm';
+import { Field, Form, FormError, Submit, Text, useSend, val } from '../ui/authForm';
 import { Segmented } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell, focusCancel } from '../ui/Dialog';
@@ -63,7 +62,7 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
       {/* Once made, only Done closes it, so a stray click or Esc can't lose the secret before it's copied. */}
       {secret ? <><Secret secret={secret} />
         <div className="btns"><span className="grow"></span><button type="button" className="btn pri" id="tok-done" onClick={close}>Done</button></div></>
-        : <Form.Root id="tok-form" onSubmit={submit} onChange={() => { setDirty(true); clear() }}>
+        : <Form id="tok-form" onSubmit={submit} onChange={() => { setDirty(true); clear() }}>
           <p className="tok-can" id="tok-can"><Ico n="lock" />{`This token can do everything you can do in Relyk Chains as ${ROLE_AS[role]}. It can't make tokens, sign in or set passwords.`}</p>
           <Field name="name" label="Name" empty="Enter a name" err={errs.name} hint="Say what uses it, such as Claude or a nightly script."><Text autoFocus autoComplete="off" /></Field>
           <div className="field" role="group" aria-labelledby="tok-exp-l"><span id="tok-exp-l">Expires</span>
@@ -77,8 +76,8 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
           </div>
           <FormError err={errs.form} />
           <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button>
-            <Form.Submit className="btn pri" id="tok-make" disabled={busy}>Create</Form.Submit></div>
-        </Form.Root>}
+            <Submit className="btn pri" id="tok-make" disabled={busy}>Create</Submit></div>
+        </Form>}
     </DialogShell>
   </>;
 }
