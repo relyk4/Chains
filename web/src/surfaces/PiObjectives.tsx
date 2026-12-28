@@ -10,10 +10,10 @@ import { pl } from '../model/core';
 import { outline, outlineLabel } from '../model/outline';
 import { bvState, type BvState } from '../model/periods';
 import type { Plan } from '../model/types';
-import type { Level } from '../../../shared/objectives';
 import { go } from '../state/items';
 import { addObjective, castVote, deleteObjective, editObjective, getLevel, levelSeq, piErr, piSection, setVoteOpen, showObjectives, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
 import { openPlan, setView, store, toast } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr, NumberField } from '../ui/fields';
@@ -21,7 +21,7 @@ import { numIn } from '../model/numText';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
-import { FieldGroup, Meter } from '../ui/parts';
+import { FieldGroup, LoadState, Meter } from '../ui/parts';
 import { Arm } from './edparts';
 import { PlanItemPick } from './planPick';
 
@@ -42,16 +42,11 @@ export const predPct = (s: PiSection) => (s.predictability.pct === null ? '–' 
 /** Under the PI on the Team tab: while the team sets objectives per PI, one line of how they stand; at another level,
  * which one, with the way to the page. The level is asked again each time the tab shows and after a change. */
 export function PiSummary({ pi, team }: { pi: number; team: number }) {
-  const [level, setLevel] = useState<{ team: number; level: Level } | null>(null), seq = levelSeq.use();
-  useEffect(() => {
-    let live = true;
-    getLevel(team).then(r => { if (live) setLevel({ team, level: r.level }) }, (e: Error) => toast.err('Couldn\'t load the team\'s objectives level: ' + e.message));
-    return () => { live = false };
-  }, [team, seq]);
-  if (level?.team !== team) return null;
-  if (level.level === 'pi') return <PiLine pi={pi} team={team} />;
-  return <p className="pio-sum" id="pio-sum"><Ico n="flag" /><span id="pio-sum-t">{`Objectives per ${level.level}`}</span>
-    <button className="btn sm" id="pio-go" onClick={() => showObjectives()}>Open<Ico n="chev-right" /></button></p>;
+  const seq = levelSeq.use(), got = useLoad(String(team), () => getLevel(team), seq), level = got.data?.level;
+  return <>{got.err ? <LoadState of={got} what="the team's objectives level" /> : null}
+    {!level ? null : level === 'pi' ? <PiLine pi={pi} team={team} />
+      : <p className="pio-sum" id="pio-sum"><Ico n="flag" /><span id="pio-sum-t">{`Objectives per ${level}`}</span>
+        <button className="btn sm" id="pio-go" onClick={() => showObjectives()}>Open<Ico n="chev-right" /></button></p>}</>;
 }
 
 function PiLine({ pi, team }: { pi: number; team: number }) {
