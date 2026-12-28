@@ -5,7 +5,7 @@ import { useLayoutEffect, useState, type KeyboardEvent, type RefObject } from 'r
 import { flushSync } from 'react-dom';
 
 /** A list up to this long is drawn whole: every row stays in the page, for the browser's Find and the keyboard. */
-const WHOLE = 200;
+export const WHOLE = 200;
 /** Rows drawn above and below the ones in view, so a scroll shows rows at once; the slice moves in steps of STEP rows,
  * so a scroll re-renders the list only now and then. */
 const OVER = 16, STEP = 8;

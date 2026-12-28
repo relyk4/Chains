@@ -22,6 +22,7 @@ import { usePeopleList } from './ItemEditor';
 import { TYPE_KEYS } from '../model/gridCols';
 import { askType, copyRows, moveUnder } from '../state/rowEdits';
 import { statuses } from '../model/statuses';
+import { shownRows } from '../state/shownRows';
 import { Tip } from '../ui/Tip';
 
 const PICK: Record<string, true> = { task: true, ms: true, ext: true, obj: true, feat: true };
@@ -51,12 +52,13 @@ export function mselSpan(order: string[], from: string, to: string, base: readon
   rangeFrom = from; setView({ msel }); return msel;
 }
 export function mselClear() { rangeFrom = null; if (store.get().v.msel.length) setView({ msel: [] }) }
-/** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. Objectives and features are
+/** Ctrl/Cmd+A: every task, milestone and external the open view shows, top to bottom. Objectives and features are
  * picked only one by one (#557), so select-all then Delete never takes whole branches. */
 export function mselAll() {
-  const v = store.get().v, sel = ({ map: '#grid .lr[data-id]', grid: '#gridv [data-open]', gantt: '#ganttv .tll[data-id]', backlog: '#bkv .bk-row[data-id]' } as Record<string, string>)[v.view];
+  const v = store.get().v, sel = ({ map: '#grid .lr[data-id]', grid: '#gridv td[data-id]', gantt: '#ganttv .tll[data-id]', backlog: '#bkv .bk-row[data-id]' } as Record<string, string>)[v.view];
   if (!sel) return false;
-  const C = store.get().plan.C, ids = [...new Set([...document.querySelectorAll<HTMLElement>(sel)].map(e => e.dataset.id ?? e.dataset.open!))].filter(id => pickable(id) && !isGrp(C.map[id]!));
+  const C = store.get().plan.C, drawn = () => [...document.querySelectorAll<HTMLElement>(sel)].map(e => e.dataset.id!);
+  const ids = [...new Set(shownRows[v.view]?.ids ?? drawn())].filter(id => C.map[id] && pickable(id) && !isGrp(C.map[id]));
   setView({ msel: ids }); return true;
 }
 
