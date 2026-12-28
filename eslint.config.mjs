@@ -97,6 +97,17 @@ export default tseslint.config(
       '@eslint-react/web-api-no-leaked-timeout': 'warn',
     },
   },
+  // One place sets up each Radix part, so placement, focus, closing and looks can't drift apart (#977). A part no wrapper
+  // covers yet gets one there.
+  {
+    files: ['web/src/**/*.{ts,tsx}'],
+    ignores: ['web/src/ui/**', 'web/src/model/**'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{ regex: '^@radix-ui/', message: 'Use the shared parts in web/src/ui: menus.tsx (Menu, Pop, PopAt, DayPop, Ctx*), Dialog.tsx, fields.tsx, Tip.tsx, authForm.tsx (web/ARCHITECTURE.md, Radix usage).' }],
+      }],
+    },
+  },
   // The map's dependency lines keep their <title> (decision 59).
   { files: ['web/src/surfaces/mapLayout.tsx'], rules: { 'no-restricted-syntax': ['error', TITLE_ATTR] } },
   {

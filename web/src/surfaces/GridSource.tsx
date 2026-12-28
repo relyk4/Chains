@@ -1,7 +1,6 @@
 // What a worked-out Grid cell opens (#565, decision 253): the items or fields its value comes from, each changed the way the item
 // editor changes it, so the cell itself stays worked out. Every change shows in the Grid behind while this stays open.
 import { useRef, type ReactNode } from 'react';
-import * as PO from '@radix-ui/react-popover';
 import { pl, spWhy, XS } from '../model/core';
 import { MAX_SP } from '../../../shared/plan';
 import { heldBy, isBlocked, tasksUnder } from '../model/compute';
@@ -20,7 +19,7 @@ import { groupSteps, shiftSteps } from '../state/items';
 import { useRaidFlag } from '../state/raid';
 import { mutate, store, toast } from '../state/store';
 import { NumberField, Select } from '../ui/fields';
-import { inFlow, usePopClass } from '../ui/menus';
+import { PopAt } from '../ui/menus';
 import { bulkStatus } from './Bulk';
 import { Checklist } from './Checklist';
 import { openCal } from './Editor';
@@ -115,17 +114,15 @@ function Body(p: P) {
 
 /** The popover under the cell. Esc closes it and gives focus back to the Grid, as a press outside does. */
 export function SourcePop({ close, ...p }: P) {
-  const cls = usePopClass('menu gsp'), cell = useRef<HTMLSpanElement>(null);
-  return <PO.Root open onOpenChange={o => { if (!o) close() }}>
-    {/* It covers the cell: a press on it, such as a double click's second, leaves this open. */}
-    <PO.Anchor asChild><span ref={cell} className="gsp-a" onMouseDown={e => e.preventDefault()} /></PO.Anchor>
-    <PO.Portal><PO.Content id="gsp" className={cls} side="bottom" align="start" sideOffset={2} collisionPadding={8} style={inFlow('popover')} aria-labelledby="gsp-h" onCloseAutoFocus={e => e.preventDefault()} onPointerDownOutside={e => {
+  const cell = useRef<HTMLSpanElement>(null);
+  // Its anchor covers the cell: a press on it, such as a double click's second, leaves this open.
+  return <PopAt at={<span ref={cell} className="gsp-a" onMouseDown={e => e.preventDefault()} />} onClose={close} id="gsp" className="menu gsp" sideOffset={2} collisionPadding={8} aria-labelledby="gsp-h"
+    onCloseAutoFocus={e => e.preventDefault()} onPointerDownOutside={e => {
       if (cell.current?.contains(e.target as Node)) { e.preventDefault(); return }
       // A field takes what was typed, or says why not, as it loses focus: before it goes with the popover.
       if (document.activeElement?.closest('#gsp')) (document.activeElement as HTMLElement).blur();
     }}>
-      <h2 id="gsp-h">{`${gcol(p.S, p.k)?.l}: ${nameOf(p.C, p.it.id)}`}</h2>
-      <Body {...p} close={close} />
-    </PO.Content></PO.Portal>
-  </PO.Root>;
+    <h2 id="gsp-h">{`${gcol(p.S, p.k)?.l}: ${nameOf(p.C, p.it.id)}`}</h2>
+    <Body {...p} close={close} />
+  </PopAt>;
 }

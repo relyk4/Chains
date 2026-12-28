@@ -210,6 +210,8 @@
     the sign-in card, --grab the hit strip of a resize handle, --t-badge the glyph in a 14px status badge, --pt-role-w
     the role chip's column in a team's Members. */
  --w-pop:260px;--w-pop-max:340px;--w-auth:400px;--w-grow:220px;--w-field-sm:180px;--w-num:72px;--grab:12px;--t-badge:11px;--cnt-h:18px;--pt-role-w:80px;
+ /* What's new (#988): the corner card's width. */
+ --news-w:320px;
  /* Geometry the scripts also use (the timeline's header height, a side panel's least width, the Grid's default Name
     column) is not set here: state/sizes.ts writes --tla-h, --dr-min and --gn-def onto <html> from its constants. */
  /* Elevation: e1 things lifted while dragged, e2 menus, popovers and toasts, e3 dialogs and side panels. */

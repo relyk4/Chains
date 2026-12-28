@@ -241,17 +241,20 @@ function Settings({ data, team, onClose }: { data: Data; team: number | null; on
     const r = num(rate), c = num(carry);
     if (r === null || r < 0) { setErr('The default rate must be hours per pay day.'); return }
     if (c === null || c < 0) { setErr('The carryover limit must be hours, 0 or more.'); return }
+    // The list is read again after a refusal too, as part of it may have been saved: Save stays off until then.
     if (await run(async () => {
-      if (r !== s.rate || c !== s.carry || start !== s.start) await saveSettings(team, { ...(r !== s.rate ? { rate: r } : {}), ...(c !== s.carry ? { carry: c } : {}), ...(start !== s.start ? { start } : {}) });
-      for (const row of data.rows) {
-        const a = per[row.person_id]!, b = was[row.person_id]!, ch: { rate?: number | null; joined?: string | null; start_balance?: number } = {};
-        if (a.start !== b.start) { const v = num(a.start); if (v === null) throw new Error(`${row.name}: the starting balance must be hours`); ch.start_balance = v }
-        if (a.rate !== b.rate) { const v = a.rate.trim() ? num(a.rate) : null; if (a.rate.trim() && v === null) throw new Error(`${row.name}: the rate must be hours per pay day`); ch.rate = v }
-        if (a.joined !== b.joined) ch.joined = a.joined || null;
-        if (Object.keys(ch).length) await savePerson(row.person_id, data.year, ch);
-      }
-      await loadTimeOff();
-    })) onClose(); else await loadTimeOff();
+      try {
+        if (r !== s.rate || c !== s.carry || start !== s.start) await saveSettings(team, { ...(r !== s.rate ? { rate: r } : {}), ...(c !== s.carry ? { carry: c } : {}), ...(start !== s.start ? { start } : {}) });
+        for (const row of data.rows) {
+          const a = per[row.person_id]!, b = was[row.person_id]!, ch: { rate?: number | null; joined?: string | null; start_balance?: number } = {};
+          if (a.start !== b.start) { const v = num(a.start); if (v === null) throw new Error(`${row.name}: the starting balance must be hours`); ch.start_balance = v }
+          if (a.rate !== b.rate) { const v = a.rate.trim() ? num(a.rate) : null; if (a.rate.trim() && v === null) throw new Error(`${row.name}: the rate must be hours per pay day`); ch.rate = v }
+          if (a.joined !== b.joined) ch.joined = a.joined || null;
+          if (Object.keys(ch).length) await savePerson(row.person_id, data.year, ch);
+        }
+        await loadTimeOff();
+      } catch (e) { await loadTimeOff().catch(() => {}); throw e }
+    })) onClose();
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg to-set-dlg" id="to-set-dlg" labelledBy="to-set-h" dismiss="form" dirty={dirty}>
     <h2 id="to-set-h">{`PTO settings · ${data.year}`}</h2>

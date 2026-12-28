@@ -1,6 +1,7 @@
 // Start a retro (#329, #492): the dialog the lobby's Add board tiles open (#394), preset to the tile's team. Who can
 // see it lists your team (an admin: every team) and Anyone signed in; with the Calendar on, the picked team's sprints.
 import { useEffect, useState, type FormEvent } from 'react';
+import { monDay, today } from '../../../shared/dates';
 import { api } from '../state/api';
 import { deleteTemplate, newRetro, retroTemplates, type Template } from '../state/retro';
 import { sprintTitle, type Sprints } from '../state/sprints';
@@ -11,7 +12,7 @@ import { Select } from '../ui/fields';
 import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 
-const defaultName = () => `Retro, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+const defaultName = () => `Retro, ${monDay(today())}`;
 
 /** The dialog, open while `team` is set: a team id, or 'none' for a board anyone signed in can see. */
 export function StartDialog({ team, onClose }: { team: number | 'none' | null; onClose: () => void }) {
