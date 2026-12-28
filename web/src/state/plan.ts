@@ -34,7 +34,7 @@ async function sync(): Promise<void> {
     : await api<CapTable>('GET', '/api/capacity?sprint=' + plan.sprints[0]!.id).then(t => ({ can_edit: t.can_edit, tables: [t] }));
   if (n === asked) planCap.set({ key, ...r });
 }
-const run = () => { sync().catch((e: Error) => toast('Couldn\'t load the PI: ' + e.message)) };
+const run = () => { sync().catch((e: Error) => toast.err('Couldn\'t load the PI: ' + e.message)) };
 sprints.subscribe(run);
 planPick.subscribe(run);
 

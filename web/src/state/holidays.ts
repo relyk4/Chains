@@ -24,7 +24,7 @@ async function load(): Promise<void> {
   const got = await Promise.all(years.map(yr => api<YearHolidays>('GET', '/api/holidays?year=' + yr)));
   if (n === asked) holidayYears.set(new Map(got.map(h => [h.year, h])));
 }
-const reload = () => { load().catch((e: Error) => toast('Couldn\'t load the holidays: ' + e.message)) };
+const reload = () => { load().catch((e: Error) => toast.err('Couldn\'t load the holidays: ' + e.message)) };
 people.subscribe(reload);
 calPick.subscribe(reload);
 

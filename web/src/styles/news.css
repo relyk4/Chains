@@ -16,3 +16,5 @@ body:has(.ov) .news-card{display:none}
 .news-dot::after{content:'';position:absolute;top:var(--s2);right:var(--s2);width:var(--dot);height:var(--dot);border-radius:var(--r-full);background:var(--railacc);box-shadow:0 0 0 2px var(--rail)}
 @media(max-width:600px){.news-card{right:var(--s4);bottom:var(--s4)}}
 @media print{.news-card{display:none}}
+/* Where the page is too narrow for both side by side, messages sit above the card, clear of its buttons. */
+@media(max-width:1250px){body:has(.news-card):not(:has(.ov)) .toasts{bottom:calc(var(--s5) + var(--news-h,0px) + var(--s2))}}

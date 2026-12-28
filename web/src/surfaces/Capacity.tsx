@@ -102,7 +102,7 @@ function unmatched(j: JiraSync) {
  * values the PM decides on (the tracker's differs from one typed here) and the tracker's people who match nobody on the team. */
 function JiraLine({ j, team }: { j: JiraSync; team: number }) {
   const [busy, setBusy] = useState(false), from = j.source === 'gitlab' ? 'GitLab' : 'Jira', fromS = `${from}'s`;
-  const run = (f: () => Promise<unknown>) => { setBusy(true); f().catch((e: Error) => toast(e.message)).finally(() => setBusy(false)) };
+  const run = (f: () => Promise<unknown>) => { setBusy(true); f().catch((e: Error) => toast.err(e.message)).finally(() => setBusy(false)) };
   const failed = j.error !== null && (j.ts === null || (j.error_ts ?? 0) >= j.ts);
   return <div className="cap-jira" id="cap-jira">
     <div className="cap-jira-hd">
@@ -175,12 +175,12 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
 async function copyLast(s: Sprint) {
   try {
     const { from, n, undo } = await copyForward(s);
-    if (n) toast(`Copied ${from}'s planned SP: ${pl(n, 'person', 'people')} changed.`, { label: 'Undo', run: () => void undo().catch(fail) });
+    if (n) toast(`Copied ${from}'s planned SP: ${pl(n, 'person', 'people')} changed.`, { label: 'Undo', run: () => void undo().then(kept => { if (kept) toast(`${pl(kept, 'person\'s SP has', 'people\'s SP have')} changed since, so ${kept === 1 ? 'it was' : 'they were'} left as ${kept === 1 ? 'it is' : 'they are'}.`) }).catch(fail) });
     else toast(`Nothing to copy: ${from} has no other planned SP set by hand.`);
   } catch (e) { fail(e as Error) }
 }
 
-const fail = (e: Error) => toast(e.message);
+const fail = (e: Error) => toast.err(e.message);
 const SP_SAY = `Story points are whole or half numbers from 0 to ${MAX_SP}.`;
 /** A typed SP's problem (#584): blank, or whole or half numbers from 0 to MAX_SP; the message otherwise. */
 export const spWhy = (v: string) => !v.trim() || numIn(v, 0, MAX_SP, 0.5) !== null ? '' : SP_SAY;

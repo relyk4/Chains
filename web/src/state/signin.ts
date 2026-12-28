@@ -16,6 +16,6 @@ async function leave(what: string, go: () => void) {
   if (unsaved()) leaveAsk.set({ what, go }); else go();
 }
 export const signOut = () => leave('Sign out', () => {
-  auth.logout().then(() => startOver(), (e: Error) => toast('Couldn\'t sign out: ' + e.message));
+  auth.logout().then(() => startOver(), (e: Error) => toast.err('Couldn\'t sign out: ' + e.message));
 });
 export const switchDemo = (id: string) => leave('Switch person', () => { LS.set(K.demo, id); startOver() });
