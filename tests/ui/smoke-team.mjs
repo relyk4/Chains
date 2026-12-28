@@ -1045,6 +1045,10 @@ try {
       [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle()}
     C.$('#pt-tab-activity').click(); await settle();
     ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
+    {C.$('#pt-tab-people').click(); await settle(); fake = u => /^\/api\/(team\/history|people)\b/.test(String(u)) ? Promise.reject(new Error('no network')) : undefined;
+      C.typeTo(C.$('#pt-q'), 'a'); await until(() => C.$('#pt-panel .err, .pt-panel .err'), 'the failed search').catch(() => {}); const kept = !!C.$('.pt-panel .err button') && !!C.$('#pt-people');
+      C.$('#pt-tab-activity').click(); await until(() => C.$('#pt-recent .err'), 'the failed changes').catch(() => {}); const why = C.$('#pt-recent .err p')?.textContent; fake = null; C.$('#pt-recent .err button')?.click();
+      ok(kept && /^Couldn't load recent changes: ./.test(why) && await until(() => C.$('#pt-log') && !C.$('#pt-recent .err'), 'the changes').then(() => true, () => false), `a search that fails keeps the people listed, and Recent changes offers Try again, which loads them (#1041): ${kept}, ${why}`)}
     C.$('#pt-tab-teams').click(); await settle();
     ok(C.$('#pt-new-open') && C.$$('#pt-teams [data-team] .pt-mo').length === C.$$('#pt-teams [data-team]').length, 'an admin can add a team and open every team');
     C.$('#pt-teams [data-team] .pt-mo').click(); await settle();
