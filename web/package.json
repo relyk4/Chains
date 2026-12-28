@@ -7,7 +7,8 @@
     "dev": "bun scripts/build.ts --watch --dev",
     "test": "bun test",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/tsc/web.tsbuildinfo",
-    "shoot": "bun ../tests/visual/shoot.ts"
+    "shoot": "bun ../tests/visual/shoot.ts",
+    "pictures": "bun ../tests/visual/pictures.ts"
   },
   "devDependencies": {
     "@radix-ui/colors": "3.0.0",
