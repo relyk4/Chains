@@ -12,6 +12,7 @@ into `dist/app.css`. To see every component in light and dark, open
 | `tokens.css` | every semantic token below |
 | `base.css` | the page, focus, icons |
 | `components.css` | buttons, segmented control, menus, panels, dialogs, chips, fields, callouts, glyphs |
+| `motion.css` | how menus, dialogs, tooltips, messages and folded sections open |
 | `shell.css` | rail, app bar, Settings, toolbar, summary line |
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
 | `item.css` | an item's own page |
@@ -132,6 +133,19 @@ number for anything that floats over the page.
 Inside a view (`.board`, `.ganttv` and `.gridv` each isolate their own
 stack) and inside one component (a panel's sticky header, the rail footer),
 plain `1`-`8` order the layers locally; they never meet the page scale.
+
+### Motion
+
+Quick and quiet: a thing that opens fades in over `--dur` and slides a few pixels from where it came (`motion.css`,
+decision 284). It is CSS on the `data-state` Radix sets; a new pop-up on `.menu`, `.sel-m`, `.tip` or `DialogShell` has it.
+
+- **Nothing waits for it.** What opens has the focus and takes typing from its first frame.
+- **What takes the focus closes at once.** Radix keeps a closing menu, pop-up or dialog until its animation ends, and
+  gives the focus back only then, so keys pressed meanwhile would be lost. A message fades out, since it hands the
+  focus back first. A tooltip closes at once too, or it would swallow an Esc.
+- **No motion for what repeats:** quick edit and a Grid note (new for each item or cell), a tooltip that follows
+  another, the drawn views' tooltip, a message in place of another.
+- **None with reduced motion:** use `--dur`, `--dur-hover` or `--dur-flash`, which are 0s then, never a time of your own.
 
 ## Colour
 

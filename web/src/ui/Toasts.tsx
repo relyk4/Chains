@@ -3,7 +3,7 @@
 // on one or the window is in the back, and closes one on a swipe.
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import * as T from '@radix-ui/react-toast';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { TOASTS_MAX, type ToastMsg } from '../model/toastStack';
 import { useStore } from '../state/hooks';
@@ -22,11 +22,17 @@ function stopRepeat() {
   window.addEventListener('keydown', down, true); window.addEventListener('keyup', off, true);
 }
 
+/** Tells when a message has faded out and left the page. */
+function Gone({ then }: { then: () => void }) {
+  useEffect(() => then, [then]);
+  return null;
+}
+
 /** One message. last: the newest of those shown, which has the ids. alone: no other is there. wait: F8 is here, perhaps before Radix
  * listens for the focus, which it does a moment after the first message shows. */
 function Message({ t, last, alone, wait, leave }: { t: ToastMsg; last: boolean; alone: boolean; wait: boolean; leave: () => void }) {
   const [ms] = useState(() => left.get(t) ?? (t.act ? TOAST_ACT_MS : TOAST_MS)), run = useRef({ ms, since: 0 }), clicked = useRef(false), touch = useRef(false), li = useRef<HTMLLIElement>(null);
-  const [held, setHeld] = useState(false), pause = () => { const r = run.current; if (r.since) { r.ms -= Date.now() - r.since; r.since = 0 } }, { n } = t;
+  const [held, setHeld] = useState(false), [open, setOpen] = useState(true), [back] = useState(() => left.has(t)), pause = () => { const r = run.current; if (r.since) { r.ms -= Date.now() - r.since; r.since = 0 } }, { n } = t;
   useEffect(() => {
     const r = run.current;
     r.since = Date.now();
@@ -40,10 +46,12 @@ function Message({ t, last, alone, wait, leave }: { t: ToastMsg; last: boolean; 
   }, [held, alone, n]);
   // An Esc takes the messages away for a moment, and a closed one doesn't come back.
   useEffect(() => held ? () => toastShut(n) : undefined, [held, n]);
+  const gone = useCallback(() => toastShut(n), [n]);
   const press = (e: MouseEvent) => { clicked.current = e.detail > 0; if (!clicked.current) stopRepeat() };
-  return <T.Root ref={li} className={'toast' + (held ? ' held' : '')} id={last ? 'toast' : undefined} data-toast={n} duration={held || wait ? Infinity : ms} aria-hidden={held || undefined} tabIndex={held ? -1 : 0}
+  return <T.Root ref={li} className={'toast' + (t.still || back ? ' still' : '') + (held ? ' held' : '')} id={last ? 'toast' : undefined} data-toast={n} duration={held || wait ? Infinity : ms} aria-hidden={held || undefined} tabIndex={held ? -1 : 0}
     onPointerDown={e => { touch.current = e.pointerType !== 'mouse' }} onMouseDown={e => { if (held) e.preventDefault() }}
-    style={{ pointerEvents: undefined }} open onOpenChange={() => { leave(); if (clicked.current && !held) setHeld(true); else toastShut(n) }} onPause={pause} onResume={() => { run.current.since = Date.now() }}>
+    style={{ pointerEvents: undefined }} open={open} onOpenChange={() => { leave(); if (clicked.current && !held) setHeld(true); else setOpen(false) }} onPause={pause} onResume={() => { run.current.since = Date.now() }}>
+    {open ? null : <Gone then={gone} />}
     <T.Description className="toast-m">{t.msg}</T.Description>
     {t.act ? <T.Action asChild altText={t.act.label} onClick={e => { press(e); t.act!.run() }}><button className="btn sm toast-act" id={last ? 'toast-act' : undefined}>{t.act.label}</button></T.Action> : null}
     <T.Close asChild onClick={press}><IconButton icon="x" className="quiet toast-x" label="Close" /></T.Close>
