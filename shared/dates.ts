@@ -18,8 +18,10 @@ export const yearPair = (a: string, b: string): [string, string] => [a.slice(0, 
 /** The two ends of a range, to join with a dash or "to": one year is said once, at the end, and only when it isn't the
  * current one; a range over New Year has both. */
 export const dayPair = (a: string, b: string): [string, string] => (a.slice(0, 4) === b.slice(0, 4) ? [bareDay(a), monDay(b)] : yearPair(a, b));
-/** The same rule for an instant (seconds) that toLocaleString() writes: the option that adds its year, or none. */
-export const yearOpt = (sec: number): { year?: "numeric" } => (new Date(sec * 1000).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" });
+/** The day an instant (seconds) falls on here, YYYY-MM-DD. */
+export const dayAt = (sec: number): string => today(undefined, new Date(sec * 1000));
+/** An instant's day with its year, as yearDay() writes it whatever the browser's own order: "Mar 7, 2028". */
+export const stampDay = (sec: number): string => yearDay(dayAt(sec));
 
 /** A YYYY-MM-DD day as its day number, or null when it isn't one (Feb 31 and month 13 included). */
 export function dayNum(s: string): number | null {

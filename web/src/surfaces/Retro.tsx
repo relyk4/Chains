@@ -20,4 +20,3 @@ export function RetroButton({ on }: { on: boolean }) {
   </button></Tip>;
 }
 
-export const when = (sec: number) => new Date(sec * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });

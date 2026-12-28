@@ -14,11 +14,10 @@ import { holidayYears, overridesOf } from '../state/holidays';
 import type { CalData } from '../state/ooo';
 import { K, LS } from '../state/prefs';
 import { dayRange, type Form } from './Ooo';
-import { ampm, col, WeekAllDay, WeekDay, WeekSide, type Hours, type Show } from './OooWeekParts';
+import { ampm, col, WeekAllDay, WeekDay, WeekSide, type Hours } from './OooWeekParts';
+import { stored, usePanel } from './oooPanel';
 import { dayName } from './oooTypes';
 import { useWeekDrag } from './oooWeekDrag';
-
-const json = <T,>(k: string, d: T): T => { try { return (JSON.parse(LS.get(k) ?? 'null') as T | null) ?? d } catch { return d } };
 
 /** How many days a narrow window shows: 3 under 900px, 1 under 480px, else null (the week). */
 const narrowQs = () => ['(max-width: 479px)', '(max-width: 899px)'].map(q => window.matchMedia?.(q));
@@ -43,9 +42,8 @@ export function useWeekDays(meId: number, start: string, mon: boolean): { days: 
 }
 
 export function OooWeek({ data, days, meId, adder, open }: { data: CalData; days: string[]; meId: number; adder: number | null; open: (f: Form) => void }) {
-  const [hidden, setHidden] = useState<number[]>(() => json(K.oooHide(meId), []));
-  const [show, setShow] = useState<Show>(() => ({ hol: true, pto: true, holiday: true, ooo: true, ...json(K.oooShow(meId), {}) }));
-  const [hrs, setHrs] = useState<Hours>(() => ({ from: 7, to: 19, ...json(K.weekHours(meId), {}) }));
+  const panel = usePanel(meId), { hidden, show } = panel;
+  const [hrs, setHrs] = useState<Hours>(() => ({ from: 7, to: 19, ...stored(K.weekHours(meId), {}) }));
   const { add, mv, downAdd, downBlock } = useWeekDrag(data, meId, adder, open);
   const [now, setNow] = useState(() => new Date());
   const scroll = useRef<HTMLDivElement>(null), ov = overridesOf(holidayYears.use());
@@ -58,8 +56,6 @@ export function OooWeek({ data, days, meId, adder, open }: { data: CalData; days
     if (box && grid) box.scrollTop = hrs.from * grid.offsetHeight / 24;
   }, [hrs.from, hrs.to, days.length, day0]);
   const byId = new Map(data.people.map(p => [p.id, p]));
-  const hide = (ids: number[]) => { setHidden(ids); LS.set(K.oooHide(meId), JSON.stringify(ids)) };
-  const setShown = (s: Show) => { setShow(s); LS.set(K.oooShow(meId), JSON.stringify(s)) };
   const setHours = (h: Hours) => { if (h.to > h.from) { setHrs(h); LS.set(K.weekHours(meId), JSON.stringify(h)) } };
   if (!days.length) return null;
   const first = days[0]!, last = days[days.length - 1]!;
@@ -93,6 +89,6 @@ export function OooWeek({ data, days, meId, adder, open }: { data: CalData; days
         </div>
       </div>
     </div>
-    <WeekSide data={data} meId={meId} first={first} last={last} hidden={hidden} hide={hide} show={show} setShown={setShown} hrs={hrs} setHours={setHours} />
+    <WeekSide data={data} meId={meId} panel={panel} first={first} last={last} hrs={hrs} setHours={setHours} />
   </div>;
 }

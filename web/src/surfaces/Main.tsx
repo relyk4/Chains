@@ -38,7 +38,7 @@ import { planDelAsk } from './DeletePlan';
 import { ScenarioBar, ScenariosDialog } from './Scenarios';
 import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, restorePlan, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
 import { PLAN_NAME_MAX } from '../../../shared/plan';
-import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
+import { CheckRow, Count, IconButton, Segmented, ZoomButtons } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { KindMark } from './ContextMenus';
 import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
@@ -291,11 +291,8 @@ function Toolbar({ C }: { C: Computed }) {
         <Sep />
         <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
       </Menu>
-      <div className="seg zmg" id="zm-grp" role="group" aria-label="Map zoom" hidden={!map}>
-        <Tip tip={`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-out" aria-label="Zoom out" disabled={v.mapZ <= ZMIN + 1e-3} onClick={() => zoomBy(-1)}><Ico n="zoom-out" /></button></Tip>
-        <Tip tip="Map zoom. Click to reset to 100%"><button id="zm-0" onClick={() => zoomTo(1)}>{Math.round(v.mapZ * 100) + '%'}</button></Tip>
-        <Tip tip={`Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-in" aria-label="Zoom in" disabled={v.mapZ >= ZMAX - 1e-3} onClick={() => zoomBy(1)}><Ico n="zoom-in" /></button></Tip>
-      </div>
+      <ZoomButtons className="zmg" id="zm-grp" aria-label="Map zoom" hidden={!map} ids={['zm-out', 'zm-0', 'zm-in']} z={v.mapZ} min={ZMIN} max={ZMAX} onStep={zoomBy} onReset={() => zoomTo(1)}
+        tips={[`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`, 'Map zoom. Click to reset to 100%', `Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`]} />
       {edit ? <><span className="tsep"></span>
       <Menu id="add" label="Add to plan" trigger={<Tip tip="Add an objective, feature, task, milestone or release"><button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button></Tip>}>
         <p className="fh" aria-hidden="true">Work</p>

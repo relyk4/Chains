@@ -324,7 +324,9 @@ async function undoAll(c: Ctx, failed: boolean) {
 }
 
 async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: readonly [number, number]) {
-  const c: Ctx = { url, init: { 'planner.user': 'Visual Test', 'planner.namehint': '1', 'planner.theme': theme, ...(st.team ? { 'planner.demo': MO } : {}) }, hash: '', undo: [] };
+  const c: Ctx = { url, init: { 'planner.user': 'Visual Test', 'planner.namehint': '1', 'planner.theme': theme, ...(st.team ? { 'planner.demo': MO } : {}),
+    // What's new's card is put off, for whoever the page is: only its own states show it.
+    ...Object.fromEntries(Array.from({ length: 10 }, (_, id) => ['planner.newslater.' + id, NOW.toISOString().slice(0, 10)])) }, hash: '', undo: [] };
   let failed = true;
   try {
     if (st.team) await teamSample(url);

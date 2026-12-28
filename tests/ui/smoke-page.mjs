@@ -11,16 +11,17 @@ export const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg);
  *  A new server opens the starter plan (#836), where it opened the full sample plan before. The checks were written on
  *  the sample, so the first page makes it on purpose (Settings > Plans and storage), every starter plan is archived and
  *  deleted, and the checks run on a second page that opens with the sample as the server's only plan, as a first load
- *  gave them before. first(page), if given, runs on that first page, on the starter plan. */
-export async function smoke(checks, first) {
+ *  gave them before. first(page), if given, runs on that first page, on the starter plan.
+ *  who: signed in as this sample person instead (--demo-users). */
+export async function smoke(checks, first, who) {
   let server;
   try {
-    server = await startServer('planner-ui-', ['--integrations', '--integrations-admin-token', 'smoke-admin-token']);
+    server = await startServer('planner-ui-', ['--integrations', '--integrations-admin-token', 'smoke-admin-token', ...who ? ['--demo-users'] : []]);
     const origin = server.origin, base = origin;
     const html = await (await fetch(base)).text();
     const errors = [];
-    const api = async (p, o) => (await fetch(origin + 'api/' + p, o)).json();
-    const one = await open(base, html, errors), w1 = one.w;
+    const api = async (p, o) => (await fetch(origin + 'api/' + p, {...o, headers: {...o?.headers, ...who && {'X-Demo-User': who}}})).json();
+    const one = await open(base, html, errors, who), w1 = one.w;
     await first?.({origin, base, html, errors, api, ...one});
     for (const id of ['#app-set', '#ap-sample']) {w1.document.querySelector(id).click(); await settle()}
     await saved(); w1.close();
@@ -29,7 +30,7 @@ export async function smoke(checks, first) {
       await send('PATCH', {archived: true}); await send('DELETE', {});
     }
     if ((await api('plans')).length !== 1 || (await api('plans?archived=1')).length) throw new Error('the sample plan is not the server\'s only plan');
-    await checks({origin, base, html, errors, api, ...await open(base, html, errors)});
+    await checks({origin, base, html, errors, api, ...await open(base, html, errors, who)});
     ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   } catch (e) {
     console.log('FAIL crashed: ' + (e.stack || e)); fails++;
@@ -41,7 +42,7 @@ export async function smoke(checks, first) {
 }
 
 /** One page on the server, loaded and saved, with the helpers the checks drive it by. */
-async function open(base, html, errors) {
+async function open(base, html, errors, who) {
   let loaded;
   const dom = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
@@ -57,6 +58,7 @@ async function open(base, html, errors) {
     w.Blob.prototype.arrayBuffer ??= function () {return new Promise((res, rej) => {const fr = new w.FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsArrayBuffer(this)})};
     w.fetch = pageFetch(base);
     w.localStorage.setItem('planner.user', 'Smoke test');
+    if (who) w.localStorage.setItem('planner.demo', who);
     w.sessionStorage.setItem('planner.intadmin', 'smoke-admin-token');
     w.localStorage.setItem('planner.theme', 'dark');
     // A click opens quick edit by default; the older checks expect the drawer, so they run with Settings > Map > Clicking an item opens

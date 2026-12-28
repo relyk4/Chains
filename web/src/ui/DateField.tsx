@@ -9,7 +9,7 @@ import { DATE_NEEDED, dateWhy, readDate } from '../model/dateText';
 import { isoDay, today, weekday as wd, yearDay, ymdNum } from '../../../shared/dates';
 import { FieldErr } from './fields';
 import { Ico } from './Icon';
-import { inFlow, POP_PAD, usePopClass } from './menus';
+import { PopBody } from './menus';
 import { Tip } from './Tip';
 
 type Data = Partial<Record<`data-${string}`, string>>;
@@ -46,7 +46,7 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
   // from: the value before this edit's typing; keep: a value put back after a refusal, which leaves the typed text up;
   // refused: the text refused and why, so the mark goes while the text is another and is back if it's typed again.
   const from = useRef<string | null>(typed === undefined ? null : value), shown = useRef(value), keep = useRef<string | null>(null), refused = useRef({ text: '', why: '' });
-  const [open, setOpen] = useState(false), [mark, setMark] = useState(NO_MARK), cls = usePopClass('menu dcal'), uid = useId(), errId = (id ?? uid) + '-err';
+  const [open, setOpen] = useState(false), [mark, setMark] = useState(NO_MARK), uid = useId(), errId = (id ?? uid) + '-err';
   useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max, outside, check, required } });
   /** What the text means now: its date, or why it's refused. */
   const read = (text: string) => {
@@ -118,12 +118,10 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
       {clearable && value && !disabled ? <Tip tip="Clear date"><button type="button" className="datef-b" aria-label="Clear date" onClick={() => { onFocus?.(); put(''); inp.current!.focus() }}><Ico n="x" /></button></Tip> : null}
       <Tip tip="Pick from a calendar"><PO.Trigger asChild><button type="button" className="datef-b" aria-label={'Choose date' + (value ? ', ' + longDate(dn(value)!) : '')} disabled={disabled}><Ico n="calendar" /></button></PO.Trigger></Tip>
     </span></PO.Anchor>
-    <PO.Portal>
-      <PO.Content className={cls} role="dialog" aria-label="Choose date" side="bottom" align="end" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}
-        onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => { e.preventDefault(); inp.current?.focus() }}>
-        <Calendar value={value} min={min} max={max} onPick={v => { put(v); setOpen(false) }} />
-      </PO.Content>
-    </PO.Portal>
+    <PopBody className="menu dcal" role="dialog" aria-label="Choose date" align="end" sideOffset={4}
+      onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => { e.preventDefault(); inp.current?.focus() }}>
+      <Calendar value={value} min={min} max={max} onPick={v => { put(v); setOpen(false) }} />
+    </PopBody>
   </PO.Root>;
   const msg = say ? <FieldErr id={errId} msg={bad} /> : null;
   // A label of its own, pointed at the input: a wrapping one would also take in the buttons' names.
