@@ -6,7 +6,7 @@
 // the row as it is now, and every change is logged in team_changes in the request's transaction. Only behind a
 // sign-in, like people and teams.
 import type { Database } from "bun:sqlite";
-import { dayNum, fullDay, holidays, isoDay, today, yearPair, workdays } from "../shared/dates";
+import { dayNum, holidays, isoDay, today, workdays, yearDay, yearPair } from "../shared/dates";
 import { spans, workWindow } from "../shared/whosout";
 import { can, canSee, type Person } from "./access";
 import { logTeamChange } from "./changes";
@@ -106,7 +106,7 @@ function fields(con: Database, b: Dict, was: OooRow | null, person: number): Fie
  * from their calendar (#358) don't count: they give way to what is typed in (applyCal). */
 function overlap(con: Database, person: number, start: string, end: string, skip: number): Reply | null {
   const r = con.query('SELECT start, "end" FROM ooo WHERE person_id=? AND start<=? AND "end">=? AND id!=? AND source IS NULL LIMIT 1').get(person, end, start, skip) as { start: string; end: string } | null;
-  return r ? err(400, `That overlaps time off already booked, ${r.start === r.end ? fullDay(r.end) : yearPair(r.start, r.end).join(" to ")}`) : null;
+  return r ? err(400, `That overlaps time off already booked, ${r.start === r.end ? yearDay(r.end) : yearPair(r.start, r.end).join(" to ")}`) : null;
 }
 
 /** 400 when, under "after" banking (#222), the entry would cover a federal holiday the person banked as worked: a

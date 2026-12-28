@@ -6,7 +6,7 @@
 // them; each row shows what's left this year, and from 1 November a reminder names who still has days to use.
 import { withKey } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
-import { dayNum, dayPair, fullDay, holidays, isoDay, monDay, observed, weekday, yearPair } from '../../../shared/dates';
+import { dayNum, dayPair, holidays, isoDay, monDay, observed, weekday, yearDay, yearPair } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { addOoo, calendar, calPick, deleteOoo, editOoo, fedOf, oooCapNote, showCal, weekMonday, weekOf, workedBy, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
@@ -41,7 +41,7 @@ export const dayRange = (a: string, b: string) => (a === b ? monDay(a) : dayPair
 export const addMonth = (m: string, k: number) => { const [y, n] = m.split('-').map(Number); return new Date(Date.UTC(y!, n! - 1 + k, 1)).toISOString().slice(0, 7) };
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
 /** "Nov 29 – Dec 5, 2026"; "Dec 4, 2026" for one day. */
-const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; return !a || !b ? '' : a === b ? fullDay(a) : yearPair(a, b).join(' – ') };
+const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; return !a || !b ? '' : a === b ? yearDay(a) : yearPair(a, b).join(' – ') };
 /** The Team grid's day under the pointer: its header cells span the columns. */
 const teamDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-grid thead th[data-date]')]);
 /** Scroll a grid sideways so `sel` (today's sprint band or day) sits just right of the sticky names, unless it is in
