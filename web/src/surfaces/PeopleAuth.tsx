@@ -2,6 +2,7 @@
 // temporary one or turns password sign-in off from a person's ⋯ menu (#428). The server decides who may (`can`).
 import * as Form from '@radix-ui/react-form';
 import { useState, type FormEvent } from 'react';
+import { NAME_MAX } from '../../../shared/plan';
 import { toast } from '../state/store';
 import { addPerson, dropPassword, ROLE_LABEL, setTempPassword, type People as P, type Person, type Role } from '../state/team';
 import { Field, FormError, NEW_MIN, NewPasswordMessages, Password, Text, useSend, val } from '../ui/authForm';
@@ -30,9 +31,9 @@ export function AddPerson({ data }: { data: P }) {
     <DialogShell open={open} onClose={close} className="pt-dlg" id="pt-add-dlg" labelledBy="pt-add-h" dismiss="form" dirty={dirty}>
       <h2 id="pt-add-h">Add person</h2>
       <Form.Root className="pt-addp" id="pt-addp" onSubmit={submit} onChange={() => { clear(); setDirty(true) }}>
-        <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
-        <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" /></Field>
-        <Field name="password" label="Temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
+        <Field name="login" label="Username" empty="Enter a username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
+        <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" maxLength={NAME_MAX} /></Field>
+        <Field name="password" label="Temporary password" empty="Enter a temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
         {admin ? <div className="two">
           <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={v => { setTeamId(v); setDirty(true) }} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>
           <div className="field">Role<Select id="pt-addp-role" aria-label="Role" value={role} onChange={v => { setRole(v as Role); setDirty(true) }} options={(['member', 'pm', 'admin'] as Role[]).map(r => ({ v: r, l: ROLE_LABEL[r] }))} /></div>
@@ -58,7 +59,7 @@ export function PasswordDialog({ p, mode, self, onClose }: { p: Person; mode: 's
     return <DialogShell open onClose={close} className="pt-dlg" id="pt-pwd-dlg" labelledBy="pt-pwd-h" dismiss="backdrop">
       <h2 id="pt-pwd-h">Set temporary password</h2>
       <Form.Root data-pwd={p.id} onSubmit={submit} onChange={clear}>
-        <Field name="password" label={`Temporary password for ${who}`} err={errs.password} hint={TEMP_HINT}><Password autoFocus minLength={NEW_MIN} /><NewPasswordMessages /></Field>
+        <Field name="password" label={`Temporary password for ${who}`} empty="Enter a temporary password" err={errs.password} hint={TEMP_HINT}><Password autoFocus minLength={NEW_MIN} /><NewPasswordMessages /></Field>
         <FormError err={errs.form} />
         <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button><Form.Submit className="btn pri" disabled={busy}>Set password</Form.Submit></div>
       </Form.Root>
