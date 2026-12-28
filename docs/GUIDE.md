@@ -100,6 +100,8 @@ Jira. The [README](../README.md) has the short tour.
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Dates** are written "Mar 7" in the current year and "Mar 7, 2028" in any
+  other. A range over New Year shows both years.
 - **Task dates**: a task has two pairs of dates. *Target start* and *Target
   end* are the plan; *Actual start* and *Actual end* are what happened. The
   editor shows them in one *Dates* box, Target and Actual side by side by

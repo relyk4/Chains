@@ -3,7 +3,7 @@
 // and who isn't in the report. Nothing changes until Apply, which sets every balance that differs in one go. Unanet's
 // names rarely read as people's names here, so a row nobody matched gets a "Who is this?" picker, remembered on Apply.
 import { useRef, useState } from 'react';
-import { monDay } from '../../../shared/dates';
+import { yearDay } from '../../../shared/dates';
 import { pl } from '../model/core';
 import { toast } from '../state/store';
 import { reconcile, type Reconciled, type UnanetLinks } from '../state/timeoff';
@@ -58,7 +58,7 @@ export function ReconcileDialog({ team, onClose }: { team: number | null; onClos
 function Preview({ res, fills, onLink }: { res: Reconciled; fills: number; onLink: (name: string, to: number | null | undefined) => void }) {
   const who = [{ v: '', l: 'Not on this team' }, ...res.missing.map(m => ({ v: String(m.person_id), l: m.name }))];
   return <>
-    <p className="hint" id="to-rec-sum">{`Balances at the end of ${monDay(res.day)}, ${res.day.slice(0, 4)}${res.dated ? '' : ' (today: the file has no date in it)'}: ${res.changes} of ${res.rows.length} differ${fills ? `; ${pl(fills, 'start date')} to fill in from the hire date` : ''}.`}</p>
+    <p className="hint" id="to-rec-sum">{`Balances at the end of ${yearDay(res.day)}${res.dated ? '' : ' (today: the file has no date in it)'}: ${res.changes} of ${res.rows.length} differ${fills ? `; ${pl(fills, 'start date')} to fill in from the hire date` : ''}.`}</p>
     {res.rows.length ? <div className="to-scroll">
       <table className="to-t to-rec-t" id="to-rec-table" aria-label="Unanet against balances here">
         <thead><tr><th scope="col" className="to-who">Person</th><th scope="col" className="to-n">Unanet</th><th scope="col" className="to-n">Here</th><th scope="col" className="to-n">Change</th></tr></thead>
