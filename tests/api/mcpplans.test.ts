@@ -90,6 +90,9 @@ describe("McpPlansTest", () => {
       expect(r.item.why.some((w: string) => w.startsWith("Blocked"))).toBe(true);
       expect((await tool(SAM, "plan_item", { plan: q1, item: it.id })).item.no).toBe(C.lbl[it.id]);
       expect((await tool(SAM, "plan_item", { plan: q1, item: "9.9.9" })).isError).toBe(true);
+      // An external's own release (#565): it has none through a feature.
+      const x = C.exts.find(x => x.rel)!, name = S.releases.find(r => r.id === x.rel)!.name;
+      expect((await tool(SAM, "plan_item", { plan: q1, item: x.id })).item.release).toBe(name);
       const q = "owner:lee NOT status:done", keep = queryKeep(S, C, q)!;
       const f = await tool(SAM, "plan_find", { plan: q1, query: q });
       expect(f.items.map((i: Json) => i.id).sort()).toEqual(S.items.filter(keep).map(i => i.id).sort());

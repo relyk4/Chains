@@ -148,6 +148,8 @@ export const psName = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 
 export const REPEAT_KEYS: readonly Repeat[] = ['week', '2weeks', 'month', 'sprint'];
 /** Story points (#157), as in Capacity: 0 to MAX_SP in halves. */
 export const okSp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SP && Number.isInteger(v * 2);
+/** Why typed text can't be story points; '' when it can, blank (not estimated) included. */
+export const spWhy = (s: string) => !s.trim() || okSp(Number(s)) ? '' : `Story points are a number from 0 to ${MAX_SP}, in halves (such as 0.5 or 3), or blank for none.`;
 /** Checklist caps (#400): entries per item and characters per entry. */
 export const CHECK_MAX = 100, CHECK_LEN = 500;
 /** A stored checklist (#400): entries with text, ids kept to [\w-] (fresh when not), at most CHECK_MAX; undefined when none. */

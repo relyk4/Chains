@@ -129,10 +129,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         ok(kids.every((c, i) => step(c) === was[i] + 1), 'a feature\'s tasks move a step later together: ' + kids.map(step).join()); await shut(); await undoAll(1); ok(kids.every((c, i) => step(c) === was[i]), 'and one Undo puts them back');
         await openSrc(kids[0], 'flags'); ok($('#gs-due') && pop().querySelector('[data-src]'), 'Flags opens the item\'s status and target end'); await sel(pop().querySelector('[data-src]'), 'blocked'); ok(/Blocked/.test(at(kids[0], 'flags').textContent) && $('#gs-blocker'), 'Blocked from there shows its flag and asks what blocks it'); await shut(); await undoAll(1);
         await openSrc('M1', 'check'); typeTo($('#gs-ckadd'), 'Sign off'); press('Enter', $('#gs-ckadd')); await settle(); ok(at('M1', 'check').textContent === '0/1', 'a checklist step added from the Grid shows in its cell'); await shut(); await undoAll(1);
+        await openSrc(f, 'sp'); {const i = pop().querySelector('[data-src]'), v = i.value; commit(i, '-3'); await settle(); ok($('#toast').textContent.startsWith('Story points are a number from 0') && at(kids[0], 'sp').textContent === v, 'story points of -3 are refused there, not made 0'); await shut()}
+        await openSrc(f, 'startedOn'); {const i = pop().querySelector('.datef input'), v = i.value; commit(i, 'foo'); await settle(); ok($('#toast').textContent.startsWith('Not a date.') && at(kids[0], 'startedOn').textContent !== 'foo', 'a refused date there says why in a message, which stays when the popover goes'); await shut(); ok(v !== 'foo', 'and the date stays')}
+        // The row goes from under its popover: the Grid takes clicks and keys again
+        $(`#gridv tr.addr [data-add=task]`).click(); await settle(); await settle(); press('Enter', $('#gridv td.editing input')); await settle();
+        {const nw = $$('#gridv td[data-k=name]').find(t => t.textContent.includes('New task')), code = nw.querySelector('.gcd').textContent; await openSrc(code, 'flags'); const was = !!pop(); $('#undo').click(); await settle();
+          ok(was && !pop() && !cell(code, 'name')?.textContent.includes('New task') && $('#gridv').contains(d.activeElement), 'a popover goes with its row, and focus goes back to the Grid'); at('1.1.2', 'name').click(); await settle(); press('Enter', $('#gridv')); await settle();
+          ok($('#gridv td.editing input')?.getAttribute('aria-label').startsWith('Name, 1.1.2'), 'and the Grid still opens cells'); press('Escape', $('#gridv td.editing input')); await settle()}
         await saved(); ok(JSON.stringify((await mplan()).data.items) === before, 'and Undo has put the plan back as it was')}
       // #594: typing starts the edit in a date or list cell as in a text cell, and Priority refuses a decimal as Step does.
       cell('1.1.3', 'due').click(); await settle(); key('2'); await settle();
       {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}
+      {const td = () => cell('1.1.3', 'due'), v0 = td().textContent, away = async () => {td().querySelector('input').blur(); await settle()};
+        press('Escape', $('#gridv')); await settle(); td().click(); await settle(); key(' '); await settle(); const v = td().querySelector('input')?.value; await away();
+        ok(v0 && /^\d{4}-/.test(v) && td().textContent === v0, 'Space on a selected date cell opens it with its date, which stays');
+        press('Escape', $('#gridv')); await settle(); td().click(); await settle(); key('x'); await settle(); await away();
+        ok(td().textContent === v0 && $('#toast').textContent.startsWith('Not a date.'), 'one wrong character typed on a date cell keeps the date and says why: ' + $('#toast').textContent)}
       cell('1.1.3', 'status').click(); await settle(); key('b'); await settle(); await settle();
       ok($('.sel-m') && d.activeElement?.dataset.v === 'blocked', 'typing b on a selected Status cell opens its list at Blocked'); key('Escape'); await settle();
       {const p0 = cell('1.1.3', 'prio').textContent; await typeIn(cell('1.1.3', 'prio'), '2.7');
@@ -236,6 +248,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     at(gbar(), 'pointerdown', 300, 5); at(w, 'pointermove', 363, 5); await settle(); at(w, 'pointerup', 363, 5); await settle(); await saved();
     f = await feat(); ok(f.startBy && f.due > f.startBy && $('#ganttv .tsband'), 'dragging the bar of a feature without target dates sets them from its tasks\' span (#594)');
     $('#undo').click(); await settle();
+    at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
+    ok(!drew, 'a press on the empty part of a feature\'s row draws no dates while its tasks have some');
     $('[data-view=grid]').click(); await settle()}
   // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
   // picked tasks' actual dates, one Undo each

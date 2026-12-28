@@ -38,7 +38,7 @@ import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
 import { cellEditable, cellOpens, srcTip, whyNone } from '../model/gridEdit';
 import { groupSteps } from '../state/items';
 import { SourcePop } from './GridSource';
-import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
+import { CF, cfOfKey, cfParse, cfWhy, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
 import { clearGridFilters, editGridView, gridViewNow, useGridView } from '../state/gridViews';
 import { addRow, moveGate, moveSteps, moveTo, unpinSteps } from '../state/items';
@@ -274,7 +274,7 @@ function setCell(id: string, k: string, v: string) {
   if (k.startsWith(CF)) {
     const f = cfOfKey(store.get().plan.S, k); if (!f) return false;
     const x = cfParse(f, v);
-    if (x === null) { toast(f.type === 'number' ? `${f.name} takes a number.` : f.type === 'date' ? `${f.name} takes a date.` : `${f.name} is one of: ${(f.options ?? []).join(', ') || 'no choices yet'}.`); return false }
+    if (x === null) { toast(cfWhy(f)); return false }
     mutate(() => setCustom(it, f.id, x)); return true;
   }
   // Priority (#73): n puts the task nth and shifts the rest down; blank takes it off the list.
@@ -369,8 +369,9 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     }}
     onBlur={e => {
       if (e.currentTarget.parentElement!.contains(e.relatedTarget)) return;
-      const v = readDate(e.currentTarget.value, false, grp?.min, grp?.max);
-      if (v === null || (v && rule?.(v))) { fin.current = true; done(null) } else commit(null, v);
+      // Said here too: a cell opened by typing one character has had no change event to say it (#594).
+      const t = e.currentTarget.value, v = readDate(t, false, grp?.min, grp?.max), why = v === null ? dateWhy(t, grp?.min, grp?.max, outside) : v && rule ? rule(v) : '';
+      if (v === null || why) { if (why) toast(why); fin.current = true; done(null) } else commit(null, v);
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
   if (k === 'owner') return <><input {...p} type="text" value={val} list={people.list} autoComplete="off" onChange={e => setVal(e.target.value)} />{people.el}</>;
@@ -470,7 +471,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, r
 
 export function Grid() {
   const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel), ro = !useCanEdit();
-  const [gsel, setGsel] = useState<Sel | null>(null), [ed, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
+  const [gsel, setGsel] = useState<Sel | null>(null), [opened, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
   // A view may still list a custom field the plan has since removed: its column is skipped.
   const { V } = useGridView(), cmpOn = !!compared.use(), vcols: Col[] = V.cols.flatMap(c => { const g = gcol(S, c.k); return g ? [{ ...g, cw: c.w }] : [] }), cols = cmpOn ? [vcols[0]!, CHG, ...vcols.slice(1)] : vcols;
   // The global status filter applies in Default (edited or not); any other view's own filters replace it (decision 101).
@@ -492,6 +493,11 @@ export function Grid() {
   useLayoutEffect(() => { if (on) hsFit('grid') });
   const focusGrid = () => gridEl()?.focus({ preventScroll: true });
   const { move, tab } = useGridMove(items, cols, gsel, setGsel);
+  // An editor or popover goes with its row or column (its status filtered out, the item's adding undone), or the Grid would
+  // keep waiting for it to close. Focus went with it, so it comes back to the Grid.
+  const gone = !!opened && !(items.some(i => i.id === opened.id) && cols.some(c => c.k === opened.k)), ed = gone ? null : opened, lost = useRef(false);
+  if (gone) setEd(null);
+  useLayoutEffect(() => { if (ed) lost.current = true; else if (lost.current) { lost.current = false; if (on && (!document.activeElement || document.activeElement === document.body)) focusGrid() } });
   const edit = (s: Sel | null, initial?: string) => { if (s && (cellEditable(C.map[s.id], s.k, ro) || cellOpens(C.map[s.id], s.k, ro))) setEd({ ...s, initial }) };
   const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s); focusGrid() };
   const add = (type: ItemType, parent?: string) => {
@@ -536,7 +542,7 @@ export function Grid() {
     else if (k === 'Enter' || k === 'F2') { e.preventDefault(); edit(gsel) }
     else if (k === 'Escape') setGsel(null);
     else if ((k === 'Delete' || k === 'Backspace') && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) && !['name', 'status', 'rel'].includes(gsel.k)) { e.preventDefault(); setCell(gsel.id, gsel.k, '') } }
-    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) || cellOpens(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k) } }
+    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) || cellOpens(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k === ' ' && cols.find(c => c.k === gsel.k)?.d ? undefined : k) } }
   };
 
   const nw = gnWidth(W);
