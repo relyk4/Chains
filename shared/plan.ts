@@ -6,6 +6,8 @@ export const VIEW_KEYS = ["view", "relOpen", "msCollapsed", "extCollapsed", "rel
 
 /** The longest plan name (#641): the plan list keeps this much, so the name typed in the app bar stops there too. */
 export const PLAN_NAME_MAX = 200;
+/** Longest name the server records a change under, without a sign-in. */
+export const USER_NAME_MAX = 80;
 
 /** The most story points a task or sprint capacity takes (#157); values go in halves from 0. */
 export const MAX_SP = 999;
@@ -21,3 +23,6 @@ export const statusDef = (type: unknown) => (type === "ext" ? "pending" : "todo"
 /** A task's dates as people read them (#562), by stored field; objectives' and features' own startBy and due read the
  * same. Milestones' and externals' dates keep their own words. */
 export const DATE_LABELS = { startBy: "Target start", due: "Target end", startedOn: "Actual start", doneOn: "Actual end" } as const;
+
+/** The longest name a person can be given (#589): the server keeps this much, so the fields stop there too. */
+export const NAME_MAX = 80;

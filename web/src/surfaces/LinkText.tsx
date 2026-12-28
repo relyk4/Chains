@@ -1,12 +1,12 @@
 // Links in text (#353, decision 114; model/textLinks.ts). LinkText draws text with its `[[item:…]]` links as chips that
 // open what they point at, or a muted "gone" chip. LinkTextArea is a textarea where `#` or `[[` at the start of a word
-// opens a picker at the caret (a combobox: ↑/↓ move, Enter or Tab insert, Esc closes); away from the field, text holding
+// opens a picker at the caret, and in a comment `@` one of people (a combobox: ↑/↓ move, Enter or Tab insert, Esc closes); away from the field, text holding
 // links shows as LinkText, and a click on its text (not a chip) goes back to typing.
 import * as PO from '@radix-ui/react-popover';
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { hasMd, parseMd, type Inline } from '../model/markdown';
 import { GONE } from '../../../shared/links';
-import { chipText, hasLinks, linkPool, linkToken, linkTrigger, parseLinks, rankLinks, type LinkHit, type LinkKind } from '../model/textLinks';
+import { chipText, hasLinks, linkPool, linkToken, linkTrigger, mentionTrigger, parseLinks, rankLinks, splitMentions, whoFits, type LinkHit, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
@@ -24,9 +24,9 @@ function Chip({ kind, id, fixed, tab }: { kind: LinkKind; id: string; fixed?: st
 }
 
 /** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report
- * (freezeLinks()), so a later rename or delete doesn't change it. */
-export function LinkText({ text, frozen, tab }: { text: string; frozen?: Record<string, string>; tab?: number }) {
-  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
+ * (freezeLinks()), so a later rename or delete doesn't change it. mentions: the people a comment reached, marked. */
+export function LinkText({ text, frozen, tab, mentions }: { text: string; frozen?: Record<string, string>; tab?: number; mentions?: readonly string[] }) {
+  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{mentions?.length ? splitMentions(x.s, mentions).map(y => y.hit ? <b key={y.at} className="lt-who">{y.s}</b> : <Fragment key={y.at}>{y.s}</Fragment>) : x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} tab={tab} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
 }
 
 /** Notes with markdown (#416): parseMd()'s tree as elements; links open in a new tab, `[[…]]` links as chips. */
@@ -39,28 +39,45 @@ export function MdText({ text, tab }: { text: string; tab?: number }) {
     : b.t === 'ul' ? <ul key={b.at}>{b.items.map(li => <li key={li.at}>{inl(li.c)}</li>)}</ul> : <ol key={b.at} start={b.start}>{b.items.map(li => <li key={li.at}>{inl(li.c)}</li>)}</ol>)}</span>;
 }
 
+/** A person the picker offers; mention: what goes after the @. */
+export interface WhoHit { id: number; name: string; mention: string }
+type Hit = { key: string; label: ReactNode; name: string; token: string };
+const linkHit = (h: LinkHit): Hit => ({ key: h.id, name: h.name, token: linkToken(h.kind, h.id), label: h.type ? <span className="lt-ty">{h.type}</span> : <span className="lt-cd">{h.key || h.code}</span> });
+const whoHit = (p: WhoHit): Hit => ({ key: String(p.id), name: p.name, token: '@' + p.mention, label: <Ico n="user" /> });
 type Area = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & Record<`data-${string}`, string | undefined>;
 /** A textarea that links: value and onType as a controlled field's; the rest go to the textarea. id names the picker
  * (`${id}-lt`) and its options (`${id}-lt-<n>`). */
-/** md: draws markdown (#416) away from the field, as notes do. */
-export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md, ...rest }: Area & { value: string; onType: (v: string) => void; id: string; md?: boolean }) {
+/** md: draws markdown (#416) away from the field, as notes do. who: looks people up by name, so `@` offers them (#693). */
+export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md, who, ...rest }: Area & { value: string; onType: (v: string) => void; id: string; md?: boolean; who?: (q: string) => Promise<WhoHit[]> }) {
   const ta = useRef<HTMLTextAreaElement>(null), shut = useRef(-1), caret = useRef(-1), cls = usePopClass('menu lt-pop');
-  const [trig, setTrig] = useState<{ start: number; q: string } | null>(null), [at, setAt] = useState(0), [moved, setMoved] = useState(false), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
-  const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), decOn = useDecOn(), raidOn = useRaidOn(), on = !!trig;
-  const pool = useMemo(() => (on ? linkPool(S, C, decOn, raidOn) : []), [on, S, C, decOn, raidOn]);
-  const hits = useMemo(() => (trig ? rankLinks(pool, trig.q) : []), [pool, trig]), sel = Math.min(at, hits.length - 1), lid = id + '-lt';
+  const [trig, setTrig] = useState<{ start: number; q: string; who?: boolean } | null>(null), [at, setAt] = useState(0), [moved, setMoved] = useState(false), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
+  const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), decOn = useDecOn(), raidOn = useRaidOn(), on = !!trig, askWho = trig?.who ? trig.q : null;
+  // The people found and the search they answer. Until the next answer, those of them whose name has what is typed now
+  // stay: a name that no longer fits must not be one Enter away from being told.
+  const [found, setFound] = useState<{ q: string; people: WhoHit[] } | null>(null), asking = askWho !== null && found?.q !== askWho;
+  useEffect(() => {
+    if (askWho === null || !who) return;
+    let live = true;
+    who(askWho).then(people => { if (live) setFound({ q: askWho, people }) }, () => { if (live) setFound({ q: askWho, people: [] }) });
+    return () => { live = false };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- who is the caller's function, new each render
+  }, [askWho]);
+  const pool = useMemo(() => (on && askWho === null ? linkPool(S, C, decOn, raidOn) : []), [on, askWho, S, C, decOn, raidOn]);
+  const hits = useMemo(() => (!trig ? [] : trig.who ? whoFits(found?.people ?? [], trig.q).map(whoHit) : rankLinks(pool, trig.q).map(linkHit)), [pool, trig, found]), sel = Math.min(at, hits.length - 1), lid = id + '-lt';
 
   const look = (el: HTMLTextAreaElement) => {
-    const t = el.selectionStart === el.selectionEnd ? linkTrigger(el.value, el.selectionStart) : null;
+    const c = el.selectionStart === el.selectionEnd ? el.selectionStart : -1, m = who && c >= 0 ? mentionTrigger(el.value, c) : null;
+    const t: typeof trig = m ? { ...m, who: true } : c >= 0 ? linkTrigger(el.value, c) : null;
     if (!t) shut.current = -1;
     const next = t && t.start !== shut.current ? t : null;
     setTrig(p => (p?.start === next?.start && p?.q === next?.q ? p : next));
+    if (next?.who !== trig?.who) setFound(null);
     if (next?.q !== trig?.q) { setAt(0); setMoved(false) }
   };
   const close = () => { shut.current = trig?.start ?? -1; setTrig(null) };
-  const insert = (h: LinkHit) => {
+  const insert = (h: Hit) => {
     const el = ta.current; if (!el || !trig) return;
-    const end = el.selectionStart, after = value.slice(end), tok = linkToken(h.kind, h.id) + (/^\s/.test(after) ? '' : ' ');
+    const end = el.selectionStart, after = value.slice(end), tok = h.token + (/^\s/.test(after) ? '' : ' ');
     setTrig(null);
     el.setSelectionRange(trig.start, end);
     // insertText edits through the browser, so its own Undo (Ctrl+Z) takes the link back; its input event reaches onChange.
@@ -80,6 +97,8 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { setMoved(true); setAt((sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length) } }
     // Enter right after a bare # is still a new line, unless the list was moved through.
     else if ((e.key === 'Tab' || (e.key === 'Enter' && (trig.q || moved))) && hits[sel] && !e.shiftKey) { e.preventDefault(); insert(hits[sel]) }
+    // Typed faster than the answer comes: Enter and Tab wait for it, rather than break the line or leave the field.
+    else if (asking && trig.q && (e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey) e.preventDefault();
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
   };
 
@@ -110,11 +129,11 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
       <PO.Content className={cls} side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}
         onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()} onEscapeKeyDown={e => e.preventDefault()}
         onInteractOutside={e => { if (e.target === ta.current) e.preventDefault() }}>
-        <div id={lid} role="listbox" aria-label="Link to" onMouseDown={e => e.preventDefault()}>
-          {hits.length ? hits.map((h, i) => <div key={h.kind + h.id} id={`${lid}-${i}`} role="option" aria-selected={i === sel} className={'lt-o' + (i === sel ? ' on' : '')}
-            data-lto={h.id} onMouseEnter={() => setAt(i)} onClick={() => insert(h)}>
-            {h.type ? <span className="lt-ty">{h.type}</span> : <span className="lt-cd">{h.key || h.code}</span>}<span className="lt-nm">{h.name}</span>
-          </div>) : <p className="lt-none">Nothing matches.</p>}
+        <div id={lid} role="listbox" aria-label={trig?.who ? 'Mention' : 'Link to'} onMouseDown={e => e.preventDefault()}>
+          {hits.length ? hits.map((h, i) => <div key={h.token} id={`${lid}-${i}`} role="option" aria-selected={i === sel} className={'lt-o' + (i === sel ? ' on' : '')}
+            data-lto={h.key} onMouseEnter={() => setAt(i)} onClick={() => insert(h)}>
+            {h.label}<span className="lt-nm">{h.name}</span>
+          </div>) : <p className="lt-none">{!trig?.who ? 'Nothing matches.' : !asking ? 'Nobody who can open this plan matches.' : 'Looking…'}</p>}
         </div>
       </PO.Content>
     </PO.Portal>
