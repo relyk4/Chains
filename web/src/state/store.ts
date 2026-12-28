@@ -294,6 +294,8 @@ export const newestToast = (xs: readonly ToastMsg[]) => xs.reduce<ToastMsg | und
 export function toastShut(n: number) { set({ toasts: state.toasts.filter(t => t.n !== n) }) }
 /** Takes back the message without a button (a cancelled drag's, which it was updating). */
 export function toastClear() { if (state.toasts.some(t => !t.act)) set({ toasts: state.toasts.filter(t => t.act) }) }
+/** For a change that throws why it failed: that goes in a toast; true when it went through. */
+export const orToast = (p: Promise<unknown>): Promise<boolean> => p.then(() => true, (e: Error) => { toast(e.message); return false });
 /** run, only while the plan open now is still open: for a toast's Undo, which must never land in another plan. */
 export function onThisPlan(run: () => void): () => void { const id = state.cur?.id; return () => { if (state.cur && state.cur.id === id) run() } }
 

@@ -4,33 +4,17 @@
 // Holiday banking is.
 import { describe, expect, test } from "bun:test";
 import { velocity } from "../../web/src/model/velocity";
-import { ADA, demoServer, http, inOrder, MO, PAT, today, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, mcpClient, MO, PAT, today, type Json } from "./helpers";
 
 describe("McpCalendarTest", () => {
   const d = demoServer();
-  const { as } = d;
-  const tok: Record<string, string> = {};
+  const { as } = d, { rpc, signIn, tools, tool } = mcpClient(d);
   let mo = 0;
-
-  async function rpc(who: string, method: string, params: Json = {}): Promise<Json> {
-    const r = await http(d.port, "POST", "/ext/mcp", {
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[who]}` },
-    });
-    expect(r.status).toBe(200);
-    return r.body;
-  }
-  const names = async (who: string) => ((await rpc(who, "tools/list")).result.tools as Json[]).map(t => t.name).filter(n => n.startsWith("calendar_"));
-  const tool = async (who: string, name: string, args: Json = {}) => {
-    const r = await rpc(who, "tools/call", { name, arguments: args });
-    expect(r.error).toBeUndefined();
-    return { ...r.result.structuredContent, isError: r.result.isError };
-  };
+  const names = async (who: string) => (await tools(who)).map(t => t.name).filter(n => n.startsWith("calendar_"));
 
   inOrder({
     async test_1_offered_by_role_module_and_option() {
-      await as(ADA, "PATCH", "/api/modules/tokens", { on: true });
-      for (const who of [ADA, PAT, MO]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
+      await signIn(ADA, PAT, MO);
       mo = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === MO).id;
       const [a, p, m] = [await names(ADA), await names(PAT), await names(MO)];
       expect([a.includes("calendar_add_holiday"), p.includes("calendar_add_holiday"), p.includes("calendar_add_sprint"), m.includes("calendar_add_sprint"), m.includes("calendar_time_off_balances")])

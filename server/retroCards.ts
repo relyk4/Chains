@@ -2,7 +2,7 @@
 // plan task (and back). retro.ts owns the routes, the list and who is here.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
-import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
+import { get, head, isDict, loads, newId, now, txt, type Dict } from "./compat";
 import { signed } from "./people";
 import { planById, savePlan } from "./plans";
 import { needLevel, needFields } from "./planaccess";
@@ -39,8 +39,6 @@ export interface Row { id: string; name: string; team_id: number | null; sprint_
 /** What the data column holds: the board's parts that change. */
 export type Data = Pick<Board, "by_name" | "cols" | "hidden" | "revealed" | "ends" | "cards" | "carried">;
 
-export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-export const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
 export const colArg = (b: Pick<Board, "cols">, v: unknown) => b.cols.some(c => c.id === v) ? null : err(400, `col must be one of ${b.cols.map(x => x.id).join(", ")}`);
 /** How many dots (or holes) `me` has put on the board's cards. */
 export const used = (b: Board, me: number, down: boolean) => b.cards.reduce((n, c) => n + (down ? c.downs ?? [] : c.votes).filter(v => v === me).length, 0);
