@@ -10,7 +10,7 @@ import { dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../
 import { offCount, type DayType } from '../../../shared/timeoff';
 import { DOW, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { calPick, monthWeeks, weekMonday, weekOrder, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
+import { calPick, fedCount, monthWeeks, weekMonday, weekOrder, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { people } from '../state/team';
 import { K, LS } from '../state/prefs';
 import { CheckRow } from '../ui/controls';
@@ -93,7 +93,6 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
   // Federal holidays (#208, #209) say how many of the people shown have them as Holiday, and who worked them.
   const fedOff = new Set(ov.off ?? []), fed = new Set(years.flatMap(y => observed(+y)).map(h => h.date).filter(d => !fedOff.has(d)));
   const seen = data.people.filter(p => !hidden.includes(p.id));
-  const workedOn = (d: string) => seen.filter(p => data.worked.some(w => w.day === d && w.person_id === p.id));
   const byId = new Map(data.people.map(p => [p.id, p]));
   // A bar being dragged is drawn at its new days, even after the drag turned the month; one that would overlap
   // stays put (the Team view's rule).
@@ -137,7 +136,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
   function day(n: number, col: number, more: number) {
     const d = isoDay(n), name = show.hol ? hol.get(d) : undefined, inMonth = d.startsWith(month), first = d.endsWith('-01');
     const cls = ['om-day', !inMonth && 'out', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', d >= da && d <= db && 'drag'].filter(Boolean).join(' ');
-    const out = outOn(d);
+    const out = outOn(d), fh = name && fed.has(d) ? fedCount(data, seen, d) : null;
     const lbl = `${DOW[weekday(n)]}, ${monDay(d)}${d === data.today ? ', today' : ''}${name ? ', ' + name : ''}${out.length ? `, ${out.length} out` : ''}${adder !== null ? '. Enter adds time off' : ''}`;
     // Mouse only, as in the Team view: on touch the page scrolls, and Add time off is the way in.
     const down = (e: RPointerEvent) => { if (adder !== null && e.button === 0 && e.pointerType === 'mouse') { e.preventDefault(); setDrag({ person: adder, a: d, b: d }) } };
@@ -147,8 +146,8 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
         onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && adder !== null && e.target === e.currentTarget) { e.preventDefault(); open({ person: adder, start: d, end: d, entry: null }) } }}>
         <span className="om-dn">{first ? monDay(d) : +d.slice(8)}</span>
         {name ? <span className="om-hn">{name}</span> : null}
-        {name && fed.has(d) ? <span className="om-hc">{`Holiday for ${seen.length - workedOn(d).length} of ${seen.length}`}</span> : null}
-        {name && fed.has(d) ? workedOn(d).map(p => <span key={p.id} className="wk-worked om-wk" data-person={p.id}>{`${p.name.split(' ')[0] || p.name} working`}</span>) : null}
+        {fh ? <span className="om-hc">{`Holiday for ${fh.off} of ${seen.length}`}</span> : null}
+        {fh ? fh.worked.map(p => <span key={p.id} className="wk-worked om-wk" data-person={p.id}>{`${p.name.split(' ')[0] || p.name} working`}</span>) : null}
       </div>
       {more ? moreDay(d, col, more, out) : null}
     </Fragment>;
