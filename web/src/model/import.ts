@@ -210,8 +210,10 @@ export interface ImportSrc {
 export interface RowLink { to: number; from: number; type: LinkType; lag: number; st: Link['st']; note: string; key?: string }
 /** A link whose other end the file names by ticket key but doesn't hold (#862): into a plan it is looked up there. item:
  * the id of the row's item; keys: the entry's readings as a key, the likeliest first; blocks: the row's item is the one
- * waited on; link: the link as the file gives it, its id still to be filled in. */
-export interface Ref { item: string; keys: string[]; blocks: boolean; link: Link }
+ * waited on; link: the link as the file gives it, its id still to be filled in. row: the entry is also the number of a
+ * row, and that link is made unless the plan has the key: the ids of the item that waits and the one it waits on, or ''
+ * when no link came of it; loop: because it would make a loop. */
+export interface Ref { item: string; keys: string[]; blocks: boolean; link: Link; row?: string; loop?: boolean }
 /** The columns that fill custom fields: a header that is a field's name, or Jira's "Custom field (name)", ignoring case;
  * never a column a built-in field already reads. */
 export function cfColumns(head: string[], fields: readonly CField[], taken: ReadonlySet<number>): [CField, number][] {
@@ -285,41 +287,52 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
     }
     return false;
   };
-  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too. Where the
-  // file's own keys are numbers, a number that is none of them is a key too, never the number of a row. The plan is
-  // asked for the shorter reading only when it is all of the entry but a link type and a lag ("UDM-22SS +2d"): the
+  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too. In a
+  // file with ticket keys a number that is none of them may be a key of the plan's, and else is the number of a row
+  // (Ref.row): a Smartsheet file has both, its tickets numbered 1001, 1002… and its Predecessors 1, 2…. The plan is asked for the shorter reading only when it is all of the entry but a link type and a lag ("UDM-22SS +2d"): the
   // "web-2" in "acme/web-2#14" is not the plan's WEB-2.
-  const numKeys = keyed && rows.some(r => /^\d+$/.test(val(r, 'key')));
   const find = (s: string) => {
     const w = s.trim().toLowerCase(); if (rowBy.has(w)) return { ri: rowBy.get(w)!, ty: 'FS' as const, keys: [w] };
     const mm = s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i); if (!mm) return { ri: -1, ty: 'FS' as const, keys: [w] };
-    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) && !numKeys ? +k - 1 : -1, all = w.startsWith(k) && /^\s*(fs|ss|ff|sf)?\s*([+\u2212-]\s*\d.*)?$/.test(w.slice(k.length));
-    return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: all ? [w, k] : [w] };
+    const k = mm[1]!.toLowerCase(), num = !rowBy.has(k) && /^\d+$/.test(k), ri = num ? +k - 1 : rowBy.get(k) ?? -1, all = w.startsWith(k) && /^\s*(fs|ss|ff|sf)?\s*([+\u2212-]\s*\d.*)?$/.test(w.slice(k.length));
+    return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: all ? [w, k] : [w], num: num && keyed && all };
   };
   // Row tr waits on row fr. Only entries on picked rows count as skipped; a link with one end not picked is cut (once,
   // though Jira names a link on both its rows).
   const rowDeps: number[][] = rows.map(() => []);
-  const add = (tr: number, fr: number, type: LinkType, mine: boolean, x?: RowLink) => {
+  // Gives the link made, as Ref.row; '' for none, undefined when the entry counts as skipped.
+  const add = (tr: number, fr: number, type: LinkType, mine: boolean, x?: RowLink): string | undefined => {
     const to = rowItem[tr], from = rowItem[fr], mk = (id: string) => link(id, type, x?.lag, x?.st, x?.note);
-    if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return }
+    if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return undefined }
     const fresh = !rowDeps[tr]!.includes(fr); if (fresh) rowDeps[tr]!.push(fr);
     if (!on(tr) || !on(fr)) {
       // A picked row waiting on a row left out whose item the plan has: the link is kept, on the plan's item (#663).
       const pid = on(tr) ? has?.get(fr) : undefined;
-      if (pid) { if (!to.deps.some(d => d.id === pid)) { to.deps.push(mk(pid)); nl++ } } else if (fresh && (on(tr) || on(fr))) cut++;
-      return;
+      if (pid) { if (!to.deps.some(d => d.id === pid)) { to.deps.push(mk(pid)); nl++; return `${to.id} ${pid}` } } else if (fresh && (on(tr) || on(fr))) cut++;
+      return '';
     }
-    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { loop++; return } to.deps.push(mk(from.id)); nl++;
+    const made = `${to.id} ${from.id}`;
+    if (to.deps.some(d => d.id === from.id)) return '';
+    if (loops(from, to)) { loop++; return '' } to.deps.push(mk(from.id)); nl++; return made;
   };
   const toks = (r: string[], f: string) => val(r, f).split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
   // An entry naming no item the file makes is skipped, unless the plan the file goes into has it.
   const lost = (ri: number, keys: string[], blocks: boolean, l: Link) => { if (!on(ri)) return; miss++; const ks = keys.filter(k => k && (keyed || !/^\d+$/.test(k))); if (ks.length) refs.push({ item: rowItem[ri]!.id, keys: ks, blocks, link: l }) };
+  // Those that may be a key of the plan's come after the rest: a link that is only a guess closes no loop for a sure one.
+  const later: (() => void)[] = [], either = (ri: number, h: ReturnType<typeof find>, blocks: boolean, go: () => string | undefined) => {
+    if (h.num) later.push(() => guess(ri, h, blocks, go)); else go();
+  };
+  const guess = (ri: number, h: ReturnType<typeof find>, blocks: boolean, go: () => string | undefined) => {
+    const lp = loop, made = go(); if (!on(ri)) return; const r: Ref = { item: rowItem[ri]!.id, keys: h.keys, blocks, link: link('', h.ty), ...(made === undefined ? {} : { row: made }), ...(loop > lp ? { loop: true } : {}) };
+    refs.push(r);
+  };
   rows.forEach((r, ri) => {
     if (!rowItem[ri]) return; const mine = on(ri);
-    for (const s of toks(r, 'deps')) { const h = find(s); if (rowItem[h.ri]) add(ri, h.ri, h.ty, mine); else lost(ri, h.keys, false, link('', h.ty)) }
+    for (const s of toks(r, 'deps')) { const h = find(s); if (rowItem[h.ri]) either(ri, h, false, () => add(ri, h.ri, h.ty, mine)); else lost(ri, h.keys, false, link('', h.ty)) }
     // "Outward issue link (Blocks)" on this row names the issues this one blocks: each waits for it to finish.
-    for (const s of toks(r, 'blocks')) { const h = find(s); if (rowItem[h.ri]) add(h.ri, ri, 'FS', mine); else lost(ri, h.keys, true, link('', 'FS')) }
+    for (const s of toks(r, 'blocks')) { const h = find(s); if (rowItem[h.ri]) either(ri, { ...h, ty: 'FS' }, true, () => add(h.ri, ri, 'FS', mine)); else lost(ri, h.keys, true, link('', 'FS')) }
   });
+  for (const go of later) go();
   for (const l of given ?? []) if (rowItem[l.to]) { if (rowItem[l.from]) add(l.to, l.from, l.type, on(l.to), l); else lost(l.to, [l.key ?? ''], false, link('', l.type, l.lag, l.st, l.note)) }
   return { nl, miss, cut, loop, rowDeps, refs };
 }
@@ -454,7 +467,9 @@ function impMatch(P: Plan, b: Built): Matched {
 }
 /** links: the file's links the import adds, each with the item that gains it (one of the plan's, or one of add). loop:
  * those left out because, with the plan's own links and the ones before them, they would make a loop (#659). found: how
- * many of the entries that name no item in the file (Built.refs) name one of the plan's (#862). */
+ * many of the entries that name no item in the file (Built.refs) name one of the plan's (#862), less those left out
+ * because more than one of its items has the number they give; a loop the number of a row would have made is taken back
+ * the same way. */
 export interface Planned extends Matched { links: [Item, Link][]; loop: number; found: number }
 /** What importing b into plan P does, before it is done: the summary counts from it what impApply() then applies. A
  * link is checked as Link tasks checks one (wouldLoop), over the plan with the new items in it. */
@@ -464,10 +479,9 @@ function impPlanned(P: Plan, b: Built): Planned {
     let h = have.get(to); if (!h) have.set(to, h = new Set(fresh.has(to) ? [] : to.deps.map(d => d.id)));
     if (from !== to.id && !h.has(from)) { h.add(from); cand.push([to, { ...l, id: from }]) }
   };
-  for (const [e, it] of x.upd) for (const l of it.deps) want(e, l, id(l.id));
-  for (const it of x.add) for (const l of it.deps) want(it, l, id(l.id));
-  // What the file names by ticket key and doesn't hold may be in the plan (#862); a key two of its items have is neither's.
-  let found = 0;
+  // What the file names by ticket key and doesn't hold may be in the plan (#862); a key two of its items have is neither's. A
+  // number that is a key there is that item, not the row of that number.
+  let found = 0, loop = 0; const named: [Item, Link, string][] = [], not = new Set<string>();
   if (b.refs.length) {
     const mine = new Map<string, Item>([...x.upd.map(([e, it]) => [it.id, e] as const), ...x.add.map(it => [it.id, it] as const)]), byKey = new Map<string, Item[]>();
     for (const e of P.items) { const k = keyOf(e), l = byKey.get(k); if (!k) continue; if (l) l.push(e); else byKey.set(k, [e]) }
@@ -475,13 +489,16 @@ function impPlanned(P: Plan, b: Built): Planned {
     const can = (i: Item, waits: boolean) => waits ? i.type !== 'obj' : i.type !== 'obj' && i.type !== 'feat';
     for (const r of b.refs) {
       const me = mine.get(r.item), es = new Set(r.keys.flatMap(k => byKey.get(k) ?? []).filter(e => can(e, r.blocks))), e = es.size === 1 ? [...es][0] : undefined;
-      if (!me || !e || e === me || !can(me, !r.blocks)) continue;
-      found++; if (r.blocks) want(e, r.link, me.id); else want(me, r.link, e.id);
+      if (r.row !== undefined && es.size) { not.add(r.row); if (r.loop) loop-- }
+      if (!me || !e || e === me || !can(me, !r.blocks)) { if (r.row !== undefined && es.size) found--; continue }
+      if (r.row === undefined) found++; named.push(r.blocks ? [e, r.link, me.id] : [me, r.link, e.id]);
     }
   }
-  if (!cand.length) return { ...x, links: cand, loop: 0, found };
+  for (const [e, it] of [...x.upd, ...x.add.map(it => [it, it] as const)]) for (const l of it.deps) if (!not.has(`${it.id} ${l.id}`)) want(e, l, id(l.id));
+  for (const [to, l, from] of named) want(to, l, from);
+  if (!cand.length) return { ...x, links: cand, loop, found };
   const C = compute({ ...P, items: [...P.items, ...x.add.map(i => ({ ...i, parent: i.parent ? id(i.parent) : i.parent, deps: [] }))] });
-  const added = new Map<string, string[]>(), links: [Item, Link][] = []; let loop = 0;
+  const added = new Map<string, string[]>(), links: [Item, Link][] = [];
   for (const c of cand) {
     const [to, l] = c; if (wouldLoop(C, added, to, l.id)) { loop++; continue }
     links.push(c); added.set(l.id, [...added.get(l.id) ?? [], ...linkBase(C, to)]);
