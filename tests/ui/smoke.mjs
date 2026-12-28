@@ -500,6 +500,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle();
     r = dragEl(bar(), cw, 52, true); await settle();
     ok(name('1.1.1') === n1 && bar().style.left === left0 && !$('#grid .ghost') && !$('#grid .rdl') && !$('#grid .b.on'), 'Esc cancels the whole drag');
+    // Another finger down and up again (#1029) leaves the drag to the first; the window losing focus calls it off.
+    {const fin = (el, type, x, y, id) => {const e = new PE(type, {bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0}); Object.defineProperty(e, 'pointerId', {value: id}); el.dispatchEvent(e)};
+      const x = parseFloat(bar().style.left) + 6, y = parseFloat(bar().style.top) + 5, el = bar();
+      fin(el, 'pointerdown', x, y, 7); fin(w, 'pointermove', x + cw, y, 7); fin(d.body, 'pointerdown', 0, 0, 8); fin(w, 'pointermove', 0, 0, 8); fin(w, 'pointerup', 0, 0, 8);
+      const on = !!$('#grid .ghost'); w.dispatchEvent(new w.Event('blur')); fin(w, 'pointerup', x + cw, y, 7); await settle();
+      ok(on && !$('#grid .ghost') && bar().style.left === left0, 'a second finger lifted doesn\'t drop what the first is dragging, and a window that loses focus puts it back')}
     const mk = c => $(`#grid .mk[data-id="${row(c).dataset.id}"]`), m1 = name('M1'), m2 = name('M2');
     r = dragEl(mk('M1'), 0, (rows().indexOf(row('M2')) - rows().indexOf(row('M1'))) * 42 + 10); await settle();
     ok(r.hint === 'Between M2 and M3' && name('M1') === m2 && name('M2') === m1, 'a milestone drags up or down among its siblings');

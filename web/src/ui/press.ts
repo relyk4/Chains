@@ -34,6 +34,8 @@ let live: Live | null = null;
 
 /** Whether something is being dragged: what would redraw it or move it on waits. */
 export const dragging = () => !!live?.on;
+/** Whether a pointer is down on something that can be dragged. */
+export const held = () => live !== null;
 /** Whether a sideways swipe must leave the pointer alone: it is dragging something, or may be about to. */
 export const pressed = () => !!live && (live.on || live.axis !== 'y');
 
@@ -93,6 +95,8 @@ export function press(e: PointerEvent | RPointerEvent, o: Drag): void {
   window.addEventListener('pointerup', ev => { if (ev.pointerId === pid) finish(true, false) }, cap);
   window.addEventListener('pointercancel', ev => { if (ev.pointerId === pid) finish(false, false) }, cap);
   window.addEventListener('blur', me.stop, { signal: off.signal });
+  // Nor does it select the text it passes.
+  window.addEventListener('selectstart', ev => ev.preventDefault(), cap);
   // From window's capture phase, so Esc calls the drag off before it closes a panel or a dialog.
   window.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); me.stop() } }, cap);
   if (!slop) begin();
@@ -131,6 +135,8 @@ export function twice() {
 
 /** What a drag scrolls, one way: `to` clamps by itself. */
 export interface Scroller { at: () => number; to: (n: number) => void }
+/** The page itself, which scrolls every view up and down. */
+export const pageY: Scroller = { at: () => scrollY, to: n => scrollTo(scrollX, n) };
 /** How near an edge scrolls, and how far each frame. */
 const EDGE = 40, STEP = 14;
 /** Scrolls while the pointer, at p, has been dragged (by) to either end of lo to hi; one that started there and goes the
