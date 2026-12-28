@@ -3,7 +3,8 @@
 // keep their drag, click and forms), and each person's capacity per sprint with a PI tally. Every SP is the server's
 // (the Capacity tab's tables, #106), only summed here; PMs and admins edit planned SP in place and handle flags.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
+import { dayPair, holidays, isoDay, monDay, observed, weekday, yearPair } from '../../../shared/dates';
+import { activeSprint } from '../../../shared/sprintstate';
 import { MAX_SP } from '../../../shared/plan';
 import { DOW, pl, sameName } from '../model/core';
 import { bands, diff, load, piTotal, planDays, tally, type Plan, type Sum } from '../model/plan';
@@ -30,7 +31,7 @@ type Drag = { person: number; a: string; b: string } | null;
 type APlan = Plan<Sprint, Pi>;
 
 /** "Jan 4 – Mar 26, 2027". */
-const span = (a: string, b: string) => `${monDay(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${monDay(b)}, ${b.slice(0, 4)}`;
+const span = (a: string, b: string) => yearPair(a, b).join(' – ');
 const isIp = (plan: APlan, s: Sprint) => plan.pi?.ip_sprint_id === s.id;
 /** "5 sprints + IP" */
 const sprintCount = (plan: APlan) => { const ip = plan.sprints.some(s => isIp(plan, s)), n = plan.sprints.length - (ip ? 1 : 0); return pl(n, 'sprint') + (ip ? ' + IP' : '') };
@@ -81,10 +82,10 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   for (const t of tables) for (const r of t.rows) if (!data.people.some(p => p.id === r.person_id) && (r.planned_sp !== null || r.in_team)) extra.set(r.person_id, r.name);
   const who = [...data.people.map(p => ({ id: p.id, name: p.name })), ...[...extra].map(([id, name]) => ({ id, name }))];
   const tot = piTotal(tables), team = ps?.teams.find(t => t.id === data.team_id)?.name;
-  const title = plan.pi ? `${plan.pi.name}${team ? ' · ' + team : ''} · ${monDay(plan.from)} – ${monDay(plan.to)}` : `${plan.sprints[0]!.name}${team ? ' · ' + team : ''}`;
+  const title = plan.pi ? `${plan.pi.name}${team ? ' · ' + team : ''} · ${dayPair(plan.from, plan.to).join(' – ')}` : `${plan.sprints[0]!.name}${team ? ' · ' + team : ''}`;
   const totLabel = plan.zoom === 'pi' ? 'PI' : 'sprint';
   // On opening and on moving to another PI or sprint: today's sprint scrolls into view beside the names.
-  const scroller = useRef<HTMLDivElement>(null), nowId = plan.sprints.find(s => s.start <= data.today && s.end >= data.today)?.id;
+  const scroller = useRef<HTMLDivElement>(null), nowId = activeSprint(plan.sprints, data.today)?.id;
   useLayoutEffect(() => { if (nowId !== undefined) showToday(scroller.current, `.plan-band[data-sprint="${nowId}"]`) }, [key, nowId]);
   return <>
     <div className="plan-sum" id="plan-sum" role="group" aria-label="Summary">
@@ -107,7 +108,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
             {bs.map(b => b.sprint
               ? <th key={b.sprint.id} scope="colgroup" colSpan={b.cols} className={'plan-band' + (isIp(plan, b.sprint) ? ' ip' : '')} data-sprint={b.sprint.id}>
                 <span className="plan-bn">{isIp(plan, b.sprint) ? `${sprintTitle(b.sprint)} · IP` : sprintTitle(b.sprint)}</span>
-                <span className="plan-bd">{`${monDay(b.sprint.start)} – ${monDay(b.sprint.end)} · ${pl(b.sprint.workdays, 'day')}`}</span></th>
+                <span className="plan-bd">{`${dayPair(b.sprint.start, b.sprint.end).join(' – ')} · ${pl(b.sprint.workdays, 'day')}`}</span></th>
               : <th key={'gap' + b.first} colSpan={b.cols} className="plan-band gap" aria-label="Between sprints"></th>)}
             <th className="ooo-off" aria-hidden="true"></th>
           </tr>

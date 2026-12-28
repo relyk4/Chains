@@ -30,7 +30,7 @@ function otherPerson(r: Response): boolean {
   const p = Number(r.headers.get('X-Chains-Person'));
   if (!p || p === person.get()) return false;
   if (!person.get()) { person.set(p); return false }
-  startOver();
+  startOver(true);
   return true;
 }
 

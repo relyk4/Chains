@@ -256,6 +256,8 @@
 .vel-planned{fill:var(--vel-planned)}
 .vel-avail{fill:var(--vel-avail)}
 .vel-done{fill:var(--vel-done)}
+/* A week that isn't over: outlined, not filled. */
+.vel-done.part{fill:none;stroke:var(--vel-done);stroke-width:2;stroke-dasharray:4 3}
 .vel-key{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s1);color:var(--mute);font-size:var(--t-sm)}
 .vel-key span{display:inline-flex;align-items:center;gap:var(--s1)}
 .vel-sw{width:10px;height:10px}

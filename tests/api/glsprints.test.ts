@@ -56,6 +56,8 @@ describe("GitLabSprintsTest", () => {
       expect((await sprints()).map((s) => [s.name, s.start, s.end, s.ext_id, s.board_id]))
         .toEqual([["2026-11-02 to 2026-11-13", "2026-11-02", "2026-11-13", "gl:501", "acme cadence:4"],
           ["Iteration 2", "2026-11-16", "2026-11-27", "gl:502", "acme cadence:4"], ["Iteration 3", "2026-11-30", "2026-12-11", "gl:503", "acme cadence:4"]]);
+      // GitLab's own state, past its dates or not (#745).
+      expect((await sprints()).map((s) => [s.state, s.tracker])).toEqual([["closed", "gitlab"], ["active", "gitlab"], ["planned", "gitlab"]]);
       // By user name (kim) or display name (Lee Park); a project the admin doesn't allow doesn't count, nor no weight.
       expect(await cap("2026-11-02 to 2026-11-13")).toEqual({ pat: 0, kim: 5, "Lee Park": 3 });
       expect(await cap("Iteration 2")).toEqual({ pat: 0, kim: 1, "Lee Park": 0 });
