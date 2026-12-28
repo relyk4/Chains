@@ -43,7 +43,7 @@ export function Health() {
       {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty>
         : err ? <ErrorRetry id="hc-err" retryId="hc-retry" onRetry={retryPulse}>{`Couldn't load the health check: ${err}`}</ErrorRetry> : <Skeleton label="Loading the health check" />) : <>
         {d.open ? <OpenRound key={d.open.id} r={d.open} size={d.team_size} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
-        <Trend rounds={d.rounds} questions={d.questions} d={d} />
+        <Trend rounds={d.rounds} d={d} />
       </>}
     {d ? <QuestionsDialog open={edit} d={d} onClose={() => setEdit(false)} /> : null}
   </ToolPage>;
@@ -154,24 +154,26 @@ function OpenRound({ r, size, manage, mine }: { r: Round; size: number; manage: 
   </Card>;
 }
 
+/** The questions the closed rounds shown asked, one asked twice in a round counted as two, as the table lists them. */
+const colsOf = (shown: Round[]) => [...new Set(shown.flatMap(r => questionCols(r.questions)))];
 /** One question's average, or the average of all, per closed round. */
 const avgOf = (r: Round, q: string) => {
   const cols = questionCols(r.questions), xs = (r.scores ?? []).filter((x, i): x is number => x !== null && (q === 'all' || cols[i] === q));
   return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
 };
 
-function Trend({ rounds, questions, d }: { rounds: Round[]; questions: string[]; d: Pulse }) {
+function Trend({ rounds, d }: { rounds: Round[]; d: Pulse }) {
   const [q, setQ] = useState('all'), [table, setTable] = useState(false);
-  const shown = rounds.slice(0, TREND).reverse(), pick = q === 'all' || questions.includes(q) ? q : 'all';
+  const shown = rounds.slice(0, TREND).reverse(), qs = colsOf(shown), pick = qs.includes(q) ? q : 'all';
   // A round closed with too few answers shows no averages: a gap in the chart, dashes in the table (#680).
   const few = shown.some(r => r.answers < MIN_ANSWERS);
   return <section className="vel" aria-labelledby="hc-trend-h">
     <SectionHead className="vel-hd" title="Trend" headingId="hc-trend-h">
-      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...questions.map(x => ({ v: x, l: x }))]} /> : null}
+      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...qs.map(x => ({ v: x, l: x }))]} /> : null}
       {shown.length ? <Segmented aria-label="Show trend as" attr="data-hc-as" value={table ? 'table' : 'chart'} onPick={v => setTable(v === 'table')}
         choices={[{ v: 'chart', label: 'Chart' }, { v: 'table', label: 'Table' }]} /> : null}
     </SectionHead>
-    {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} d={d} />
+    {!shown.length ? <p className="hint" id="hc-none">The trend shows once a round is closed.</p> : table ? <TrendTable shown={shown} qs={qs} d={d} />
       : <Chart shown={shown} q={pick} />}
     {few ? <p className="hint" id="hc-few">{`A round answered by fewer than ${MIN_ANSWERS} people shows no averages: with so few, they would give people's scores away.`}</p> : null}
     {shown.length && !table && (d.can_manage || shown.some(r => r.can_close)) ? <p className="hint" id="hc-manage">Reopen or delete a closed round from the Table.</p> : null}
@@ -204,8 +206,7 @@ function Chart({ shown, q }: { shown: Round[]; q: string }) {
   </figure>;
 }
 
-function TrendTable({ shown, d }: { shown: Round[]; d: Pulse }) {
-  const qs = [...new Set(shown.flatMap(r => questionCols(r.questions)))];
+function TrendTable({ shown, qs, d }: { shown: Round[]; qs: string[]; d: Pulse }) {
   // deleting: the closed round whose Delete question is open.
   const [deleting, setDeleting] = useState<Round | null>(null);
   // A round's ⋯ sits at its name's end, in the pinned Round column, as a person's does in the Capacity table: the

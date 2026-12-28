@@ -61,6 +61,7 @@ web/
       timeoff.ts, plan.ts  the Calendar's Time off tab (#210) and Team tab's PI and sprint planning (#227)
       ownerOut.ts       who is out, for the owner-out flags (#200)
       poker.ts          scrum poker's sessions (#157)
+      chat.ts           the chat of the meeting you're in (#863), asked for on the meeting's own poll
       retro.ts          retrospective boards (#329)
       objectives.ts     Objectives and the confidence vote, live; the page's team and period (#331, #357, #370)
       gridViews.ts      which Grid view shows and its unsaved changes (#187)
@@ -79,7 +80,7 @@ web/
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
                         Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
-                        RetroTask), ObjectivesPage (+ PiObjectives); rowbits and shared
+                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives); rowbits and shared
                         hold pieces the views share, legend.html the map legend
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts

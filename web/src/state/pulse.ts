@@ -4,7 +4,7 @@
 import { api } from './api';
 import { cell } from './cell';
 import { setView, store, toast } from './store';
-import { moduleOn, onSwitch, people } from './team';
+import { moduleOn, people } from './team';
 
 /** A round: scores are the averages per question, only once closed; mine your own answer. */
 export interface Round { id: string; name: string; sprint_id: number | null; sprint: string | null; created: number; closed: number | null; by_name: string;
@@ -63,9 +63,8 @@ export const deleteRound = (id: string) => act('DELETE', round(id), {}, 'delete 
 export const saveQuestions = (team: number, questions: string[]) => act('PUT', '/api/pulse/questions', { team_id: team, questions }, 'save the questions');
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
-onSwitch(() => { clearTimeout(pollT); asked++; pulseTeam.set(''); pulse.set(null); pulseErr.set('') });
 people.subscribe(() => {
-  if (on()) { if (!pulse.get()) void poll(true); return }
+  if (on()) return;
   clearTimeout(pollT); pulse.set(null);
   if (shown()) { setView({ tool: null }); if (people.get()) toast('Health check was turned off.') }
 });

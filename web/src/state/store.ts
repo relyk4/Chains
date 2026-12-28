@@ -14,7 +14,7 @@ import { planDelta, type Delta } from '../model/conflict';
 import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
-import { applyTheme, K, LS, type Theme } from './prefs';
+import { applyTheme, K, LS, person, SS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
 import { lockedChange, lockedChanges, lockedSay } from '../../../shared/locks';
 
@@ -270,13 +270,6 @@ export function toastClear() { clearTimeout(toastT); if (state.toast) set({ toas
 
 // ------------------------------------------------------------------ preferences
 export function setTheme(t: string) { const v = applyTheme(t); LS.set(K.theme, v); set({ theme: v }) }
-/** Demo sign-in: act as another sample person from the next request on. */
-export function switchDemo(id: string) {
-  const p = state.demo?.people.find(x => x.id === id);
-  if (!p) return;
-  LS.set(K.demo, id); setDemoId(id); setSignin(p.name);
-  set({ demo: { ...state.demo!, id }, signin: p.name, me: p.name });
-}
 /** Your name as typed (both name fields stay in step); saveMe() stores it when the field commits. */
 export function typeMe(me: string) { if (state.signin === null) set({ me }) }
 export function saveMe() { if (state.signin !== null) return; LS.set(K.user, state.me.trim()); toast('Name saved. Your next changes will show it in History.') }
@@ -445,7 +438,23 @@ export async function conflictKeep() {
   }
   await flush(true);
 }
-addEventListener('beforeunload', e => { if (state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
+let leaving = false;
+/** Someone else is signed in here now (#679): load the page again as them, so nothing on it is the last person's. Plan
+ * edits not saved by now can't be, as the server would put the new person's name on them: they are dropped, and the page
+ * says so once it is back. */
+export function startOver() {
+  if (leaving) return;
+  leaving = true; clearTimeout(saveT);
+  if (state.cur && edited()) SS.set(K.dropped, String(person.get()));
+  SS.del(K.intAdmin);
+  location.reload();
+}
+function sayDropped() {
+  const was = SS.get(K.dropped); if (!was) return;
+  SS.del(K.dropped);
+  toast(was === String(person.get()) ? 'Your last plan changes weren\'t saved before someone else signed in here, so they were dropped.' : 'The person signed in here before you had plan changes that weren\'t saved. They were dropped.');
+}
+addEventListener('beforeunload', e => { if (!leaving && state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
 /** Import restoring a backup: the plan list again from the server. Someone who had no plans (#770) gets the first opened. */
 export async function reloadPlans() {
   const plans = await db.list(false);
@@ -726,5 +735,6 @@ async function bootRun() {
   if (plans.length) await openPlan((plans.find(p => p.id === last) || plans[0]!).id);
   // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.
   set({ bootErr: null, loading: false });
+  sayDropped();
   pollLater();
 }

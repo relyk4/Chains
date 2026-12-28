@@ -4,7 +4,7 @@
 //   cd tests/ui && npm ci --ignore-scripts && node smoke-team.mjs
 // Server: as smoke.mjs (bun run server/main.ts after building web/dist, or PLANNER_SERVER_CMD).
 import {JSDOM} from 'jsdom';
-import {startServer, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
+import {startServer, fields, instrument, pageFetch, reloads, restore, settle, saved, stored, until} from './lib.mjs';
 
 let server, origin;
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example', NIA = 'new@demo.example';
@@ -13,6 +13,8 @@ let fails = 0;
 const errors = [];
 // Every address the pages asked for: with integrations off, none is under /api/integrations/jira (#255).
 const asked = [];
+// Stands in for the server on some addresses: a reply for the address asked, or undefined.
+let fake = null;
 const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
 // Another person's change reaches a page by its live poll (1 s, or 3 s for a list): run it rather than wait it out.
 const live = (fn, label) => until(fn, label, undefined, 3000);
@@ -20,8 +22,11 @@ const api = async (who, method, p, body) => (await fetch(origin + 'api/' + p, {m
 
 /** A page signed in as `who` (the demo switcher's last choice in this browser). */
 async function page(who, html, at = '') {
+  let w, d, asksReload;
+  const load = async (url, was) => {
   let loaded;
-  const dom = new JSDOM(html, {url: origin + at, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
+  const {virtualConsole, asked: asks} = reloads(); asksReload = asks;
+  const dom = new JSDOM(html, {url, virtualConsole, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {}; w.scrollTo = () => {}; w.scrollBy = () => {};
     w.Element.prototype.hasPointerCapture = () => false; w.Element.prototype.releasePointerCapture = () => {};
@@ -46,19 +51,21 @@ async function page(who, html, at = '') {
     // ...and the Week view's hour grid is those 960 px high, so the opening scroll lands on an hour.
     Object.defineProperty(w.HTMLElement.prototype, 'offsetHeight', {configurable: true, get() {return this.matches('#ooo-week .wk-grid') ? 960 : 0}});
     const send = pageFetch(origin);
-    w.fetch = (u, o) => {asked.push(String(u)); return send(u, o)};
-    w.localStorage.setItem('planner.demo', who);
-    w.localStorage.setItem('planner.theme', 'light');
+    w.fetch = (u, o) => {const f = fake?.(u); if (f) return f; asked.push(String(u)); return send(u, o)};
+    if (was) restore(w, was); else {w.localStorage.setItem('planner.demo', who); w.localStorage.setItem('planner.theme', 'light')}
     w.addEventListener('error', e => errors.push(e.message));
     w.onunhandledrejection = e => errors.push(String(e.reason && e.reason.stack || e.reason));
     const ce = w.console.error; w.console.error = (...a) => {errors.push(a.map(String).join(' ')); ce(...a)};
     instrument(w);
     loaded = new Promise(r => w.addEventListener('load', r));
   }});
-  await loaded; await saved();
-  const w = dom.window, d = w.document, $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)];
+  await loaded;
+  w = dom.window; d = w.document;
+  };
+  await load(origin + at); await saved();
+  const $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)];
   const ptr = (el, type, o = {}) => el.dispatchEvent(new w.PointerEvent(type, {bubbles: true, cancelable: true, button: 0, ...o}));
-  const {typeTo, commit, pick} = fields(w);
+  const typeTo = (el, v) => fields(w).typeTo(el, v), commit = (el, v) => fields(w).commit(el, v), pick = (el, v) => fields(w).pick(el, v);
   // The page checks for others' changes on a timer and at once when it becomes visible again.
   const refresh = async () => {d.dispatchEvent(new w.Event('visibilitychange')); await settle()};
   const row = id => $(`#ooo-grid tr[data-person="${id}"]`);
@@ -68,9 +75,11 @@ async function page(who, html, at = '') {
   // The Calendar's secondary actions sit in its More menu (#249): open it, then pick one by id.
   const more = async id => {$('#cal-more-btn').click(); await settle(); $('#' + id).click(); await settle()};
   const inMore = async id => {$('#cal-more-btn').click(); await settle(); const has = !!$('#' + id); $('#cal-more-btn').click(); await settle(); return has};
-  // The demo switcher sits in the account menu (#514): open it, pick the person, close it again.
-  const as = async id => {$('#acct-btn').click(); await settle(); await pick($('#demo-as'), id); $('#acct-btn').click(); await settle()};
-  return {w, d, $, $$, ptr, typeTo, commit, pick, as, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
+  // A reload: a fresh page at the same address with this browser's storage.
+  const reload = async () => {const was = stored(w), url = w.location.href; w.close(); await load(url, was); await settle()};
+  // The demo switcher sits in the account menu (#514): open it and pick the person; the page loads again as them (#679).
+  const as = async id => {$('#acct-btn').click(); await settle(); await pick($('#demo-as'), id); await until(() => asksReload(), 'the page to load again'); await reload()};
+  return {get w() {return w}, get d() {return d}, reload, asksReload: () => asksReload(), $, $$, ptr, typeTo, commit, pick, as, refresh, row, block, blockOn, more, inMore, close: () => w.close()};
 }
 
 try {
@@ -715,6 +724,12 @@ try {
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
     ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team') && !$('#pio-level') && !$('#pio-list .pio-in'), 'Mo sees the objective at the current PI but can\'t add one, change the level or type a BV, and picks no team');
+    // Its chat (#863): a member who only reads the objectives still talks.
+    $('#chat-btn').click(); await live(() => $('#chat-none'), 'the objectives\' chat');
+    A.typeTo($('#chat-in'), 'Is search in?'); $('#chat-send').click(); await live(() => B.$('#chat-btn .cnt')?.textContent === '1', 'Mo\'s message counted on Pat\'s page');
+    B.$('#chat-btn').click(); await live(() => B.$('[data-msg]'), 'the message on Pat\'s page'); B.$('[data-msg]').focus(); await settle();
+    ok(B.$('[data-rmmsg]'), 'a team\'s objectives have a chat for the period, and the team\'s PM can delete anyone\'s message');
+    B.$('#chat-btn').click(); $('#chat-btn').click(); await settle();
     $('#pio-fist [data-fist="4"]').click(); B.$('#pio-fist [data-fist="2"]').click();
     await live(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
     ok(true, 'two people vote and each page shows the average of both, live');
@@ -988,10 +1003,26 @@ try {
   C.close();
   // an admin's team pick doesn't stay with the next person signed in
   await api('ada@demo.example', 'POST', 'teams', {name: 'Web'});
-  await A.as('ada@demo.example'); await settle();
+  // The month doesn't poll objectives every second, which would keep page() waiting.
+  const calMonth = async () => {$('#cal-btn').click(); await settle(); $('#plan-zoom [data-zoom=month]').click(); await settle()};
+  // #679: a layout changed just before switching person is saved as the one who changed it, not as the next
+  {const team = (await api(MO, 'GET', 'me')).team.id, layout = who => api(who, 'GET', 'dashboard/layout?team=' + team).then(r => r.widgets), n = (await layout(MO)).length;
+    $('#db-btn').click(); await until(() => $('#db-add') && !$('#db-add').disabled, 'the dashboard'); await saved();
+    $('#db-add').click(); await settle(); $('#db-add-dlg [data-kind=progress]').click(); await settle();
+    $('#acct-btn').click(); await settle(); $('#demo-as').click(); await settle();
+    const sam = $$('.sel-m [role=option]').find(o => o.dataset.v === SAM); $('#db-pin').click(); sam.click();
+    await until(() => A.asksReload(), 'the page to load again'); await A.reload();
+    ok($('#me-n').textContent === 'Sam Member' && (await layout(MO)).length === n + 1 && await layout(SAM) === null, 'a dashboard change made just before switching person is saved as the one who made it; the next person\'s layout is untouched')}
+  await A.as('ada@demo.example');
+  $('#db-btn').click(); await until(() => $('#db-team'), 'the dashboard as Ada');
+  const web = String((await api('ada@demo.example', 'GET', 'teams')).find(t => t.name === 'Web').id);
+  await A.pick($('#db-team'), web); await saved();
+  await calMonth();
   await A.pick($('#cal-team'), String((await api('ada@demo.example', 'GET', 'teams')).find(t => t.name === 'Web').id));
   ok($$('#ooo-grid tbody tr').length === 0, 'an admin can look at another team\'s calendar');
-  await A.as(MO); await settle();
+  await A.as(MO); $('#db-btn').click(); await until(() => $('#db-pins'), 'the dashboard as Mo');
+  ok(!$('#db-team') && $$('#db-pins .dw').length > 0, 'after switching person the dashboard is their own team\'s, not the one picked before (#679)');
+  await calMonth();
   ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast').textContent), 'switching person goes back to their own team');
 
   // sprints and capacity (#105): the PM adds a sprint, copies SP forward and sets it; members don't get the tab (#429)
@@ -1000,11 +1031,11 @@ try {
   const capRow = (P, pid) => P.$(`#cap-table tr[data-person="${pid}"]`);
   ok(D.$('#cal-tab-cap').getAttribute('aria-selected') === 'true' && D.$$('#cap-table tbody tr').length === 4, 'the Capacity tab shows a row per person in the sprint');
   // The Jira sprint sync failing to load says so instead of leaving the line out (#290).
-  {const f0 = A.w.fetch, fake = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
-    A.w.fetch = (u, o) => String(u).endsWith('/api/integrations') ? fake({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? fake({error: 'Jira is down'}, 502) : f0(u, o);
-    await A.as('ada@demo.example'); await settle(); await A.as(MO); await settle();
+  {const json = (b, status) => Promise.resolve(new Response(JSON.stringify(b), {status, headers: {'Content-Type': 'application/json'}}));
+    fake = u => String(u).endsWith('/api/integrations') ? json({enabled: true}, 200) : String(u).includes('/integrations/jira/sprints') ? json({error: 'Jira is down'}, 502) : undefined;
+    await A.reload(); await calMonth();
     ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
-    A.w.fetch = f0}
+    fake = null; await A.reload(); await calMonth()}
   ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,Available SP,OOO days,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = D.$$('#who-out li').map(x => x.textContent);
     ok(D.$('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || D.$('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
@@ -1443,6 +1474,51 @@ try {
     press(P, '8', P.$('#pk-title-in')); press(P, 't', P.$('#pk-title-in')); await settle();
     ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing and starts no countdown');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+    // Chat in the meeting (#863): Mo writes, Nia's closed Chat button counts it, she opens it and answers; keys typed there never reach the round.
+    {const msgs = X => X.$$('#chat-log .chat-t').map(x => x.textContent);
+      ok(P.$('#chat-btn') && !P.$('#chat'), 'a poker session has a Chat button, closed at first');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the empty chat');
+      ok(P.$('#chat-none').textContent === 'No messages yet. Say hello.' && P.$('#chat-send').disabled, 'an empty chat says hello');
+      P.typeTo(P.$('#chat-in'), 'Is this one a 5?'); press(P, '5', P.$('#chat-in')); press(P, 't', P.$('#chat-in')); await settle();
+      ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'typing 5 in the chat picks no card, and T starts no countdown');
+      press(P, 'Enter', P.$('#chat-in')); await live(() => msgs(P)[0] === 'Is this one a 5?' && P.$('#chat-in').value === '', 'Mo\'s message, sent by Enter');
+      ok(P.$('.chat-by b').textContent.endsWith(' (you)'), 'your own messages are marked (you)');
+      await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count');
+      ok(Q.$('#chat-btn').getAttribute('aria-label') === 'Chat, 1 unread' && !Q.$('#chat'), 'the closed Chat button counts the message she hasn\'t read');
+      Q.$('#chat-btn').click(); await live(() => msgs(Q).length === 1, 'the message on Nia\'s page');
+      ok(!Q.$('#chat-btn .cnt') && !Q.$('.chat-by b').textContent.includes('(you)'), 'opening the chat shows it and clears the count');
+      Q.typeTo(Q.$('#chat-in'), 'See https://example.com/a_(b).\n<b>Yes</b>'); Q.$('#chat-send').click(); await live(() => msgs(P).length === 2, 'Nia\'s answer on Mo\'s page');
+      ok(msgs(P)[1] === 'See https://example.com/a_(b).\n<b>Yes</b>' && P.$('.chat-t a').getAttribute('href') === 'https://example.com/a_(b)' && !P.$('.chat-t b'), 'an address is a link, and markup stays text');
+      // Emoji: the picker by keyboard, :name, and a reaction added and taken back.
+      Q.typeTo(Q.$('#chat-in'), 'Nice '); Q.$('#chat-emoji-b').click(); await live(() => Q.$('#chat-emoji-q'), 'the emoji picker');
+      ok(Q.d.activeElement === Q.$('#chat-emoji-q') && Q.$$('#chat-emoji .emo-h').map(x => x.textContent).join() === 'Smileys,People,Animals,Food,Activities,Travel,Objects,Symbols' && Q.$$('#chat-emoji [data-emoji]').every(b => b.getAttribute('aria-label')), 'the picker opens on its search, over eight groups of emoji with a name each');
+      const eq = () => Q.$('#chat-emoji-q'), here = () => Q.d.getElementById(eq().getAttribute('aria-activedescendant'))?.dataset.emoji;
+      press(Q, 'ArrowDown', eq()); await settle(); press(Q, 'ArrowRight', eq()); await settle();
+      ok(here() === '🙃' && Q.$('[data-emoji="🙃"]').getAttribute('aria-selected') === 'true', 'the arrows move over the emoji');
+      Q.typeTo(eq(), 'party po'); await settle(); press(Q, '5', eq()); press(Q, 'Enter', eq()); await settle();
+      ok(Q.$('#chat-in').value === 'Nice 🎉' && Q.$('#chat-emoji'), 'Enter puts the emoji in the box and leaves the picker open');
+      press(Q, 'Escape', eq()); await live(() => !Q.$('#chat-emoji') && Q.d.activeElement === Q.$('#chat-in'), 'Escape back to the box');
+      ok(Q.$('[data-card="?"]').getAttribute('aria-pressed') !== 'true' && !Q.$('.pk-card[aria-pressed=true]'), 'a digit typed in the search picks no card');
+      const box = Q.$('#chat-in'); Q.typeTo(box, 'ok :thu'); box.setSelectionRange(7, 7); box.dispatchEvent(new Q.w.Event('select', {bubbles: true})); await settle();
+      ok(Q.$('#chat-sug [aria-selected=true]')?.textContent === '👍thumbs up', ':thu offers thumbs up first');
+      press(Q, 'Enter', box); await settle();
+      ok(box.value === 'ok 👍 ' && !Q.$('#chat-sug'), 'Enter takes it, and nothing is sent');
+      Q.$('[data-msg]').focus(); await live(() => Q.$('[data-react="👍"]'), 'the quick reactions');
+      Q.$('[data-react="👍"]').click(); await live(() => P.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 1 person', 'the reaction on Mo\'s page');
+      P.$('[data-reaction="👍"]').click(); await live(() => Q.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 2 people, including you', 'both reactions on Nia\'s page');
+      Q.$('[data-reaction="👍"]').click(); await live(() => P.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 1 person, including you', 'Nia\'s taken back');
+      ok(P.$('[data-reaction="👍"]').getAttribute('aria-pressed') === 'true' && Q.$('[data-reaction="👍"]').getAttribute('aria-pressed') === 'false', 'a reaction is added and taken back with a press');
+      Q.$('[data-msg]').focus(); await settle();
+      ok(!Q.$('[data-rmmsg]'), 'someone not in charge has no delete on another\'s message');
+      P.$$('[data-msg]')[1].focus(); await settle(); P.$('[data-rmmsg]').click(); await live(() => msgs(Q)[1] === 'Message deleted', 'the delete on Nia\'s page');
+      ok(msgs(P)[1] === 'Message deleted', 'who started the session deletes anyone\'s message, and its place stays');
+      Q.$('#chat [aria-label="Close the chat"]').click(); await settle();
+      ok(!Q.$('#chat'), 'the panel closes to its button');
+      P.$('#pk-task').click(); await live(() => P.$('#dr.open'), 'the task\'s panel');
+      ok(!P.$('#chat'), 'opening the task\'s panel closes the chat (#809)');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat'), 'the chat again');
+      ok(!P.$('#dr.open'), 'and opening the chat closes the task\'s panel');
+      P.$('#chat-btn').click(); await settle()}
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
     // reveal to the task with Undo
@@ -1549,8 +1625,14 @@ try {
     await Q.as(MO); await live(() => Q.$('[data-col="actions"] .rt-card'), 'the board as Mo');
     ok(Q.$('[data-col="actions"] .rt-card.hid') && !Q.$('#retro').textContent.includes('runbook'), 'after switching person on a retro, the last person\'s hidden card is hidden');
     await Q.as(SAM); await live(() => Q.$('[data-col="actions"] .rt-card:not(.hid)'), 'the board as Sam again');
+    // Chat in the retro (#863): the panel says it isn't hidden as the cards are.
+    P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the retro\'s chat');
+    ok(P.$('#chat-note')?.textContent === 'Chat shows your name.', 'while cards are hidden the chat says it shows your name');
+    P.typeTo(P.$('#chat-in'), 'Two more minutes'); P.$('#chat-send').click(); await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count on Sam\'s page');
+    ok(P.$('#chat-log .chat-t').textContent === 'Two more minutes', 'a retro has its own chat');
     P.$('#rt-reveal').click();
     await live(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
+    ok(!P.$('#chat-note'), 'after the reveal the note goes');
     ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
     const cid = P.$('[data-col="actions"] .rt-card').dataset.card;
     Q.$(`[data-dot="${cid}"]`).click(); await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s dot');
@@ -1597,9 +1679,16 @@ try {
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
     ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
     // #679: another person on the same page gets their own check-in form, not the last one's words
-    await P.as(SAM); await until(() => P.$('#su-mine') && P.$('#su-entries'), 'Standup as Sam');
+    await P.as(SAM); P.$('#su-btn').click(); await until(() => P.$('#su-mine') && P.$('#su-entries'), 'Standup as Sam');
     ok(P.$('#su-t').value === '' && P.$('#su-save').textContent === 'Check in', 'after switching person, the check-in form is empty for someone who hasn\'t checked in');
-    await P.as(MO); await until(() => P.$('#su-mine') && P.$('#su-t').value === 'Ship it', 'Standup as Mo again');
+    await P.as(MO); P.$('#su-btn').click(); await until(() => P.$('#su-mine') && P.$('#su-t').value === 'Ship it', 'Standup as Mo again');
+    // Its chat (#863): the panel Mo left open in the retro opens here too, on the standup's own room; another day has none.
+    await live(() => P.$('#chat-none') && Q.$('#chat-btn'), 'the standup\'s chat');
+    P.typeTo(P.$('#chat-in'), 'Starting in five'); P.$('#chat-send').click(); await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count on Sam\'s Standup');
+    ok(P.$$('#chat-log .chat-t').length === 1, 'the day\'s standup has a chat of its own, open where the panel was left open');
+    P.$('#su-prev').click(); await until(() => P.$('#su-today'), 'the day before'); await settle();
+    ok(!P.$('#chat-btn') && !P.$('#chat'), 'a day that is over has no chat');
+    Q.close(); // on the chat it asks every second, and a page only opens once the others are quiet
     // #672: on a team there's one standup to open, so no picker; an admin picks any team or No team; a failed load says so and leaves the placeholder.
     {const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
       for (const X of [A2, G]) {X.$('#su-btn').click(); await until(() => X.$('#su-mine'), 'the Standup page')}
@@ -1611,7 +1700,7 @@ try {
       ok(G.$('#su-err').textContent.startsWith('Couldn\'t load the standup') && !G.$('#standup [role=status]'), 'a standup that can\'t load says so instead of loading for ever');
       G.w.fetch = f; G.$('#su-retry').click(); ok(await until(() => !G.$('#su-err') && G.$('#su-mine'), 'the day after Try again'), 'Try again loads it');
       A2.close(); G.close()}
-    P.close(); Q.close()}
+    P.close()}
 
   // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
   {await api('ada@demo.example', 'PATCH', 'modules/health', {on: true});
@@ -1650,10 +1739,10 @@ try {
     // #679: the form follows your answer: one sent elsewhere shows up, and another person never gets the last one's
     {const form = () => P.$$('#hc-open .hc-q').map(q => q.querySelector('[data-score][aria-pressed=true]')?.dataset.score ?? '').join('');
       ok(await live(() => form() === '33333', 'Mo\'s answer on the page'), 'an answer sent from another tab shows in the form');
-      await P.as(SAM); await until(() => P.$('#hc-open'), 'the round as Sam');
+      await P.as(SAM); P.$('#hc-btn').click(); await until(() => P.$('#hc-open'), 'the round as Sam');
       ok(form() === '' && P.$('#hc-send').textContent === 'Send answer' && P.$('#hc-send').disabled, 'after switching person, the form is empty for someone who hasn\'t answered');
       P.$('#hc-open [data-score="5"]').click(); await settle();
-      await P.as(MO); await until(() => P.$('#hc-open'), 'the round as Mo');
+      await P.as(MO); P.$('#hc-btn').click(); await until(() => P.$('#hc-open'), 'the round as Mo');
       ok(form() === '33333', 'switching back shows your own answer, not what the other person had picked')}
     // #680: Close round asks first, saying how many of the team answered and that under 3 no averages show; a closed
     // round says why it has none, and reopens from the trend's table (Mo started it); the PM deletes a closed round.
@@ -1713,13 +1802,14 @@ try {
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // #631: on a plan you can only view, nothing offers a change the server would refuse
-  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', startBy: '2027-03-01', due: '2027-03-05'}, {id: 'm1', type: 'ms', name: 'Beta', due: '2027-03-09'}];
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', startBy: '2027-03-01', due: '2027-03-05'}, {id: 't2', type: 'task', parent: 'f1', name: 'Ship', startBy: '2027-03-08', due: '2027-03-09', deps: [{id: 't1'}]}, {id: 'm1', type: 'ms', name: 'Beta', due: '2027-03-09'}];
     const pl = await api(MO, 'POST', 'plans', {name: 'Look only', data: {title: 'Look only', items}}), at = 'plans/' + pl.id;
     for (const note of ['One', 'Two']) await api(MO, 'POST', at + '/versions', {note, base_rev: (await api(MO, 'GET', at)).rev});
     await api(MO, 'PUT', at + '/access', {restricted: true, grants: [{person: ids[SAM], level: 'view'}]});
     const V = await page(SAM, html), say = () => V.$('#toast')?.textContent ?? '', key = (el, k, o = {}) => el.dispatchEvent(new V.w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o}));
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge') && V.$('#grid .lr[data-id="f1"]'), 'the viewer\'s map');
     ok(!V.$('#grid .lra') && !V.$('#grid .grip') && V.$('#views[data-ro] #grid .b[data-id="t1"]') && !/Drag to/.test(V.$('#grid .mk').dataset.tip), 'a viewer\'s map has no add buttons, no reorder grips and nothing that says to drag it');
+    {const l = V.$('#grid .lnh'); ok(l && V.w.getComputedStyle(l).display !== 'none' && /^1\.1\.1 → 1\.1\.2: Finish to start/.test(l.textContent) && !/nudge/.test(l.textContent), 'a dependency line tells a viewer what it connects, and doesn\'t say to drag it: ' + l?.textContent)}
     V.$('#srch-box').click(); await until(() => V.$('#qf-q'), 'Search');
     const find = async q => {V.typeTo(V.$('#qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
     ok(/Go to Grid/.test(acts) && !/New task|New decision|New risk/.test(acts), 'Search offers a viewer no New commands');
@@ -1828,7 +1918,7 @@ try {
     E.$('[data-view=gantt]').click(); const bar = () => E.$('#ganttv .tk[data-tdrag="t1"]'); await until(bar, 'the Gantt bar');
     E.ptr(bar(), 'pointerdown', {clientX: 300, clientY: 5}); E.ptr(E.w, 'pointermove', {clientX: 400, clientY: 5}); await settle(); E.ptr(E.w, 'pointerup', {clientX: 400, clientY: 5}); await settle();
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1');
-    ok(/^Planned dates is locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    ok(/^Planned dates are locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
     E.close()}
 
   // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made
