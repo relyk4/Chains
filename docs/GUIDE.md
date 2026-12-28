@@ -6,6 +6,10 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+  The button beside *Plans* lists the archived ones, each with *Restore* and
+  a bin that deletes the plan for good, after asking. Behind a sign-in, only
+  the plan's owner, its team's PM and admins see the bin. An archived plan can
+  still be opened and edited; it is marked *Archived* at the top.
   The name at the top of the page is trimmed of spaces when you leave it and
   takes up to 200 characters; typing past that is refused with a message.
   The first time you open the app with no plans, you get a small *starter

@@ -40,7 +40,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,scn,json,csv,jira,png,pngl,pdf,arch', 'More holds only this plan: settings, duplicate, scenarios, downloads, map export, archive');
   key('Escape'); await settle();
   ok(!$('#more') && d.activeElement === $('#more-btn'), 'Esc closes More and returns focus to its button');
+  ok(d.title === $('#ttl').value + ' · Relyk Chains', 'the browser tab names the plan: ' + d.title);
   $('#app-set').click(); await settle();
+  ok(d.title === 'Settings · Relyk Chains', 'and Settings');
   ok($('#apd #ap-sample') && $('#apd #ap-backup') && w.location.hash === '#settings', 'Settings is a page at #settings, with New sample plan and the backup');
   $('#ap-sample').click(); await saved();
   ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan 2', 'New sample plan closes Settings and opens a second sample, numbered');
@@ -60,7 +62,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#smd .chip.alert[data-focus=warn]') && $('#smd .chip.alert[data-focus=bklink]') && /held up/.test($('#smd [data-focus=blocked]').textContent) && /milestones/.test($('#smd').textContent), 'Details lists every problem at full count, and milestones and externals');
     $('#smd [data-focus=warn]').click(); await settle();
     ok($('#smd [data-focus=warn]').getAttribute('aria-pressed') === 'true', 'a problem in Details highlights like a chip');
-    $('#smd [data-focus=warn]').click(); key('Escape'); await settle();
+    key('Escape'); await settle();
+    ok(!$('#smd') && $('#lit[data-focus=warn][aria-pressed=true]') && /link conflict/.test($('#lit').textContent), 'with Details shut the line still shows what is highlighted (#642)');
+    key('Escape'); await settle();
+    ok(!$('#lit') && pressed() === '', 'and Esc clears it');
+    $('[data-view=grid]').click(); await settle(); chip('late').click(); await settle();
+    ok($('[data-view=map]').getAttribute('aria-selected') === 'true' && chip('late').getAttribute('aria-pressed') === 'true', 'a chip clicked on the Grid goes to the map and highlights there');
+    chip('late').click(); await settle();
     ok(!$('#smd'), 'Esc closes Details');
     // #595: blocked, milestones and externals read the same in the summary, the map's section rows, the Board and the
     // Status report.
