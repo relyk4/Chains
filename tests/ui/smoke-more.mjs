@@ -327,7 +327,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     at(gbar(), 'pointerdown', 300, 5); at(w, 'pointermove', 363, 5); await settle(); at(w, 'pointerup', 363, 5); await settle(); await saved();
     f = await feat(); ok(f.startBy && f.due > f.startBy && $('#ganttv .tsband'), 'dragging the bar of a feature without target dates sets them from its tasks\' span (#594)');
     $('#undo').click(); await settle();
-    at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
+    at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); at(w, 'pointermove', 65, 5); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
     ok(!drew, 'a press on the empty part of a feature\'s row draws no dates while its tasks have some');
     $('[data-view=grid]').click(); await settle()}
   // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
@@ -603,7 +603,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(r().querySelector('.bk-pts').textContent === '3', 'the Backlog picks story points from the row');
     $('#undo').click(); await settle();
     r().querySelector('.bk-own').click(); await settle();
-    {const o = $$('.bk-owbox [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
+    {const o = $$('.picklist [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
     o.click(); await settle();
     ok(r().querySelector('.bk-own-n').textContent === who, 'the Backlog picks an owner from the row\'s list')}
     $('#undo').click(); await settle();
@@ -847,6 +847,20 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(held && nameOf(other) === 'While in quick edit', 'a newer version waits while a quick edit field has focus, and loads once it is left');
       $('#qe-x').click(); await settle(); if (was === null) w.localStorage.removeItem('planner.clickopens'); else w.localStorage.setItem('planner.clickopens', was);
       $(`#grid .lr[data-id="${tid}"]`).click(); await settle(); puts = 0}
+    // A long Grid keeps the reader's place (#1018). The rows get heights and the page a scroll position, as jsdom lays nothing out.
+    {const was = await (await fetch(url)).json(), P = w.HTMLElement.prototype, oh = Object.getOwnPropertyDescriptor(P, 'offsetHeight'), sy = Object.getOwnPropertyDescriptor(w, 'scrollY'), feat = was.data.items.find(i => i.type === 'feat').id;
+      const task = i => ({id: 'lg' + i, type: 'task', parent: feat, name: 'Long ' + i, status: 'open'}), long = Array.from({length: 400}, (_, i) => task(i)), rest = was.data.items;
+      const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})}); await check()};
+      const to = async y => {Object.defineProperty(w, 'scrollY', {value: y, configurable: true}); w.dispatchEvent(new w.Event('scroll')); await settle()}, went = () => w.scrolls.at(-1)?.[0]?.top;
+      const st = w.scrollTo; w.scrollTo = o => {st(o); if (o?.top !== undefined) Object.defineProperty(w, 'scrollY', {value: o.top, configurable: true})};
+      Object.defineProperty(P, 'offsetHeight', {configurable: true, get() {return this.tagName === 'TR' ? 36 : 0}});
+      await put([...long, ...rest]); $('[data-view=grid]').click(); await settle(); await to(7200);
+      ok($$('#gridv tbody tr').length < 100 && $('#gridv .gt').getAttribute('aria-rowcount') > 400, 'a long Grid draws only the rows near the window, and says how many there are');
+      w.scrolls.length = 0; await put([...Array.from({length: 5}, (_, i) => task('new' + i)), ...long, ...rest]);
+      ok(went() === 7200 + 5 * 36, 'rows another person adds above move the page with them, so the rows being read stay put: ' + went()); await to(went());
+      $('[data-view=rel]').click(); await settle(); await to(0); w.scrolls.length = 0; $('[data-view=grid]').click(); await settle();
+      ok(went() === 7200 + 5 * 36, 'back from another view, the Grid is where it was left: ' + went());
+      await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); Object.defineProperty(w, 'scrollY', sy); w.scrollTo = st; $('[data-view=map]').click(); await settle()}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
         if (xref) x.xref = xref; else delete x.xref;
@@ -1156,6 +1170,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const n = $('#f-notes'), pclick2 = (el, x = 5, y = 5, x2 = x) => {fire(el, 'pointerdown', x, y); fire(el, 'pointerup', x2, y); el.dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, clientX: x2, clientY: y}))};
       pclick2($('#dr .info')); pclick2($('#tal'), 5, 5, 60); $('#tal').click(); await settle();
       ok(open(), 'clicks inside the editor, a press that moved and keyboard clicks leave it open');
+      // The suggestions are drawn outside the panel: a press on one is still the panel's (#995).
+      {const t = $('#f-labels'); t.focus(); t.click(); await settle(); const row = $('.sug-m [role=option]'), l = row?.textContent; if (row) pclick2(row); await settle();
+        ok(l && open() && $('#dr').textContent.includes(l), `a press on a suggested label takes it and leaves the editor open (${l})`)}
       n.focus(); setta(n, 'Typed before clicking away');
       pclick2($('#rail .brand')); await settle();
       ok(!open() && !$('#dr').contains(d.activeElement), 'clicking the sidebar closes the editor');
@@ -1257,9 +1274,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($$('#qf-keys dt').some(t => t.textContent === 'Page Down / Page Up'), 'the shortcuts sheet names Page Down / Page Up');
     const kt = [...$$('#qf-keys dt'), $('#srch-box')].map(t => t.textContent).join('|');
     ok($$('#qf-keys dt').some(t => t.textContent === 'Ctrl + K') && $('#srch-box kbd').textContent === 'Ctrl+K' && !/⌘|Cmd|Ctrl\//.test(kt), 'off a Mac, shortcut labels say Ctrl, never Ctrl/⌘ or Cmd');
-    key('Escape'); await settle();
-    back.focus(); key('g'); key('g'); await settle();
+    // #996: the sheet's search, by words, a group's name or a key
+    {const rows = () => $$('#qf-keys dt').length, all = rows(), find = async q => {setv($('#qf-kq'), q); await settle(); return rows()};
+      ok(d.activeElement === $('#qf-kq') && await find('fill down') === 1 && await find('scrum poker') > 3 && await find('zzq') === 0 && /No shortcut matches/.test($('#qf-keys').textContent) && await find('ctrl+z') === 2 && await find('ctrl z') === 2 && await find('') === all, 'the shortcuts sheet has a search box, with focus as it opens')}
+    {const q = $('#qf-kq'); key('?', {shiftKey: true}, q); await settle(); const kept = !!ks(); $('#qf-kg').focus(); key('?', {shiftKey: true}); await settle();
+      ok(kept && !ks(), '? in the sheet\'s search box is typed, and elsewhere in the sheet closes it')}
+    {const was = $('[role=tab][id^=tab-][aria-selected=true]').id; back.focus(); key('g'); key('g', {repeat: true}); key('g', {repeat: true}); await settle();
+      ok($('[role=tab][id^=tab-][aria-selected=true]').id === was, `a held G goes nowhere (${was})`)}
+    key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');
+    back.focus(); key('п', {code: 'KeyG'}); key('ь', {code: 'KeyM'}); await settle(); const ru = tab('map');
+    back.focus(); key('п', {code: 'KeyG'}); key('п', {code: 'KeyG'}); await settle();
+    ok(ru && tab('grid'), 'on a Russian layout the same keys work (#996)');
     $('#ttl').focus(); key('g'); key('m'); key('?', {shiftKey: true}); await settle();
     ok(tab('grid') && !ks(), 'keys typed in a field do nothing');
     back.focus(); key('k', {ctrlKey: true}); await settle();
@@ -1316,7 +1342,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const say = $('#toast')?.textContent ?? '', got = (await task(me.id)).status;
       ok(!dlg() && got === other[1] && say.includes(other[0]), `picking a status there sets it and says so (${got}: ${say})`);
       $('#undo').click(); await settle(); ok((await task(me.id)).status === me.status, 'and Undo puts it back');
-      $('#toast-act').click(); await settle(); ok((await task(me.id)).status === me.status && /changed since/.test($('#toast').textContent), 'the message\'s own Undo then takes nothing else back, and says so (#1006): ' + $('#toast').textContent);
+      $('#toast-act').click(); await settle(); ok((await task(me.id)).status === me.status && /^That is already undone: /.test($('#toast').textContent), 'the message\'s own Undo then takes nothing else back, and says so (#1006): ' + $('#toast').textContent);
+      // Two edits in a row: the first one's Undo leaves both, says which stays, and the page's Undo still takes them back.
+      {const to = async l => {$('#srch-box').click(); await settle(); setv(box(), name); await settle(); $('#qf-acts').click(); await settle(); row('Change status…').click(); await settle(); setv(box(), l); await settle(); key('Enter', {}, box()); await settle(); return $('#toast')}, two = ['Done', 'done'].includes(other[0]) ? 'In progress' : 'Done', a = await to(other[0]); await to(two); const mid = (await task(me.id)).status;
+        a.querySelector('.toast-act').click(); await settle(); const say = $('#toast').textContent, end = (await task(me.id)).status;
+        $('#undo').click(); await settle(); $('#undo').click(); await settle();
+        ok(end === mid && say.startsWith('You changed something else since, so this stays: ') && say.includes(other[0]) && /Ctrl\+Z still undoes both/.test(say) && (await task(me.id)).status === me.status, 'an Undo with a newer edit after it leaves both, says what stays, and Undo still steps back through them (#1055): ' + say)}
       // Typing to reach a step: a second Enter takes the value it has now, a held one takes nothing, and a new link waits for a choice.
       {const to = async w => {$('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); setv(box(), w); await settle(); key('Enter', {}, box()); await settle()}, now = async () => {const t = await task(me.id); return JSON.stringify([t.status, t.owner, t.sprint, t.deps])}, was = await now(), left = [];
         for (const w of ['owner', 'status', 'sprint', 'link']) {await to(w); key('Enter', {repeat: true}, box()); await settle(); const held = !!dlg(); key('Enter', {}, box()); await settle(); left.push([w, held, !!dlg(), await now() === was]); if (dlg()) {key('Escape', {}, box()); await settle()}}
@@ -1861,7 +1892,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok((await mplan()).data.items.find(i => i.id === mi.id).due > mi.due, 'Change date moves the milestone\'s due date in the plan itself');
       ok($('#rm-redo').disabled, 'a new change ends what could be redone');
       $('#rm-undo').click(); await settle(); await saved();
-      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
+      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');
+      const shown = me.label || mi.name; $(`.rm-mk[data-rm="${me.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle();
+      ok(!me.label && $('#toast .toast-m')?.textContent === `Deleted ${shown}`, 'deleting a linked entry names it as the chart does (#1055): ' + $('#toast').textContent);
+      $('#toast-act').click(); await settle(); ok($(`.rm-mk[data-rm="${me.id}"]`), 'and its Undo puts it back')}
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle();
     $('#rm-dlg [data-dlink]').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
@@ -1899,6 +1933,19 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await mplan()).data.roadmap.lanes.find(l => l.id === lane.id).h === h0 + 24 && lh() === h0 + 24, 'the down arrow on a lane\'s bottom edge makes it taller, by hand');
     $(`[data-rm-lrz="${lane.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle(); await saved();
     ok(!('h' in (await mplan()).data.roadmap.lanes.find(l => l.id === lane.id)) && lh() === h0, 'Delete on the edge puts the lane back to its entries\' height');
+    // Dragging by pointer (#1029): Esc puts an entry, an arrow and a lane's edge back; let go, an entry stays where it is put
+    {const was = JSON.stringify((await mplan()).data.roadmap), bar = () => $(`.rm-bar[data-rm="${lk.id}"]`), t1 = bar().getAttribute('transform'), dot = () => bar().querySelector('.rm-lk');
+      const esc = () => {d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}))};
+      const held = async (el, x, y) => {at(el, 'pointerdown', 100, 100); at(w, 'pointermove', 100 + x, 100 + y); await settle()};
+      d.elementFromPoint = () => $(`.rm-mk[data-rm="${sym.id}"]`);
+      await held(bar(), 0, 30); const moved = bar().getAttribute('transform') !== t1; esc(); await settle(); at(w, 'pointerup', 100, 130); await settle();
+      await held(dot(), 60, 0); const linking = !!$('.rm-linking'); esc(); await settle(); at(w, 'pointerup', 160, 100); await settle();
+      await held($(`[data-rm-lrz="${lane.id}"]`), 0, 40); const taller = lh() === h0 + 40; esc(); await settle(); at(w, 'pointerup', 100, 140); await settle(); await saved();
+      ok(moved && linking && taller && lh() === h0 && !$('.rm-linking') && bar().getAttribute('transform') === t1 && JSON.stringify((await mplan()).data.roadmap) === was, 'Esc stops a drag on the roadmap, and letting go after it changes nothing: ' + [moved, linking, taller]);
+      delete d.elementFromPoint;
+      await held(bar(), 0, 30); at(w, 'pointerup', 100, 130); bar().dispatchEvent(new w.MouseEvent('click', {bubbles: true})); await settle(); await saved();
+      ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).y !== JSON.parse(was).entries.find(e => e.id === lk.id).y && !$('#rm-dlg'), 'an entry dragged down stays there, and letting go opens nothing');
+      $('#rm-undo').click(); await settle(); await saved()}
     // #571: the legend sits under the chart; Present hides the chrome (Build from the plan is unit-tested: this plan has no dated key dates to add)
     ok($('#rm-in .rm-leg [data-rm-lg]'), 'under the chart sits the legend of what it shows');
     $('#rm-present').click(); await settle();
@@ -2004,6 +2051,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
 
   // Status report (#332): save one with a summary and RAG, change the plan, and the saved one still reads as it was sent
   {ok($('#rpt-btn'), 'without a sign-in the Status report is in the sidebar');
+    {const f0 = w.fetch; w.fetch = (u, o) => /\/(reports|versions\?limit=2000)$/.test(String(u)) ? Promise.reject(new Error('no network')) : f0(u, o);
+      $('#rpt-btn').click(); await until(() => $$('#rpt .rpt-side .err button').length === 2 && $('#rpt-doc #rpt-prog'), 'both failures and the report').catch(() => {});
+      const n = $$('#rpt .rpt-side .err button').length, none = !!$('#rpt-none'), form = $('#rpt-sum'); w.fetch = f0; for (let i = 0; i < n; i++) {$('#rpt .rpt-side .err button')?.click(); await settle()}
+      ok($('#rpt-sum') === form, 'Try again on the saved reports leaves the report being written on screen (#1041)');
+      ok(n === 2 && !none && $('#rpt-none') && !$('#rpt .err'), `saved reports and versions that can't load each offer Try again, and the page doesn't say there are none (#1041): ${n}, ${none}`)}
     $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
     ok($('#rpt') && $('#rpt-progress') && $('#rpt-ms') && $('#rpt-ext') && $('#rpt-raid')?.textContent.includes('Vendor feed slips') && $('#rpt-dec'), 'the report opens with progress, milestones, externals, and RAID and decisions while those modules are on');
     typeTo($('#rpt-sum'), 'Steady week.'); $('#rpt-rag [data-rag=amber]').click(); await settle();
@@ -2030,11 +2082,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // Portfolio (#379): the open plan's rows on the shared timeline; a row opens its item in the plan. A plan renamed
   // and straight to the Portfolio, before its autosave, shows there with the new name (#637).
   {const id = w.localStorage.getItem('planner.last'), name = $('#ttl').value + ' renamed';
+    const real = w.fetch, reads = []; w.fetch = (u, o) => {if (String(u).includes('/api/portfolio')) reads.push(u); return real(u, o)};
     typeTo($('#ttl'), name); $('#pf-btn').click();
     ok(await until(() => $(`#pf-chart [data-pf-plan="${id}"] .pf-ph b`)?.textContent === name, 'the new name in the Portfolio', 5000).then(() => true, () => false), 'a plan renamed just before opening the Portfolio shows there with its new name');
     await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
+    await settle(); ok(reads.length === 1, 'opened with an unsaved edit, the Portfolio is read once, after the save (#1041): ' + reads.length);
     ok($$('#pf-chart .pf-k-obj').length > 0 && $('#pf-chart .pf-k-rel'), 'the Portfolio shows objectives and releases');
     ok(/\d, \d+ of \d+ tasks done$/.test($('#pf-chart .pf-bar[tabindex="0"]')?.getAttribute('aria-label')), 'a Portfolio bar takes focus and says its dates (#648)');
+    // Someone saves the open plan, which moves it up the list, and reading the Portfolio again fails: the chart stays (#1041).
+    {const top = () => $('[data-plan]').dataset.plan, other = $$('[data-plan]').map(b => b.dataset.plan).find(x => x !== id), chart = () => $$('#pf-chart [data-pf-plan]').length;
+      $(`[data-plan="${other}"]`).click(); await until(() => w.localStorage.getItem('planner.last') === other, 'the other plan'); await settle(); typeTo($('#ttl'), $('#ttl').value + ' too'); await saved();
+      $(`[data-plan="${id}"]`).click(); await until(() => w.localStorage.getItem('planner.last') === id, 'the plan again'); await settle(); $('#pf-btn').click(); await until(() => chart(), 'the portfolio again');
+      const before = top(), n = chart(), url = origin + 'api/plans/' + encodeURIComponent(id), sv = await mplan();
+      w.fetch = (u, o) => String(u).includes('/api/portfolio') ? Promise.reject(new Error('no network')) : real(u, o);
+      await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, title: name + ' (theirs)'}, base_rev: sv.rev})});
+      d.dispatchEvent(new w.Event('visibilitychange')); await until(() => $('#pf-retry') && top() === id, 'the failed refresh').catch(() => {}); const kept = chart(); w.fetch = real;
+      const again = $('#pf-retry'); again?.focus(); again?.click();
+      ok(before === other && top() === id && kept === n && await until(() => !$('#pf .err') && $(`#pf-chart [data-pf-plan="${id}"] .pf-ph b`)?.textContent.endsWith('(theirs)'), 'the portfolio read again').then(() => true, () => false), `a failed refresh keeps the Portfolio when the save reorders the plans (#1041): ${kept} of ${n}`)}
     // #636: no plan ticked, or a pick of plans you can no longer see, shows No plans picked, never every plan
     $('#pf-pick-btn').click(); await settle();
     for (const b of $$('#pf-pick [data-pf][aria-checked=true]')) {b.click(); await settle()}

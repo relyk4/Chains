@@ -1,16 +1,17 @@
 // Start a retro (#329, #492): the dialog the lobby's Add board tiles open (#394), preset to the tile's team. Who can
 // see it lists your team (an admin: every team) and Anyone signed in; with the Calendar on, the picked team's sprints.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { monDay, today } from '../../../shared/dates';
-import { api } from '../state/api';
-import { deleteTemplate, newRetro, retroTemplates, type Template } from '../state/retro';
-import { sprintTitle, type Sprints } from '../state/sprints';
+import { deleteTemplate, newRetro, retroTemplates } from '../state/retro';
+import { sprintTitle, useTeamSprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
+import { useLoad } from '../state/useLoad';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
+import { LoadState } from '../ui/parts';
 
 const defaultName = () => `Retro, ${monDay(today())}`;
 
@@ -26,21 +27,9 @@ function StartForm({ team0, onClose }: { team0: number | 'none'; onClose: () => 
   const p = people.use(), calOn = moduleOn(p, 'calendar');
   const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
   const [who, setWho] = useState(String(team0)), team = who === 'none' ? null : Number(who);
-  const [sp, setSp] = useState<Sprints | null>(null);
-  useEffect(() => {
-    if (!calOn || team === null) return;
-    let live = true;
-    api<Sprints>('GET', '/api/sprints?team=' + team).then(r => { if (live) setSp(r) }, (e: Error) => toast.err('Couldn\'t load the sprints: ' + e.message));
-    return () => { live = false };
-  }, [calOn, team]);
   // Newest first: the sprint just ended is the one a retro is usually for.
-  const sprints = calOn && team !== null && sp?.team_id === team ? [...sp.sprints].reverse() : [];
-  const [tpls, setTpls] = useState<Template[]>([]), [tpl, setTpl] = useState('default'), [tplN, setTplN] = useState(0);
-  useEffect(() => {
-    let live = true;
-    retroTemplates().then(r => { if (live) setTpls(r) }, (e: Error) => toast.err('Couldn\'t load the retro templates: ' + e.message));
-    return () => { live = false };
-  }, [tplN]);
+  const sp = useTeamSprints(calOn ? team : null), sprints = (sp.data?.sprints ?? []).toReversed();
+  const all = useLoad('', retroTemplates), tpls = all.data ?? [], [tpl, setTpl] = useState('default');
   const picked = tpls.find(x => x.id === tpl);
   const [name, setName] = useState(''), [sprint, setSprint] = useState('name'), [busy, setBusy] = useState(false);
   const pickWho = (v: string) => { setWho(v); setSprint('name') };
@@ -61,13 +50,15 @@ function StartForm({ team0, onClose }: { team0: number | 'none'; onClose: () => 
       options={[...teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'Anyone signed in' }]} /></label> : null}
     <p className="hint" id="rt-team-hint">{team === null ? 'Anyone signed in can join from its invite link.'
       : `Its invite link works only for ${teams.find(t => t.id === team)?.name ?? 'the team'} and admins. To invite someone else, pick Anyone signed in.`}</p>
+    {sp.err ? <LoadState of={sp} what="the sprints" /> : null}
     {sprints.length ? <label className="field">Sprint<Select id="rt-sprint" value={sprint} onChange={setSprint}
       options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label> : null}
     {sprint !== 'name' ? null : <label className="field">Name<input id="rt-name" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} /></label>}
+    {all.err ? <LoadState of={all} what="the retro templates" /> : null}
     {tpls.length ? <label className="field">Template<Select id="rt-tpl" value={picked ? tpl : 'default'} onChange={setTpl}
       options={tpls.map(x => ({ v: x.id, l: x.builtin ? x.name : `${x.name} (${x.team ?? 'Anyone'})` }))} /></label> : null}
     {picked?.can_delete ? <div className="btns"><button type="button" className="btn sm" id="rt-tpl-del"
-      onClick={() => { void deleteTemplate(picked).then(ok => { if (ok) { setTpl('default'); setTplN(n => n + 1) } }) }}><Ico n="trash" />{`Delete the template ${picked.name}`}</button></div> : null}
+      onClick={() => { void deleteTemplate(picked).then(ok => { if (ok) { setTpl('default'); all.retry() } }) }}><Ico n="trash" />{`Delete the template ${picked.name}`}</button></div> : null}
     <FormFoot id="rt-start" okId="rt-go" ok={<><Ico n="plus" />Start retro</>} off={busy} onCancel={onClose} />
   </form></>;
 }

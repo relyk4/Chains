@@ -11,8 +11,10 @@ import { toast } from '../state/store';
 import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Skeleton } from '../ui/parts';
+import { SearchField } from '../ui/SearchField';
 
 export type AddTab = 'plan' | 'keys' | 'type';
 const TABS = [
@@ -42,7 +44,7 @@ export function AddStories({ tab, onTab, s }: { tab: AddTab | null; onTab: (t: A
 }
 
 const Buttons = ({ ok, n, done }: { ok: string; n: boolean; done: () => void }) =>
-  <div className="btns"><button className="btn pri" id="pk-add-ok" type="submit" disabled={!n}><Ico n="plus" />{ok}</button><button className="btn" type="button" onClick={done}>Cancel</button></div>;
+  <FormFoot id="pk-add" okId="pk-add-ok" ok={<><Ico n="plus" />{ok}</>} off={!n} onCancel={done} />;
 
 function loadPlan(data: unknown): Loaded {
   const S = norm(data); if (!S) throw new Error('that plan could not be read');
@@ -108,7 +110,7 @@ function FromPlan({ s, done }: { s: Session; done: () => void }) {
     {pid && !got && !err ? <Skeleton label="Loading" /> : null}
     {got ? <>
       <div className="pk-pickbar">
-        <span className="srch"><Ico n="search" /><input id="pk-filter" type="search" aria-label="Filter tasks" placeholder="Filter tasks" value={q} onChange={e => { setQ(e.target.value); last.current = -1 }} /></span>
+        <SearchField id="pk-filter" label="Filter tasks" placeholder="Filter tasks" value={q} onChange={v => { setQ(v); last.current = -1 }} />
         {got.groups.length ? <Select id="pk-by" value="" aria-label="Select by feature, objective or release" options={[{ v: '', l: 'Select by…' }, ...got.groups]} onChange={v => { if (v) by(v) }} /> : null}
       </div>
       <div className="pk-pickbar">

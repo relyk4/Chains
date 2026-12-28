@@ -54,10 +54,10 @@ export function Section({ s, secs, S, C, cal, edit, open, owners }: SecP) {
 export const wanted = cell<string | undefined>(undefined);
 /** A section's rows: all of them, or the ones near the window when the Backlog is long (ui/useRows.ts). */
 function List({ ids, name, children, ...p }: Omit<SecP, 's' | 'open'> & { ids: readonly string[]; name: string; children: ReactNode }) {
-  const box = useRef<HTMLOListElement>(null), dragged = useDraggedId(), sel = useStore(s => s.v.sel), want = wanted.use();
+  const box = useRef<HTMLOListElement>(null), dragged = useDraggedId(), sel = useStore(s => s.v.sel), want = wanted.use(), cur = useStore(s => s.cur?.id);
   const all = p.secs.reduce((n, s) => n + (shut.get().has(s.sprint) ? 0 : s.tasks.length), 0);
   const list = useMemo((): RowList => ({ ids, kind: () => 'row', stops: [() => true] }), [ids]);
-  const { on, parts, measure } = useRows(list, box, { all, pins: [dragged ?? undefined, sel ?? undefined, want], guess });
+  const { on, parts, measure } = useRows(list, box, { all, pins: [dragged ?? undefined, sel ?? undefined, want], guess, still: dragged !== null, place: 'backlog ' + cur, part: name, under: stuck });
   return <ol className={'bk-list' + (on ? ' win' : '')} aria-label={name} ref={box}>
     {parts.map(x => {
       if ('gap' in x) return <li key={x.k} aria-hidden="true" style={{ height: x.gap + 'px' }}></li>;
@@ -69,6 +69,8 @@ function List({ ids, name, children, ...p }: Omit<SecP, 's' | 'open'> & { ids: r
 }
 /** A row's height before one is drawn: its two lines. */
 const guess = () => 69;
+/** The foot of the toolbar stuck to the window's top. */
+const stuck = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stk')) || 0;
 
 function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; name: string; hid: string; cal: CalNames | null; open: boolean }) {
   const plain = s.sprint === UNPLANNED, over = s.cap !== null && s.sp > s.cap, span = cal?.spans[s.sprint], goal = cal?.goals[s.sprint];

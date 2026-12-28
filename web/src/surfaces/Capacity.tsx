@@ -20,10 +20,12 @@ import { IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
+import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Empty, RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
+import { cx } from '../ui/cx';
 import { CalMore, dayRange } from './Ooo';
 import { Velocity } from './Velocity';
 import { SprintBurn } from './Burndown';
@@ -268,7 +270,7 @@ function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; l
       <Tip tip={`${r.planned_sp} SP planned, ${r.available_sp} available after ${days}`}><span className="cap-flag-t" tabIndex={0}>{r.available_sp} available<span className="cap-flag-d">{days}</span></span></Tip>
       {edit ? <FlagMenu s={s} r={r} /> : r.flag === 'ack' ? <span className="cap-flag-d">Kept by the PM</span> : null}
     </div>;
-  const cls = [r.flag && 'cap-' + r.flag, !r.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined;
+  const cls = cx(r.flag && 'cap-' + r.flag, !r.counted && 'cap-nc');
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} data-counted={r.counted ? undefined : 'no'} className={cls}>
     <th scope="row" className="cap-who"><span className="cap-whoi"><span><span className="cap-nm" data-tip={r.name} data-tipcut>{r.name}</span>{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}
       {r.flag === 'open' ? <Tip tip="Planned SP is more than this person has available after time off"><span className="cap-chip"><Ico n="flag" />Short</span></Tip> : null}
@@ -303,16 +305,13 @@ function CadenceForm({ cadence, team, all, last, today, onClose }: { cadence: Sp
   const init = cadence ? { weeks: cadence.weeks, first: cadence.first, pattern: cadence.pattern, first_n: cadence.first_n, ahead: cadence.ahead }
     : { weeks: 2, first: last ? monday(addDays(last.end, 1)) : monday(today), pattern: n ? last.name.replace(/\d+\s*$/, '{n}') : 'Sprint {n}', first_n: n ? +n[1]! + 1 : 1, ahead: 3 };
   const [f, setF] = useState(init), [num, setNum] = useState(String(init.first_n));
-  const [err, setErr] = useState(''), [numErr, setNumErr] = useState(''), [busy, setBusy] = useState(false);
+  const { busy, err, setErr, run } = useBusy(), [numErr, setNumErr] = useState('');
   const dirty = (Object.keys(init) as (keyof typeof init)[]).some(k => f[k] !== init[k]) || num !== String(init.first_n);
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const wd = f.first ? weekday(dayNum(f.first)!) : 0;
   const firstN = numIn(num, 0, MAX_FIRST_N), valid = f.first && f.pattern.includes('{n}') && firstN !== null;
   const next = valid ? slotsFor({ ...f, first_n: firstN }, today).slice(0, 3) : [];
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true); setErr('');
-    try { await fn(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
+  const send = (work: () => Promise<unknown>) => void run(work).then(ok => { if (ok) onClose() });
   const save = () => {
     if (!f.first) { setErr('Pick the first sprint\'s first day.'); return }
     if (!f.pattern.includes('{n}')) { setErr('Put {n} in the name where the sprint number goes, like Sprint {n}.'); return }
@@ -322,7 +321,7 @@ function CadenceForm({ cadence, team, all, last, today, onClose }: { cadence: Sp
     const kept = all.filter(s => !(s.repeats && s.state === 'planned'));
     const clash = slotsFor({ ...f, first_n: firstN }, today).filter(x => kept.some(s => sameName(s.name, x.name) && !(s.start === x.start && s.end === x.end))).map(x => x.name);
     if (clash.length) { setNumErr(`${clash.join(', ')} ${clash.length === 1 ? 'is' : 'are'} already a sprint's name: start the numbers after ${clash.length === 1 ? 'it' : 'them'}.`); return }
-    void run(() => setCadence(team, { ...f, pattern: f.pattern.trim(), first_n: firstN }, cadence));
+    send(() => setCadence(team, { ...f, pattern: f.pattern.trim(), first_n: firstN }, cadence));
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg" id="cad-dlg" labelledBy="cad-h" dismiss="form" dirty={dirty}>
     <h2 id="cad-h">Repeat sprints</h2>
@@ -344,13 +343,9 @@ function CadenceForm({ cadence, team, all, last, today, onClose }: { cadence: Sp
           onInput={v => { setNum(v); setNumErr('') }} /></label>
       </div>
       <p className="hint" id="cad-next" aria-live="polite">{next.length ? `Next: ${next.map(x => `${x.name} (${dayRange(x.start, x.end)})`).join(', ')}.` : 'Put {n} in the name where the number goes.'} New sprints copy the planned SP of the one before.{cadence ? ' A change only replaces repeating sprints that haven\'t started; ones you edited stay.' : null}</p>
-      {err ? <p className="ferr" id="cad-err" role="alert">{err}</p> : null}
-      <div className="btns">
-        {cadence ? <button type="button" className="btn danger" id="cad-stop" disabled={busy} onClick={() => void run(() => stopCadence(cadence))}><Ico n="x" />Stop repeating</button> : null}
-        <span className="grow"></span>
-        <button type="button" className="btn" id="cad-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="cad-save" disabled={busy}>Save</button>
-      </div>
+      <FormFoot id="cad" err={err} ok="Save" off={busy} onCancel={onClose}>
+        {cadence ? <button type="button" className="btn danger" id="cad-stop" disabled={busy} onClick={() => send(() => stopCadence(cadence))}><Ico n="x" />Stop repeating</button> : null}
+      </FormFoot>
     </form>
   </DialogShell>;
 }

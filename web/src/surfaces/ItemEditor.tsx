@@ -1,6 +1,6 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
-import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, live, okUrl, pl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
@@ -10,6 +10,7 @@ import { MAX_SP } from '../../../shared/plan';
 import { featsOf, held, heldBy, heldUp, linkState, planTeams, prioPut, prioWhy, rkTxt, sayLink, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, parentsOf, placeMark, setParent } from '../model/items';
 import { setLink } from '../model/tlPick';
+import { SuggestInput } from '../ui/pick';
 import { linkChoices } from '../model/choices';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -32,6 +33,7 @@ import { putCell } from '../state/cells';
 import { afterPress, bkMove } from './bkMove';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
+import { SearchField } from '../ui/SearchField';
 import { useDecOn } from '../state/decisions';
 import { ItemDecisions } from './decparts';
 import { useRaidOn } from '../state/raid';
@@ -120,26 +122,23 @@ export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'typ
 function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
   const teams = planTeams(useStore(s => s.plan.S).items.filter(n => n.id !== it.id));
   const trim = () => { const t = it.team.trim(); if (t !== it.team) soft(S => { const o = itm(S, it.id); if (o) o.team = t }) };
-  return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
-    {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
+  return <label className="field">Team<SuggestInput id="f-team" data-f="team" value={it.team} options={teams.map(t => ({ v: t.name }))} placeholder={placeholder} onFocus={beginEdit} onBlur={trim}
+    onText={v => { const t = unspace(v); soft(S => { const o = itm(S, it.id); if (o) o.team = t }) }} /></label>;
 }
-/** The people an owner box offers (#200), those from People & teams the user may see, when the owner-out flags are on:
- * `list` for the box's `list` attribute (none without people) and the datalist to render beside it. */
-export function usePeopleList(id: string) {
-  const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
-  return { ps, list, el: list ? <datalist id={list}>{ownerChoices(ps!).map(({ p, v }) => <option key={p.id} value={v}>{p.login}</option>)}</datalist> : null };
+/** The people an owner box offers (#200): those from People & teams the user may see, when the owner-out flags are on. */
+export function usePeopleList() {
+  const ps = useStore(s => s.ownerOut?.people);
+  // Where two share a name, v has the login already.
+  return { ps, opts: useMemo(() => ownerChoices(ps ?? []).map(({ p, v }) => ({ v, note: v === p.name ? p.login : undefined })), [ps]) };
 }
 /** The owner field (#200): text, with the people from People & teams to pick from when the owner-out flags are on.
  * Typing or picking a person's name links the item to them (ownerId); other text unlinks it. The box keeps the text as
  * typed while you are in it, the plan the name it means. */
-export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
+export function OwnerF({ it, id, ...rest }: { it: Item; id: string; placeholder?: string; disabled?: boolean }) {
+  const { ps, opts } = usePeopleList(), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
   const shown = typed !== null && sameText(typed, it.owner) ? typed : it.owner;
   const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps, was.current) }) };
-  return <>
-    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
-    {el}
-  </>;
+  return <SuggestInput id={id} data-f="owner" value={shown} options={opts} onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onText={onChange} {...rest} />;
 }
 /** The PI or sprint field (#336): a pick from the plan team's Calendar when there is one, else free text. onPick: what a
  * pick, or text once it's typed, does instead of setting the field (the Backlog's panel moves the row, #743). */
@@ -202,7 +201,7 @@ export function DepBlock({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' 
     <div className="ilist">{ls.map(l => <DepCard key={l.id} C={C} n={it} l={l} bump={bump} />)}{!ls.length && !inh.length ? <p className="muted">None yet.</p> : null}</div>
     {inh.length ? <><p className="hint">{`Set on feature ${C.lbl[it.parent!]}. Change them there:`}</p><div className="ilist">{inh.map(l => <ItemChip key={l.id} C={C} d={l.id} all l={l} to={it.parent} />)}</div></> : null}
     <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={toggle}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
-    {on ? <div id="pickw" className="pickw" onKeyDown={esc}><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" aria-controls="pick" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
+    {on ? <div id="pickw" className="pickw" onKeyDown={esc}><SearchField id="f-q" ref={qRef} label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} aria-controls="pick" onChange={setQ} /><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
     {it.type === 'feat' ? null : <><H>{'Waiting on this '}<span>{out.length}</span></H><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} to={n.id} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
   </>;
 }

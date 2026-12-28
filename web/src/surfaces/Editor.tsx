@@ -51,7 +51,7 @@ function useOutsideClose() {
   useEffect(() => {
     let press: { x: number; y: number } | null = null;
     // #poker: a task's panel stays open beside a poker round while cards are picked (#809).
-    const inPanel = (t: Element) => !t.isConnected || !!t.closest('#dr,#hp,.drh,.gnw,.ov,.lnh,.hsb,[role=dialog],#poker');
+    const inPanel = (t: Element) => !t.isConnected || !!t.closest('#dr,#hp,.drh,.gnw,.ov,.lnh,.hsb,.sug-m,[role=dialog],#poker');
     const sig = () => { const v = store.get().v; return [v.sel, v.drShut, v.qe, v.selRel, v.calOpen, v.histOpen, v.importOpen].join() };
     const down = (e: PointerEvent) => { press = e.button === 0 && e.isPrimary !== false && !inPanel(e.target as Element) ? { x: e.clientX, y: e.clientY } : null };
     let tUp: number | undefined, tClose: number | undefined;

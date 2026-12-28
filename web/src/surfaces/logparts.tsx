@@ -6,8 +6,10 @@ import type { ReactNode } from 'react';
 import { useStore } from '../state/hooks';
 import { beginEdit } from '../state/store';
 import { CheckRow, Count, IconButton } from '../ui/controls';
+import { SuggestInput } from '../ui/pick';
 import { Ico } from '../ui/Icon';
 import { Empty } from '../ui/parts';
+import { SearchField } from '../ui/SearchField';
 import { Arm } from './edparts';
 import { LinkTextArea } from './LinkText';
 import { PageHeader } from './ToolPage';
@@ -27,7 +29,7 @@ export function LogPage({ pre, id, icon, title, n, noun, add, empty, q, setQ, fi
     {empty ?? <div className="log-body">
       <section className="log-list" aria-labelledby={pre + '-h'}>
         <div className="log-filt" id={pre + '-filt'}>
-          <span className="srch"><Ico n="search" /><input id={pre + '-q'} type="search" aria-label={'Search ' + noun} placeholder={'Search ' + noun} autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
+          <SearchField id={pre + '-q'} label={'Search ' + noun} placeholder={'Search ' + noun} value={q} onChange={setQ} />
           <div className="log-fsel">{filters}</div>
           {archived.n || archived.on ? <CheckRow cls="ckf" id={pre + '-arch-on'} checked={archived.on} onChange={archived.set}
             inner={<>Show archived<Count n={archived.n} label={`${archived.n} archived`} /></>} /> : null}
@@ -110,10 +112,9 @@ export function LogText({ label, hint, area, value, onType, id, data, placeholde
 export function LogOwner({ label, hint, value, onType, id, data, placeholder, max }: {
   label: string; hint: string; value: string; onType: (v: string) => void; id: string; data: Record<`data-${string}`, string>; placeholder: string; max: number;
 }) {
-  const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
+  const ps = useStore(s => s.ownerOut?.people);
   return <div className="log-fld">
-    <label className="field">{label}<input id={id} value={value} list={list} placeholder={placeholder} maxLength={max} autoComplete="off" aria-describedby={id + '-hint'} onFocus={beginEdit} onChange={e => onType(e.target.value)} {...data} /></label>
-    {list ? <datalist id={list}>{ps!.map(p => <option key={p.id} value={p.name}>{p.login}</option>)}</datalist> : null}
+    <label className="field">{label}<SuggestInput id={id} value={value} options={ps?.map(p => ({ v: p.name, note: p.login })) ?? []} placeholder={placeholder} maxLength={max} aria-describedby={id + '-hint'} onFocus={beginEdit} onText={onType} {...data} /></label>
     <LogHint id={id + '-hint'}>{hint}</LogHint>
     <AtMax id={id} value={value} max={max} />
   </div>;

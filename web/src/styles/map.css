@@ -325,7 +325,7 @@ html.tlcn .tlno{cursor:not-allowed!important}
 /* The map's timeline scrolls on its own, both ways, within the height sizes.js gives it; the Gantt's slides with #ganttv (scroll.js). */
 .tlb{overflow:auto;position:relative;border-top:1px solid var(--line)}
 .tli{position:relative}
-.tli>.win{overflow-anchor:none}
+.tli:has(>.win){overflow-anchor:none}
 .tla{position:sticky;top:0;z-index:3;height:var(--tla-h);background:var(--bg);border-bottom:1px solid var(--hair);display:flex}
 .tlc{position:sticky;left:0;z-index:4;flex:none;height:calc(var(--tla-h) - 1px);background:var(--bg);border-right:1px solid var(--hair);padding:var(--s2) var(--s4);font-size:var(--t-xs);font-weight:var(--w-medium);color:var(--mute);display:flex;align-items:end}
 .tlx{position:relative;flex:none;height:calc(var(--tla-h) - 1px)}

@@ -31,7 +31,7 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
   $('#itp-check').click(); await settle();
   ok($('#itp-check').getAttribute('aria-expanded') === 'false' && $('#itp-b-check').hidden && w.localStorage.getItem('planner.itemsec') === '["check"]', 'a section closed is remembered per viewer');
   $('#itp-check').click(); await settle();
-  await leave('#itp-map');
+  await leave('#itp-onmap');
   ok(barOf('1.3.2').textContent.includes('Wire checks in') && isOpen() && $('#f-notes').value === 'See the runbook', 'Show on map selects it there, with the name and description typed on the page');
 
   // Another item from a linked one, then back past both.

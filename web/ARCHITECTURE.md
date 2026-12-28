@@ -9,6 +9,7 @@ the map's drag layer, the server): `docs/ARCHITECTURE.md`. The look: `docs/DESIG
 web/
   index.html            page template: theme script, app.css, <!--sprite--> (filled from src/sprite.svg), #root, app.js
   scripts/build.ts      Bun.build → dist/ (iife app.js, app.css joined from src/styles/); --watch rebuilds on change
+  pictures/             What's new's pictures (tests/visual/pictures.ts takes them), copied into dist/ as they are
   scripts/radix.ts      generates src/styles/radix.css from @radix-ui/colors
   src/
     styles/             every style: radix.css (generated), tokens.css, then one file per part; palette.ts PAL (docs/DESIGN.md)
@@ -51,13 +52,14 @@ web/
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, the list of toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
+      useLoad.ts        what a page reads for itself: one key's data, late replies dropped, retry
       actions.ts        plan actions shared by surfaces (add, expand, zoom…)
       items.ts          go, reveal and the item actions through mutate()
       releases.ts       relShow, relLeft, relLeftShort
       sizes.ts          panel, column, step and timeline sizes; hscroll.ts sideways scrolling; cell.ts small shared cells
       api.ts            the HTTP API (unchanged paths and shapes), download()
       prefs.ts          every planner.* localStorage key, theme
-      team.ts           shared team data behind a sign-in: who you are, people, teams, the change counter
+      team.ts           shared team data behind a sign-in: who you are, people, teams
       ooo.ts, sprints.ts, holidays.ts  the Calendar's OOO, sprints and capacity, and team holidays (also team data)
       timeoff.ts, plan.ts  the Calendar's Time off tab (#210) and Team tab's PI and sprint planning (#227)
       ownerOut.ts       who is out, for the owner-out flags (#200)
@@ -72,8 +74,9 @@ web/
       route.ts          Settings as a page at #settings (#250)
       itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed
       news.ts           What's new (#988): how far you have read, on the server or in this browser
+      tour.ts           the tour that is showing (#990), and the step each was left at
       rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
-    ui/                 Dialog (the modal shell), Confirm (the question before a delete), form (a saving form's busy state and last row), menus (Radix patterns), controls (icon button, panel header, segmented
+    ui/                 Dialog (the modal shell), Avatar, SearchField, cx (joins class names), Confirm (the question before a delete), form (a saving form's busy state and last row), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
@@ -84,7 +87,7 @@ web/
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooPanel, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
                         Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
-                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ newsGo, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
+                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ NewsPicture, Tour, newsGo, newsMine, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
                         hold pieces the views share, legend.html the map legend
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts
@@ -235,10 +238,14 @@ scroll box of its own uses `useWindow.ts`.
   which draws a row at once wherever the page is, and `place(id)`, where it is in the window. Only then look its element up.
 - **Pin what is in use** (the selected cell, an open editor, a popover's anchor): a pinned row stays drawn wherever the page
   scrolls. The row with the focus and the rows Tab goes to next are pinned by the hook.
-- Several lists on one page (the Backlog's sections) pass `all`, the rows of all of them, so they draw whole or not together.
+- Several lists on one page (the Backlog's sections) pass `all`, the rows of all of them, so they draw whole or not together. `place` is
+  the same for all of them, `part` names each, and `still` is on during a drag.
   A list whose rows are dragged pins `useDraggedId()`.
 - Rows drawn in two places (the Gantt's labels and bars) pass `root`, around both, and one `stops` for each, as Tab goes
   through one and then the other. The map's timeline scrolls in a box of its own and draws every row.
+- **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
+  it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
+  out from under what is stuck above them.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.
@@ -254,10 +261,20 @@ popover, never cmdk's own dialog.
 - cmdk's filter is off: rank and cap the rows yourself (`model/search.ts`) and build only those you draw.
 - Ids: cmdk owns the box's and the list's, so find the box by its class; row ids come from `Cmd`.
 
+`src/ui/pick.tsx` has the two ready-made ones (decision 277): `SuggestInput`, a text box that suggests values and still
+takes anything typed (never a `<datalist>`), and `PickList`, a search box and list for inside a `Pop`.
+
 ## Drag and drop
 
-Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166); the map and the Calendar keep
-their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list items.
+Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166). Shapes and edges (time off in
+the Calendar, bars on the map, Gantt and roadmap, a panel's width) aren't list items: their drags go through `press()` in `src/ui/press.ts` (decision 288).
+
+- Call `press(e, { start, move, end })` from a `pointerdown`. It owns the start distance, the pointer, one `move` a frame,
+  Esc, a cancelled pointer, a window that loses focus, a second finger, and swallowing the click that follows. `end(ok)`
+  runs once per drag that began: save when `ok`, else put everything back. Leaving the view calls the drag off too, as Undo and Redo do; `letGo()` does it from anywhere.
+- To scroll by an edge, call `edgeScroll()` in `move` and return what it says, so it goes on while the pointer rests there.
+- A resize edge is `<Resizer>` (`src/ui/Resizer.tsx`): dragging, arrow keys, a double press to reset, and its size for a
+  screen reader. It takes the size now and what to do with a new one.
 
 - `SortableList` (ids, `axis`, `onMove(id, toIndex)`) orders one list; `SortableGroups` (`groups` as container id to
   item ids, `onMove(id, toContainer, toIndex)`, `groupName`) moves items within and between containers, each one a

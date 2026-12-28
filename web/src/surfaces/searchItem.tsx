@@ -14,7 +14,8 @@ import { putCell } from '../state/cells';
 import { calNames, sprintLbl } from '../state/planCal';
 import { KEY } from '../state/shortcuts';
 import { canEdit, mutate, newestToast, store, toast, undoThis } from '../state/store';
-import { Avatar, sprintOpts } from './bkPickers';
+import { Avatar } from '../ui/Avatar';
+import { sprintOpts } from './bkPickers';
 import { delAsk, delText, editSel, openSel, planShown } from './commands';
 import { capped, ico, leave, planOpt, type Ctx, type Group, type Opt } from './searchGroups';
 
@@ -39,7 +40,7 @@ function edit(run: () => unknown, say: string) {
   run();
   const s = store.get();
   // The edit changes S in place; plan itself is new after each one.
-  if (s.plan !== plan && newestToast(s.toasts)?.n === newestToast(toasts)?.n) toast(say, { label: 'Undo', run: undoThis() });
+  if (s.plan !== plan && newestToast(s.toasts)?.n === newestToast(toasts)?.n) toast(say, { label: 'Undo', run: undoThis(say.replace(/\.$/, '')) });
 }
 
 /** The steps an item offers: its fields that can be changed here, by the Grid's own rule. selected: the keys act on it. */
@@ -90,7 +91,7 @@ export function itemGroups(ctx: Ctx, C: Computed, S: Plan, at: At, to: (at: At) 
   }
   if (at.step === 'owner') {
     const ps = store.get().ownerOut?.people, all = planOwners(C, ps?.map(p => p.name)), cur = ownKey(n.owner);
-    const rows = all.filter(o => has(ws, o)).map(o => one('v' + o, <Avatar name={o} id={ps?.find(p => p.name === o)?.id} />, o, ownKey(o) === cur, put('owner', o, `now with ${o}`)));
+    const rows = all.filter(o => has(ws, o)).map(o => one('v' + o, <Avatar name={o} size="sm" who={ps?.find(p => p.name === o)?.id ?? null} />, o, ownKey(o) === cur, put('owner', o, `now with ${o}`)));
     if (!ws.length || has(ws, 'No one')) rows.push(one('v', ico('user'), 'No one', !cur, put('owner', '', `no ${ownerWord(n)}`)));
     if (typed && !all.some(o => ownKey(o) === ownKey(typed))) rows.push(one('+', ico('plus'), `Use “${typed}”`, false, put('owner', typed, `now with ${typed}`)));
     return group(rows);

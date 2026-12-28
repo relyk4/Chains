@@ -9,5 +9,7 @@ export interface ShownRows {
   draw: (id: string) => void;
   /** Where row id is in the window, drawn or not. */
   place: (id: string) => { top: number; bottom: number } | null;
+  /** The last row that starts at or above y in the window, drawn or not, by its place in ids, or -1. */
+  over: (y: number) => number;
 }
 export const shownRows: Partial<Record<View, ShownRows>> = {};

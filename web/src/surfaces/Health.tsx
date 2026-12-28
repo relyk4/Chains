@@ -1,12 +1,11 @@
 // Team health check (#405): a team's pulse rounds, shown in the main area instead of the plan (view state `tool`),
 // behind a sign-in and while its module is on. The open round to answer (or a form to start one), then the trend of
 // closed rounds as a bar chart in plain SVG like Velocity's (its classes and helpers), or the same as a table.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { monDay, stampDay, today } from '../../../shared/dates';
 import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, questionCols } from '../../../shared/pulse';
-import { api } from '../state/api';
 import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseErr, pulseTeam, reopenRound, retryPulse, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
-import { sprintTitle, type Sprints } from '../state/sprints';
+import { sprintTitle, useTeamSprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { Axis, Bands, scale, type Frame } from '../ui/chartAxis';
@@ -18,7 +17,7 @@ import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
-import { Card, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Card, Empty, ErrorRetry, FieldGroup, LoadState, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { ToolPage } from './ToolPage';
 
@@ -68,14 +67,7 @@ function Start({ d }: { d: Pulse }) {
 
 /** For one of the team's sprints when the Calendar is on, else under a free name. */
 function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
-  const p = people.use(), calOn = moduleOn(p, 'calendar'), [sp, setSp] = useState<Sprints | null>(null);
-  useEffect(() => {
-    if (!calOn) return;
-    let live = true;
-    api<Sprints>('GET', '/api/sprints?team=' + d.team_id).then(r => { if (live) setSp(r) }, (e: Error) => toast.err('Couldn\'t load the sprints: ' + e.message));
-    return () => { live = false };
-  }, [calOn, d.team_id]);
-  const sprints = calOn && sp?.team_id === d.team_id ? [...sp.sprints].reverse() : [];
+  const p = people.use(), sp = useTeamSprints(moduleOn(p, 'calendar') ? d.team_id : null), sprints = (sp.data?.sprints ?? []).toReversed();
   const [name, setName] = useState(''), [sprint, setSprint] = useState('name'), [busy, setBusy] = useState(false);
   const def = `Health check, ${monDay(today())}`;
   const submit = (e: FormEvent) => {
@@ -88,6 +80,7 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
     <h2 id="hc-start-h">Start a round</h2>
     <p id="hc-start-p">The round asks the team's current questions and stays open until you close it.</p>
     <form onSubmit={submit}>
+      {sp.err ? <LoadState of={sp} what="the sprints" /> : null}
       {sprints.length ? <label className="field">Sprint<Select id="hc-sprint" value={sprint} onChange={setSprint}
         options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label> : null}
       {sprint === 'name' ? <label className="field">Name<input id="hc-name" maxLength={120} placeholder={def} value={name} onChange={e => setName(e.target.value)} /></label> : null}
@@ -229,9 +222,6 @@ function QuestionsForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
     </div>{dup === i ? <FieldErr id="hc-q-err" msg={DUP_QUESTION + '.'} /> : null}</div>)}
     {qs.length < MAX_QUESTIONS ? <button type="button" className="btn sm su-addb" id="hc-add-q" onClick={() => { setQs(xs => [...xs, { k: n, q: '' }]); setN(n + 1) }}><Ico n="plus" />Add a question</button> : null}
     {reworded ? <p className="hint" id="hc-reworded" role="status">A reworded question starts a new trend. The old wording stays in the trend's list, for the rounds that asked it.</p> : null}
-    <div className="btns">
-      <button className="btn pri" id="hc-qs-ok" type="submit" disabled={busy || !qs.some(x => x.q.trim())}><Ico n="check" />Save</button>
-      <button className="btn" type="button" onClick={onClose}>Cancel</button>
-    </div>
+    <FormFoot id="hc-qs" okId="hc-qs-ok" ok={<><Ico n="check" />Save</>} off={busy || !qs.some(x => x.q.trim())} onCancel={onClose} />
   </form>;
 }
