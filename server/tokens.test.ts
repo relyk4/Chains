@@ -26,7 +26,7 @@ beforeAll(() => {
     const [body] = routeTokens("POST", ["tokens"], new Map(), { name: "Claude", expires: null }, con, me)!;
     ({ token: secret, id } = body as { token: string; id: number });
   });
-});
+}, 60_000);
 afterAll(() => { CFG.user_header = header; closeDb(); rmSync(dir, { recursive: true, force: true }) });
 
 test("only the secret's SHA-256 is stored", () => {

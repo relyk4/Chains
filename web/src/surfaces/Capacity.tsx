@@ -24,6 +24,7 @@ import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Empty, RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
+import { cx } from '../ui/cx';
 import { CalMore, dayRange } from './Ooo';
 import { Velocity } from './Velocity';
 import { SprintBurn } from './Burndown';
@@ -268,7 +269,7 @@ function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; l
       <Tip tip={`${r.planned_sp} SP planned, ${r.available_sp} available after ${days}`}><span className="cap-flag-t" tabIndex={0}>{r.available_sp} available<span className="cap-flag-d">{days}</span></span></Tip>
       {edit ? <FlagMenu s={s} r={r} /> : r.flag === 'ack' ? <span className="cap-flag-d">Kept by the PM</span> : null}
     </div>;
-  const cls = [r.flag && 'cap-' + r.flag, !r.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined;
+  const cls = cx(r.flag && 'cap-' + r.flag, !r.counted && 'cap-nc');
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} data-counted={r.counted ? undefined : 'no'} className={cls}>
     <th scope="row" className="cap-who"><span className="cap-whoi"><span><span className="cap-nm" data-tip={r.name} data-tipcut>{r.name}</span>{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}
       {r.flag === 'open' ? <Tip tip="Planned SP is more than this person has available after time off"><span className="cap-chip"><Ico n="flag" />Short</span></Tip> : null}

@@ -9,6 +9,7 @@ import { CheckRow, Count, IconButton } from '../ui/controls';
 import { SuggestInput } from '../ui/pick';
 import { Ico } from '../ui/Icon';
 import { Empty } from '../ui/parts';
+import { SearchField } from '../ui/SearchField';
 import { Arm } from './edparts';
 import { LinkTextArea } from './LinkText';
 import { PageHeader } from './ToolPage';
@@ -28,7 +29,7 @@ export function LogPage({ pre, id, icon, title, n, noun, add, empty, q, setQ, fi
     {empty ?? <div className="log-body">
       <section className="log-list" aria-labelledby={pre + '-h'}>
         <div className="log-filt" id={pre + '-filt'}>
-          <span className="srch"><Ico n="search" /><input id={pre + '-q'} type="search" aria-label={'Search ' + noun} placeholder={'Search ' + noun} autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
+          <SearchField id={pre + '-q'} label={'Search ' + noun} placeholder={'Search ' + noun} value={q} onChange={setQ} />
           <div className="log-fsel">{filters}</div>
           {archived.n || archived.on ? <CheckRow cls="ckf" id={pre + '-arch-on'} checked={archived.on} onChange={archived.set}
             inner={<>Show archived<Count n={archived.n} label={`${archived.n} archived`} /></>} /> : null}

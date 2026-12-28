@@ -360,12 +360,12 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-add input{--fh:var(--ctl-sm);flex:1;min-width:0}
 .bk-n{margin-left:auto;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 /* Quick filters (#744): the shared filter as a search box and chips; a pressed chip is on. */
-.pick-qf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.pick-qf input{--fh:var(--ctl-sm);flex:0 1 16em;min-width:10em}
-.pick-qc{display:inline-flex;align-items:center;gap:var(--s1);max-width:14em;min-height:var(--ctl-xs);border-color:var(--hair);border-radius:var(--r-full);cursor:pointer}
-.pick-qc:hover{border-color:var(--accent)}
-.pick-qc[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.pick-qc .ico{margin:0;color:inherit}
+.bk-qf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.bk-qf input{--fh:var(--ctl-sm);flex:0 1 16em;min-width:10em}
+.bk-qc{display:inline-flex;align-items:center;gap:var(--s1);max-width:14em;min-height:var(--ctl-xs);border-color:var(--hair);border-radius:var(--r-full);cursor:pointer}
+.bk-qc:hover{border-color:var(--accent)}
+.bk-qc[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.bk-qc .ico{margin:0;color:inherit}
 .bk-clr{min-height:0;height:var(--ctl-xs);padding:0 var(--s2)}
 .bk-sec{border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg);overflow:clip;transition:border-color var(--dur),box-shadow var(--dur)}
 .bk-sec.over{border-color:var(--accent-line);box-shadow:0 0 0 1px var(--accent-line)}
@@ -379,7 +379,7 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-dt{flex:none}
 .bk-goal{flex:1 1 8em;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
 .bk-avs{display:inline-flex;flex:none}
-.bk-avs>.bk-av+.bk-av{margin-left:calc(-1*var(--s2));box-shadow:0 0 0 1.5px var(--pane)}
+.bk-avs>.av+.av{margin-left:calc(-1*var(--s2));box-shadow:0 0 0 1.5px var(--pane)}
 .bk-avn{background:var(--hair);color:var(--ink)}
 .bk-pills{display:inline-flex;gap:var(--s1)}
 .bk-pill{min-width:var(--ctl-xs);padding:0 var(--s2);border-radius:var(--r-full);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:var(--cnt-h);text-align:center;font-variant-numeric:tabular-nums;background:var(--hair);color:var(--ink)}
@@ -447,18 +447,15 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 /* The avatar alone; the owner's name is its tooltip and accessible name. */
 .bk-own{padding:0 var(--s1)}
 .bk-own-n{display:none}
-.bk-av{flex:none;display:inline-grid;place-items:center;width:calc(var(--s6) - var(--s1));height:calc(var(--s6) - var(--s1));letter-spacing:-.02em;border-radius:var(--r-full);background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1}
-.bk-av.none{background:none;border:1px dashed var(--mark);color:var(--mute)}
-.bk-av .ico{width:var(--s4);height:var(--s4)}
+.av.none{background:none;border:1px dashed var(--mark);color:var(--mute)}
 .bk-empty.empty-state{padding:var(--s3) var(--s4);font-size:var(--t-sm)}
 .bk-now{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 /* Lists to pick from (ui/pick.tsx): a popover's box and list, and the suggestions under a text box. */
-.sug{display:contents}
-.sug-m{min-width:var(--radix-popover-trigger-width);overflow:auto}
-.sug-m>[cmdk-list]{max-height:calc(var(--ctl-sm) * 8)}
+.sug-m{min-width:var(--radix-popover-trigger-width)}
+.sug-m>[role=listbox]{max-height:calc(var(--ctl-sm) * 8);overflow:auto}
 .pick-note{margin-left:auto;padding-left:var(--s4);color:var(--mute);font-size:var(--t-sm)}
 .pick-q{--fh:var(--ctl-sm);width:100%;margin-bottom:var(--s2)}
-.pick [cmdk-list]{display:flex;flex-direction:column;gap:1px;max-height:calc(var(--ctl-sm) * 8);overflow:auto}
+.picklist [cmdk-list]{display:flex;flex-direction:column;gap:1px;max-height:calc(var(--ctl-sm) * 8);overflow:auto}
 .pick-o{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border-radius:var(--r-2);font-size:var(--t-md);cursor:pointer}
 .pick-o:hover{background:var(--hover)}
 .pick-o[aria-selected=true]{background:var(--accent-soft);box-shadow:var(--sel-bar)}

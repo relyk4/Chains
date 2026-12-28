@@ -1,12 +1,12 @@
-// Builds the app into web/dist: index.html (with the icon sprite inline), app.js and app.css (src/styles/index.css with
+// Builds the app into web/dist: index.html (with the icon sprite inline), What's new's pictures as they are, app.js and app.css (src/styles/index.css with
 // each @import "part.css" line replaced by that file, verbatim).
 //   bun run build                  # once
 //   bun run build --watch --dev    # again whenever web/src or web/index.html changes (the server reads dist/ from disk)
 // --dev is the development build: React's development mode under <StrictMode> (main.tsx), unminified, with a linked
 // source map. The release build writes app.js.map beside it but links nothing: the binary leaves the map out.
 // One classic script (format iife), not an ES module: jsdom runs it for tests/ui/smoke.mjs, and the server
-// embeds three plain files.
-import { mkdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
+// embeds plain files.
+import { cpSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const WEB = join(import.meta.dir, '..'), OUT = join(WEB, 'dist');
@@ -25,6 +25,7 @@ export async function build(dev = false) {
   });
   if (!r.success) { for (const m of r.logs) console.error(m); throw new Error('build failed') }
   writeFileSync(join(OUT, 'app.css'), css());
+  cpSync(join(WEB, 'pictures'), join(OUT, 'pictures'), { recursive: true });
   const page = readFileSync(join(WEB, 'index.html'), 'utf8').replace('<!--sprite-->', readFileSync(join(WEB, 'src', 'sprite.svg'), 'utf8').trim());
   writeFileSync(join(OUT, 'index.html'), page);
 }
