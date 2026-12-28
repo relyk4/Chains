@@ -51,6 +51,12 @@ describe('large files (#655)', () => {
     // Under 1 s here; one search per link took minutes.
     expect(performance.now() - t).toBeLessThan(20000);
   }, 60000);
+  test('a Depends on cell of 60,000 letters is read at once, not letter by letter to its end (#861)', () => {
+    const f = fromFile(parseCSV(`Name,Key,Depends on\nA,K-1,${'x'.repeat(60000)}\nB,K-2,"${'x'.repeat(60000)} K-1"\n`)), t = performance.now(), b = buildImport({ ...f, place: { feat: { name: 'U' }, obj: { name: 'X' } } });
+    expect([b.nl, b.miss]).toEqual([1, 1]);
+    // A few ms here; it took over 10 s.
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
   test('a plan too large to open is stopped before Import, and a slow one is said first', () => {
     expect([impSize(SLOW_PLAN), impSize(SLOW_PLAN + 1)?.stop, impSize(MAX_PLAN)?.stop, impSize(MAX_PLAN + 1)?.stop]).toEqual([null, false, false, true]);
     expect(impSize(19999)!.say).toBe('This will make a plan of 19,999 items. A plan that large is slow to open and to work in. To bring in less, untick rows you do not need (Hide done, a type, or Find and then Unselect shown).');
