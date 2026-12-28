@@ -7,7 +7,7 @@
 import { LabelChips } from './Labels';
 import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { ALL, boardLanes, boardPlace, colOf, boardTasks, colCounts, NO_SPRINT, shownCols, sprintNames, stepCol, type BCol, type BLane, type BLanes } from '../model/board';
-import { held, taskState } from '../model/compute';
+import { held, heldUp, taskState } from '../model/compute';
 import { checkTxt, days, fd } from '../model/core';
 import { GRP_ORDER, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, setGrpDate } from '../model/grpDates';
 import type { Computed } from '../model/types';
@@ -91,7 +91,7 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
   const onMove = (id: string, to: string, at: number) => placeCard(id, to, (l.cells[to] ?? []).map(t => t.id).filter(x => x !== id), shut.includes(to) ? null : at);
   const card = (id: string, h?: Handle) => { const t = C.map[id]!, f = C.df[id] || {};
     return <Card id={id} col={colOf(L, t)} lbl={C.lbl[id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} labels={t.labels} ck={checkTxt(t)} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
-      wait={taskState(C, t) === 'waiting'} hold={!!held(C, id)} blocker={t.status === 'blocked' ? t.blocker : ''} on={sel === id} ro={!edit} h={h} /> };
+      wait={taskState(C, t) === 'waiting'} hold={held(C, id) ? 'work' : heldUp(C, t) ? 'own' : ''} blocker={t.status === 'blocked' ? t.blocker : ''} on={sel === id} ro={!edit} h={h} /> };
   return <section className="kn-lane" aria-label={by === 'none' ? 'Tasks' : l.name}>
     {by === 'none' ? null : <h3 className="kn-lh">{l.name}<Count n={l.n} label={`${l.n} ${l.n === 1 ? 'task' : 'tasks'}`} />{l.item ? <LaneDates C={C} id={l.item} edit={edit} /> : null}</h3>}
     <SortableGroups groups={groups} onMove={onMove} name={id => `${C.lbl[id] ?? ''} ${C.map[id]?.name || 'Untitled'}`} groupName={c => (cols.find(s => s.id === c)?.name ?? 'a column') + lane}
@@ -160,9 +160,9 @@ function CardMenu({ id, nm, col, cols, cell }: { id: string; nm: string; col: BC
 }
 
 interface CardP { id: string; col: BCol; lbl: string; name: string; owner: string; sp?: number; labels?: string[]; ck: string; od?: number; ls?: number; rk?: number; fc: string | null;
-  wait: boolean; hold: boolean; blocker: string; on: boolean; ro: boolean; h?: Handle | undefined }
+  wait: boolean; hold: 'work' | 'own' | ''; blocker: string; on: boolean; ro: boolean; h?: Handle | undefined }
 const Card = memo(function Card({ id, col, lbl, name, owner, sp, labels, ck, od, ls, rk, fc, wait, hold, blocker, on, ro, h }: CardP) {
-  const mark = hold ? 'Held up by blocked work' : wait ? 'Waiting on a link' : '';
+  const mark = hold === 'work' ? 'Held up by blocked work' : hold ? 'Held up by its external blocker' : wait ? 'Waiting on a link' : '';
   const { setActivator, ...drag }: Partial<Handle> = { ...h };
   delete drag.label;
   return <button type="button" {...drag} ref={setActivator} className={'kn-card' + (on ? ' on' : '')} data-ro={ro ? '' : undefined} data-id={id} data-col={col} style={fc ? { borderLeftColor: fc } : undefined}
@@ -176,7 +176,7 @@ const Card = memo(function Card({ id, col, lbl, name, owner, sp, labels, ck, od,
       {od ? <i className="chip late" data-tip={`Overdue by ${days(od)}`}>{`Overdue ${od}d`}</i>
         : ls ? <i className="chip late" data-tip={`Should have started ${days(ls)} ago`}>{`Late start ${ls}d`}</i>
           : rk ? <i className="chip late rk" data-tip="At risk of missing its date">At risk</i> : null}
-      {mark ? <span className={'kn-held' + (hold ? '' : ' wait')} role="img" aria-label={mark} data-tip={mark}><Ico n="link" /></span> : null}
+      {mark ? <span className={'kn-held' + (hold ? '' : ' wait')} role="img" aria-label={mark} data-tip={mark}><Ico n={hold === 'own' ? 'alert' : 'link'} /></span> : null}
       {blocker ? <span className="kn-held" role="img" aria-label={'Blocked: ' + blocker} data-tip={blocker}><Ico n="alert" /></span> : null}
     </span>
   </button>;

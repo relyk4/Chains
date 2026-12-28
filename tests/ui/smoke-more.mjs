@@ -434,7 +434,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('[data-colm=doing]').click(); await settle();
     $(`[data-mv="${card().dataset.id}"]`).click(); await settle(); $(`#kn-mv-${card().dataset.id} [data-to=done]`).click(); await settle();
     ok(card().closest('.kn-cell').dataset.col === 'done', 'a card\'s menu moves it to another column without dragging');
-    $('#undo').click(); await settle()}
+    $('#undo').click(); await settle();
+    // Held up by its own external blocker (#816): said on the card and the Gantt's bar, neither as a link nor as Blocked.
+    const id = card().dataset.id, marks = () => card().querySelector('.kn-held')?.getAttribute('aria-label'), none = marks();
+    card().click(); await settle(); $('#f-blocker').focus(); typeTo($('#f-blocker'), 'Waiting on the vendor'); $('#f-blocker').blur(); await settle();
+    const held = marks(); $('[data-view=gantt]').click(); await settle();
+    const bar = $(`.tk[data-id="${id}"]`), says = `${bar?.className} ${bar?.dataset.tip}`;
+    ok(none === undefined && held === 'Held up by its external blocker' && bar?.matches('.chain:not(.blk)') && /Held up by its external blocker/.test(bar.dataset.tip), `a task its external blocker holds up says so on the Board and the Gantt (${none} | ${held} | ${says})`);
+    $('[data-view=board]').click(); await settle(); $('#undo').click(); await settle(); key('Escape'); await settle()}
   // the Backlog (#377): the ranked list; Shift+Down on the top task moves it one place down the ranking
   $('[data-view=backlog]').click(); await settle();
   {const top = () => $('#bkv .bk-row .bk-name'), was = top().closest('.bk-row').dataset.id;
