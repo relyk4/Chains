@@ -241,9 +241,6 @@ scroll box of its own uses `useWindow.ts`.
 - **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
   it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
   out from under what is stuck above them.
-- **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
-  it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
-  out from under what is stuck above them.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.
