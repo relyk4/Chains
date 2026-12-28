@@ -59,7 +59,7 @@ web/
       sizes.ts          panel, column, step and timeline sizes; hscroll.ts sideways scrolling; cell.ts small shared cells
       api.ts            the HTTP API (unchanged paths and shapes), download()
       prefs.ts          every planner.* localStorage key, theme
-      team.ts           shared team data behind a sign-in: who you are, people, teams, the change counter
+      team.ts           shared team data behind a sign-in: who you are, people, teams
       ooo.ts, sprints.ts, holidays.ts  the Calendar's OOO, sprints and capacity, and team holidays (also team data)
       timeoff.ts, plan.ts  the Calendar's Time off tab (#210) and Team tab's PI and sprint planning (#227)
       ownerOut.ts       who is out, for the owner-out flags (#200)

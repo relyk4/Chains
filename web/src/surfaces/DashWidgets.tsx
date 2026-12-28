@@ -8,7 +8,7 @@ import { norm, pl } from '../model/core';
 import type { Item, Plan } from '../model/types';
 import { api } from '../state/api';
 import type { Kind, Widget } from '../state/dashboard';
-import type { Sprints } from '../state/sprints';
+import { useTeamSprints } from '../state/sprints';
 import { moduleOn, people } from '../state/team';
 import { useLoad } from '../state/useLoad';
 import { Ico } from '../ui/Icon';
@@ -29,9 +29,6 @@ export const SPRINTY: readonly Kind[] = ['velocity', 'burndown'];
 
 export const titleOf = (w: Widget) => w.title ?? KIND[w.kind].name;
 
-/** A team's sprints, for velocity and for which sprint a burndown shows. */
-const useSprints = (team: number) => useLoad(String(team), () => api<Sprints>('GET', '/api/sprints?team=' + team));
-
 /** The body of one widget. `fix` opens its settings, offered when its plan has gone (undefined: nothing can be changed yet). */
 export function WidgetBody({ w, team, planName, fix }: { w: Widget; team: number; planName: string | null; fix: (() => void) | undefined }) {
   const calOn = moduleOn(people.use(), 'calendar');
@@ -43,7 +40,7 @@ export function WidgetBody({ w, team, planName, fix }: { w: Widget; team: number
 }
 
 function TeamVelocity({ team }: { team: number }) {
-  const s = useSprints(team);
+  const s = useTeamSprints(team);
   return s.data ? <Velocity list={s.data} today={todayOf()} /> : <LoadState of={s} what="the team's sprints" size="fill" />;
 }
 
@@ -61,7 +58,7 @@ function PlanChart({ w, team, name }: { w: Widget; team: number; name: string })
 
 /** The team's active sprint (else its last started one), burned down in this plan. */
 function Burn({ id, name, rev, items, team, unit }: { id: string; name: string; rev: number; items: Item[]; team: number; unit: 'sp' | 'count' }) {
-  const sp = useSprints(team), l = sp.data, day = todayOf();
+  const sp = useTeamSprints(team), l = sp.data, day = todayOf();
   const s = l ? activeSprint(l.sprints, day) ?? l.sprints.filter(x => stateOf(x, day) !== 'planned').at(-1) ?? null : null;
   const ref = useMemo(() => ({ id, rev, items }), [id, rev, items]);
   const b = useBurn(s, day, unit, ref);
