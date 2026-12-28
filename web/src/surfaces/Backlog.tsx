@@ -12,6 +12,7 @@ import { addHome } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { setView } from '../state/store';
+import '../state/sprintNames';
 import { moduleOn, people } from '../state/team';
 import { SortableGroups } from '../ui/dnd';
 import { Ico } from '../ui/Icon';
@@ -22,6 +23,7 @@ import { addTask } from './bkAdd';
 import { bkMove, MoveDoneAsk, secName } from './bkMove';
 import { QuickFilters } from './bkFilter';
 import { rowLabel } from './bkRow';
+import { CreateSprint, SprintDialogs } from './bkSprint';
 import { SEC, Section, shut, tasksN } from './bkSection';
 import { EditorDock } from './Editor';
 import { SprintAsk } from './SprintActs';
@@ -46,6 +48,7 @@ function Body() {
     <Toolbar label="Backlog">
       {edit ? <QuickAdd C={C} /> : null}
       <span className="muted bk-n">{C.fs ? `${shown} of ${tasksN(all.length)} · ${sum('shownSp')} of ${sum('sp')} SP` : `${tasksN(all.length)} · ${sum('sp')} SP`}</span>
+      <CreateSprint cal={cal} id="bk-sp-new" />
       <BarMenu secs={secs} />
     </Toolbar>
     <QuickFilters S={S} C={C} all={all} />
@@ -61,6 +64,7 @@ function Body() {
       <EditorDock /></div>
     <MoveDoneAsk />
     <SprintAsk />
+    <SprintDialogs cal={cal} />
   </>;
 }
 

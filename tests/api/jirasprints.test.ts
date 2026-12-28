@@ -3,6 +3,9 @@
 // values kept until the PM accepts Jira's, and velocity from the synced numbers.
 import { describe, expect, test } from "bun:test";
 import { dateState } from "../../shared/sprintstate";
+import { norm } from "../../web/src/model/core";
+import { syncApply } from "../../web/src/model/sync";
+import type { Plan } from "../../web/src/model/types";
 import { ARGS, Base, sday } from "./fakes";
 import { inOrder, type Json } from "./helpers";
 
@@ -162,6 +165,48 @@ describe("JiraSprintsTest", () => {
       expect(await said()).toEqual(was);
       plat1.state = st1;
       await sync();
+    },
+
+    async test_4d_sprints_renumbered_in_jira_keep_their_tasks() {
+      const [p5, p6] = [b.fake.agile.sprints.find(s => s.name === "PLAT 5")!, b.fake.agile.sprints.find(s => s.name === "PLAT 6")!];
+      const pid = (await ok("admin", "POST", "/api/plans", { name: "Shift", data: { title: "Shift", items: [{ id: "o", type: "obj", name: "O" }, { id: "f", type: "feat", parent: "o", name: "F" },
+        { id: "a", type: "task", parent: "f", name: "A", sprint: "PLAT 5" }, { id: "b", type: "task", parent: "f", name: "B", sprint: "PLAT 6" }] } })).id;
+      await ok("admin", "PATCH", `/api/plans/${pid}`, { team });
+      const at = async () => (await ok("admin", "GET", `/api/plans/${pid}`)).data.items.slice(2).map((i: Json) => i.sprint);
+      [p5.name, p6.name] = ["PLAT 6", "PLAT 7"];
+      await sync();
+      expect(await at()).toEqual(["PLAT 6", "PLAT 7"]);
+      // Two that swap names, and one save with a History line for each.
+      [p5.name, p6.name] = ["PLAT 7", "PLAT 6"];
+      await sync();
+      expect(await at()).toEqual(["PLAT 7", "PLAT 6"]);
+      const log = await ok("admin", "GET", `/api/plans/${pid}/changes?limit=2`);
+      expect(log.map((r: Json) => [r.field, r.old, r.new, r.rev === log[0].rev]).sort()).toEqual([["Sprint renamed", "PLAT 6", "PLAT 7", true], ["Sprint renamed", "PLAT 7", "PLAT 6", true]]);
+      [p5.name, p6.name] = ["PLAT 5", "PLAT 6"];
+      await sync();
+      expect(await at()).toEqual(["PLAT 5", "PLAT 6"]);
+    },
+
+    async test_4e_a_pull_keeps_the_name_given_here() {
+      const pid = await b.newPlan(), s5 = (await sprints()).find(s => s.name === "PLAT 5")!, issue = b.fake.issues["PLAT-11"]!, was = issue.sprints;
+      await ok("admin", "PATCH", `/api/plans/${pid}`, { team });
+      const pull = async () => {
+        const st = await ok("admin", "POST", `/api/plans/${pid}/sync`, {}), S = norm((await ok("admin", "GET", `/api/plans/${pid}`)).data) as Plan;
+        syncApply(S, st as Parameters<typeof syncApply>[1]);
+        return S.items.find(i => i.key === "PLAT-11")!.sprint;
+      };
+      issue.sprints = [{ id: 105, name: "PLAT 5", state: "active" }];
+      expect(await pull()).toBe("PLAT 5");
+      const named = await ok("pat", "PATCH", `/api/sprints/${s5.id}`, { name: "Hardening 2", rev: s5.rev });
+      expect(await pull()).toBe("Hardening 2");
+      // Older pulls have no sprint id: the name Jira last sent finds it.
+      issue.sprints = [{ name: "PLAT 5", state: "active" }];
+      expect(await pull()).toBe("Hardening 2");
+      // A plan of no team keeps Jira's name.
+      await ok("admin", "PATCH", `/api/plans/${pid}`, { team: null });
+      expect(await pull()).toBe("PLAT 5");
+      await ok("pat", "PATCH", `/api/sprints/${s5.id}`, { name: "PLAT 5", rev: named.rev });
+      issue.sprints = was;
     },
 
     async test_5_hand_made_sprint_on_the_same_dates_is_linked() {

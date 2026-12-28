@@ -5,12 +5,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { inSprint, localStart } from '../model/burndown';
 import { planCalc } from '../model/compute';
 import { pl } from '../model/core';
-import { completeSprint, sprintReport, type SprintRow } from '../model/sprintReport';
+import { sprintNow } from '../model/history';
+import { completeSprint, sprintReport, underNow, type SprintRow } from '../model/sprintReport';
 import type { Plan } from '../model/types';
 import { round1 } from '../model/velocity';
 import { dayNum, isoDay } from '../../../shared/dates';
 import { hasEnded } from '../../../shared/sprintstate';
-import { versionBefore } from '../state/burndown';
+import { historySince, versionBefore } from '../state/burndown';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { sprintTitle, type Sprint } from '../state/sprints';
 import { mutate, toast } from '../state/store';
@@ -25,16 +26,18 @@ const sum = (rows: SprintRow[]) => round1(rows.reduce((n, r) => n + r.sp, 0));
 export function SprintReportView({ sprint, later, today }: { sprint: Sprint; later: Sprint[]; today: string }) {
   const plan = useStore(s => s.cur?.id), { S, C } = usePlan(), edit = useCanEdit();
   // Its end: when someone closed it (#745), else the end of its last day.
-  const ended = hasEnded(sprint, today), over = !ended ? null : sprint.closed_by && sprint.closed ? sprint.closed : localStart(isoDay(dayNum(sprint.end)! + 1)), at = `${plan ?? ''}:${sprint.id}:`, key = at + String(over ?? 'running');
+  const ended = hasEnded(sprint, today), over = !ended ? null : sprint.closed_by && sprint.closed ? sprint.closed : localStart(isoDay(dayNum(sprint.end)! + 1)), at = `${plan ?? ''}:${sprint.id}:`, key = at + `${over ?? 'running'}:${sprint.name}`;
   const [got, setGot] = useState<{ key: string; B: Plan | null; E: Plan | null } | null>(null), [done, setDone] = useState(false);
   useEffect(() => {
     if (!plan) return;
     let live = true;
-    Promise.all([versionBefore(plan, localStart(sprint.start)), over !== null ? versionBefore(plan, over) : null])
-      .then(([B, E]) => { if (live) setGot({ key, B, E }) })
+    const from = localStart(sprint.start);
+    // The log since the start says which sprints were renamed since (#746).
+    Promise.all([versionBefore(plan, from), over !== null ? versionBefore(plan, over) : null, historySince(plan, from)])
+      .then(([B, E, { rows }]) => { if (live) setGot({ key, B: B && underNow(B, sprintNow(rows, from)), E: E && over !== null ? underNow(E, sprintNow(rows, over)) : null }) })
       .catch((e: Error) => { if (live) toast('Couldn\'t load the versions for the sprint report: ' + e.message) });
     return () => { live = false };
-  }, [plan, key, over, sprint.start]);
+  }, [plan, key, over, sprint.start, sprint.name]);
   const fresh = got?.key.startsWith(at) ? got : null;
   // The versions don't change, so neither do their computed plans: only the plan now recomputes as it's edited.
   const fB = fresh?.B ?? null, fE = fresh?.E ?? null;

@@ -526,6 +526,11 @@ those semantics.
   everyone People & teams lists into the store's `who`, which
   `computeAll()` passes as `ViewCtx.who`; `fltSet()` finds a task's team
   through its owner (`ownerOf()`) and My work's set with `mineSet()`.
+- **Renaming a sprint** (#746, decision 236): `renameSprint()`
+  (`server/sprintrename.ts`) saves every plan of the team that names it, through
+  the pure `renameInPlan()` (`web/src/model/sprintNames.ts`); `statesAt()` and
+  the sprint report follow the `Sprint renamed` lines back, and
+  `state/sprintNames.ts` renames what only the browser keeps.
 - **A sprint's state** (#745, decision 235): the server's `sprintState()`
   (`server/sprintstate.ts`) says planned, active or closed: the tracker's word
   for a synced sprint, `started`/`closed` for a team by hand

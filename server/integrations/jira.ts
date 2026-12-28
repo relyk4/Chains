@@ -66,11 +66,12 @@ const sprintPart = (s: string, k: string) => new RegExp(`[[,]${k}=(.*?)(?=,[a-zA
 
 /** The sprint an issue is in now (#336), from the sprint field's list: the active one, else the last. Cloud and newer
  * Data Center send objects, older Data Center strings. */
-function sprintOf(v: unknown): string {
-  const ss = iter(v ?? []).map(s => isDict(s) ? { name: str(get(s, "name", "")), state: lower(get(s, "state", "")) }
-    : typeof s === "string" ? { name: sprintPart(s, "name"), state: lower(sprintPart(s, "state")) } : null)
-    .filter((s): s is { name: string; state: string } => !!s?.name);
-  return (ss.find(s => s.state === "active") ?? ss[ss.length - 1])?.name ?? "";
+function sprintOf(v: unknown): { sprint: string; sprint_id?: string } {
+  const ss = iter(v ?? []).map(s => isDict(s) ? { id: str(get(s, "id", "")), name: str(get(s, "name", "")), state: lower(get(s, "state", "")) }
+    : typeof s === "string" ? { id: sprintPart(s, "id"), name: sprintPart(s, "name"), state: lower(sprintPart(s, "state")) } : null)
+    .filter(s => !!s?.name);
+  const s = ss.find(x => x!.state === "active") ?? ss[ss.length - 1];
+  return s ? { sprint: s.name, ...(s.id ? { sprint_id: s.id } : {}) } : { sprint: "" };
 }
 
 /** A mapped field's value from an issue, as the plan field's type wants it; undefined when empty or unusable. */
@@ -147,7 +148,7 @@ function norm(cfg: IntCfg, baseUrl: string, i: Dict, maps: [FieldMapRow, string]
     done: day(get(f, "resolutiondate")),
     parent_key: or(og(get(f, "parent"), "key", ""), typeof epic === "string" ? epic : ""),
     blocks, labels: iter(or(get(f, "labels"), [])).map(x => str(x)), release: vers.length ? vers[0] : "",
-    sprint: truthy(cfg.sprint_field) ? sprintOf(get(f, str(cfg.sprint_field))) : "",
+    ...(truthy(cfg.sprint_field) ? sprintOf(get(f, str(cfg.sprint_field))) : {}),
     notes: jiraText(get(f, "description"), str(or(cfg.api_version, "2")) !== "3"),
     sp: pullSp(cfg) ? spOf(get(f, pullSp(cfg)!)) : null,
     custom: Object.fromEntries(maps.map(([m, id]) => [m.name, cfVal(get(f, id), m.type, str(or(cfg.api_version, "2")) !== "3")]).filter(([, v]) => v !== undefined)),

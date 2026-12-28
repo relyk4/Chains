@@ -8,6 +8,7 @@
 // (synced, synced_sp). A sync changes a value only while it is still what the tracker sent before (or empty);
 // otherwise the difference is listed as pending and the PM accepts it, or not.
 import type { Database } from "bun:sqlite";
+import { renameSprints, sprintNames } from "../sprintrename";
 import { can, canSee, type Person } from "../access";
 import { logTeamChange } from "../changes";
 import { CFG } from "../config";
@@ -90,7 +91,7 @@ const lastWeekday = (d: string) => { const n = dayNum(d)!; return n - Math.max(0
 const lastDay = (j: { start: string; end: string }) => { const a = dayNum(j.start)!, z = dayNum(j.end)!; return z > a && (z - a) % 7 === 0 ? isoDay(z - 1) : j.end };
 
 /** Write a sync into the team's sprints and capacity, in one transaction; `by` is who asked (null: the background poll). */
-function apply(con: Database, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
+function apply(con: Database, src: SprintSrc, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
   const ts = now(), out: Result = { created: 0, updated: 0, filled: 0, unmatched: [], skipped: [], trimmed: [], jira: [] };
   // Back-to-back sprints may share a day (one ends Wednesday, the next starts that Wednesday); Chains sprints can't
   // overlap, so the earlier one ends the day before.
@@ -101,7 +102,7 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
       out.trimmed.push({ sprint: j.name, end: j.end });
     }
   });
-  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[];
+  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[], names = sprintNames(con, team);
   const match = (d: Done) => people.find(p => (d.email && lower(p.login) === lower(d.email)) || (d.name && lower(display(p)) === lower(d.name)));
   for (const j of list) {
     let s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as SprintRow | null;
@@ -168,6 +169,8 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
       }
     }
   }
+  // Together, once every sprint has its name: in a renumbering each new name was still the next sprint's.
+  renameSprints(con, by, team, names, src.label);
   return out;
 }
 
@@ -205,7 +208,7 @@ async function syncTeam(src: SprintSrc, team: number, by: Person | null, manual 
       if (linkRow(con, src, team)?.link !== b.link) return;
       const at = now();
       if (list) {
-        const res = typeof list === "string" ? { ...apply(con, team, b.link, [], null), note: list } : apply(con, team, b.link, list, by && personById(con, by.id));
+        const res = typeof list === "string" ? { ...apply(con, src, team, b.link, [], null), note: list } : apply(con, src, team, b.link, list, by && personById(con, by.id));
         con.query(`UPDATE ${src.table} SET ts=?, result=?, error=NULL, error_ts=NULL WHERE team_id=?`).run(at, dumps(res, { compact: true }), team);
       } else con.query(`UPDATE ${src.table} SET error=?, error_ts=? WHERE team_id=?`).run(error, at, team);
     });
@@ -279,7 +282,9 @@ function accept(con: Database, src: SprintSrc, team: number, me: Person, b: Dict
   const clash = overlap(con, team, next.start, next.end, s.id);
   if (clash) return clash;
   if (next[f] === s[f]) return null;
+  const names = sprintNames(con, team);
   con.query('UPDATE sprints SET name=?, start=?, "end"=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, ts, s.id);
+  renameSprints(con, me, team, names);
   logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
   return null;
 }

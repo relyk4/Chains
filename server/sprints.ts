@@ -8,6 +8,7 @@ import type { Database } from "bun:sqlite";
 import { dayNum, today, workdays } from "../shared/dates";
 import { MAX_SP } from "../shared/plan";
 import { can, canSee, type Person } from "./access";
+import { endRoom } from "./chat";
 import { logTeamChange } from "./changes";
 import { CFG } from "./config";
 import { BY_NAME, display, personById, stale } from "./people";
@@ -19,6 +20,8 @@ import { perDay } from "../shared/capacity";
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor, type Cadence } from "../shared/cadence";
 import { dateArg, err, type Reply } from "./routes";
 import { teamPis } from "./pis";
+import { renameSprints, sprintNames } from "./sprintrename";
+import { sameName } from "../web/src/model/core";
 import { byHand, ended, sprintState, stated, tracker } from "./sprintstate";
 
 // "end" is an SQL keyword, so it is quoted wherever it is named.
@@ -263,15 +266,22 @@ export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person
   return true;
 }
 
+/** The 400 when another of the team's sprints has the name: items name their sprint, so the two couldn't be told apart (#746). */
+const taken = (con: Database, team: number, name: string, except: number): Reply | null =>
+  sprintNames(con, team).some(x => x.id !== except && sameName(x.name, name)) ? err(400, `${name} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`) : null;
+
 /** Write a sprint's edited fields, with a new revision when any changed; the caller logs it. A Reply is why not. */
-export function saveSprint(con: Database, s: SprintRow, f: SprintFields, ts: number): Reply | null {
+export function saveSprint(con: Database, me: Person, s: SprintRow, f: SprintFields, ts: number): Reply | null {
   if (f.name !== s.name || f.start !== s.start || f.end !== s.end || f.ext_id !== s.ext_id || f.board_id !== s.board_id) {
     const clash = overlap(con, s.team_id, f.start, f.end, s.id);
     if (clash) return clash;
+    const was = sprintNames(con, s.team_id), dup = f.name !== s.name ? taken(con, s.team_id, f.name, s.id) : null;
+    if (dup) return dup;
     // An edited repeating sprint is the PM's now: the cadence neither changes it nor makes its slot again.
     skipSlot(con, s);
     con.query('UPDATE sprints SET name=?, label=?, goal=?, start=?, "end"=?, ext_id=?, board_id=?, planned_end=?, cadence_start=NULL, updated=?, rev=rev+1 WHERE id=?')
       .run(f.name, f.label, f.goal, f.start, f.end, f.ext_id, f.board_id, f.end === s.end ? s.planned_end : null, ts, s.id);
+    renameSprints(con, me, s.team_id, was);
   } else if (f.label !== (s.label ?? null) || f.goal !== (s.goal ?? null)) {
     // Only the label or goal: a repeating sprint stays the cadence's, so a cadence change keeps the label on its slot.
     con.query("UPDATE sprints SET label=?, goal=?, updated=?, rev=rev+1 WHERE id=?").run(f.label, f.goal, ts, s.id);
@@ -307,7 +317,7 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
       if (!can(me, "team", { team_id: team })) return err(403, NOT_ALLOWED);
       const f = sprintFields(b, null);
       if (Array.isArray(f)) return f;
-      const clash = overlap(con, team, f.start, f.end, 0);
+      const clash = overlap(con, team, f.start, f.end, 0) ?? taken(con, team, f.name, 0);
       if (clash) return clash;
       const ts = now();
       const id = Number(con.query('INSERT INTO sprints(team_id, name, label, goal, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -328,12 +338,13 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     if (method === "DELETE") {
       skipSlot(con, s);
       con.query("DELETE FROM sprints WHERE id=?").run(s.id);
+      endRoom(`objectives:${s.team_id}:sprint:${s.id}`);
       logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), null, ts);
       return [{ deleted: s.id }, 200];
     }
     const f = sprintFields(b, s);
     if (Array.isArray(f)) return f;
-    const bad = saveSprint(con, s, f, ts);
+    const bad = saveSprint(con, me, s, f, ts);
     if (bad) return bad;
     const next = sprintById(con, s.id)!;
     if (next.rev !== s.rev) logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), sprintRec(next), ts);
@@ -512,6 +523,7 @@ function cadenceRoute(method: string, b: Dict, con: Database, me: Person): Reply
     for (const s of con.query("SELECT * FROM sprints WHERE team_id=? AND cadence_start IS NOT NULL AND start>? AND started IS NULL ORDER BY start").all(team, day) as SprintRow[]) {
       replaced.push(s);
       con.query("DELETE FROM sprints WHERE id=?").run(s.id);
+      endRoom(`objectives:${s.team_id}:sprint:${s.id}`);
       logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), null, ts);
     }
   }

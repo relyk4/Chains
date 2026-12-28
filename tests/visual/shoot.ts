@@ -197,6 +197,9 @@ const STATES: State[] = [
   { name: 'backlog-filtered', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); await press('.bk-qc[data-qf-own]')(p); await press('[data-qf=active]')(p); await p.waitForSelector('#qf-clear') } },
   // Sprints started and closed by hand (#745): the current one with Close sprint, past its end date, and closed.
   ...(['active', 'past', 'closed'] as const).map((k): State => ({ name: 'backlog-sprint-' + k, team: true, prep: byHand(k), run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-sec'); await p.waitForTimeout(150) } })),
+  // Managing sprints there (#746): Create sprint and the current sprint's menu. A page from before shows the Backlog.
+  { name: 'backlog-sprint-new', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); if (await p.$('#bk-sp-new')) { await press('#bk-sp-new')(p); await p.waitForSelector('#sp-dlg') } } },
+  { name: 'backlog-sprint-menu', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); const m = p.locator('.bk-sec:has(.bk-now) .bk-shr [aria-haspopup=menu]'); if (await m.count()) await m.click(); await p.waitForTimeout(200) } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),

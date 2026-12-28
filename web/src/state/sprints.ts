@@ -125,8 +125,9 @@ export async function addSprint(team: number, f: SprintFields) {
 }
 export const editSprint = (s: Sprint, f: SprintFields) => change('PATCH', '/api/sprints/' + s.id, { ...f, rev: s.rev }, s.name);
 export async function deleteSprint(s: Sprint) {
-  await change('DELETE', '/api/sprints/' + s.id, { rev: s.rev }, s.name);
+  const gone = await change('DELETE', '/api/sprints/' + s.id, { rev: s.rev }, s.name);
   if (capPick.get() === s.id) capPick.set(null);
+  return gone;
 }
 /** Start a planned sprint with the dialog's edits, close the active one, or open a closed one again (#745). Errors reach
  * the caller; reopenSprint gives the server's note when the planned end no longer fits, null when a 409 refused it. */
