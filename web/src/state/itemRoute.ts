@@ -96,5 +96,5 @@ export function leaveItemPage(back = false, after?: () => void) {
 /** What the page was opened from, for its way back; null for the plan's own view. */
 export function cameFrom(): string | null {
   const v = back?.v;
-  return !v ? null : v.calendar ? 'Calendar' : v.poker ? 'Scrum poker' : v.retro ? 'Retrospectives' : v.tool ? 'Team tools' : v.pio ? 'Objectives' : v.decisions ? 'Decision log' : v.raid ? 'Risks & issues' : v.report ? 'Status report' : v.roadmap ? 'Roadmap' : v.portfolio ? 'Portfolio' : null;
+  return !v ? null : v.calendar ? 'Calendar' : v.poker ? 'Scrum poker' : v.retro ? 'Retrospectives' : v.tool === 'news' ? 'What\'s new' : v.tool ? 'Team tools' : v.pio ? 'Objectives' : v.decisions ? 'Decision log' : v.raid ? 'Risks & issues' : v.report ? 'Status report' : v.roadmap ? 'Roadmap' : v.portfolio ? 'Portfolio' : null;
 }

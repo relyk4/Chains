@@ -8,7 +8,7 @@ table,input,.gt{font-variant-numeric:tabular-nums}
 :focus-visible{outline:var(--focus);outline-offset:2px}
 .grow{flex:1}
 /* Visually hidden, still read out. */
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vh,.dw-body>.vel>.vel-hd>.sec-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ltc{color:var(--late);font-weight:var(--w-bold)}
 .muted{margin:var(--s1) 0;color:var(--mute);font-size:var(--t-md)}
 .hint{margin:var(--s2) 0 0;color:var(--mute);font-size:var(--t-sm)}

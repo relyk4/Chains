@@ -4,7 +4,6 @@
 // browser's own menu. The ContextMenu key and Shift+F10 open it on the focused element, a long press on touch.
 // Each entry runs an action the page already has.
 import { KEY } from '../state/shortcuts';
-import * as CM from '@radix-ui/react-context-menu';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addPreview, addSpot, type AddPut } from '../model/addAt';
 import { withTasks } from '../model/convert';
@@ -14,7 +13,8 @@ import { useGridView } from '../state/gridViews';
 import { askType, copyRows, duplicateAll, moveUnder, nameNext } from '../state/rowEdits';
 import { exportText } from '../model/export';
 import { tasksUnder } from '../model/compute';
-import { KIND, TYPES, XS } from '../model/core';
+import { KIND, TYPES } from '../model/core';
+import { statusChoices, statusNow } from '../model/choices';
 import type { Item, ItemType, LinkType } from '../model/types';
 import { download } from '../state/api';
 import { fileSafe } from '../model/fileName';
@@ -27,10 +27,10 @@ import type { DayType, Half } from '../../../shared/timeoff';
 import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, restorePlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
-import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow, POP_PAD } from '../ui/menus';
+import { CtxItem as I, CtxMenu, CtxSep as Sep, CtxSub as Sub, CtxWhere } from '../ui/menus';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
-import { statuses, stOf } from '../model/statuses';
+import { statuses } from '../model/statuses';
 import { planDelAsk } from './DeletePlan';
 import { mayDelete } from '../model/mayDelete';
 import { people } from '../state/team';
@@ -137,16 +137,11 @@ export function ContextMenus() {
       document.removeEventListener('touchend', lift, true);
     };
   }, []);
-  return <CM.Root modal={false} onOpenChange={o => { if (!o) setTgt(null) }}>
-    <CM.Trigger asChild><span ref={trig} className="cm-anchor" aria-hidden="true"></span></CM.Trigger>
-    <CM.Portal>
-      <CM.Content id="cm" className="menu" aria-label="Actions" collisionPadding={POP_PAD} loop style={inFlow('context-menu')}
-        // Focus goes back to what was right-clicked when it can hold focus; an action that moved focus keeps it.
-        onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body || a === trig.current) backTo(from.current) }}>
-        {tgt ? <Body t={tgt} /> : null}
-      </CM.Content>
-    </CM.Portal>
-  </CM.Root>;
+  return <CtxMenu trigger={<span ref={trig} className="cm-anchor" aria-hidden="true"></span>} onClose={() => setTgt(null)}
+    // Focus goes back to what was right-clicked when it can hold focus; an action that moved focus keeps it.
+    onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body || a === trig.current) backTo(from.current) }}>
+    {tgt ? <Body t={tgt} /> : null}
+  </CtxMenu>;
 }
 
 function Body({ t }: { t: Tgt }) {
@@ -167,7 +162,6 @@ const later = (f: () => void) => requestAnimationFrame(f);
 const fieldAt = (id: string, f: 'startBy' | 'due') => later(() => { openItem(id, { full: true, key: true }); later(() => document.querySelector<HTMLElement>(`#dr [data-f="${f}"]`)?.focus()) });
 /** A status mark (docs/DESIGN.md, Status glyphs) in a menu item's icon column. */
 const Mk = ({ c }: { c: string }) => <span className="cm-mk"><span className={c}></span></span>;
-const STMK: Record<string, (v: string) => string> = { ms: v => v === 'done' ? 'dia reached' : 'dia', ext: v => 'xq ' + v };
 /** Kind marks as Find draws them: objectives and features take icons, the rest their map glyph. */
 const KMK: Record<string, string> = { task: 'dot', ms: 'dia', ext: 'xq' };
 /** The kind's marker in Add menus: the map's own shape where it has one, else an icon. */
@@ -187,8 +181,7 @@ function ItemMenu({ id }: { id: string }) {
   // The menu stays mounted through its close animation, after Delete has removed the item.
   const { S, C } = usePlan(), view = useStore(s => s.v.view), gv = useGridView().V, tree = view === 'grid' && viewTree(gv), grid = view === 'grid', map = view === 'map', raidOn = useRaidOn(), edit = useCanEdit(), n = C.map[id]; if (!n) return null;
   const leaf = n.type === 'task' || n.type === 'ms' || n.type === 'ext', grp = n.type === 'obj' || n.type === 'feat';
-  const L = statuses(S), opts: [string, string][] = n.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Reached']] : n.type === 'ext' ? XS : L.map(s => [s.id, s.name]);
-  const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.type === 'task' ? stOf(L, n).id : n.status, under = grp ? tasksUnder(C, n).length : 0;
+  const L = statuses(S), cur = statusNow(S, n), under = grp ? tasksUnder(C, n).length : 0;
   const fold = grp ? <I data-cm="fold" onSelect={() => editView((_, C) => { C.map[id]!.collapsed = !C.map[id]!.collapsed })}><Ico n={n.collapsed ? 'unfold' : 'fold'} />{n.collapsed ? 'Expand' : 'Collapse'}</I> : null;
   if (!edit) return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
@@ -203,7 +196,7 @@ function ItemMenu({ id }: { id: string }) {
     <I data-cm="page" onSelect={() => later(() => openItemPage(id))}><Ico n="maximize" />Open page</I>
     {view === 'board' && n.type === 'task' ? <Sub id="move" label="Move to" icon="board">{L.filter(s => s.id !== cur).map(s => <I key={s.id} data-mv={s.id} onSelect={() => moveCard(id, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
       : view === 'story' && n.type === 'task' ? <StoryMove id={id} />
-      : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + (L.find(s => s.id === v)?.cat ?? v)} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
+      : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{statusChoices(S, n).map(({ v, l, mark }) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={mark} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
     <Sep />
     <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add link<kbd className="vkb">{KEY.link}</kbd></I>
     {raidOn ? <I data-cm="raid" onSelect={() => later(() => addRaid([id]))}><Ico n="alert" />New risk or issue</I> : null}
@@ -255,12 +248,8 @@ function AddSub({ id, grid }: { id: string; grid?: { prio: boolean } | undefined
     if (grid) { later(() => nameNext.set(nw)); return }
     later(() => { openItem(nw, { key: true }); reveal(nw); setTimeout(() => { const f = document.querySelector<HTMLInputElement>('#q-name,#f-name'); f?.focus(); f?.select() }) });
   };
-  const dir = (b: boolean) => (e: Event) => { e.preventDefault(); addBelow = b; setBelow(b) };
   return <>
-    <CM.RadioGroup className="seg cm-seg" value={below ? 'below' : 'above'} aria-label="Where">
-      <CM.RadioItem asChild value="above" onSelect={dir(false)}><button data-ins="above"><Ico n="arrow-up" />Above</button></CM.RadioItem>
-      <CM.RadioItem asChild value="below" onSelect={dir(true)}><button data-ins="below"><Ico n="arrow-down" />Below</button></CM.RadioItem>
-    </CM.RadioGroup>
+    <CtxWhere below={below} onPick={b => { addBelow = b; setBelow(b) }} />
     <p className="cm-hd">{`${below ? 'Below' : 'Above'} ${C.lbl[id] || ''} ${n.name}`}</p>
     {spots.map(([t, s]) => <I key={t} data-add={t} disabled={'no' in s} onSelect={'no' in s ? undefined : () => add(t, s.put)} onFocus={() => setHi(t)} onBlur={() => setHi(null)}>
       <KindMark k={t} />{KIND[t]}<span className="msub cm-at">{'no' in s ? s.no : s.ph}</span>
@@ -366,11 +355,11 @@ function MapMenu() {
 function OooMenu({ id }: { id: number }) {
   const data = calendar.use(), o = data?.ooo.find(x => x.id === id); if (!o) return null;
   const all = (t: DayType) => o.days.length > 0 && o.days.every(d => d.type === t);
-  const set = (t: DayType) => { if (!all(t)) editOoo(o, { days: [], type: t }).catch((e: Error) => toast(e.message)) };
+  const set = (t: DayType) => { if (!all(t)) editOoo(o, { days: [], type: t }).catch((e: Error) => toast.err(e.message)) };
   const types: [DayType, string][] = [['pto', 'All PTO'], ['holiday', 'All Holiday']];
   const one = o.days.length === 1 && o.days[0]!.type === 'pto' && (data!.half_days || o.days[0]!.half) ? o.days[0]! : null;
   const halves: [Half | '', string][] = [['', 'Full day'], ['am', 'Morning'], ['pm', 'Afternoon']];
-  const setHalf = (h: Half | '') => { if (one && (one.half ?? '') !== h) editOoo(o, { days: [h ? { day: one.day, type: 'pto', half: h } : { day: one.day, type: 'pto' }] }).catch((e: Error) => toast(e.message)) };
+  const setHalf = (h: Half | '') => { if (one && (one.half ?? '') !== h) editOoo(o, { days: [h ? { day: one.day, type: 'pto', half: h } : { day: one.day, type: 'pto' }] }).catch((e: Error) => toast.err(e.message)) };
   return <>
     <p className="cm-hd">{data!.people.find(p => p.id === o.person_id)?.name ?? 'Time off'}</p>
     {o.days.length ? <>{types.map(([t, l]) => <I key={t} data-type={t} onSelect={() => set(t)}><span className={'cm-mk tt-sw ' + t} aria-hidden="true"></span>{l}{all(t) ? <Ico n="check" c="cm-on" /> : null}</I>)}<Sep /></> : null}

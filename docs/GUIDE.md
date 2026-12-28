@@ -464,6 +464,23 @@ clears the count. Nothing is sent by email or anywhere else: the page checks
 for new entries every half minute. You only ever see entries for plans you can
 open, and the server keeps your newest 200 for 90 days.
 
+## What's new
+
+The megaphone at the foot of the sidebar opens **What's new**: everything
+recent that you can do in the app, newest first, with what you haven't read
+marked *New*. Search finds it too (*Go to What's new*). *Show me* opens the
+place an entry is about. You only see entries for things you can do: without
+a team, on a plan you can only view, with a module off or on a touch screen,
+the ones that don't apply are left out.
+
+When something is new, a small card says so in the corner. *Later* puts it
+away until tomorrow. It stays out of the way of dialogs, open panels, a form
+you are filling in, Settings, Scrum poker and Retrospectives. Someone new is
+offered a short tour instead, once the note over the starter plan is closed.
+
+Behind a sign-in, what you have read follows you to any computer; without one
+it stays in the browser.
+
 ## PI and sprint
 
 Tasks, features and milestones have optional **PI** and **Sprint** fields, in

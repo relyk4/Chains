@@ -1,18 +1,20 @@
 // Scrum poker with no session open (#157): a start row, the live sessions as cards with Join and Copy invite
 // link, and under them the archive of ended sessions (decision 98), each opening read-only.
 import { useState, type FormEvent } from 'react';
+import { monDay, stampDay, today } from '../../../shared/dates';
 import { revealText, spText } from '../model/poker';
 import { copyInvite, getArchived, joinSession, newSession, pokerErr, pokerList, retryPoker, type Archived, type ArchivedSummary } from '../state/poker';
-import { toast } from '../state/store';
+import { tmFmt, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Card, Empty, ErrorRetry, Meta, Section, Skeleton } from '../ui/parts';
 import { PageHeader } from './ToolPage';
 
 /** A name for a session started without one: "Estimating, 5 Dec". */
-const defaultName = () => `Estimating, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
-const when = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const defaultName = () => `Estimating, ${monDay(today())}`;
+const when = (sec: number) => `${stampDay(sec)}, ${tmFmt(sec)}`;
 const stories = (n: number) => `${n} ${n === 1 ? 'story' : 'stories'}`;
 
 export function Lobby() {
@@ -59,24 +61,21 @@ function StartForm({ onClose }: { onClose: () => void }) {
     if (busy) return;
     setBusy(true);
     newSession(name.trim() || defaultName()).then(() => { toast('Session started. Copy the invite link to bring people in.'); onClose() },
-      (x: Error) => { toast('Couldn\'t start the session: ' + x.message); setBusy(false) });
+      (x: Error) => { toast.err('Couldn\'t start the session: ' + x.message); setBusy(false) });
   };
   return <>
     <h2 id="pk-start-h">Start a session</h2>
     <p id="pk-start-p">Name it after what you're estimating, or leave it blank. You pick the deck and add stories once it's open.</p>
     <form onSubmit={create}>
       <label className="field">Name<input id="pk-name" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} /></label>
-      <div className="btns"><span className="grow"></span>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn pri" id="pk-go" type="submit" disabled={busy}><Ico n="plus" />Start session</button>
-      </div>
+      <FormFoot id="pk-start" okId="pk-go" ok={<><Ico n="plus" />Start session</>} off={busy} onCancel={onClose} />
     </form>
   </>;
 }
 
 function ArchiveList({ items }: { items: ArchivedSummary[] }) {
   const [open, setOpen] = useState(true), [view, setView] = useState<Archived | null>(null);
-  const show = (id: string) => { getArchived(id).then(setView, (e: Error) => toast('Couldn\'t open that session: ' + e.message)) };
+  const show = (id: string) => { getArchived(id).then(setView, (e: Error) => toast.err('Couldn\'t open that session: ' + e.message)) };
   return <Section title={<button className="pk-fold" id="pk-arch" aria-expanded={open} aria-controls="pk-archive" onClick={() => setOpen(o => !o)}>
       <Ico n={open ? 'chev-down' : 'chev-right'} />Archive</button>} count={items.length} countLabel={`${items.length} ended ${items.length === 1 ? 'session' : 'sessions'}`}>
     {open ? <ul className="pk-arch" id="pk-archive">

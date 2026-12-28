@@ -39,7 +39,8 @@ tests/ui/smoke.mjs     jsdom smoke test of the page against a real server (dev-o
 tests/ui/smoke-more.mjs  Its second half, run alongside: Grid, Gantt, Board, plan list, settings, imports, logs
 tests/ui/smoke-team.mjs  The same with demo sign-in, as several people: People & teams, the Calendar
 tests/ui/smoke-item.mjs  An item's own page: ways in and out, its address, its sections
-tests/ui/smoke-page.mjs  The page smoke.mjs, smoke-more.mjs and smoke-item.mjs load, and their pass/fail report
+tests/ui/smoke-news.mjs  What's new: the corner card, the list, what is read
+tests/ui/smoke-page.mjs  The page smoke.mjs, smoke-more.mjs, smoke-item.mjs and smoke-news.mjs load, and their pass/fail report
 tests/ui/lib.mjs       Their shared server start, field helpers and condition waits (settle, saved, until)
 tests/tls/             A test CA and key, so the API suite's fake trackers can serve HTTPS
 tests/visual/shoot.ts  Screenshot comparison between two servers (dev-only)
@@ -253,6 +254,10 @@ those semantics.
   `surfaces/People.tsx` is *Settings > People & teams*, the rail puts *My
   team's plans* first and shows the no-team note, and *Plan settings* has
   *Team*.
+- **What's new** (#988, decision 279; `shared/news.ts`, `server/news.ts`):
+  table `whats_new(person_id, start, seen)`, one row a person, merged with what
+  a page sends and never replaced. Made once by `initNews()`, which gives
+  everyone who had signed in by then a start of 0.
 - **Shared team data** (#135, decision 64; `server/changes.ts`): the way
   people, teams and every later Calendar record are saved, checked, logged and
   kept live. Each record has a `rev` (columns added by `initDb()`); an update
@@ -297,7 +302,8 @@ those semantics.
   cell: `calPick.view` picks it (per person in `LS`, `K.oooView`), and
   `loadOoo()` then asks for `monthWeeks()` (the week start before the 1st, Sunday unless `weekMonday()`, to the
   week end after the last) with `&year=`; it uses `pressBlock()` with its own
-  `dayAt` over the day boxes.
+  `dayAt` over the day boxes. Its people panel (`oooPanel.tsx`) is the
+  Week and Year views' too: one saved choice of who and what to show.
   Since #209 (decision 78) `calPick.view` is the Calendar tab (`team`,
   `week`, `month`, `year`, `timeoff`, `cap`; any other stored value reads as `team`). The Week view is
   `surfaces/OooWeek.tsx`: `useWeekDays()` gives the days shown (7, the work
@@ -1192,7 +1198,10 @@ shape the golden tests pin against the classic model, which has no such dates.
 - Editor: primary fields first; link override, pinned step and *Show under* in
   `details#ed-more` (open state `planner.edmore`; decision 32).
 - **Search / Quick find** (`surfaces/Search.tsx`, `searchGroups.tsx`, decision 103):
-  the app bar's search box, Ctrl+K (⌘ on Mac) or `/` open a modal `.ov.top` dialog.
+  the app bar's search box, Ctrl+K (⌘ on Mac) or `/` open a modal `.ov.top` dialog,
+  a cmdk list (`web/src/ui/cmd.tsx`, decision 276). Actions are `commands.ts`'s
+  `COMMANDS`, grouped; Ctrl+K on a marked item lists what can be done with it, then
+  the values to pick (`searchItem.tsx`), by the Grid's rules for what can change.
   The open plan is matched in the page (`model/search.ts`, with computed states
   and dates); other plans, plans and people come from `GET /api/search`
   (`server/search.ts`). Both use `shared/search.ts` for the query language and
