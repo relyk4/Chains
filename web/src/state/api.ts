@@ -21,7 +21,7 @@ export const user = () => signinWho ?? ((LS.get(K.user) || '').trim() || 'me');
 
 /** A request that got no answer. The browser's own words ("Failed to fetch") say nothing to a reader (#772); one the page
  * called off keeps its message. */
-const noAnswer = (e: unknown) => new ApiError((e as Error).name === 'AbortError' ? (e as Error).message : 'the server cannot be reached', 0, {});
+const noAnswer = (e: unknown) => new ApiError((e as Error).name === 'AbortError' ? (e as Error).message : 'The server cannot be reached', 0, {});
 
 export async function api<T = Record<string, unknown>>(method: string, url: string, body?: unknown, hdr?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   let r: Response;

@@ -450,7 +450,7 @@ function pagePeople(con: Database, q: Map<string, string>, rows: Person[], me: P
   const s = lower(strip(q.get("q") ?? ""));
   if (s) out = out.filter(x => lower(display(x)).includes(s) || lower(x.login).includes(s));
   const limit = Math.max(1, Math.min(toInt(q.get("limit")), 200)), offset = Math.max(0, toInt(q.get("offset") ?? 0));
-  return [{ people: out.slice(offset, offset + limit).map(x => ({ ...personJson(me, x, follow), ...(keepsPassword(con, x) ? { only_admin: true } : {}) })), total: out.length, offset, limit, team, counts }, 200];
+  return [{ people: out.slice(offset, offset + limit).map(x => ({ ...personJson(me, x, follow), ...(personCan(me, x, follow).includes("password") && keepsPassword(con, x) ? { only_admin: true } : {}) })), total: out.length, offset, limit, team, counts }, 200];
 }
 
 /** A team's group fields from a PATCH body (#212), into next; an error reply when they don't fit together. */
