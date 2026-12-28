@@ -302,7 +302,8 @@ those semantics.
   cell: `calPick.view` picks it (per person in `LS`, `K.oooView`), and
   `loadOoo()` then asks for `monthWeeks()` (the week start before the 1st, Sunday unless `weekMonday()`, to the
   week end after the last) with `&year=`; it uses `pressBlock()` with its own
-  `dayAt` over the day boxes.
+  `dayAt` over the day boxes. Its people panel (`oooPanel.tsx`) is the
+  Week and Year views' too: one saved choice of who and what to show.
   Since #209 (decision 78) `calPick.view` is the Calendar tab (`team`,
   `week`, `month`, `year`, `timeoff`, `cap`; any other stored value reads as `team`). The Week view is
   `surfaces/OooWeek.tsx`: `useWeekDays()` gives the days shown (7, the work

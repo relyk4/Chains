@@ -82,7 +82,7 @@ web/
                         ReleaseEditor, PlanSettings, edparts), ItemPage (+ itemSections, ItemDetails, ItemActivity, ItemMap, itemLink), PanelEdge, History, Import (+ ImportPick), Find, Search
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
-                        OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
+                        OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooPanel, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
                         Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
                         RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ newsGo, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
                         hold pieces the views share, legend.html the map legend
