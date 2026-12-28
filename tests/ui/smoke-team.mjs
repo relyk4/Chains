@@ -2098,6 +2098,46 @@ try {
       await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
       ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
       W.close()}
+    // #985: moved to another team, or off yours, its list goes. And a blocker isn't raised into a plan whose unsaved
+    // edits here turn out to conflict with a save made since.
+    {const R = await page(SAM, html), pl = await api(MO, 'POST', 'plans', {name: 'Clash', data: {title: 'Clash', items: [{id: 'o1', type: 'obj', name: 'Goal'}]}}), day = (await api(SAM, 'GET', 'standups')).day;
+      const join = team_id => api('ada@demo.example', 'PATCH', `people/${ids[SAM]}`, {team_id}), team = (await api(SAM, 'GET', 'me')).team.id;
+      await api(SAM, 'PUT', 'standups/' + day, {today: 'Test', blockers: [{text: 'Waiting on access'}]});
+      await R.refresh(); await until(() => R.$(`#plans [data-plan="${pl.id}"]`), 'the plan in the list'); R.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => R.$('#ttl')?.value === 'Clash', 'the plan'); await saved();
+      const send = R.w.fetch; R.w.fetch = (u, o) => o?.method === 'PUT' ? Promise.reject(new Error('no network')) : send(u, o);
+      R.typeTo(R.$('#ttl'), 'Mine'); R.$('#ttl').blur(); await settle(); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: pl.rev, data: {...pl.data, title: 'Theirs'}});
+      R.$('#su-btn').click(); await until(() => R.$('[data-blocker-more]'), 'Sam\'s blocker'); R.$('[data-blocker-more]').click(); await settle(); R.$('[data-raise]').click(); await settle();
+      await R.pick(R.$('#su-raise-plan'), pl.id); R.w.fetch = send; R.$('#su-raise-ok').click(); await until(() => R.$('#cf-load'), 'the conflict'); await until(() => !R.$('#su-raise-ok')?.disabled, 'the answer');
+      ok(R.$('#toast')?.textContent.startsWith('That plan has a save conflict here') && !(await api(MO, 'GET', 'plans/' + pl.id)).data.raid?.length, 'a blocker waits for the save conflict to be settled, rather than changing the saved plan under it (#985)');
+      R.$('#cf-load').click(); await until(() => !R.$('#cfd'), 'the conflict settled'); await settle();
+      // A new role on the same team leaves what is being typed or picked alone; a save says so before the list is back.
+      const be = role => api('ada@demo.example', 'PATCH', `people/${ids[SAM]}`, {role}), held = [], hold = re => {R.w.fetch = (u, o) => (o?.method ?? 'GET') === 'GET' && re.test(String(u)) ? new Promise(r => held.push(() => r(send(u, o)))) : send(u, o)};
+      const free = async () => {R.w.fetch = send; for (const f of held.splice(0)) f(); await settle()}, typed = () => R.$('#su-t')?.value, picked = () => R.$('#hc-open [data-score="4"]')?.getAttribute('aria-pressed');
+      await api(SAM, 'DELETE', 'standups/' + day); await api(MO, 'POST', 'pulse', {name: 'Mood', team_id: team});
+      R.$('#su-btn').click(); await until(() => R.$('#su-save')?.textContent === 'Check in', 'an empty check-in'); R.typeTo(R.$('#su-t'), 'Half a thought');
+      await be('pm'); await R.refresh(); await until(() => R.$('#su-team-hist') && !R.$('#standup [role=status]'), 'the day'); await settle();
+      ok(typed() === 'Half a thought', 'made a PM while typing a check-in, you keep the words (#985)');
+      await join(null); await R.refresh(); await until(() => R.$('#su-team-name')?.textContent === 'No team' && R.$('#su-t'), 'No team\'s day');
+      ok(typed() === 'Half a thought' && !R.$('#su-entries [data-entry]') && /^Your team or role changed/.test(R.$('#toast')?.textContent), 'taken off the team, its check-ins go and the page says why, but not what you were typing (#985)');
+      await join(team); await R.refresh(); await until(() => R.$('#su-team-name')?.textContent === 'Data platform' && R.$('#su-save'), 'the team\'s day');
+      hold(/^\/api\/standups/); R.$('#su-save').click();
+      ok(await until(() => R.$('#toast')?.textContent === 'Check-in saved.' && !R.$('#su-save').disabled, 'the save').then(() => typed() === 'Half a thought', () => false), 'a saved check-in says so while the list is still loading (#985)');
+      await free(); await until(() => R.$('#su-save')?.textContent === 'Save', 'the saved check-in'); ok(typed() === 'Half a thought', 'and shows as saved once it is in');
+      R.$('#hc-btn').click(); await until(() => R.$('#hc-open [data-score="4"]'), 'the round'); R.$('#hc-open [data-score="4"]').click(); await settle();
+      await be('member'); await R.refresh(); await settle();
+      ok(picked() === 'true', 'and picked scores stay through a new role (#985)');
+      // A reply that was on its way when the team changed is for the old team: dropped.
+      const late = async (btn, re, gone) => {await join(team); await R.refresh(); R.$(btn).click(); await settle(); hold(re); await R.refresh(); await until(() => held.length, 'a request on its way');
+        const old = held.splice(0); R.w.fetch = send; await join(null); await R.refresh(); await until(() => R.$('.rail') && gone(), 'the old list gone'); for (const f of old) f(); await settle(); await settle(); return gone()};
+      ok(await late('#id-btn', /^\/api\/ideas/, () => R.$('#ideas') && !R.$('#ideas').textContent.includes('Dark mode for reports')) && await late('#hc-btn', /^\/api\/pulse/, () => !!R.$('#hc-noteam') && !R.$('#hc-open')),
+        'a late reply for the old team is dropped, on Ideas and Health check (#985)');
+      await join(team); await R.refresh(); {const r = (await api(MO, 'GET', 'pulse')).open; await api(MO, 'POST', `pulse/${r.id}/close`, {}); await api(PAT, 'DELETE', 'pulse/' + r.id)}
+      R.$('#id-btn').click(); await until(() => R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the team\'s idea');
+      await join(null); await R.refresh();
+      ok(await live(() => R.$('#ideas') && !R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the old team\'s idea to go').then(() => true, () => false), 'taken off a team, its ideas leave the page (#985)');
+      await join(team); await R.refresh(); R.$('#hc-btn').click(); await until(() => R.$('#hc-new'), 'the Health check'); await join(null); await R.refresh();
+      ok(await until(() => R.$('#hc-noteam'), 'no health check').then(() => true, () => false), 'and so does its health check (#985)');
+      await join(team); await api(SAM, 'DELETE', 'standups/' + day); await api(MO, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(MO, 'DELETE', 'plans/' + pl.id); R.close()}
     // #936: a team page that can't load says so and offers Try again, instead of its loading placeholder for good
     {const X = await page(PAT, html), pages = [['hc', '#health'], ['id', '#ideas'], ['pk', '#poker'], ['rt', '#retro'], ['pio', '#pio'], ['db', '#dash']], bad = [];
       fake = u => /^\/api\/(pulse|ideas|poker|retros|objectives|dashboard)(\?|$)/.test(String(u)) ? Promise.reject(new Error('no network')) : undefined;
