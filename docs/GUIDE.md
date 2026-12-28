@@ -527,7 +527,9 @@ in priority order, for grooming. Ranked tasks come first, in the order of the
 plan's priority list (the one *Priority* rows show on the map), then the rest.
 
 - **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
-  then any other sprint a task names, then *Unplanned* for tasks without one.
+  then any other sprint a task names, marked *(not on the Calendar)* when the
+  team's Calendar doesn't have it (deleted or renamed there), then *Unplanned*
+  for tasks without one.
   A section's header shows its story points against what the team has
   available in that sprint on the Calendar's *Capacity* tab; it turns orange
   when the sprint is over capacity.
