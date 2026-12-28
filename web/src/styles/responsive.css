@@ -2,6 +2,7 @@
 @media(max-width:980px){.rl{display:block}.rr{grid-template-columns:repeat(5,max-content) minmax(0,1fr);gap:var(--s2) var(--s4)}.rr .rn,.rr .meter{grid-column:1/-1}.rr .num{justify-self:start;text-align:left}.rl-hd{display:none}.rr .vh{position:static;width:auto;height:auto;clip-path:none}}
 @media(max-width:900px){
  .gridv{--g-kind-w:var(--g-kind-sm)}
+ :root{--side:0px}
  .app{grid-template-columns:minmax(0,1fr)}
  .rail{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:var(--z-drawer);transform:translateX(-102%);visibility:hidden;transition:transform var(--dur) ease-out,visibility var(--dur)}
  /* Seen at once on opening, so focus can move in. */
@@ -60,7 +61,7 @@
  .aprow.aprow-go{grid-template-columns:minmax(0,1fr) auto auto}
  .grid.lbn .lr .nm{min-width:2.5em}
  .grid.lbn .lr:has([data-oo]) .nm{min-width:0}
- .rr{grid-template-columns:repeat(2,minmax(0,1fr))}.rr .rf{white-space:normal}
+ .rr{grid-template-columns:repeat(2,minmax(0,1fr))}.rr :is(.rf,.rf .vh){white-space:normal}
  .smry .asof{display:inline}
  /* The Gantt's own controls in two rows (#677): its tab names it, its axis says the dates, and two buttons lose a word. */
  .tlh.full{gap:var(--s2);padding:var(--s2)}.tlh.full>:is(b,.muted,.tlsp){display:none}

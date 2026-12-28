@@ -46,11 +46,12 @@ function List({ C }: { C: Computed }) {
 }
 
 function Page({ C, x }: { C: Computed; x: RelStat }) {
+  const edit = useCanEdit();
   const r = x.r, pct = pctOf(x);
   const k = (v: string | number, l: string, c?: string) => <div className={'kpi' + (c ? ' ' + c : '')}><b>{v}</b><span>{l}</span></div>;
   const chips = (ids: string[], none: string) => <div className="ilist">{ids.length ? ids.map(d => <ItemChip key={d} C={C} d={d} all />) : <p className="muted">{none}</p>}</div>;
   return <div className="relp"><button className="btn quiet" data-act="rel-back"><Ico n="chev-left" />All releases</button>
-    <div className="relp-h"><h2>{r.name || 'Untitled release'}</h2><RelStatus s={r.status} /><RelFlag x={x} /><span className="grow"></span><span className="relp-a"><button className="btn" data-act="rel-map" disabled={!x.ts.length}><Ico n="map" />Show on map</button><button className="btn pri" data-act="rel-edit"><Ico n="pencil" />Edit release</button></span></div>
+    <div className="relp-h"><h2>{r.name || 'Untitled release'}</h2><RelStatus s={r.status} /><RelFlag x={x} /><span className="grow"></span><span className="relp-a"><button className="btn" data-act="rel-map" disabled={!x.ts.length}><Ico n="map" />Show on map</button>{edit ? <button className="btn pri" data-act="rel-edit"><Ico n="pencil" />Edit release</button> : null}</span></div>
     <p className="muted">{when(x)}</p>
     <div className="kpis relp-k">{k(`${x.done}/${x.ts.length}`, 'tasks done')}{k(pct + '%', 'complete')}{x.land ? k('Step ' + x.land, 'last task lands') : null}{k(x.blk, 'blocked or held up', x.blk ? 'bad' : '')}{k(x.up.length, 'needed from outside')}{x.xt.length ? k(x.xt.length, x.xt.length === 1 ? 'external item not delivered' : 'external items not delivered') : null}</div>
     <Meter className="relp-m" tone="ok" value={x.done} max={x.ts.length} label={`${pct}% of tasks done`} data-tip={`${pct}% of tasks done`} /><RelSay C={C} x={x} />
@@ -61,7 +62,7 @@ function Page({ C, x }: { C: Computed; x: RelStat }) {
     </tbody></table></div> : <p className="muted">No tasks yet. Assign a feature or task to this release from its editor.</p>}
     <div className="relp-g"><section><h3>Features <span>{x.feats.length}</span></h3><div className="ilist">{x.feats.length ? x.feats.map(d => <ItemChip key={d} C={C} d={d} pre={<FeatDot C={C} f={C.map[d]!} />} meta={<FeatDue C={C} x={x} d={d} />} />) : <p className="muted">Assign a feature from its editor.</p>}</div></section>
       <section><h3>Needed from outside <span>{x.up.length}</span></h3>{chips(x.up, 'This release depends only on its own work.')}{x.xt.length ? <><h3>External items <span>{x.xt.length}</span></h3>{chips(x.xt, '')}</> : null}</section>
-      <section><h3>Notes</h3>{r.notes.trim() ? <div className="relp-nt"><MdText text={r.notes} /></div> : <p className="muted">No notes. Add scope or release criteria with Edit release.</p>}</section></div>
+      <section><h3>Notes</h3>{r.notes.trim() ? <div className="relp-nt"><MdText text={r.notes} /></div> : <p className="muted">No notes.{edit ? ' Add scope or release criteria with Edit release.' : null}</p>}</section></div>
   </div>;
 }
 

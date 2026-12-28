@@ -524,11 +524,11 @@ export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV, cmp: Comparis
     <svg className="edges" width={ex[NC]} height={H} aria-hidden="true"><Defs />{G}{U}{E}</svg>
     <svg className={only ? 'edges mhits' : 'edges lnhs'} width={ex[NC]} height={H} aria-hidden={only ? undefined : true}>{NH}</svg>{cmp ? cmpLayer(K, cmp) : null}{B}{dl.GS}{T}</div>;
   const bodyEl = only ? <>
-    <div className="hdr"><div className="hst" style={{ height: SH - 2 }}><div style={{ flex: 'none', width: X0 }}></div>{cols}</div></div>
+    <div className="hdr"><div className="hst" style={{ minHeight: SH - 2 }}><div style={{ flex: 'none', width: X0 }}></div>{cols}</div></div>
     <div style={{ height: H }}></div>{chart}
   </> : <>
     <div className="hdr">
-      <div className="hst" style={{ height: SH - 2 }}><div className="corner" style={{ width: LW }}>Work breakdown{lbHtml(LW0, W, true)}</div><div style={{ flex: 'none', width: X0 }}></div>{cols}{stw}</div>
+      <div className="hst" style={{ minHeight: SH - 2 }}><div className="corner" style={{ width: LW }}>Work breakdown{lbHtml(LW0, W, true)}</div><div style={{ flex: 'none', width: X0 }}></div>{cols}{stw}</div>
       <Timeline rows={rows} W={W} LW={LW} full={false} flat={PM} body={body} rz={rz} />
       {RR}
     </div>
