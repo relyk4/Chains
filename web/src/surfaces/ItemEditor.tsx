@@ -6,7 +6,7 @@ import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, planTeams, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -109,6 +109,13 @@ type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
 export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'type' | 'id'>; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <input id={id} data-f={f} value={it[f]} onFocus={beginEdit} onChange={e => { const v = unspace(e.target.value); soft(S => { const o = itm(S, it.id); if (o) o[f] = v }) }} {...rest} />;
+}
+/** The Team field: text, offering the teams other items name; spaces around it go once the field is left (#833). */
+function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
+  const teams = planTeams(useStore(s => s.plan.S).items.filter(n => n.id !== it.id));
+  const trim = () => { const t = it.team.trim(); if (t !== it.team) soft(S => { const o = itm(S, it.id); if (o) o.team = t }) };
+  return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
+    {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
 }
 /** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
 export function putOwner(o: Item, v: string, ps: readonly { id: number; name: string }[] | undefined) {
@@ -277,7 +284,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [Reac
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
     side.push(<EdBox key="det" k="det" title="Details" say={[kk, it.team && 'team ' + it.team, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.repeat && 'repeats ' + repeatTxt(it.repeat), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>
-      <div className="two">{key}<label className="field">Team<F it={it} f="team" id="f-team" placeholder="e.g. Data platform" /></label></div>
+      <div className="two">{key}<TeamF it={it} placeholder="e.g. Data platform" /></div>
       <div className="two"><label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>
         <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label></div>
       <div className="two"><label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
@@ -315,7 +322,7 @@ function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactN
       <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
         f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
         ef === 'delivered' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
-      <div className="two"><label className="field">Team<F it={it} f="team" id="f-team" placeholder="e.g. Platform team" /></label>{owner}</div>
+      <div className="two"><TeamF it={it} placeholder="e.g. Platform team" />{owner}</div>
       <DepBlock C={C} it={it} title="Needs from us first" />
     </>;
     side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
