@@ -47,7 +47,7 @@ try {
   ok(A.$('#au-setup') && !A.$('#app'), 'with no account yet, the setup form stands in for the app');
   ok(A.$('.auth-brand h1')?.textContent === 'Relyk Chains', 'it names the product');
   const cells = [...A.d.querySelectorAll('.otp input:not([type=hidden])')];
-  ok(cells.length === 8, 'the setup code has 8 cells');
+  ok(cells.length === 8 && A.d.activeElement === cells[0], 'the setup code has 8 cells, the first focused');
   // Everything empty: the code is marked with the other fields, in plain sentences (#693).
   A.$('#au-go').click(); await settle();
   ok([...A.d.querySelectorAll('#au-setup .ferr')].map(e => e.textContent).join('|') === 'Enter the setup code|Enter your name|Enter a username|Enter a password|Type the password again', 'an empty setup form says what each field needs: ' + [...A.d.querySelectorAll('#au-setup .ferr')].map(e => e.textContent).join('|'));

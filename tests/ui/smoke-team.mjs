@@ -29,7 +29,16 @@ async function asks(P, id, what, yes = id + '-ok') {
   refuse(); await settle(); fake = was;
   ok(cancel && sent === 1 && P.$('#' + yes) && P.$(`#${id}-err`)?.textContent.includes('Cannot reach the server'), `${what} asks first, starting on Cancel, sends once, and stays open with the reason when it fails (#979)`);
 }
-const cancel = async P => {P.$$('.dlg .btns .btn').find(b => b.textContent === 'Cancel').click(); await settle()};
+const cancel = async P => {P.$$('.dlg .btns .btn').findLast(b => b.textContent === 'Cancel').click(); await settle()};
+/** Closing the question gave the focus to something, though what opened it went with the `what`. */
+const kept = async (P, what) => {await settle(); ok(P.d.activeElement !== P.d.body, `${what} leaves the focus on the page, not nowhere (#992)`)};
+/** Delete button `ask` reads what would go first: it stays on meanwhile, or closing the question couldn't give it the focus back, and a second click asks nothing more. */
+async function asksOnce(P, ask, dlg, what) {
+  const b = P.$(ask); let sent = 0; const was = fake; fake = (u, o) => {sent++; return was?.(u, o)};
+  b.focus(); b.click(); await new Promise(r => setImmediate(r)); const on = !b.disabled; b.click(); const n = sent; fake = was;
+  await until(() => P.$(dlg), 'the question'); await cancel(P);
+  ok(on && n === 1 && P.d.activeElement === P.$(ask), `${what} stays on while it reads what goes, reads it once, and has the focus back after Cancel (#992)`);
+}
 
 /** A page signed in as `who` (the demo switcher's last choice in this browser). */
 async function page(who, html, at = '') {
@@ -720,7 +729,10 @@ try {
       await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), ' ' + p1.toLowerCase() + ' '); B.$('#pi-save').click(); await settle();
       ok(B.$('#pi-name').getAttribute('aria-invalid') === 'true' && B.$('#pi-name-err')?.textContent === `${p1.toLowerCase()} is already a PI's name. Give this one its own: plan items keep their PI by name.` && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
         'a new PI named like one the team has is refused under its name, and none is added');
-      B.typeTo(B.$('#pi-name'), 'PI X'); const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
+      B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
+      {const ov = B.$('#pi-dlg').parentElement; B.ptr(ov, 'pointerdown'); B.ptr(ov, 'click'); await settle()}
+      ok(B.$('#pi-name')?.value === 'PI X' && /unsaved changes/.test(B.$('#pi-dlg .dlg-nudge').textContent), 'a click outside the PI form keeps what was typed and says there are unsaved changes (#992)');
+      const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
       theirs.click(); await settle(); B.$('#pi-save').click(); await settle();
       ok(B.$('#pi-dlg') && B.$('#pi-move')?.textContent.includes(`in ${p1}, which keeps`) && B.$('#pi-save').textContent === 'Move and save' && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
         'ticking a sprint another PI has asks first: Save says which PI it leaves and becomes Move and save')}
@@ -737,6 +749,10 @@ try {
       [...B.$$('#pi-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
       ok(!B.$('#pi-del-dlg') && B.$('#pi-name').value === 'PI temp' && await has(tmp.id) && (await api(PAT, 'GET', 'objectives?pi=' + tmp.id)).objectives.length === 1,
         'Cancel keeps the PI and its objective');
+      await asksOnce(B, '#pi-del', '#pi-del-dlg', 'Delete PI');
+      B.$('#pi-del').click(); await settle(); await asks(B, 'pi-del', 'Delete PI');
+      await api(PAT, 'PATCH', 'pis/' + tmp.id, {ext_id: 'T-1'}); B.$('#pi-del-ok').click(); await settle();
+      ok(await has(tmp.id) && !B.$('#pi-del-dlg') && /changed PI temp just now/.test(B.$('#toast')?.textContent ?? ''), 'a PI someone else just changed stays, and the page says so instead of "deleted" (#992)');
       B.$('#pi-del').click(); await settle(); B.$('#pi-del-ok').click(); await until(() => !B.$('#pi-del-dlg'), 'the PI deleted');
       ok(!(await has(tmp.id)) && (await api(PAT, 'GET', 'objectives?pi=' + tmp.id)).error === 'PI not found' && B.$('#pi-dlg') && B.$('#pi-name').value !== 'PI temp',
         'Delete PI in the question deletes it with its objective, then closes the question')}
@@ -1008,8 +1024,12 @@ try {
       ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. Afterwards only admins can open its retrospectives and poker decks, nobody can open its health checks, and people see only their own standup notes. This can\'t be undone.',
         'a team with one sprint and nobody on it says just that');
       ok(C.d.activeElement?.textContent === 'Cancel', 'the question opens with Cancel focused, so Enter doesn\'t delete (#816)');
-      C.$('#pt-del-dlg [data-del]').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
-      ok(C.$('#toast').textContent === 'Team "QA tmp" deleted.' && !C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
+      await cancel(C); await asksOnce(C, '#pt-del-ask', '#pt-del-dlg', 'Delete team'); C.$('#pt-del-ask').click(); await settle();
+      await asks(C, 'pt-del', 'Delete team');
+      await api(ADA, 'PATCH', 'teams/' + tmp.id, {name: 'QA tmp 2'}); C.$('#pt-del-ok').click(); await settle();
+      ok((await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && !C.$('#pt-del-dlg') && C.$('#pt-team-dlg') && /changed QA tmp just now/.test(C.$('#toast')?.textContent ?? ''), 'a team someone else just changed stays, and the page says so instead of "deleted" (#992)');
+      C.$('#pt-del-ask').click(); await until(() => C.$('#pt-del-ok'), 'the question again'); C.$('#pt-del-ok').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
+      ok(C.$('#toast').textContent === 'Team "QA tmp 2" deleted.' && !C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
         'Delete team in the question deletes the team with its sprint, then both dialogs close');
       [...C.$$('#pt-teams [data-team]')].find(r => r.dataset.team === String(t0.id)).querySelector('.pt-mo').click(); await settle()}
     // #489: an admin takes Sam off the team from its Members, adds him back with Add people, then does both in bulk.
@@ -1240,7 +1260,8 @@ try {
   [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
   ok(!D.$('#sp-del-dlg') && D.$('#sp-dlg') && (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === samSaved,
     'Cancel keeps the sprint and its SP');
-  D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the question again'); D.$('#sp-del-ok').click(); await until(() => !D.$('#sp-dlg'), 'the sprint deleted');
+  await asksOnce(D, '#sp-del', '#sp-del-dlg', 'Delete sprint');
+  D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the question again'); await asks(D, 'sp-del', 'Delete sprint'); D.$('#sp-del-ok').click(); await until(() => !D.$('#sp-dlg'), 'the sprint deleted');
   ok(!D.$('#sp-del-dlg') && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints, 'the PM deletes the sprint from the question, which closes with the sprint dialog');
   // A sprint with nothing typed for it goes on one click.
   D.$('#cap-add').click(); await settle(); D.$('#sp-save').click(); await until(() => !D.$('#sp-dlg'), 'a new empty sprint');
@@ -1399,8 +1420,13 @@ try {
     const mo = T.$$('#tok-all [data-tok]').find(r => r.textContent.includes('Mo script'));
     mo.querySelector('[data-tok-revoke]').click(); await settle();
     ok(T.$('#tok-rev-dlg')?.textContent.includes('programs using this token stop working') && T.$$('#tok-all [data-tok]').length === 2, 'revoking asks first');
-    T.$('#tok-rev-yes').click(); await settle();
-    await until(() => T.$$('#tok-all [data-tok]').length === 1, 'the revoked token to go');
+    await cancel(T);
+    // The list without it comes in after the question has given the focus back to its row.
+    {const b = mo.querySelector('[data-tok-revoke]'); b.focus(); b.click(); await until(() => T.$('#tok-rev-yes'), 'the question again'); await asks(T, 'tok-rev', 'Revoke', 'tok-rev-yes');
+      let free; const held = new Promise(r => {free = r});
+      fake = (u, o) => (o?.method ?? 'GET') === 'GET' && /\/api\/tokens/.test(String(u)) ? held.then(async () => new Response(JSON.stringify(await api('ada@demo.example', 'GET', String(u).slice(5))), {status: 200})) : undefined;
+      T.$('#tok-rev-yes').click(); await until(() => !T.$('#tok-rev-dlg') && T.d.activeElement === b, 'the focus back on Revoke'); free(); await settle(); fake = null}
+    await until(() => T.$$('#tok-all [data-tok]').length === 1, 'the revoked token to go'); await kept(T, 'Revoking a token');
     ok(!T.$('#tok-rev-dlg'), 'an admin revokes someone else\'s token');
     await T.pick(T.$('[data-macc=tokens]'), 'pm');
     await M.refresh();
@@ -1421,6 +1447,9 @@ try {
     ok(G.$$('.lr [data-oo]').length === 1 && G.$('.lr[data-id=t1] [data-oo]')?.textContent === 'Owner out' && G.$('.b[data-id=t1]').dataset.tip.includes('Owner out: Mo M is out '), 'the map flags the task whose owner is out, with when in the tip');
     G.$('[data-view=grid]').click(); await settle();
     ok(G.$$('#gridv [data-oo]').length === 1, 'the grid flags it');
+    G.$('#gvf-btn').click(); await settle();
+    ok(G.$('#gvf [data-fs=owner]')?.closest('.fo').textContent === 'Owner out1', 'and its Filter says how many tasks Owner out covers, as the toolbar\'s does (#997)');
+    G.$('#gvf-btn').click(); await settle();
     G.$('.tabs [data-view=gantt]').click(); await settle();
     ok(G.$$('#ganttv [data-oo]').length === 1, 'the Gantt flags it');
     G.$('[data-view=map]').click(); await settle();
@@ -1822,7 +1851,7 @@ try {
       story('Typed one').querySelector('[data-sel]').click(); await settle(); P.$('#pk-sel-rm').click(); await settle();
       ok(P.$('#pk-rm-dlg') && (await titles()).includes('Typed one'), 'Select stories to remove asks too when one has a typed description');
       P.$('#pk-rm-ok').click(); await live(() => !story('Typed one') && !P.$('#pk-rm-dlg') && !P.$('#pk-picking'), 'Typed one removed');
-      ok(!(await titles()).includes('Typed one'), 'Remove in the question removes it, closes the question and ends selecting')}
+      ok(!(await titles()).includes('Typed one'), 'Remove in the question removes it, closes the question and ends selecting'); await kept(P, 'Removing a story')}
     // #646: a team deck asks before it's deleted; Cancel keeps it.
     {P.$('#pk-opts').click(); await live(() => P.$('#pk-decks-open'), 'the options popover'); P.$('#pk-decks-open').click(); await settle();
       P.$('#pk-deck-new').click(); await settle(); P.typeTo(P.$('#pk-deck-name'), 'QA deck'); P.typeTo(P.$('#pk-deck-vals'), '1, 2, 3'); P.$('#pk-deck-save').click();
@@ -1833,12 +1862,12 @@ try {
       ok(P.$('#pk-deck-del-h')?.textContent === 'Delete QA deck?' && P.$('#pk-deck-del-dlg p').textContent.startsWith('Its cards (1, 2, 3') && await has(), 'deleting a team deck asks first, naming its cards');
       P.$$('#pk-deck-del-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
       ok(!P.$('#pk-deck-del-dlg') && P.$(`[data-deckdel="${deck.id}"]`) && await has(), 'Cancel keeps the deck');
-      P.$(`[data-deckdel="${deck.id}"]`).click(); await settle(); P.$('#pk-deck-del-ok').click();
+      P.$(`[data-deckdel="${deck.id}"]`).click(); await settle(); await asks(P, 'pk-deck-del', 'Delete deck'); P.$('#pk-deck-del-ok').click();
       await live(() => !P.$('#pk-deck-del-dlg') && !P.$(`[data-deckdel="${deck.id}"]`), 'the deck deleted');
       ok(!(await has()) && P.$('#pk-decks-h'), 'Delete deck in the question deletes it and leaves Team decks open');
       P.$$('.dlg button').find(b => b.textContent === 'Close').click(); await settle()}
-    P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
-    await live(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
+    P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); await asks(P, 'pk-end', 'End session'); P.$('#pk-end-ok').click();
+    await live(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia'); await kept(P, 'Ending a session');
     const after = await api(MO, 'GET', 'poker');
     ok(after.live === 0 && after.archived[0]?.name === 'Sprint 15 refinement', 'End session closes it for everyone and archives it');
     await live(() => Q.$(`[data-archived="${sid}"]`), 'the archive on Nia\'s page');
@@ -1898,6 +1927,12 @@ try {
     Q.$(`[data-dot="${cid}"]`).click(); await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s dot');
     Q.$(`[data-down="${cid}"]`).click(); await live(() => Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s hole');
     ok(Q.$(`[data-down="${cid}"] .rt-hole`) && !Q.$('.rt-card [data-undot], .rt-card [data-undown]'), 'a hole is a ring, and a card has no take-back button');
+    Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle();
+    // Enter held from the menu: a browser clicks what has the focus at each repeat no handler refused.
+    {const press = repeat => Q.d.activeElement.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'Enter', repeat, bubbles: true, cancelable: true}));
+      const opened = press(true), fresh = press(false); await cancel(Q); const closed = press(true);
+      ok(!opened && fresh && !closed, 'Enter still held presses nothing as a question opens or closes; a new press does (#992)');
+      Q.d.activeElement.dispatchEvent(new Q.w.KeyboardEvent('keydown', {key: 'Shift', bubbles: true}))}
     Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); await asks(Q, 'rt-clr', 'Clear my votes'); Q.$('#rt-clr-ok').click();
     await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'Sam\'s votes cleared and the question closed');
     await settle(); // the question gives the focus back a moment after it goes, which would close the card's menu
@@ -1943,7 +1978,7 @@ try {
     P.$('#toast-act').click(); await live(async () => (await items()).length === 0 && !P.$(`[data-card="${cid}"] .rt-task`), 'Undo taking the task back out');
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('[data-colmenu=improve]').click(); await settle(); P.$('[data-rmcol=improve]').click(); await settle(); await asks(P, 'rt-rmcol', 'Remove column');
-    P.$('#rt-rmcol-ok').click(); await until(() => !P.$('[data-col=improve]') && !P.$('#rt-rmcol-ok'), 'the column gone');
+    P.$('#rt-rmcol-ok').click(); await until(() => !P.$('[data-col=improve]') && !P.$('#rt-rmcol-ok'), 'the column gone'); await kept(P, 'Removing a column');
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); await asks(P, 'rt-end', 'Finish retro'); P.$('#rt-end-ok').click();
     await live(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board'); await settle();
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');
@@ -1958,7 +1993,7 @@ try {
     // The finished board is deleted from the lobby.
     {const rid = (await api(MO, 'GET', 'retros')).finished[0].id;
       P.$(`[data-wmore="${rid}"]`).click(); await settle(); P.$(`[data-wdelete="${rid}"]`).click(); await settle(); await asks(P, 'rt-ldel', 'Delete retro, in the lobby');
-      P.$('#rt-ldel-ok').click(); ok(await until(() => !P.$('#rt-ldel-ok') && !P.$(`[data-board="${rid}"]`), 'the board gone'), 'and pressed again it deletes the board');}
+      P.$('#rt-ldel-ok').click(); ok(await until(() => !P.$('#rt-ldel-ok') && !P.$(`[data-board="${rid}"]`), 'the board gone'), 'and pressed again it deletes the board'); await kept(P, 'Deleting a retro')}
     // Standup (#386): Mo checks in from the sidebar; Sam, on the same team, sees it.
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
@@ -2041,7 +2076,9 @@ try {
       ok(await until(async () => (await api(MO, 'GET', 'ideas')).ideas.find(i => i.title === 'Dark mode for reports').horizon === 'now' && P.$('#id-board .id-col[data-col=now] .drag-handle'), 'the idea in Now') && await until(() => col() === 'now' && w.document.activeElement === grip(), 'focus on its grip'), 'after the drop, focus is on the idea\'s grip in its new column');
       E.getBoundingClientRect = box0; P.$('#id-view [data-v=list]').click(); await settle()}
     {const id = (await api(MO, 'GET', 'ideas')).ideas.find(i => i.title === 'Dark mode for reports').id;
-      P.$(`[data-more="${id}"]`).click(); await settle(); P.$(`[data-del="${id}"]`).click(); await settle(); await asks(P, 'id-del', 'Delete idea'); await cancel(P)}
+      P.$(`[data-more="${id}"]`).click(); await settle(); P.$(`[data-del="${id}"]`).click(); await settle(); await asks(P, 'id-del', 'Delete idea'); await cancel(P);
+      const tmp = await api(MO, 'POST', 'ideas', {title: 'Short-lived'}); await live(() => P.$(`[data-more="${tmp.id}"]`), 'the new idea');
+      P.$(`[data-more="${tmp.id}"]`).click(); await settle(); P.$(`[data-del="${tmp.id}"]`).click(); await settle(); P.$('#id-del-ok').click(); await until(() => !P.$(`[data-more="${tmp.id}"]`) && !P.$('#id-del-dlg'), 'the idea deleted'); await kept(P, 'Deleting an idea')}
     P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page');
     // #682: the page says what others see and that an admin's backup holds each person's answers; it no longer says anonymous.
     {const hero = P.$('#hc-hero-h').parentElement.querySelector('p').textContent;
@@ -2107,7 +2144,7 @@ try {
       ok((await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Cancel keeps the closed round');
       W.$(`#hc-table tr[data-round="${rid}"] [aria-label^="Actions for"]`).click(); await settle(); W.$(`[data-delround="${rid}"]`).click(); await settle(); W.$('#hc-del-ok').click();
       await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
-      ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
+      ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend'); await kept(W, 'Deleting a round');
       W.close()}
     // #985: moved to another team, or off yours, its list goes. And a blocker isn't raised into a plan whose unsaved
     // edits here turn out to conflict with a save made since.
