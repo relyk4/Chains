@@ -1,7 +1,7 @@
 // Drawing only the rows in or near the window (decision 286), on TanStack Virtual, for a long list that scrolls with the
 // page: the Grid, and the Backlog's sections. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
 // scrolled to: the caller's pins, the row last focused and the ones Tab goes to from it.
-import { useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
+import { useWindowVirtualizer, type Range, type Virtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import type { ShownRows } from '../state/shownRows';
@@ -65,6 +65,8 @@ const places = new Map<string, { part: string; id: string; y: number; scroll: nu
 /** The lists on the page by place, and the place now being opened: true for all of its lists, not one unfolded later. */
 const live = new Map<string, number>();
 let opening: string | null = null;
+/** Whether the library leaves the page's place alone when a row above the window turns out another height than thought. */
+const ownHold = (v: Virtualizer<Window, HTMLElement, string>, on: boolean) => { v.shouldAdjustScrollPositionOnItemSizeChange = on ? () => false : undefined };
 /** How long after a jump to a row (ShownRows.draw) the list leaves the page's scrolling alone, in ms. */
 const JUMP = 700;
 let jumped = -JUMP;
@@ -119,12 +121,10 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
   // The library makes up for a row measured above the window. In these draws the hook does, for all of the change at once.
   useInsertionEffect(() => {
     const o = was.current;
-    // eslint-disable-next-line react-hooks/immutability -- how the library takes it
-    v.shouldAdjustScrollPositionOnItemSizeChange = !o || o.list !== list || o.tall !== tall ? () => false : undefined;
+    ownHold(v, !o || o.list !== list || o.tall !== tall);
   });
   useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/immutability -- as above
-    v.shouldAdjustScrollPositionOnItemSizeChange = undefined;
+    ownHold(v, false);
     // Until what is above the list has been measured, its rows' places aren't known.
     if (!on || above === undefined) { was.current = null; return }
     const o = was.current, rows = v.getVirtualItems().map(x => ({ id: list.ids[x.index]!, index: x.index, start: x.start, end: x.end })), end = margin + v.getTotalSize();
@@ -147,6 +147,7 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
       else if (m) scrollTo({ top: el.getBoundingClientRect().top + scrollY + m.start - margin - l.y, behavior: 'instant' });
     }
     const go = () => { if (was.current) was.current.y = scrollY };
+    go();
     addEventListener('scroll', go, { passive: true });
     return () => {
       removeEventListener('scroll', go); live.set(place, live.get(place)! - 1);
