@@ -5,7 +5,7 @@ import { api } from './api';
 import { cell } from './cell';
 import { chat, pollChat } from './chat';
 import { dragBusy, setView, store, toast, type TeamTool } from './store';
-import { moduleOn, people } from './team';
+import { moduleOn, people, type Person } from './team';
 
 /** Every second while a chat is on the page (#863), so a message shows about as soon as in the other meetings. */
 const POLL = 3000, CHAT_POLL = 1000;
@@ -41,21 +41,25 @@ export function livePage<T extends { rev: number }>({ tool, path, what, off, que
     setView({ tool, retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
     void poll(true);
   }
-  /** Make a change, then load the list with it in; true when it went through. */
+  /** Make a change; true when it went through. The list with it in follows, and isn't waited for. */
   async function act(method: string, url: string, body: unknown, doing: string): Promise<boolean> {
     try { await api(method, url, body) } catch (e) { toast(`Couldn't ${doing}: ${(e as Error).message}`); return false }
-    await poll(true);
+    void poll(true);
     return true;
   }
 
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
-  // What you may see goes by your team and role, so a move to another team drops the old one's list (#985).
-  let whose = '';
+  // What you may see goes by your team and by being an admin, so losing either drops the list at once (#985). Any other new
+  // role only asks again: the list stays, and so does what you are typing in it.
+  let was: Person | null = null;
   people.subscribe(() => {
-    const me = people.get()?.me, k = me && on() ? `${me.id}:${me.role}:${me.team_id ?? ''}` : '';
-    if (k === whose) return;
-    whose = k; reload();
-    if (!k && shown()) { setView({ tool: null }); if (me) toast(off) }
+    const p = people.get()?.me ?? null, me = p && on() ? p : null, old = was;
+    was = me;
+    if (me?.id === old?.id && me?.team_id === old?.team_id && (old?.role !== 'admin' || me?.role === 'admin')) { if (me?.role !== old?.role) void poll(true); return }
+    reload();
+    if (!shown()) return;
+    if (!me) { setView({ tool: null }); if (p) toast(off) }
+    else if (old) toast('Your team or role changed, so this page shows what you can see now.');
   });
   return { data, err, reload, show, act };
 }

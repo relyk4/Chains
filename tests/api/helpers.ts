@@ -163,6 +163,38 @@ export function plan(name = "Obj", status = "todo"): Json {
   };
 }
 
+/** One request to the MCP endpoint with an access token, as a 2025-11-25 client (the simplest): the JSON-RPC reply. */
+export async function mcpRpc(port: number, token: string, method: string, params: Json = {}): Promise<Json> {
+  const r = await http(port, "POST", "/ext/mcp", {
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${token}` },
+  });
+  expect(r.status).toBe(200);
+  return r.body;
+}
+
+/** A tool's answer: its structured content, with isError; fails on a protocol error. */
+export async function mcpTool(port: number, token: string, name: string, args: Json = {}): Promise<Json> {
+  const r = await mcpRpc(port, token, "tools/call", { name, arguments: args });
+  expect(r.error).toBeUndefined();
+  return { ...r.result.structuredContent, isError: r.result.isError };
+}
+
+/** The MCP endpoint as demoServer()'s people: signIn() turns access tokens on and gives each of `people` one, named AI. */
+export function mcpClient(d: ReturnType<typeof demoServer>) {
+  const tok: Record<string, string> = {};
+  const rpc = (who: string, method: string, params?: Json) => mcpRpc(d.port, tok[who]!, method, params);
+  return {
+    rpc,
+    async signIn(...people: string[]) {
+      await d.as(ADA, "PATCH", "/api/modules/tokens", { on: true });
+      for (const who of people) tok[who] = (await d.as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
+    },
+    tools: async (who: string) => (await rpc(who, "tools/list")).result.tools as Json[],
+    tool: (who: string, name: string, args?: Json) => mcpTool(d.port, tok[who]!, name, args),
+  };
+}
+
 /** Tests in a group share one server's state, and the contract was written for running them in name order: keep it. */
 export function inOrder(cases: Record<string, () => Promise<void>>, register: (name: string, fn: () => Promise<void>) => void): void {
   for (const name of Object.keys(cases).sort()) register(name, cases[name]!);

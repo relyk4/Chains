@@ -9,15 +9,16 @@
 // version and the change log), and that can be undone while the board is open. A new board for a team starts with the
 // open actions of the team's last finished retro.
 import type { Database } from "bun:sqlite";
-import { canSee, type Person } from "./access";
+import type { Person } from "./access";
 import { endRoom } from "./chat";
-import { head, loads, now, type Dict } from "./compat";
+import { head, loads, newId, now, txt, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display, signed } from "./people";
 import { err, type Reply } from "./routes";
-import { cardAct, clearVotes, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, newId, taskNow, txt, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
+import { cardAct, clearVotes, colArg, columnAct, COLS, DOTS, DOWNS, MAX_CARDS, fromRow, taskNow, used, type Board, type Carried, type Card, type ColId, type Data, type Row, type TaskRef } from "./retroCards";
 import { needPlan } from "./planaccess";
 import { sprintById, sprintTitle } from "./sprints";
+import { scopeSql, sees, teamName } from "./teamscope";
 import { PROMPT_LEN, RETRO_TEMPLATES, type RetroCol } from "../shared/retro";
 
 /** Seen in the last 20 seconds is here. */
@@ -74,12 +75,6 @@ function touch(b: Board, me: Person, t: number) {
   checkHere(b.id, t);
 }
 const revOf = (b: Board) => START + b.rev + (here.get(b.id)?.moves ?? 0);
-/** Retros are team data (like the Calendar): a team's board is for whoever can see the team; one with no team is for
- * anyone signed in. */
-const sees = (me: Person, team: number | null) => team === null || canSee(me, { team_id: team });
-
-const teamName = (con: Database, id: number | null) =>
-  id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
 const sprintName = (con: Database, id: number | null) => { const s = id === null ? null : sprintById(con, id); return s ? sprintTitle(s) : null };
 
 const taskJson = (con: Database, ref: TaskRef | null, me: Person) => {
@@ -129,10 +124,8 @@ const summary = (con: Database, r: Row, me: Person) => {
 };
 function listJson(con: Database, me: Person, team: string | undefined, t: number) {
   // Boards of teams `me` can see, and boards with no team; ?team= (an id, or none) narrows it.
-  const where = ["(team_id IS NULL" + (me.role === "admin" ? " OR 1)" : me.team_id === null ? ")" : " OR team_id=?)")], args: (number | null)[] = me.role !== "admin" && me.team_id !== null ? [me.team_id] : [];
-  if (team === "none") where.push("team_id IS NULL");
-  else if (team) { where.push("team_id=?"); args.push(Number(team)) }
-  const rows = (cond: string, order: string) => con.query(`SELECT * FROM retros WHERE ${[...where, cond].join(" AND ")} ORDER BY ${order} DESC LIMIT ?`).all(...args, LIST_MAX) as Row[];
+  const [where, args] = scopeSql(me, team);
+  const rows = (cond: string, order: string) => con.query(`SELECT * FROM retros WHERE ${where} AND ${cond} ORDER BY ${order} DESC LIMIT ?`).all(...args, LIST_MAX) as Row[];
   const open = rows("finished IS NULL", "created");
   return {
     live: open.filter(r => present(r.id, t).length).length,

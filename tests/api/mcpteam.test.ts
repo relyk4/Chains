@@ -2,32 +2,16 @@
 // Health check, Objectives and the dashboard. A module that is off has no tools, one kept to PMs and admins none for a
 // member, and what a tool writes "as me" is the token's owner's.
 import { describe, expect, test } from "bun:test";
-import { ADA, demoServer, http, inOrder, MO, PAT, plan, SAM, today, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, mcpClient, MO, PAT, plan, SAM, today, type Json } from "./helpers";
 
 describe("McpTeamModulesTest", () => {
   const d = demoServer();
-  const { as } = d;
-  const tok: Record<string, string> = {};
-
-  async function rpc(who: string, method: string, params: Json = {}): Promise<Json> {
-    const r = await http(d.port, "POST", "/ext/mcp", {
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[who]}` },
-    });
-    expect(r.status).toBe(200);
-    return r.body;
-  }
-  const names = async (who: string, prefix: string) => ((await rpc(who, "tools/list")).result.tools as Json[]).map(t => t.name as string).filter(n => n.startsWith(prefix));
-  const tool = async (who: string, name: string, args: Json = {}) => {
-    const r = await rpc(who, "tools/call", { name, arguments: args });
-    expect(r.error).toBeUndefined();
-    return { ...r.result.structuredContent, isError: r.result.isError };
-  };
+  const { as } = d, { rpc, signIn, tools, tool } = mcpClient(d);
+  const names = async (who: string, prefix: string) => (await tools(who)).map(t => t.name as string).filter(n => n.startsWith(prefix));
 
   inOrder({
     async test_1_off_and_kept_to_pms_means_no_tools() {
-      await as(ADA, "PATCH", "/api/modules/tokens", { on: true });
-      for (const who of [ADA, PAT, MO, SAM]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
+      await signIn(ADA, PAT, MO, SAM);
       // The Health check is off until an admin turns it on.
       const health = ["team_health", "team_open_health_round", "team_close_health_round", "team_answer_health"];
       expect((await names(MO, "team_")).filter(n => health.includes(n))).toEqual([]);

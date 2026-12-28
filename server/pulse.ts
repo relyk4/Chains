@@ -4,14 +4,16 @@
 // one per sprint when started for a Calendar sprint. Off until an admin turns it on (the owner's choice). Live like
 // Retrospectives (decision 92): GET /api/pulse?rev=N answers {rev, unchanged: true} until something changed.
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, uniqueQuestions } from "../shared/pulse";
 import { can, canSee, type Person } from "./access";
 import { latest } from "./changes";
-import { head, isDict, loads, now, strip, type Dict } from "./compat";
+import { isDict, loads, newId, now, txt, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display } from "./people";
 import { err, type Reply } from "./routes";
 import { sprintById, sprintTitle } from "./sprints";
+import { teamName } from "./teamscope";
 
 export const PULSE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pulse_questions(team_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
@@ -27,7 +29,6 @@ CREATE TABLE IF NOT EXISTS pulse_answers(round_id TEXT NOT NULL, person_id INTEG
 export const DEFAULT_QUESTIONS = ["We deliver work we're proud of", "Our pace is sustainable", "We're learning and getting better",
   "We help each other", "We enjoy working together"];
 export const ROUNDS_MAX = 50;
-const ID = /^[\w-]{1,64}$/;
 
 interface Round { id: string; team_id: number; sprint_id: number | null; name: string; created: number; created_by: number; closed: number | null; questions: string }
 
@@ -35,9 +36,6 @@ const START = Math.floor(now() * 1000);
 let bumps = 0;
 const rev = (con: Database) => START + bumps + latest(con);
 
-const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
-const teamName = (con: Database, id: number) => (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
 const sprintName = (con: Database, id: number | null) => { const s = id === null ? null : sprintById(con, id); return s ? sprintTitle(s) : null };
 /** Questions as stored: well-formed, at most MAX_QUESTIONS; null when there are none. */
 const questionList = (v: unknown): string[] | null => {
