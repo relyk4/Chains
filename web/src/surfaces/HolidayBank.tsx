@@ -24,6 +24,12 @@ export function Pips({ b }: { b: Bank }) {
 
 /** A federal holiday's cell on a person's row: "HOL" while booked, "Worked" once worked, and the pop-up. */
 export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day: string; name: string; worked: boolean; bank: Bank | undefined; cls: string | undefined }) {
+  const c = (worked ? (cls ?? '').replace(/\bhol\b/, '').trim() : cls) || undefined, stale = worked && calendar.use()?.bank.banking === 'off';
+  return <td className={'fed ' + (c ?? '')} data-date={day} data-tip={stale ? `${name} · Banking is off` : name} data-fed={worked ? 'worked' : 'booked'}><FedChip p={p} day={day} name={name} worked={worked} bank={bank} /></td>;
+}
+
+/** The day's chip and its pop-up; also over a time-off block that covers the day (#589). */
+export function FedChip({ p, day, name, worked, bank }: { p: CalPerson; day: string; name: string; worked: boolean; bank: Bank | undefined }) {
   const [open, setOpen] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const popCls = usePopClass('menu hb-pop'), first = p.name.split(' ')[0];
   const fd = bank?.federal.find(h => h.date === day);
@@ -36,12 +42,10 @@ export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day
   const offer = p.can_edit && (worked || mode !== 'off');
   const why = worked || !p.can_edit ? '' : mode === 'off' ? "Federal holidays can't be banked here, so this day stays booked as Holiday."
     : early ? `It can be marked worked once ${name} has passed, if ${first} had no time off that day.` : '';
-  const c = (worked ? (cls ?? '').replace(/\bhol\b/, '').trim() : cls) || undefined;
   // Banking off (#222): a worked mark stays but the day isn't back in the bank, so it shows greyed.
   const stale = worked && mode === 'off';
   const lbl = `${name}, ${p.name}: ${stale ? 'worked, banking is off' : worked ? 'worked, a working day' : 'booked as Holiday'}`;
-  return <td className={'fed ' + (c ?? '')} data-date={day} data-tip={stale ? `${name} · Banking is off` : name} data-fed={worked ? 'worked' : 'booked'}>
-    <PO.Root open={open} onOpenChange={o => { setOpen(o); setErr('') }}>
+  return <PO.Root open={open} onOpenChange={o => { setOpen(o); setErr('') }}>
       <PO.Trigger asChild><button className={'hb-c' + (worked ? ' worked' : '') + (stale ? ' off' : '')} aria-label={lbl + '. Details'}>{worked ? <Ico n="check" /> : 'HOL'}</button></PO.Trigger>
       <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`${name} · ${p.name}`} side="bottom" align="center" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}>
         <p className="hb-h">{`${name} · ${p.name}`}</p>
@@ -57,6 +61,5 @@ export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day
         {why ? <p className="hint hb-t" id="hb-why">{why}</p>
           : !worked && p.can_edit ? <p className="hint hb-t">{`Worked it? The day goes back into ${first}'s bank to book as Holiday on any other day (${dayRange(day, day)} becomes a working day).`}</p> : null}
       </PO.Content></PO.Portal>
-    </PO.Root>
-  </td>;
+  </PO.Root>;
 }
