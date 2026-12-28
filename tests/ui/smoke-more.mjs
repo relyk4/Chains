@@ -99,6 +99,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       g.focus(); await hit('ArrowDown'); const at = on(), code = at && cell(at).querySelector('.gcd').textContent; await hit('Delete');
       ok(at === ids[1] && $('#del-h')?.textContent === `Delete ${code}?`, 'Delete in the Grid asks about the selected cell\'s item, not the one left selected (#610): ' + $('#del-h')?.textContent);
       $('#del-no')?.click(); await settle();
+      await hit('ArrowDown', {shiftKey: true}); await hit('Delete'); const bulk = n() > 1 && !$('#del-h'); $('#bulk-x').click(); await settle();
+      g.focus(); $(`#gridv td.ro[data-id="${at}"]`).click(); await settle(); await hit('Backspace');
+      ok(bulk && !$('#del-h') && $('#gridv td.gsel.ro'), 'Delete asks nothing with several rows selected, nor in a cell that is worked out (#610)');
       cell(at).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle(); await hit('Escape');
       await until(() => d.activeElement === g, 'focus back on the Grid after a cell\'s menu (#610)');
       const row = $$('#gridv tr.feat').find(r => r.nextElementSibling?.matches('.task')), fid = row.querySelector('.nmc').dataset.id, tog = () => cell(fid).querySelector('[data-tog]').click();

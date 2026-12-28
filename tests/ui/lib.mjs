@@ -153,11 +153,11 @@ export function instrument(w) {
   w.Date.now = () => Math.floor(dn() + busy.skip);
   const busy = w.__busy = {skip: 0, fetch: 0, timers: new Map(), raf: new Set(), muts: 0};
   live.add(w); const close = w.close; w.close = () => {live.delete(w); close.call(w)};
-  // As in a browser, a reply to a page that has closed reaches no one: its code would run without a document.
-  const here = p => new Promise((ok, no) => p.then(v => {if (live.has(w)) ok(v)}, e => {if (live.has(w)) no(e)}));
-  const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return here(f().finally(() => busy.fetch--))}} return r};
+  // A reply that lands after its page closed goes nowhere, as in a browser: its poller would crash on the missing document.
+  const open = p => new Promise((yes, no) => {p.then(r => live.has(w) && yes(r), e => live.has(w) && no(e))});
+  const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return open(f().finally(() => busy.fetch--))}} return r};
   const f = w.fetch;
-  w.fetch = (...a) => {busy.fetch++; return here(f(...a).then(read).finally(() => busy.fetch--))};
+  w.fetch = (...a) => {busy.fetch++; return open(f(...a).then(read).finally(() => busy.fetch--))};
   const st = w.setTimeout, ct = w.clearTimeout;
   w.setTimeout = (fn, ms = 0, ...a) => {
     if (typeof fn !== 'function' || +ms > TRACKED_MS) return st.call(w, fn, ms, ...a);
