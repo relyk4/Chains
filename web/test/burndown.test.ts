@@ -43,4 +43,13 @@ describe('burndown', () => {
     expect(b.points.at(-1)).toEqual({ day: '2027-03-08', scope: 3, done: 1, remaining: 2 });
     expect(burndown(S1, items, rows, '2027-02-28', 'sp', base, utc).points).toEqual([]);
   });
+
+  test('a sprint closed late runs to the day it closed, counted as it was then', () => {
+    // Closed on Tuesday the 9th; C moves on to the next sprint an hour later.
+    const noon = new Date(2027, 2, 9, 12).getTime() / 1000, moved = [row(noon + 3600, 'c', 'Sprint', 'S1', 'S2'), ...rows];
+    const now = items.map(i => (i.id === 'c' ? { ...i, sprint: 'S2' } : i));
+    const b = burndown({ ...S1, state: 'closed', closed: noon, closed_by: 'Pat' }, now, moved, '2027-03-20', 'sp', base, utc);
+    expect([b.end, b.days.at(-1)]).toEqual(['2027-03-05', '2027-03-09']);
+    expect(b.points.at(-1)).toEqual({ day: '2027-03-09', scope: 10, done: 3, remaining: 7 });
+  });
 });

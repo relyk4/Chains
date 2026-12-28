@@ -3,7 +3,7 @@
 // sprint planning, so the scope at its end is the baseline: what joins on day one isn't "added", and the ideal line
 // starts there. Pure, so the numbers are tested without a page.
 import { dayNum, isoDay, weekday } from '../../../shared/dates';
-import type { Stated } from '../../../shared/sprintstate';
+import type { Closed } from '../../../shared/sprintstate';
 import { statesAt, type ItemState, type LogRow } from './history';
 import type { Item } from './types';
 
@@ -41,13 +41,17 @@ export const localStart = (day: string) => new Date(+day.slice(0, 4), +day.slice
 
 /** The burndown of the sprint `s` as of `today` (YYYY-MM-DD). rows: the change log back to at least the end of the
  * sprint's first day; base: the items of a version from before the sprint. dayStart: when a day starts (tests pass UTC). */
-export function burndown(s: Stated & { name: string }, items: readonly Item[], rows: readonly LogRow[], today: string,
+export function burndown(s: Closed & { name: string }, items: readonly Item[], rows: readonly LogRow[], today: string,
   unit: BurnUnit = 'sp', base: readonly Item[] = [], dayStart: (day: string) => number = localStart): Burn {
-  // Active past its end (#745), it burns on to today; its end and the ideal line stay where they were planned.
-  const days = workingDays(s.start, s.state === 'active' && today > s.end ? today : s.end), b: Burn = { sprint: s.name, start: s.start, end: s.end, unit, days, points: [], added: [] };
+  // Active past its end (#745), it burns on to today, and closed late, to the day it closed; its end and the ideal line
+  // stay where they were planned.
+  const shut = s.state === 'closed' && s.closed ? s.closed : null, over = shut === null ? s.state === 'active' ? today : s.end : new Date(shut * 1000).toLocaleDateString('en-CA');
+  const days = workingDays(s.start, over > s.end ? over : s.end), b: Burn = { sprint: s.name, start: s.start, end: s.end, unit, days, points: [], added: [] };
   if (!days.length || days[0]! > today) return b;
   const past = days.filter(d => d <= today);
-  const states = statesAt(items, rows, past.map(d => dayStart(isoDay(dayNum(d)! + 1))), base);
+  // The day someone closed it counts up to then, as in the sprint report: what moved out after isn't the sprint's.
+  const till = s.closed_by ? shut ?? Infinity : Infinity;
+  const states = statesAt(items, rows, past.map(d => Math.min(dayStart(isoDay(dayNum(d)! + 1)), till)), base);
   const size = (x: ItemState) => (unit === 'sp' ? x.sp ?? 0 : 1);
   const seen = new Set<string>();
   states.forEach((m, k) => {

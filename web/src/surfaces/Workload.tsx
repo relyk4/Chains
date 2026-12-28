@@ -52,7 +52,7 @@ export function Workload() {
       <thead><tr><th scope="col" className="cap-who">Person</th>{w.sprints.map(s => <th key={s.id} scope="col" title={dayRange(s.start, s.end)}>{s.title}</th>)}</tr></thead>
       <tbody>
         {w.people.map(p => <tr key={p.person_id} data-person={p.person_id}>
-          <th scope="row" className="cap-who">{p.name}</th>
+          <th scope="row" className="cap-who"><span className="cap-nm" data-tip={p.name} data-tipcut>{p.name}</span></th>
           {p.sprints.map((c, i) => <WlCell key={w.sprints[i]!.id} c={c} sprint={w.sprints[i]!.title} />)}
         </tr>)}
         <tr className="wl-un"><th scope="row" className="cap-who">No matching owner</th>
@@ -62,7 +62,7 @@ export function Workload() {
     <DialogShell open={how} onClose={() => setHow(false)} className="ooo-dlg" id="wl-how-dlg" labelledBy="wl-how-h" dismiss="any">
       <h2 id="wl-how-h">How the workload is counted</h2>
       <p>{`Story points assigned in ${pl(w.plans, 'plan')} of the team you can open, against what each person has available after time off. A task counts for its owner in the sprint its Sprint field names.`}</p>
-      <p>Each cell shows assigned of available SP; a highlighted cell is more than the person has. Available needs planned SP on the Capacity tab. Tasks whose owner matches nobody on the team are counted under No matching owner.</p>
+      <p>Each cell shows assigned of available SP; a highlighted cell is more than the person has. Available is each person's working days in the sprint less their PTO and Holiday days. Tasks whose owner matches nobody on the team are counted under No matching owner.</p>
       <div className="btns"><span className="grow"></span><button type="button" className="btn pri" onClick={() => setHow(false)}>Close</button></div>
     </DialogShell>
   </section>;

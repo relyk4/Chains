@@ -6,7 +6,7 @@
 import { isoDay } from '../../../shared/dates';
 import { fr, fd, live, XS } from '../model/core';
 import { RAGS, type Rag } from '../model/report';
-import { isKey, linkable, RM_KINDS } from '../model/roadmap';
+import { isKey, linkable, MAX_NAME, MAX_NOTE, MAX_SHORT, RM_KINDS } from '../model/roadmap';
 import { clipName, showEntry } from '../model/roadmapView';
 import type { Computed, Plan, RmEntry } from '../model/types';
 import { openRel } from '../state/actions';
@@ -34,7 +34,7 @@ export function EntryDialog({ edit }: { edit: boolean }) {
 const RM_ORDER = "End can't be before Start.";
 
 function Text({ e, f, label, hint, placeholder }: { e: RmEntry; f: RmText; label: string; hint?: string; placeholder?: string }) {
-  return <label className="field">{label}<input id={'rm-' + f} data-rmf={f} value={e[f] ?? ''} placeholder={placeholder} autoComplete="off" aria-describedby={hint ? 'rm-' + f + '-hint' : undefined}
+  return <label className="field">{label}<input id={'rm-' + f} data-rmf={f} value={e[f] ?? ''} placeholder={placeholder} maxLength={f === 'short' ? MAX_SHORT : f === 'label' && e.kind === 'text' ? MAX_NOTE : MAX_NAME} autoComplete="off" aria-describedby={hint ? 'rm-' + f + '-hint' : undefined}
     onFocus={beginEdit} onChange={x => typeEntry(e.id, f, x.target.value)} />{hint ? <span className="hint" id={'rm-' + f + '-hint'}>{hint}</span> : null}</label>;
 }
 

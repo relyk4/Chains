@@ -4,6 +4,7 @@ import { renameInQuery } from '../../shared/search';
 import { sprintNow, statesAt, type LogRow } from '../src/model/history';
 import { nextSprint } from '../src/model/nextSprint';
 import { emptySprint, underNow } from '../src/model/sprintReport';
+import { renameInPlan } from '../src/model/sprintNames';
 import { mk } from '../src/model/core';
 import type { Plan } from '../src/model/types';
 
@@ -27,12 +28,20 @@ describe('nextSprint', () => {
 });
 
 test('a renamed sprint is renamed in queries by its whole name only', () => {
-  const r = (q: string) => renameInQuery(q, 'Sprint 1', '27.1');
+  const r = (q: string) => renameInQuery(q, new Map([['Sprint 1', '27.1']]));
   expect(r('sprint:"sprint 1" OR (NOT Sprint:"Sprint 10") "sprint:sprint 1"')).toBe('sprint:"27.1" OR (NOT Sprint:"Sprint 10") "sprint:sprint 1"');
-  expect(renameInQuery('late sprint:S1', 's1', 'S 2')).toBe('late sprint:"S 2"');
+  expect(renameInQuery('late sprint:S1', new Map([['s1', 'S 2']]))).toBe('late sprint:"S 2"');
   // One that would no longer run stays.
   const long = 'sprint:S1 ' + 'x'.repeat(185);
-  expect(renameInQuery(long, 'S1', 'A much longer name')).toBe(long);
+  expect(renameInQuery(long, new Map([['S1', 'A much longer name']]))).toBe(long);
+});
+
+test('sprints renumbered together move together, everywhere a plan names one', () => {
+  const data = { items: [{ sprint: 'S5' }, { sprint: 'S6' }, { sprint: 'S9' }], filters: [{ q: 'sprint:S5 OR sprint:S6' }], gridViews: [{ filt: { sprint: ['S6', 'S5'] } }],
+    roadmap: { entries: [{ label: 'S6', short: 'S5' }] } };
+  expect([...renameInPlan(data, new Map([['S5', 'S6'], ['S6', 'S7'], ['S1', 'S2']]))].sort()).toEqual(['S5', 'S6']);
+  expect(data).toEqual({ items: [{ sprint: 'S6' }, { sprint: 'S7' }, { sprint: 'S9' }], filters: [{ q: 'sprint:"S6" OR sprint:"S7"' }], gridViews: [{ filt: { sprint: ['S7', 'S6'] } }],
+    roadmap: { entries: [{ label: 'S7', short: 'S6' }] } });
 });
 
 describe('history across a rename', () => {
@@ -43,6 +52,11 @@ describe('history across a rename', () => {
   test('the item is in the sprint under its name now throughout, and out of it before it joined', () => {
     const at = statesAt([mk('t', 'task', null, 'T', { sprint: 'S3' })], rows, [5, 20, 40, 60]).map(m => m.get('t')!.sprint);
     expect(at).toEqual(['', 'S3', 'S3', 'S3']);
+  });
+  test('two sprints that swapped names in one save are told apart before it', () => {
+    const swapped = [row(50, 'Sprint renamed', 'A', 'B', 'plan'), row(50, 'Sprint renamed', 'B', 'A', 'plan'), row(10, 'Sprint', '', 'A')];
+    expect(statesAt([mk('t', 'task', null, 'T', { sprint: 'B' })], swapped, [5, 20, 60]).map(m => m.get('t')!.sprint)).toEqual(['', 'B', 'B']);
+    expect([sprintNow(swapped, 20)('A'), sprintNow(swapped, 20)('B')]).toEqual(['B', 'A']);
   });
   test('an item moved out later is still seen in it before', () => {
     const at = statesAt([mk('t', 'task', null, 'T', { sprint: 'Other' })], [row(60, 'Sprint', 'S3', 'Other'), ...rows], [20, 70]).map(m => m.get('t')!.sprint);
