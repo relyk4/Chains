@@ -9,8 +9,9 @@ import { holidayYears, overridesOf } from '../state/holidays';
 import { useStore } from '../state/hooks';
 import { reloadCal } from '../state/planCal';
 import { addSprint, deleteSprint, editSprint, type CapTable, type Pi, type Sprint } from '../state/sprints';
+import { toast } from '../state/store';
 import { DateField } from '../ui/DateField';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { FieldErr } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { dayRange } from './Ooo';
@@ -38,7 +39,7 @@ export function useTies({ all, pis, ours, today }: Team): (s: Sprint) => SprintT
 
 /** The question before a sprint is deleted. */
 export function DelAsk({ s, text, err, busy, onDel, onClose }: { s: Sprint; text: string; err: string; busy: boolean; onDel: () => void; onClose: () => void }) {
-  return <DialogShell open onClose={onClose} dismiss="backdrop" labelledBy="sp-del-h" id="sp-del-dlg" className="sm">
+  return <DialogShell open onClose={onClose} dismiss="backdrop" labelledBy="sp-del-h" onOpenAutoFocus={focusCancel} id="sp-del-dlg" className="sm">
     <h2 id="sp-del-h">{`Delete ${s.name}?`}</h2>
     <p>{text}</p>
     {err ? <p className="ferr" id="sp-del-err" role="alert">{err}</p> : null}
@@ -69,7 +70,7 @@ export function SprintForm({ sprint, team, all, pis, ours, cadence, today, onClo
   // and no task of the open plan in it, goes without a question (#814).
   const [asking, setAsking] = useState<CapTable | null>(null);
   const ties = useTies({ all, pis, ours, today });
-  const del = (s: Sprint) => run(async () => { await deleteSprint(s); setAsking(null) });
+  const del = (s: Sprint) => run(async () => { const gone = await deleteSprint(s); setAsking(null); if (gone) toast(`Sprint "${s.name}" deleted.`) });
   const ask = async (s: Sprint) => {
     setBusy(true); setErr('');
     try { const t = await capOf(s); if (sprintGoes(t, ties(t.sprint))) setAsking(t); else await del(t.sprint) }

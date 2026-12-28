@@ -19,6 +19,8 @@ export interface Person { id: number; login: string; name: string; team_id: numb
   privs?: Grant[];
   /** Built-in sign-in (#395): they can sign in with a password. */
   has_password?: boolean;
+  /** The only admin who can sign in, so their password can't be turned off (#691); on the people page's rows. */
+  only_admin?: boolean;
   /** Default capacity in percent (#204); only for the team's PM and admins (with 'capacity' in can). */
   capacity_pct?: number;
   /** Counted toward the team's capacity totals (#556); likewise only with 'capacity' in can. */
@@ -125,9 +127,10 @@ export async function setListSettings(patch: Partial<Omit<ListSettings, 'groups'
   await api('PATCH', '/api/teams/settings', patch);
   await loadPeople();
 }
-/** One page of the people list: a filter, a search and where the page starts. */
-export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number, team?: number): Promise<PeoplePage> {
-  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit), ...team === undefined ? {} : { team: String(team) } });
+/** One page of the people list: a filter, a search and where the page starts. byName: the search looks at names only, for
+ * lists that don't show the sign-in id. */
+export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number, team?: number, byName = false): Promise<PeoplePage> {
+  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit), ...team === undefined ? {} : { team: String(team) }, ...byName ? { by: 'name' } : {} });
   return api<PeoplePage>('GET', '/api/people?' + s.toString());
 }
 /** Every page of a filter and search, for filters and grouping the server doesn't do (#428). */

@@ -1,7 +1,7 @@
 // The timeline's geometry (model/timeline.ts): the header's cells and the bars are on one scale, so a bar starting on a
 // day lines up with that day's column in the header, at every zoom.
 import { describe, expect, test } from 'bun:test';
-import { dn, norm, uStart, ZO } from '../src/model/core';
+import { dn, norm, uNext, uStart, ZO } from '../src/model/core';
 import { recalc, rowsVisible } from '../src/model/compute';
 import { ganttLanes, markReach, tlGeometry, tlItemDates, tlUnits } from '../src/model/timeline';
 import type { Plan, ViewCtx } from '../src/model/types';
@@ -51,6 +51,12 @@ describe.each(Object.keys(ZO))('at the %s zoom', zoom => {
     expect(L.list.length).toBe(6);
     expect(L.bh).toBe(HEAD + 6 * L.RH2 + 3);
   });
+});
+
+test('Quarters: a plan of a few months fills the box instead of a strip beside empty quarters (#594)', () => {
+  const S = plan('quarters'), C = recalc(S, V).C, L = tlGeometry(S, C, rowsVisible(S, C), W, LW, true, HEAD);
+  expect(L.hi).toBe(uNext(uStart(L.hi0 + 3, 'quarter'), 'quarter'));
+  expect(L.span).toBe(W - LW - 6);
 });
 
 describe('objectives\' and features\' own Start and Due (#557)', () => {

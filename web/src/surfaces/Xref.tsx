@@ -2,7 +2,7 @@
 // that item, read on the server when the plan opens (shared/xref.ts); a link into a plan you can't view, or to an item
 // that's gone, shows as broken without anything of that plan.
 import { useState, type ReactNode } from 'react';
-import { FOLLOWS, followed } from '../../../shared/xref';
+import { FOLLOWED_HINT, FOLLOWS, followed } from '../../../shared/xref';
 import { dn, fd, norm, XSL } from '../model/core';
 import { compute } from '../model/compute';
 import type { Item } from '../model/types';
@@ -18,13 +18,19 @@ export const BROKEN = 'Broken link: the item it followed is gone, or in a plan y
 const say = (x: XrefInfo | undefined) => !x ? 'Linked here; it follows the item once the plan is opened again.'
   : x.state === 'ok' ? `Follows ${x.name || 'Untitled'} in ${x.plan_name}.` : BROKEN;
 
+const useBroken = (id: string) => useStore(s => s.cur?.xrefs?.[id]?.state === 'unavailable');
+
 /** The mark of a broken follow link (#621), in place of the external's status wherever its row shows. */
 export function BrokenFlag() {
-  return <Tip tip={BROKEN}><i className="chip bad xbrk"><Ico n="unlink" />Broken link</i></Tip>;
+  return <Tip tip={BROKEN}><i className="chip bad xbrk"><Ico n="unlink" /><span>Broken link</span></i></Tip>;
 }
 /** The same mark for item id when its follow link is broken, else children (what shows of it otherwise). */
 export function XrefFlag({ id, children }: { id: string; children?: ReactNode }) {
-  return useStore(s => s.cur?.xrefs?.[id]?.state === 'unavailable') ? <BrokenFlag /> : children;
+  return useBroken(id) ? <BrokenFlag /> : children;
+}
+/** A Grid cell the item follows from another plan, with why it can't be typed in, or that the link is broken. */
+export function FollowedCell({ id, children }: { id: string; children: ReactNode }) {
+  return <span className="gxref" data-tip={useBroken(id) ? BROKEN : FOLLOWED_HINT}>{children}</span>;
 }
 
 

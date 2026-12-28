@@ -1,6 +1,8 @@
 // WebhookTest (#415): chat and webhook posts against a fake receiver: the admin's address (a secret, never echoed),
 // the test message, a plan's changes posted after a save, and a failing receiver named only by its host.
+import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { unposted } from "../../server/integrations/webhook";
 import { ARGS, Base } from "./fakes";
 import { ADA, inOrder, plan, type Json } from "./helpers";
 
@@ -58,4 +60,25 @@ describe("WebhookTest", () => {
       expect((await b.call("POST", "/api/integrations/webhook/test"))[1].ok).toBe(false);
     },
   }, test);
+});
+
+test("what_changed_while_a_plan_was_restricted_is_never_posted (#935)", () => {
+  const con = new Database(":memory:");
+  con.run("CREATE TABLE plans(id TEXT, rev INTEGER)");
+  con.run("CREATE TABLE changes(id INTEGER PRIMARY KEY, plan_id TEXT, rev INTEGER, user TEXT, item_id TEXT, item_type TEXT, item_name TEXT, field TEXT, old TEXT, new TEXT)");
+  con.run("INSERT INTO plans VALUES('p', 4)");
+  const log = (rev: number, type: string, field: string, now: string) => con.query("INSERT INTO changes(plan_id, rev, user, item_id, item_type, item_name, field, old, new) VALUES('p', ?, 'Mo', 't1', ?, 'x', ?, 'before', ?)").run(rev, type, field, now);
+  log(1, "task", "Name", "posted");
+  log(2, "task", "Name", "waiting");
+  const names = (last?: number) => unposted(con, "p", last).map(r => r.new);
+  expect(names(1)).toEqual(["waiting"]);
+  log(2, "plan", "Access", "Restricted");
+  log(3, "task", "Name", "secret");
+  log(3, "plan", "Access", "Open to everyone");
+  log(4, "task", "Name", "public");
+  expect([names(1), names(5), names()]).toEqual([["Open to everyone", "public"], ["public"], ["public"]]);
+  // Nor the value it had then; from the next change on, both.
+  log(5, "task", "Name", "later");
+  expect(unposted(con, "p", 1).map(r => r.old)).toEqual(["before", null, "before"]);
+  expect(unposted(con, "p", 6).map(r => r.old)).toEqual(["before"]);
 });
