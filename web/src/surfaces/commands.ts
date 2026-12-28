@@ -49,10 +49,12 @@ export function newTask() {
   if (!home) { toast('Add a feature first: a task goes in a feature.'); return }
   addItem('task', home.id);
 }
+/** The Grid's selected cell, while the Grid has focus. */
+const gridCell = () => document.activeElement?.matches('#gridv, .gt') ? document.querySelector<HTMLElement>('#gridv td.gsel') : null;
 /** The item with keyboard focus: a map row or mark, or the row of the Grid's selected cell. */
 function focusItem() {
   const a = document.activeElement;
-  return a?.matches('#gridv, .gt') ? document.querySelector<HTMLElement>('#gridv td.gsel')?.dataset.id : a?.matches('#grid [data-id]') ? (a as HTMLElement).dataset.id : undefined;
+  return gridCell()?.dataset.id ?? (a?.matches('#grid [data-id]') ? (a as HTMLElement).dataset.id : undefined);
 }
 /** What the item keys act on: the item with focus, before one that was only left selected (#610). */
 export const selItem = () => { const s = store.get(), id = focusItem() ?? s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
@@ -68,7 +70,13 @@ export function linkSel() {
   requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('f-pick')?.click()));
   return true;
 }
-export function delSel() { const id = selItem(); if (id && mayEdit()) delAsk.set(id) }
+/** Delete asks about one item: not from a Grid cell that is worked out, nor with rows picked for bulk changes, whose bar
+ * has its own Delete. */
+export function delSel() {
+  const s = store.get(), id = selItem(), k = gridCell()?.dataset.k;
+  if (!id || s.v.msel.length || k !== undefined && k !== 'name' && k !== 'status') return;
+  if (mayEdit()) delAsk.set(id);
+}
 /** The Delete confirmation's text, as the item menu's Delete says it. */
 export function delText(id: string) {
   const C = store.get().plan.C, n = C.map[id]; if (!n) return '';
