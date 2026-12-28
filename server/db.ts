@@ -249,6 +249,11 @@ export function initDb(): boolean {
     addColumn(c, "sprints", "label", "TEXT");
     // A sprint's optional goal (#381), one sentence shown with it; kept like the label.
     addColumn(c, "sprints", "goal", "TEXT");
+    // Starting and closing sprints by hand (#745): when and by whom, and the end a sprint closed early was planned to
+    // have. closed_by is null when nobody pressed Close (a tracker, or its dates before the team switched). A team's
+    // sprint_mode: 'hand', or null for by dates.
+    for (const [k, t] of [["started", "REAL"], ["started_by", "INTEGER"], ["closed", "REAL"], ["closed_by", "INTEGER"], ["planned_end", "TEXT"]] as const) addColumn(c, "sprints", k, t);
+    addColumn(c, "teams", "sprint_mode", "TEXT");
     // When a finished retro was archived (#359); null: listed under Finished.
     addColumn(c, "retros", "archived", "REAL");
     // A person's default capacity in percent (#204); null is 100.

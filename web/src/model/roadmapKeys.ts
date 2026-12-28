@@ -1,7 +1,7 @@
 // What stakeholders watch for on the High-level roadmap (#571), worked out from what it draws (RmShownAll) so the
 // page, a saved Status report, print and the exported picture all say the same: the key dates still to come or
 // overdue, how far off each is, and which symbols, status dots and lines the legend has to explain.
-import { dObj, fd } from './core';
+import { fd } from './core';
 import { isKey, symDefault } from './roadmap';
 import type { RmShown, RmShownAll } from './roadmapView';
 
@@ -29,13 +29,13 @@ const MET: Record<string, true> = { released: true, reached: true, decided: true
  * overdue decision matters most once it has scrolled out of sight). A decision counts only while it is open; a decision
  * the Decision log hides from you (no state) is left out. */
 export function keyDates(v: RmShownAll): RmKeyDates {
-  const out: RmKeyDates = { decs: [], rels: [], rest: [] }, year = dObj(v.T).getUTCFullYear();
+  const out: RmKeyDates = { decs: [], rels: [], rest: [] };
   for (const l of v.lanes) for (const e of l.entries) {
     const k = e.kind, late = e.state === 'late';
     if (!isKey(k) || e.a === null || e.a >= v.hi || MET[e.state] || (e.a < v.lo && !late) || (k === 'dec' && !late && e.state !== 'open')) continue;
-    const d = e.a - v.T, y = dObj(e.a).getUTCFullYear(), flag = late ? 'late' : e.state === 'risk' ? 'risk' : '';
+    const d = e.a - v.T, flag = late ? 'late' : e.state === 'risk' ? 'risk' : '';
     const away = late && d < 0 ? rmAway(d, true) : `${flag === 'late' ? 'Late · ' : flag === 'risk' ? 'At risk · ' : ''}${rmAway(d)}`;
-    (k === 'dec' ? out.decs : k === 'rel' ? out.rels : out.rest).push({ id: e.id, kind: k, label: e.label, note: e.sub, a: e.a, day: y === year ? fd(e.a) : `${fd(e.a)}, ${y}`, flag, away });
+    (k === 'dec' ? out.decs : k === 'rel' ? out.rels : out.rest).push({ id: e.id, kind: k, label: e.label, note: e.sub, a: e.a, day: fd(e.a), flag, away });
   }
   for (const xs of [out.decs, out.rels, out.rest]) xs.sort((p, q) => p.a - q.a);
   return out;

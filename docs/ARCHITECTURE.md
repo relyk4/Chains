@@ -123,7 +123,7 @@ those semantics.
 | `people.ts`, `access.ts`, `groups.ts` | people and teams, who may see and change what (`can()`), teams from sign-in groups (#212) |
 | `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
-| `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
+| `sprints.ts`, `sprintstate.ts`, `sprintstart.ts`, `pis.ts` | sprints, capacity, cadence and flags; whether a sprint is planned, active or closed (the one answer, #745), and starting and closing one by hand; PIs |
 | `objectives.ts` | Objectives at a team's time level and the confidence vote (#331, #370) |
 | `comments.ts` | comments on plan items (#376): the `item_comments` table and `/api/plans/<id>/comments`, `/api/plans/<id>/items/<item>/comments` |
 | `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
@@ -527,6 +527,17 @@ those semantics.
   everyone People & teams lists into the store's `who`, which
   `computeAll()` passes as `ViewCtx.who`; `fltSet()` finds a task's team
   through its owner (`ownerOf()`) and My work's set with `mineSet()`.
+- **Renaming a sprint** (#746, decision 236): `renameSprint()`
+  (`server/sprintrename.ts`) saves every plan of the team that names it, through
+  the pure `renameInPlan()` (`web/src/model/sprintNames.ts`); `statesAt()` and
+  the sprint report follow the `Sprint renamed` lines back, and
+  `state/sprintNames.ts` renames what only the browser keeps.
+- **A sprint's state** (#745, decision 235): the server's `sprintState()`
+  (`server/sprintstate.ts`) says planned, active or closed: the tracker's word
+  for a synced sprint, `started`/`closed` for a team by hand
+  (`teams.sprint_mode`), else its dates. It goes out as `state` on every sprint,
+  and the page asks only `shared/sprintstate.ts` (`activeSprint()`,
+  `currentSprint()`, `hasEnded()`, `pastEnd()`), never the dates.
 - **Sprints and capacity** (#105, decision 67; `server/sprints.ts`,
   `web/src/state/sprints.ts`, `surfaces/Capacity.tsx`): `sprints(id,
   team_id, name, start, end, ext_id, board_id, created, updated, rev,
@@ -1087,7 +1098,10 @@ shape the golden tests pin against the classic model, which has no such dates.
   Milestone and external connection lines (#564): `tlLines()`
   (`model/tlLines.ts`, pure, memoized with `tlLayout` on the plan) gives paths,
   labels for ends that aren't drawn, conflicts and tooltips;
-  `TimelineLines.tsx` draws them first in `.tlp`, so bars cover them.
+  `TimelineLines.tsx` draws them first in `.tlp`, so bars cover them. A click on
+  a marker opens `TimelinePick.tsx`; `tlConnect.ts` drags from a `.tlgrip`. Both
+  write through `model/tlPick.ts` (`setMark()`, `setLink()`, which the editor's
+  link picker uses too, and why a task can't be connected).
 - **Releases** (`Releases.tsx`): the list, or a release page when `relPage` is
   set. *Edit release* opens the drawer (`selRel`); *Show on map* switches to
   the map with it selected. The rail lists them too (`Rail.tsx`).
