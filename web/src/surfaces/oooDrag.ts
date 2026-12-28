@@ -10,9 +10,10 @@ import { entryDays, shiftDays, type DaySpec } from '../../../shared/timeoff';
 import { pl } from '../model/core';
 import { cell } from '../state/cell';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { calendar, calPick, editOoo, showCal, type OooEntry } from '../state/ooo';
+import { calendar, calPick, editOoo, showCal, workedBy, type OooEntry } from '../state/ooo';
 import { toast } from '../state/store';
 import { addMonth, dayRange } from './Ooo';
+import { NO_WORK } from './oooTypes';
 
 /** The preview while a block is dragged: the entry at its new days (`o`, drawn even in a month it wasn't loaded
  * for, after the drag turned the month), the hint, and whether it may not go there. */
@@ -49,13 +50,18 @@ function clash(o: OooEntry, start: string, end: string): string {
   return x ? `Overlaps ${dayRange(x.start < start ? start : x.start, x.end > end ? end : x.end)}` : '';
 }
 
-const holOver = (a: string, b: string) => holidayDates(a, b, overridesOf(holidayYears.get()));
+/** The holidays from `a` to `b` that `person` has off: one they worked is a working day for them (#208). */
+function holOver(person: number, a: string, b: string): Set<string> {
+  const hol = holidayDates(a, b, overridesOf(holidayYears.get())), data = calendar.get();
+  if (data) for (const d of workedBy(data, person)) hol.delete(d);
+  return hol;
+}
 
 /** The days `o` has at `start`–`end`, as the server will keep them (#207): moved, each keeps its type; resized, a new
  * day takes the nearest day's. */
 function movedDays(o: OooEntry, start: string, end: string): DaySpec[] {
   const k = dayNum(start)! - dayNum(o.start)!, moved = k !== 0 && dayNum(end)! - dayNum(o.end)! === k;
-  return entryDays(start, end, o.days.length ? (moved ? shiftDays(o.days, k) : o.days) : null, 'pto', holOver(start, end));
+  return entryDays(start, end, o.days.length ? (moved ? shiftDays(o.days, k) : o.days) : null, 'pto', holOver(o.person_id, start, end));
 }
 
 /** Press handler for an editable block. `whose`: "your" or "Alex's", for the toast. */
@@ -69,8 +75,10 @@ export function pressBlock(e: RPointerEvent, o: OooEntry, whose: string, dayAt: 
   const x0 = e.clientX, y0 = e.clientY, origin = dayAt(x0, y0)?.day ?? o.start;
   let moved = false, turnT: ReturnType<typeof setTimeout> | undefined, turning = 0;
   const show = (start: string, end: string) => {
-    const bad = clash(o, start, end);
-    oooDrag.set({ id: o.id, start, end, days: movedDays(o, start, end), bad: !!bad, hint: bad || `${dayRange(start, end)} · ${pl(workdays(start, end, holOver(start, end)), 'working day')}`, o });
+    const n = workdays(start, end, holOver(o.person_id, start, end));
+    // As in the dialog (#840, #881), an entry needs a working day: one without shows nowhere and blocks later bookings.
+    const bad = clash(o, start, end) || (n ? '' : NO_WORK);
+    oooDrag.set({ id: o.id, start, end, days: movedDays(o, start, end), bad: !!bad, hint: bad || `${dayRange(start, end)} · ${pl(n, 'working day')}`, o });
   };
   const stop = () => {
     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up, true);

@@ -9,6 +9,8 @@ import { DOW } from '../model/core';
 import { Ico } from '../ui/Icon';
 
 export const TYPE_NAME: Record<DayType, string> = { ooo: 'OOO', pto: 'PTO', holiday: 'Holiday' };
+/** Why an entry can't be saved on days with no working day in them (#840, #881). */
+export const NO_WORK = 'No working days: weekends and holidays don\'t count';
 /** The tag on a block: short, upper case like the mockups. PTO has none: its colour says it (#220). */
 const TYPE_TAG: Record<Exclude<DayType, 'pto'>, string> = { ooo: 'OOO', holiday: 'HOL' };
 
