@@ -1282,6 +1282,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     setv($('#qf .qf-q'), 'type:task'); await settle();
     const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
     ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[data-g=tp] .qf-ic .dot').length === 8 && $('[data-g=tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
+    // #993: after Show all the mark is on the first new row of that group, not back at the top of the list.
+    {const q = () => $('#qf .qf-q'), on = () => $('#qf-list [aria-selected=true]'); setv(q(), 't'); await settle();
+      const g = () => [...$$('#qf-list [data-g]')].filter(g => g.querySelector('.qf-more')).at(-1), id = g().dataset.g, first = $('#qf-list [data-g]').dataset.g;
+      for (let i = 0; i < 80 && on() !== g().querySelector('.qf-more'); i++) {key('ArrowDown', {}, q()); await settle()}
+      key('Enter', {}, q()); await settle(); const rows = [...$$(`#qf-list [data-g="${id}"] [role=option]`)];
+      ok(id !== first && rows.length > 8 && rows.indexOf(on()) === 8 && q().getAttribute('aria-activedescendant') === on().id, `Show all marks the first row it adds (${id}, ${rows.indexOf(on())} of ${rows.length})`)}
     setv($('#qf .qf-q'), 'owner:'); await settle();
     ok($('#qf-g-sg') && $$('#qf-list [role=option]').some(o => /^owner:/.test(o.textContent)), 'typing owner: suggests owners');
     setv($('#qf .qf-q'), 'zq '.repeat(11)); await settle();
