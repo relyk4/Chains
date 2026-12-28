@@ -1,11 +1,11 @@
 // Grid views (#187, decision 101): which view the Grid shows and the unsaved changes to it. Private views and the last
-// view used are per plan in this browser (prefs K.gviews, K.gview); shared views are the plan's `gridViews`, changed
+// view used are per person and plan in this browser (prefs K.gviews, K.gview); shared views are the plan's `gridViews`, changed
 // through mutate() so Undo, versions and History see them. The "edited" draft is never stored: reloading drops it.
 import { DEFAULT_ID, defaultView, sameView } from '../model/gridCols';
 import { nid, normViews } from '../model/core';
 import type { GridView } from '../model/types';
 import { cell } from './cell';
-import { K, LS } from './prefs';
+import { K, LS, person } from './prefs';
 import { clearFlt, mutate, store, toast } from './store';
 import { usePlan } from './hooks';
 
@@ -16,7 +16,7 @@ function parse(raw: string | null): unknown { try { return raw ? JSON.parse(raw)
 // A different plan opened: load its private views and last view.
 store.subscribe(() => {
   const pid = store.get().cur?.id || '';
-  if (pid !== gv.get().pid) gv.set({ pid, mine: pid ? normViews(parse(LS.get(K.gviews(pid))), okId) : [], active: (pid && LS.get(K.gview(pid))) || DEFAULT_ID, draft: null });
+  if (pid !== gv.get().pid) gv.set({ pid, mine: pid ? normViews(parse(LS.get(K.gviews(person.get(), pid))), okId) : [], active: (pid && LS.get(K.gview(person.get(), pid))) || DEFAULT_ID, draft: null });
 });
 
 const shared = () => store.get().plan.S.gridViews || [];
@@ -24,8 +24,13 @@ const find = (s: GvState, id: string) => s.mine.find(v => v.id === id) || shared
 const clone = (v: GridView): GridView => JSON.parse(JSON.stringify(v)) as GridView;
 function put(p: Partial<GvState>) {
   const s = { ...gv.get(), ...p };
-  if (s.pid) { if (p.mine) LS.set(K.gviews(s.pid), JSON.stringify(s.mine)); if (p.active) LS.set(K.gview(s.pid), s.active) }
+  if (s.pid) { if (p.mine) LS.set(K.gviews(person.get(), s.pid), JSON.stringify(s.mine)); if (p.active) LS.set(K.gview(person.get(), s.pid), s.active) }
   gv.set(s);
+}
+/** Changes this browser's own views and the open plan's unsaved one in place; fn says whether it changed any (#746). */
+export function renameViews(fn: (views: GridView[]) => boolean) {
+  const { mine, draft } = structuredClone(gv.get()), a = fn(mine), b = !!draft && fn([draft]);
+  if (a || b) put({ mine, draft });
 }
 
 /** The view the Grid shows and how it stands: `base` the saved view (Default when the last one is gone), `V` it with

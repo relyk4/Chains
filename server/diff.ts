@@ -6,7 +6,7 @@ import { CF_TYPES } from "../web/src/model/fields.ts";
 import { RULE_THEN, RULE_WHEN } from "../web/src/model/rules.ts";
 import { MODELS, SP_SRC } from "../web/src/model/score.ts";
 
-type Change = [item_id: unknown, item_type: string, item_name: unknown, field: string, old: unknown, new: unknown];
+export type Change = [item_id: unknown, item_type: string, item_name: unknown, field: string, old: unknown, new: unknown];
 
 const ITEM_FIELDS: [string, string][] = [
   ["name", "Name"], ["key", "Ticket key"], ["url", "Link override"], ["parent", "Parent"],
