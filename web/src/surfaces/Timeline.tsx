@@ -245,8 +245,8 @@ function Marks({ C, n, y, X, ppd, row, edit, last }: { edit: boolean; last: bool
   const at = (day: number) => { const { l, r } = markReach(day, row, ppd); return { left: px(X(day) + ppd / 2 - 8), top: px(y + 7), '--hit-l': l === undefined ? undefined : px(l), '--hit-r': r === undefined ? undefined : px(r) } as CSSProperties };
   return <>
     {d !== null && dd !== null && d !== dd ? <i className="tln" style={{ left: px(X(Math.min(d, dd)) + ppd / 2), width: px(Math.abs(dd - d) * ppd), top: px(y + 14) }}></i> : null}
-    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : `${tip}. ${pick}${edit ? '. Drag to change the date' : ''}`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={at(d)}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span>{dd === null ? grip : null}</span> : null}
-    {dd !== null ? <span data-tip={`${tip}. ${pick}`} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={at(dd)}><span className={`${cls} delivered`}></span>{grip}</span> : null}
+    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : edit ? `${tip}. ${pick}. Drag to change the date` : tip} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={at(d)}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span>{dd === null ? grip : null}</span> : null}
+    {dd !== null ? <span data-tip={edit ? `${tip}. ${pick}` : tip} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={at(dd)}><span className={`${cls} delivered`}></span>{grip}</span> : null}
   </>;
 }
 
