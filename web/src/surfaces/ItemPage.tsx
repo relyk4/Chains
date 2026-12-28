@@ -187,7 +187,7 @@ function Planning({ C, it }: { C: Computed; it: PlanItem }) {
   return <Side id="planning" title="Planning">
     <dl className="itp-facts">
       <Fact name="Release">{x ? <><button className="lnk inl" id="itp-rel" onClick={() => leaveItemPage(false, () => openRel(x.r.id))}>{x.r.name || 'Untitled release'}</button>
-        {due ? ` · ${fd(due)}` : ''}{x.od ? <span className="chip late">Late</span> : x.rk ? <span className="chip late">At risk</span> : null}</> : none}</Fact>
+        {due ? `\u00a0· ${fd(due)}` : ''}{x.od ? <span className="chip late">Late</span> : x.rk ? <span className="chip late">At risk</span> : null}</> : none}</Fact>
       {it.type !== 'ext' && it.type !== 'obj' ? <><Fact name="PI">{it.pi || none}</Fact><Fact name="Sprint">{it.sprint || none}</Fact></> : null}
       <Fact name="Milestones it holds">{gates.length ? <span className="itp-ms">{gates.map(d => <ItemLink key={d} className="lnk inl" d={d}>{`${C.lbl[d]} ${C.map[d]!.name}`}</ItemLink>)}</span> : none}</Fact>
     </dl>

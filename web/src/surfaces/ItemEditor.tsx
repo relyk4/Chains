@@ -467,13 +467,13 @@ function featParts(p: Parts): [ReactNode, ReactNode[]] {
     <EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'Color set'].filter(Boolean).join(', ')}>{key}{psRow(it)}{f.color}</EdBox>]];
 }
 function objParts(p: Parts): [ReactNode, ReactNode[]] {
-  const { C, it, id, owner, key, kk } = p;
+  const { S, C, it, id, owner, key, kk } = p;
   return [<>
       {owner}{objFields(p).info}
       <DatesBox C={C} it={it} />
       <h3>{'Features '}<span>{featsOf(C, it).length}</span></h3><FeatureList C={C} it={it} />
       <div className="btns"><button className="btn sm" data-act="add-feat" onClick={() => addItem('feat', id)}><Ico n="plus" />Add feature</button></div>
-    </>, [<EdBox key="det" k="det" title="Details" say={kk}>{key}</EdBox>]];
+    </>, [<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>]];
 }
 
 /** An item's notes: markdown, and # links to other items. */

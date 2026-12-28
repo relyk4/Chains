@@ -304,7 +304,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
       p.on('pageerror', e => errors.push(String(e)));
       await p.clock.setFixedTime(NOW);
       await p.goto(url + c.hash);
-      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx, #grid .lr'); await p.waitForSelector('#grid .lr', { state: 'attached' }) }
+      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]', { state: 'attached' }); await p.waitForSelector('#grid .lr', { state: 'attached' }) }
       await p.addStyleTag({ content: MASK });
       await st.run?.(p);
       await p.evaluate(() => document.fonts.ready);
