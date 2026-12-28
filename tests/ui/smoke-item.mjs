@@ -67,6 +67,12 @@ await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, ap
     const n = $$('#itp-b-map .rbg').length; $('#itp-maprows').click(); await settle();
     ok(n === 12 && $$('#itp-b-map .rbg').length > 12 && !$('#itp-maprows') && w.localStorage.getItem('planner.itemmap') === '1', 'Whole chain starts at 12 rows, Show all draws the rest, and the choice is remembered');
     $('[data-imap=near]').click(); await settle();
+    // A line to something that waits on this item opens that item's page, where the link can be changed.
+    {const out = $$('#itp-b-map .mhit').find(e => e.dataset.lkey.startsWith(it + '>')), to = out.dataset.lkey.split('>')[1]; out.focus(); press('Enter', out); await until(() => w.location.hash.endsWith(to), 'the page of the item that waits'); await settle();
+      ok($('#dlk-' + it) && !$('#dlk-' + it).hidden && d.activeElement.id === 'dlo-' + it, 'a line to something that waits on it opens that link on the waiting item\'s page');
+      w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle();
+      const b = $(`#itp-b-map .b[data-id="${to}"]`); b.focus(); ok(d.activeElement === b, 'a bar takes the focus'); press('Enter', b); await until(() => w.location.hash.endsWith(to), 'its page'); await settle();
+      ok($('.itp-crumb [aria-current=page]').textContent === '1.3.3', 'and Enter opens its page'); w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle()}
     const ln = $$('#itp-b-map .mhit').find(e => e.dataset.lkey === `${upId}>${it}`), dep = () => d.getElementById('dep-' + upId);
     ln.dispatchEvent(new w.MouseEvent('pointerover', {bubbles: true})); await settle();
     ok(/^1\.3\.2 starts after \S+ finishes\.$/.test(ln.dataset.tip) && dep().classList.contains('lit'), 'pointing at a line says the link in words and lights its row under Linked tickets');

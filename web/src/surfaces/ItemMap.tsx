@@ -3,7 +3,7 @@
 // Linked tickets light up together (litLink).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import type { Computed, Item, Link, Plan } from '../model/types';
-import { itemRows } from '../model/itemMap';
+import { itemRows, MAP_MORE, MAP_ROWS } from '../model/itemMap';
 import { useStore } from '../state/hooks';
 import { edLk, go } from '../state/items';
 import { itemZ, linkOpens, litLink, mapWhole, openSec, setMapWhole } from '../state/itemPage';
@@ -21,7 +21,7 @@ const VIEWS = [{ v: 'near', label: 'Direct links' }, { v: 'whole', label: 'Whole
 const NO_OUT: ReadonlyMap<string, string> = new Map();
 
 export function mapSay({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
-  const { up, down } = itemRows(S, C, it, false, false);
+  const { up, down } = itemRows(S, C, it, false, MAP_ROWS);
   return up || down ? `${up} upstream · ${down} downstream` : '';
 }
 
@@ -42,17 +42,18 @@ function useLit() {
   }, [lit]);
 }
 
-/** Opens the link of item n on l under Linked tickets: this page's own, or the page of the item that waits. */
-function openLink(n: Item, l: Link, k: string) {
+/** Opens the link of item n on l under Linked tickets, where it can be edited: on the page of the item that waits (at:
+ * the page open). */
+function openLink(at: string, n: Item, l: Link, k: string) {
   edLk.add(n.id + '>' + l.id); openSec('links', true); linkOpens.set(linkOpens.get() + 1);
   const row = () => document.querySelector<HTMLElement>(`#itp-b-links :is(${marks(k)})`);
   const show = () => { const r = row(); if (!r) return; r.scrollIntoView({ block: 'center' }); r.classList.add('flash'); (r.querySelector<HTMLElement>('.dlk') ?? r.querySelector<HTMLElement>('a'))?.focus({ preventScroll: true }) };
-  requestAnimationFrame(() => { if (row()) { show(); return } openItemPage(n.id); requestAnimationFrame(show) });
+  requestAnimationFrame(() => { if (n.id === at || row()?.querySelector('.dlk')) { show(); return } openItemPage(n.id); requestAnimationFrame(show) });
 }
 
 export function ItemMap({ S, C, it }: PageItem) {
-  const whole = mapWhole.use(), [all, setAll] = useState(false), z = itemZ.use();
-  const p = useMemo(() => itemRows(S, C, it, whole, all), [S, C, it, whole, all]), linked = p.up + p.down > 0;
+  const whole = mapWhole.use(), [max, setMax] = useState(MAP_ROWS), z = itemZ.use();
+  const p = useMemo(() => itemRows(S, C, it, whole, max), [S, C, it, whole, max]), linked = p.up + p.down > 0;
   useLit();
   const zoom = (d: number) => { itemZ.set(zClamp(Math.round((itemZ.get() + d) * 10) / 10)) };
   return <div className="itp-map">
@@ -66,7 +67,7 @@ export function ItemMap({ S, C, it }: PageItem) {
       <button className="btn sm quiet" id="itp-openmap" onClick={() => leaveItemPage(false, () => { setView({ view: 'map' }); go(it.id) })}><Ico n="map" />Open on the map</button>
     </div>
     {p.rows.length ? <Chart S={S} C={C} it={it} rows={p.rows} steps={p.steps} z={z} /> : null}
-    {p.more ? <div className="btns"><button className="btn sm" id="itp-maprows" onClick={() => setAll(true)}>{`+ ${p.more} more ${p.more === 1 ? 'row' : 'rows'} · Show all`}</button></div> : null}
+    {p.more ? <div className="btns"><button className="btn sm" id="itp-maprows" onClick={() => setMax(max + MAP_MORE)}>{`+ ${p.more} more ${p.more === 1 ? 'row' : 'rows'} · Show ${p.more > MAP_MORE ? MAP_MORE + ' more' : 'all'}`}</button></div> : null}
     {!p.rows.length ? <p className="muted">No tasks yet, so there is nothing to draw.</p>
       : linked ? null : <p className="muted">{it.type === 'obj' ? 'Nothing outside it is linked to its tasks yet.' : 'No links yet. Add one below, or open the map.'}</p>}
   </div>;
@@ -107,9 +108,9 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
   }, []);
   const act = (e: MouseEvent | KeyboardEvent) => {
     const t = e.target as Element, h = t.closest<SVGElement>('.mhit'), g = h && geo.current?.lines[+h.dataset.li!];
-    if (g) { openLink(g.n, g.l, h.dataset.lkey!); return true }
-    const b = t.closest<HTMLElement>('.chart [data-id]'); if (b && b.dataset.id !== it.id) openItemPage(b.dataset.id!);
-    return false;
+    if (g) { openLink(it.id, g.n, g.l, h.dataset.lkey!); return true }
+    const b = t.closest<HTMLElement>('.chart [data-id]'); if (!b || b.dataset.id === it.id) return false;
+    openItemPage(b.dataset.id!); return true;
   };
   // Dragging the empty chart pans it.
   const pan = useRef<{ x: number; l: number } | null>(null), panned = useRef(false);

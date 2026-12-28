@@ -114,9 +114,10 @@ Jira. The [README](../README.md) has the short tour.
   with what it is linked to, as the map does, and only the steps those rows
   reach. *Direct links* shows what it waits on and what waits on it; *Whole
   chain* everything before and after it (more than 12 rows start out cut short,
-  with *Show all*). Point at a line to read the link in words, or click it to
-  open that link under *Linked tickets*; pointing at a row there lights its
-  line. Click a bar to open that item's page. Zoom with − and + or by holding
+  with a button for the rest, 50 at a time). Point at a line to read the link in
+  words, or click it to open that link under *Linked tickets*, on the page of
+  the item that waits; pointing at a row there lights its line. Click a bar to
+  open that item's page. Lines and bars also take Tab and Enter. Zoom with − and + or by holding
   Ctrl or Cmd and scrolling; drag the empty chart sideways to move it. A
   feature or objective stands for its tasks. Filters and collapsed rows on the
   plan's map change nothing here.
