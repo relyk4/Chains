@@ -11,7 +11,7 @@
 // - Esc, L and T go to the document (press), as a key pressed with nothing focused does.
 // - The minute tick is captured from setInterval before the page loads (w.ticks).
 import {JSDOM} from 'jsdom';
-import {settle, saved, until} from './lib.mjs';
+import {dateTxt, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -851,7 +851,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await saved(); const t = (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.find(i => i.id === id);
       ok(t.startBy === '2026-03-02' && t.due === '2026-03-13' && t.startedOn === '2026-03-04' && t.doneOn === '2026-03-12', 'the four dates save in the task\'s startBy, due, startedOn and doneOn');
       pclick2($('[data-view=gantt]')); await until(() => $(`#ganttv .tk[data-id="${id}"]`), 'the task\'s Gantt bar');
-      ok($(`#ganttv .tk[data-id="${id}"]`).dataset.tip.includes('Target: Mar 2 → Mar 13 · Actual: Mar 4 (+2 days) → Mar 12 (1 day early)'), 'the Gantt tooltip names the Target and Actual dates with their offsets');
+      ok($(`#ganttv .tk[data-id="${id}"]`).dataset.tip.includes(`Target: Mar 2 → ${dateTxt('2026-03-13')} · Actual: ${dateTxt('2026-03-04')} (+2 days) → ${dateTxt('2026-03-12')} (1 day early)`), 'the Gantt tooltip names the Target and Actual dates with their offsets');
       pclick2($('[data-view=map]')); await settle(); pclick2(barOf('2.1.3')); await settle();
       for (let i = 0; i < 6; i++) {$('#undo').click(); await settle()}
       ok(f('startBy').value !== '2026-03-02' && !f('doneOn').value, 'one Undo per date and status edit puts them back')}

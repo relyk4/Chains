@@ -60,6 +60,9 @@ export const pageFetch = base => (u, o) => {
   return fetch(new URL(u, base), {...o, signal: ac.signal});
 };
 
+/** A YYYY-MM-DD day as the page writes it (#611): its year only when it isn't the current one. */
+export const dateTxt = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC', ...(+d.slice(0, 4) === new Date().getFullYear() ? {} : {year: 'numeric'})});
+
 /** Field helpers for window w. React tracks field values, so a value goes through the prototype's setter, then the
  *  event the page listens for. A Select (ui/fields.tsx) is driven as a person would: its button, then the option. */
 export function fields(w) {
