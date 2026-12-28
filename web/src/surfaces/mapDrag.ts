@@ -19,7 +19,7 @@ import { mselToggle } from './Bulk';
 import { zoomTo } from '../state/actions';
 import type { Geo, GeoLine } from './mapLayout';
 import { rowPad } from './mapLayout';
-import { edgeScroll, pageY, press, held, twice, type At, type Scroller } from '../ui/press';
+import { edgeScroll, held, letGo, pageY, press, twice, type At, type Scroller } from '../ui/press';
 
 interface MapCtx {
   board: HTMLElement;
