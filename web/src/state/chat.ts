@@ -2,14 +2,17 @@
 // meeting's own once-a-second poll (decision 92): each meeting's poll calls pollChat(), which asks
 // GET /api/chat/<room>?rev=N, so nothing here has a timer and nothing is asked while the meeting's page or the tab isn't
 // shown. The room has its own revision, so a message doesn't resend the board. Messages are only ever in memory.
+import { emojiOf } from '../../../shared/emoji';
 import { api } from './api';
 import { cell } from './cell';
 import { K, LS, SS } from './prefs';
 import { store } from './store';
 import { people, type People } from './team';
 
+/** An emoji on a message, and who put it there. */
+export interface Reaction { emoji: string; names: string[]; mine: boolean }
 /** A message. at: Unix seconds; text is empty once deleted. */
-export interface ChatMessage { id: number; at: number; by: number; by_name: string; mine: boolean; text: string; deleted: boolean; can_delete: boolean }
+export interface ChatMessage { id: number; at: number; by: number; by_name: string; mine: boolean; text: string; deleted: boolean; can_delete: boolean; reactions: Reaction[] }
 /** since: only what changed after that revision, and the ids of messages dropped to make room; else the whole room. */
 interface Room { rev: number; messages: ChatMessage[]; since?: number; gone?: number[] }
 /** The room you're in: its messages, null until the first answer; err: why they couldn't load. read: the newest message
@@ -95,6 +98,17 @@ async function act(method: string, rest: string, body: unknown = {}) {
 }
 export const sendMessage = (text: string) => act('POST', '', { text });
 export const deleteMessage = (id: number) => act('DELETE', '/' + id);
+export const react = (id: number, emoji: string, on: boolean) => act('POST', `/${id}/reactions`, { emoji, on });
+
+/** How many of the emoji you picked last are kept: one row of the picker. */
+const RECENT = 8;
+export function recentEmoji(): string[] {
+  try {
+    const v = JSON.parse(LS.get(K.emoji(me())) ?? '[]') as unknown;
+    return Array.isArray(v) ? [...new Set(v.map(emojiOf).filter(Boolean))].slice(0, RECENT) : [];
+  } catch { return [] }
+}
+export const usedEmoji = (e: string) => { LS.set(K.emoji(me()), JSON.stringify([e, ...recentEmoji().filter(x => x !== e)].slice(0, RECENT))) };
 
 // One panel on the right at a time: a task's panel opening beside a poker round (#809) closes the chat to its button,
 // without changing what is remembered.

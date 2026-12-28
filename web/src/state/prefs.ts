@@ -49,6 +49,8 @@ export const K = {
   dash: (p: number, team: number) => `planner.dashboard.${p}.${team}`,
   /** Per signed-in person (#863): '1' keeps the chat panel open beside a meeting. */
   chatOpen: (p: number) => 'planner.chat.' + p,
+  /** Per signed-in person (#863): the emoji picked last, newest first. */
+  emoji: (p: number) => 'planner.emoji.' + p,
   /** Session only, per signed-in person and meeting (#863): the id of the newest chat message seen. */
   chatRead: (p: number, room: string) => `planner.chatread.${p}.${room}`,
 } as const;

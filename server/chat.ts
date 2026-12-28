@@ -6,15 +6,17 @@
 import { len, now, strip, type Dict } from "./compat";
 import { err, type Reply } from "./routes";
 import { CHAT_TEXT_MAX } from "../shared/chat";
+import { emojiOf } from "../shared/emoji";
 
-/** Most messages a room keeps, most characters in them all, most rooms, and most messages from one person in RATE_S
- * seconds. */
-export const MESSAGES_MAX = 200, ROOM_TEXT_MAX = 40_000, ROOMS_MAX = 300, RATE_MAX = 5, RATE_S = 5;
+/** Most messages a room keeps, most characters in them all, most rooms, most messages from one person in RATE_S
+ * seconds, most different emoji on one message, and most reactions one person changes in REACT_S seconds. */
+export const MESSAGES_MAX = 200, ROOM_TEXT_MAX = 40_000, ROOMS_MAX = 300, RATE_MAX = 5, RATE_S = 5, REACTIONS_MAX = 20, REACT_MAX = 30, REACT_S = 10;
 /** Nobody asked for the room for 12 hours: it goes. */
 const IDLE_S = 12 * 3600;
 
-/** rev: the room's revision when it last changed. */
-interface Message { id: number; at: number; by: number; by_name: string; text: string; deleted: boolean; rev: number }
+/** reactions: who (person id and name) put each emoji, both in the order they came. rev: the room's revision when it last
+ * changed. */
+interface Message { id: number; at: number; by: number; by_name: string; text: string; deleted: boolean; reactions: Map<string, Map<number, string>>; rev: number }
 /** gone: the messages dropped to make room, newest last; from: the oldest revision that and the messages' own revisions
  * say everything since. */
 interface Room { rev: number; seen: number; messages: Message[]; from: number; gone: { id: number; rev: number }[] }
@@ -23,8 +25,8 @@ export interface Asker { id: number; name: string; lead: boolean }
 
 /** Exported for the unit test. */
 export const rooms = new Map<string, Room>();
-/** When each person last sent, at most RATE_MAX times each. */
-const sent = new Map<number, number[]>();
+/** When each person last sent, at most RATE_MAX times each, and last changed a reaction, at most REACT_MAX. */
+const sent = new Map<number, number[]>(), reacted = new Map<number, number[]>();
 /** The clock chat reads; the unit test swaps it. */
 export const clock = { now };
 /** Revisions and message ids, from one counter started at the boot time: a value is never used twice, not by a room made
@@ -39,6 +41,7 @@ export const endRooms = (kind: string) => { for (const k of rooms.keys()) if (k.
 export function sweep(t = clock.now()) {
   for (const [k, r] of rooms) if (t - r.seen > IDLE_S) rooms.delete(k);
   for (const [id, at] of sent) if (t - at[at.length - 1]! >= RATE_S) sent.delete(id);
+  for (const [id, at] of reacted) if (t - at[at.length - 1]! >= REACT_S) reacted.delete(id);
 }
 
 /** The room as `me` sees it: with `since`, a revision of this room they have, only what changed after it (and the ids
@@ -49,7 +52,8 @@ function view(room: Room | undefined, since: string | undefined, me: Asker): Dic
     rev: room?.rev ?? 0,
     ...(part ? { since: n, gone: room.gone.filter(g => g.rev > n).map(g => g.id) } : {}),
     messages: (room?.messages ?? []).filter(m => !part || m.rev > n).map(m => ({ id: m.id, at: m.at, by: m.by, by_name: m.by_name, mine: m.by === me.id, text: m.text, deleted: m.deleted,
-      can_delete: !m.deleted && (m.by === me.id || me.lead) })),
+      can_delete: !m.deleted && (m.by === me.id || me.lead),
+      reactions: [...m.reactions].map(([emoji, by]) => ({ emoji, names: [...by.values()], mine: by.has(me.id) })) })),
   };
 }
 
@@ -90,7 +94,7 @@ export function postMessage(key: string, v: unknown, me: Asker, rev?: string): R
   sent.set(me.id, [...lately, t]);
   room.seen = t;
   room.rev = ++seq;
-  room.messages.push({ id: seq, at: t, by: me.id, by_name: me.name, text, deleted: false, rev: seq });
+  room.messages.push({ id: seq, at: t, by: me.id, by_name: me.name, text, deleted: false, reactions: new Map(), rev: seq });
   trim(room);
   return [view(room, rev, me), 201];
 }
@@ -101,6 +105,30 @@ export function deleteMessage(key: string, id: string, me: Asker, boss: string, 
   if (!room || !m) return err(404, "Message not found");
   if (m.by !== me.id && !me.lead) return err(403, `Only its writer, ${boss} or an admin can delete a message`);
   room.seen = clock.now();
-  if (!m.deleted) { m.text = ""; m.deleted = true; m.rev = room.rev = ++seq }
+  if (!m.deleted) { m.text = ""; m.deleted = true; m.reactions.clear(); m.rev = room.rev = ++seq }
+  return [view(room, rev, me), 200];
+}
+
+/** Put your reaction on a message, or take it back; saying it twice changes nothing. */
+export function react(key: string, id: string, v: Dict, me: Asker, rev?: string): Reply {
+  const room = rooms.get(key), m = room?.messages.find(x => String(x.id) === id);
+  if (!room || !m) return err(404, "Message not found");
+  const emoji = emojiOf(v.emoji);
+  if (!emoji) return err(400, "A reaction is one emoji");
+  if (typeof v.on !== "boolean") return err(400, "on must be true or false");
+  if (m.deleted) return err(409, "This message was deleted");
+  const t = room.seen = clock.now(), by = m.reactions.get(emoji);
+  if (v.on === !!by?.has(me.id)) return [view(room, rev, me), 200];
+  if (v.on && !by && m.reactions.size >= REACTIONS_MAX) return err(409, `A message holds up to ${REACTIONS_MAX} different reactions`);
+  const lately = (reacted.get(me.id) ?? []).filter(x => t - x < REACT_S);
+  if (lately.length >= REACT_MAX) return err(429, "You're reacting too fast; wait a few seconds");
+  reacted.set(me.id, [...lately, t]);
+  if (v.on) {
+    if (by) by.set(me.id, me.name); else m.reactions.set(emoji, new Map([[me.id, me.name]]));
+  } else {
+    by!.delete(me.id);
+    if (!by!.size) m.reactions.delete(emoji);
+  }
+  m.rev = room.rev = ++seq;
   return [view(room, rev, me), 200];
 }

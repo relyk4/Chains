@@ -223,6 +223,13 @@ const STATES: State[] = [
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
   // The chat beside a round (#863), with a message from three people and a link.
   { name: 'poker-chat', team: true, prep: chatty(poker(false), c => 'poker:' + c.hash.split('=')[1]), run: openChat },
+  // Its emoji picker, a message with reactions, and one of only emoji.
+  { name: 'poker-chat-emoji', team: true, prep: async c => {
+    await poker(false)(c);
+    const u = 'chat/poker:' + c.hash.split('=')[1], { messages: [m] } = await api<{ messages: { id: number }[] }>(c.url, u, 'POST', { text: 'The feed is loading again' }, PAT);
+    for (const [who, emoji] of [[SAM, '🎉'], [MO, '🎉'], [PAT, '🎉'], [SAM, '❤️']] as const) await api(c.url, `${u}/${m!.id}/reactions`, 'POST', { emoji, on: true }, who);
+    await api(c.url, u, 'POST', { text: '🎉👏' }, SAM);
+  }, run: async p => { await openChat(p); await p.click('#chat-emoji-b'); await p.waitForSelector('#chat-emoji-q'); await p.waitForTimeout(300) } },
   { name: 'retro-lobby', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.waitForTimeout(150) } },
   // Before #394 the lobby has no list view: the reference page shows its lobby as is.
   { name: 'retro-lobby-list', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.evaluate(() => document.querySelector<HTMLElement>('[data-rtview="list"]')?.click()); await p.waitForTimeout(150) } },

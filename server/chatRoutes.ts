@@ -3,7 +3,7 @@
 // its "Chat in the meeting" option off, the routes answer as if they weren't there.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
-import { deleteMessage, postMessage, readRoom, sweep } from "./chat";
+import { deleteMessage, postMessage, react, readRoom, sweep } from "./chat";
 import type { Dict } from "./compat";
 import { optionOn, refused } from "./modules";
 import { signed } from "./people";
@@ -42,5 +42,6 @@ function act(method: string, p: string[], q: Map<string, string>, b: Dict, me: P
   if (p.length === 2 && method === "GET") return readRoom(at.key, rev, who);
   if (p.length === 2 && method === "POST") return postMessage(at.key, b.text, who, rev);
   if (p.length === 3 && method === "DELETE") return deleteMessage(at.key, p[2]!, who, kind.boss, rev);
+  if (p.length === 4 && method === "POST" && p[3] === "reactions") return react(at.key, p[2]!, b, who, rev);
   return err(404, "Unknown endpoint");
 }
