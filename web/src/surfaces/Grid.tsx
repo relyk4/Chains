@@ -298,7 +298,7 @@ interface Ed extends Sel { initial?: string }
 function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed; done: (mv: [number, number] | null) => void }) {
   const k = ed.k, col = gcol(S, k)!, cf = cfOfKey(S, k), cal = calNames.use(), names = psNames(cal, k === 'pi' ? 'pi' : 'sprint'), ps = k === 'pi' || k === 'sprint', sel = k === 'status' || k === 'rel' || ps && !!names || cf?.type === 'select';
   const [val, setVal] = useState(() => sel ? (k === 'status' ? (it.type === 'task' ? stOf(statuses(S), it).id : it.status || '') : k === 'rel' ? it.rel || '' : cellVal(C, statuses(S), it, k)) : col.d ? cellVal(C, statuses(S), it, k) : ed.initial ?? cellVal(C, statuses(S), it, k));
-  const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val);
+  const fin = useRef(false), mv = useRef<[number, number] | null>(null), ref = useRef<HTMLInputElement & HTMLButtonElement>(null), cur = useRef(val), typed = useRef(ed.initial !== undefined);
   // A date cell's text refused on Enter or Tab: marked until the next key.
   const [bad, setBad] = useState(false);
   // The Owner cell offers the people the item editor's Owner box does.
@@ -306,8 +306,9 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
-    // Several rows selected, a step typed is for all of them, even if this one already has it.
-    if (String(v) !== String(cellVal(C, statuses(S), it, k)) || k === 'step' && manySel(it.id)) setCell(it.id, k, v);
+    // Several rows selected, a step typed or taken with Enter is for all of them, even if this one already has it.
+    // Leaving the cell with nothing typed changes nothing (#832).
+    if (String(v) !== String(cellVal(C, statuses(S), it, k)) || k === 'step' && manySel(it.id) && (typed.current || mv?.[0] === 1)) setCell(it.id, k, v);
     done(mv);
   };
   useLayoutEffect(() => {
@@ -361,7 +362,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
   if (k === 'owner') return <><input {...p} type="text" value={val} list={people.list} autoComplete="off" onChange={e => setVal(e.target.value)} />{people.el}</>;
-  return <input {...p} type="text" value={val} onChange={e => setVal(e.target.value)} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
+  return <input {...p} type="text" value={val} onChange={e => { typed.current = true; setVal(e.target.value) }} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritized' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }
 
 // Every other column's header: a button sorting by it (Shift+click: another sort key), dragged to move the column, and a

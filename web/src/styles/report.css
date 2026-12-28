@@ -21,7 +21,7 @@
 .rpt-stage-h h3{margin:0;font-size:var(--t-sm);font-weight:var(--w-bold);text-transform:uppercase;letter-spacing:.04em}
 .rpt-stage-h .hint{margin-left:auto}
 .chip.rag.amber{color:var(--ink);border-color:var(--yel);background:var(--yel-soft)}
-.rpt-doc{display:flex;flex-direction:column;gap:var(--s5);width:100%;max-width:var(--rpt-doc);padding:var(--s6) var(--s7);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);box-shadow:var(--e1)}
+.rpt-doc{container:rpt/inline-size;display:flex;flex-direction:column;gap:var(--s5);width:100%;max-width:var(--rpt-doc);padding:var(--s6) var(--s7);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg);color:var(--ink);box-shadow:var(--e1)}
 .rpt-dh h3{margin:0;font-size:var(--t-xl);font-weight:var(--w-bold)}
 .rpt-dh p{margin:var(--s2) 0 0;font-size:var(--t-sm)}
 .rpt-rag{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s4);border-left:var(--rpt-rag-w) solid;border-radius:var(--r-2);print-color-adjust:exact}
@@ -58,8 +58,15 @@
 .rpt-own,.rpt-note{color:var(--mute);font-size:var(--t-sm)}
 #rpt-dec .rpt-note{white-space:pre-wrap}
 #rpt-slipped .rpt-note{color:var(--late)}
+/* A narrow report stacks each row under its name, by the report's own width: the form beside it takes room at any window
+   width (#638). On screen only: in print the tables keep their headers. */
+@media screen{@container rpt (max-width:640px){
+ .rpt-tbl thead{display:none}
+ .rpt-tbl tr{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line)}
+ .rpt-tbl td{padding:0;border:0}
+ .rpt-note{flex-basis:100%}
+}}
 
-/* Screen only: printed at any width, the tables keep their headers. */
 @media screen and (max-width:900px){
  .rpts{height:auto;overflow:visible}
  .rpt-body{grid-template-columns:minmax(0,1fr);overflow:visible}
@@ -67,10 +74,6 @@
  .rpt-stage{padding:var(--s4) var(--s3);overflow:visible}
  .rpt-doc{padding:var(--s4)}
  .rpts .appbar .bl,.rpts .log-pn{display:none}
- .rpt-tbl thead{display:none}
- .rpt-tbl tr{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line)}
- .rpt-tbl td{padding:0;border:0}
- .rpt-note{flex-basis:100%}
 }
 
 /* Print: only the report, in the light theme, on plain pages. */

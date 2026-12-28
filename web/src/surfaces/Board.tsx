@@ -15,6 +15,7 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { statuses, type PStatus } from '../model/statuses';
 import { calNames } from '../state/planCal';
 import { singleKeys } from '../state/shortcuts';
+import { calNames, sprintLbl } from '../state/planCal';
 import { canEdit, mutate, setView, store, toast } from '../state/store';
 import { SortableGroup, SortableGroups, SortableList, useSortableItem } from '../ui/dnd';
 import { Count } from '../ui/controls';
@@ -63,7 +64,7 @@ function Body() {
   const names = useMemo(() => sprintNames(C, cal?.sprints ?? null), [C, cal]);
   const lanes = useMemo(() => boardLanes(C, boardTasks(C, sprint), by, L), [C, sprint, by, L]);
   const counts = useMemo(() => colCounts(lanes, L), [lanes, L]);
-  const opts = [{ v: ALL, l: 'All sprints' }, ...names.map(n => ({ v: n, l: cal?.titles[n] ?? n })), ...(sprint !== ALL && sprint !== NO_SPRINT && !names.includes(sprint) ? [{ v: sprint, l: sprint }] : []), { v: NO_SPRINT, l: 'No sprint' }];
+  const opts = [{ v: ALL, l: 'All sprints' }, ...names.map(n => ({ v: n, l: sprintLbl(cal, n) })), ...(sprint !== ALL && sprint !== NO_SPRINT && !names.includes(sprint) ? [{ v: sprint, l: sprintLbl(cal, sprint) }] : []), { v: NO_SPRINT, l: 'No sprint' }];
   const total = lanes.reduce((n, l) => n + l.n, 0), shut = b?.collapsed ?? [];
   // Collapsed columns keep a narrow strip that still takes a drop.
   const grid = { gridTemplateColumns: cols.map(s => shut.includes(s.id) ? 'var(--kn-col-shut)' : 'minmax(var(--kn-col-w),1fr)').join(' ') } as CSSProperties;
