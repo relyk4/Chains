@@ -3,9 +3,10 @@
 // table for keyboards and screen readers, the average of the last 3 and what that means for the next sprint. The
 // team's PM and admins also see each person's completed against planned SP.
 import { useState } from 'react';
-import { AVG_OF, chartLabel, entered, niceStep, round1, velocity } from '../model/velocity';
+import { AVG_OF, entered, round1, velocity } from '../model/velocity';
 import { perPerson, type Sprints, type TeamVelocity } from '../state/sprints';
 import { sp } from './Capacity';
+import { Axis, Bands, scale, type Frame } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Ico } from '../ui/Icon';
 import { Empty, SectionHead } from '../ui/parts';
@@ -13,11 +14,7 @@ import { Empty, SectionHead } from '../ui/parts';
 const SERIES = [['planned_sp', 'Planned', 'vel-planned'], ['available_sp', 'Available', 'vel-avail'], ['completed_sp', 'Completed', 'vel-done']] as const;
 // The chart is drawn at its box's width in pixels, so its text stays the small-text size on a phone: margins for the
 // scale and the sprint names. W is the width before the first measure.
-const W = 640, H = 220, LEFT = 36, BOTTOM = 28, TOP = 8;
-/** About how wide one label character is, to cut names to their band. */
-const CHAR = 7.5;
-/** The narrowest a sprint name gets; below it only every second (third…) sprint is named. */
-const MIN_LABEL = CHAR * 8;
+const W = 640, FRAME: Frame = { H: 220, LEFT: 36, RIGHT: 0, TOP: 8, BOTTOM: 28 }, { H, LEFT } = FRAME;
 
 export function Velocity({ list, today }: { list: Sprints; today: string }) {
   const v = velocity(list.sprints, today), people = perPerson.use(), [asTable, setAsTable] = useState(false);
@@ -44,24 +41,18 @@ type Shown = Sprints['sprints'];
 
 function Chart({ shown }: { shown: Shown }) {
   const [fig, w] = useChartWidth(W, LEFT * 8);
-  const max = Math.max(1, ...shown.flatMap(s => SERIES.map(([k]) => s.totals[k]))), step = niceStep(max), top = Math.ceil(max / step) * step;
-  const y = (n: number) => TOP + (H - TOP - BOTTOM) * (1 - n / top), band = (w - LEFT) / shown.length, bar = Math.max(2, Math.min(18, (band - 12) / 3));
-  // Name every k-th sprint, counting back from the newest, so each name has room.
-  const every = Math.max(1, Math.ceil(MIN_LABEL / band));
-  const ticks: number[] = [];
-  for (let t = 0; t <= top; t += step) ticks.push(t);
+  const { ticks, y } = scale(Math.max(...shown.flatMap(s => SERIES.map(([k]) => s.totals[k]))), FRAME);
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg" id="vel-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Planned, available and completed SP for the last ${shown.length} sprints. Use Table for the numbers.`}>
-      {ticks.map(t => <g key={t}><line className="vel-grid" x1={LEFT} x2={w} y1={y(t)} y2={y(t)} /><text className="vel-ax" x={LEFT - 6} y={y(t)} dy="0.32em" textAnchor="end">{t}</text></g>)}
-      {shown.map((s, i) => {
-        const x0 = LEFT + i * band + (band - bar * 3) / 2, done = entered(s), named = (shown.length - 1 - i) % every === 0, lbl = chartLabel(s.name, Math.floor(band * every / CHAR));
-        return <g key={s.start} data-sprint={s.name} data-entered={done ? undefined : 'no'}>
+      <Axis w={w} ticks={ticks} y={y} labels={[]} f={FRAME} />
+      <Bands w={w} f={FRAME} items={shown.map(s => ({ key: s.start, name: s.name, s }))} draw={({ s }, mid, band) => {
+        const bar = Math.max(2, Math.min(18, (band - 12) / 3)), x0 = mid - bar * 1.5, done = entered(s);
+        return <g data-sprint={s.name} data-entered={done ? undefined : 'no'}>
           {SERIES.map(([k, l, c], j) => k === 'completed_sp' && !done
             ? <text key={k} className="vel-ax vel-na" x={x0 + j * bar + bar / 2} y={y(0) - 4} textAnchor="middle" data-tip={`${s.name}: completed SP not entered yet`}>?</text>
             : <rect key={k} className={c} x={x0 + j * bar} y={y(s.totals[k])} width={Math.max(0, bar - 2)} height={y(0) - y(s.totals[k])} data-k={k} data-tip={`${s.name}: ${l} ${s.totals[k]} SP`} />)}
-          {named ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle" data-tip={lbl !== s.name ? s.name : undefined}>{lbl}</text> : null}
         </g>;
-      })}
+      }} />
     </svg>
     <figcaption className="vel-key">{SERIES.map(([k, l, c]) => <span key={k}><svg className="vel-sw" viewBox="0 0 10 10" aria-hidden="true"><rect className={c} width="10" height="10" rx="2" /></svg>{l}</span>)}
       {shown.some(s => !entered(s)) ? <span><b className="vel-na">?</b> Completed SP not entered yet</span> : null}</figcaption>

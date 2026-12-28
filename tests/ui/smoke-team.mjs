@@ -1186,6 +1186,12 @@ try {
   ok(D.$$('#vel-table td').every(c => c.getAttribute('aria-description') === `${c.dataset.l} SP`), 'cells drawn later get theirs too (#934)');
   D.$('#vel-chart-btn').click(); await settle();
   ok(D.$$('#vel-people tbody tr').length === 4, 'the PM sees per-person velocity');
+  {const send = D.w.fetch;
+    D.w.fetch = async (u, o) => {const r = await send(u, o); if (!/^\/api\/sprints(\?|$)/.test(u)) return r; const d = await r.json();
+      for (const s of d.sprints ?? []) Object.assign(s.totals, {planned_sp: 1, available_sp: 1, completed_sp: 1}); return Response.json(d)};
+    await D.refresh(); await until(() => D.$('#vel-avg').textContent.startsWith('Average velocity: 1 SP'), 'sprints of 1 SP');
+    ok(D.$$('#vel-chart text[text-anchor=end]').map(t => t.textContent).join() === '0,1', 'the velocity scale counts in whole SP, however few (#1014)');
+    D.w.fetch = send; await D.refresh(); await settle()}
   // a sprint that ended without completed SP entered shows as not entered yet and stays out of the average
   const lastEnded = (await api(PAT, 'GET', 'sprints')).sprints.filter(s => s.end < today).at(-1);
   for (const r of (await api(PAT, 'GET', 'capacity?sprint=' + lastEnded.id)).rows) await api(PAT, 'PATCH', `capacity/${lastEnded.id}/${r.person_id}`, {completed_sp: null});
@@ -2155,7 +2161,7 @@ try {
       // A new role on the same team leaves what is being typed or picked alone; a save says so before the list is back.
       const be = role => api('ada@demo.example', 'PATCH', `people/${ids[SAM]}`, {role}), held = [], hold = re => {R.w.fetch = (u, o) => (o?.method ?? 'GET') === 'GET' && re.test(String(u)) ? new Promise(r => held.push(() => r(send(u, o)))) : send(u, o)};
       const free = async () => {R.w.fetch = send; for (const f of held.splice(0)) f(); await settle()}, typed = () => R.$('#su-t')?.value, picked = () => R.$('#hc-open [data-score="4"]')?.getAttribute('aria-pressed');
-      await api(SAM, 'DELETE', 'standups/' + day); await api(MO, 'POST', 'pulse', {name: 'Mood', team_id: team});
+      await api(SAM, 'DELETE', 'standups/' + day); const longName = 'Mood after ' + 'the long week and '.repeat(5) + '9'; await api(MO, 'POST', 'pulse', {name: longName, team_id: team});
       R.$('#su-btn').click(); await until(() => R.$('#su-save')?.textContent === 'Check in', 'an empty check-in'); R.typeTo(R.$('#su-t'), 'Half a thought');
       await be('pm'); await R.refresh(); await until(() => R.$('#su-team-hist') && !R.$('#standup [role=status]'), 'the day'); await settle();
       ok(typed() === 'Half a thought', 'made a PM while typing a check-in, you keep the words (#985)');
@@ -2173,7 +2179,8 @@ try {
         const old = held.splice(0); R.w.fetch = send; await join(null); await R.refresh(); await until(() => R.$('.rail') && gone(), 'the old list gone'); for (const f of old) f(); await settle(); await settle(); return gone()};
       ok(await late('#id-btn', /^\/api\/ideas/, () => R.$('#ideas') && !R.$('#ideas').textContent.includes('Dark mode for reports')) && await late('#hc-btn', /^\/api\/pulse/, () => !!R.$('#hc-noteam') && !R.$('#hc-open')),
         'a late reply for the old team is dropped, on Ideas and Health check (#985)');
-      await join(team); await R.refresh(); {const r = (await api(MO, 'GET', 'pulse')).open; await api(MO, 'POST', `pulse/${r.id}/close`, {}); await api(PAT, 'DELETE', 'pulse/' + r.id)}
+      await join(team); await R.refresh(); {const r = (await api(MO, 'GET', 'pulse')).open; await api(MO, 'POST', `pulse/${r.id}/close`, {});
+        await live(() => R.$('#hc-chart'), 'the trend'); ok(R.$$('#hc-chart text').some(t => t.dataset.tip === longName && t.textContent.includes('…')), 'a round\'s name cut to fit under its bar is whole in its tooltip (#1014)'); await api(PAT, 'DELETE', 'pulse/' + r.id)}
       R.$('#id-btn').click(); await until(() => R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the team\'s idea');
       await join(null); await R.refresh();
       ok(await live(() => R.$('#ideas') && !R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the old team\'s idea to go').then(() => true, () => false), 'taken off a team, its ideas leave the page (#985)');
