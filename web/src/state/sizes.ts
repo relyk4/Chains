@@ -9,7 +9,8 @@ import { K, LS } from './prefs';
 import { setView, store } from './store';
 
 export const LBMIN = 120, LBNARROW = 240, TLMIN = 103, DRMIN = 440, GNMIN = 160;
-const BKMIN = 400;
+// Room for two columns of whole dates in the docked panel, with the list still in its wide layout at 1440.
+const BKMIN = 420;
 const STMIN = 60, TLAUTO = 380, GNDEF = 320, GNNARROW = 220;
 // Geometry the stylesheet and the scripts both use is defined here once and written onto <html> as custom properties
 // for the CSS: --dr-min a side panel's least width, --bk-min the Backlog's docked one's, --gn-def the Grid's default Name column, --tla-h the timeline's

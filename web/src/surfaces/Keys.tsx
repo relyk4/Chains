@@ -7,7 +7,7 @@ import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings,
 import { del } from '../state/items';
 import { leaveItemPage, onItemPage } from '../state/itemRoute';
 import { inSettings } from '../state/route';
-import { onItems, overlayOpen, singleKeys, typingIn } from '../state/shortcuts';
+import { onItems, overlayOpen, singleKeys, typingIn, undoesTyping, watchTyping } from '../state/shortcuts';
 import { redo, setView, store, undo } from '../state/store';
 import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
@@ -56,9 +56,9 @@ function keydown(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
   // AltGr (Ctrl+Alt on Windows) types [ and ] on many layouts: not a modifier here.
   const altGr = e.getModifierState('AltGraph'), mod = !altGr && (e.ctrlKey || e.metaKey), alt = !altGr && e.altKey, k = e.key.toLowerCase();
-  const undoKey = mod && k === 'z' && !e.shiftKey && !typingIn(e.target);
+  const undoKey = mod && k === 'z' && !e.shiftKey && !undoesTyping(e.target);
   // Redo (#571): Shift with Undo's key, or Ctrl+Y.
-  const redoKey = mod && !alt && (k === 'z' ? e.shiftKey : k === 'y' && !e.shiftKey) && !typingIn(e.target);
+  const redoKey = mod && !alt && (k === 'z' ? e.shiftKey : k === 'y' && !e.shiftKey) && !undoesTyping(e.target);
   // Under a dialog only Undo and Redo go through, and only from one that saves as you go (Plan settings' rules and
   // scoring, a roadmap entry); Ctrl+K must not open Find over any dialog.
   const ov = document.querySelector('.ov');
@@ -99,6 +99,7 @@ function DelConfirm() {
 }
 
 export function Keys() {
+  useEffect(watchTyping, []);
   useEffect(() => { document.addEventListener('keydown', keydown); return () => document.removeEventListener('keydown', keydown) }, []);
   return <DelConfirm />;
 }

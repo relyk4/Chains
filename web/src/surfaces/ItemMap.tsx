@@ -100,7 +100,9 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
   // A zoom keeps the point under the pointer, else the middle, where it was; at first the item itself is brought into view.
   const at = useRef<{ z: number; x: number } | null>(null), cx = useRef<number | null>(null);
   useLayoutEffect(() => {
-    geo.current = lay.geo; const b = box.current!, p = at.current;
+    // As in Map.tsx, the header is measured: a step's count wraps in a narrow column.
+    const g = grid.current!, HH = g.querySelector<HTMLElement>('.hdr')!.offsetHeight || lay.geo.HH; g.querySelector<HTMLElement>('.chart')!.style.top = HH + 'px';
+    geo.current = { ...lay.geo, HH }; const b = box.current!, p = at.current;
     if (p && p.z !== z) { const a = cx.current ?? b.clientWidth / 2; b.scrollLeft = (p.x + a) * z / p.z - a } else if (!p && W) b.scrollLeft = Math.max(0, (lay.geo.pt[it.id]?.l ?? 0) - 40);
     cx.current = null; if (W) at.current = { z, x: b.scrollLeft };
   }, [lay, z, W, it.id]);

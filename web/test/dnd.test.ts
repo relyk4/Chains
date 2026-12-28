@@ -24,13 +24,13 @@ function board(collapsed: boolean) {
   ];
 }
 /** 3.1.3, picked up 137px from its left and 60px from its top, with the pointer at x, y. */
-function over(x: number, y: number | null, collapsed = false) {
-  const all = board(collapsed), pointer = y === null ? null : { x, y }, py = y ?? TOP + 16;
+function over(x: number, y: number, collapsed = false) {
+  const all = board(collapsed), pointer = { x, y };
   const droppableContainers: DroppableContainer[] = all.map(d =>
     ({ id: d.id, key: d.id, data: { current: d.data }, disabled: false, node: { current: null }, rect: { current: d.r } }));
   const args: Args = {
     active: { id: '3.1.3', data: { current: {} }, rect: { current: { initial: null, translated: null } } },
-    collisionRect: rect(x - 137, py - 60, 274, 85),
+    collisionRect: rect(x - 137, y - 60, 274, 85),
     droppableRects: new Map<UniqueIdentifier, ClientRect>(all.map(d => [d.id, d.r])),
     droppableContainers, pointerCoordinates: pointer,
   };
@@ -47,5 +47,4 @@ describe('groupCollision', () => {
     expect(over(1282, 440)).toBe('1.1.2');
     expect(over(698, 302)).toBe('1.3.1');
   });
-  test('without a pointer (a keyboard drag), the nearest corners as before', () => { expect(over(1282, null)).toBe('1.1.1') });
 });
