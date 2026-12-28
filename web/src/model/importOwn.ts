@@ -5,7 +5,7 @@
 import { DATE_LABELS } from '../../../shared/plan';
 import { dayNum } from '../../../shared/dates';
 import { mk, nid, okd, pl, RST, XS } from './core';
-import { IFIELDS, pstatus, type FieldMap, type RowLink, type Rows } from './import';
+import { IFIELDS, pstatus, type FieldMap, type ImpItem, type RowLink, type Rows } from './import';
 import type { Item, LinkType, Plan, Release, RelStatus } from './types';
 
 const DEPS = 'depends on (type, lag, status)';
@@ -16,7 +16,7 @@ const isOwnJira = (lh: readonly string[]) => lh.includes('relyk chains id') && l
 
 const PLAN_FILE = 'To copy a whole plan, use More > Download > Plan file (JSON).';
 const LOST_CSV = `This is Relyk Chains' own CSV download, a report. It does not hold the whole plan: custom statuses and fields the plan you import into doesn't have, where milestones and externals sit under a feature, feature colours, pins, the priority order, earliest steps, the Decision log, Risks & issues, the roadmap and the plan's settings are not in it. ${PLAN_FILE}`;
-const LOST_JIRA = `This is Relyk Chains' own "For Jira" file. It does not hold the whole plan: an external's state, team and ticket, a milestone's target, where milestones and externals sit under a feature, each release's target, status, date and notes, link types other than finish-to-start, lag, link notes and blocked links, the External blocker text, feature colours, pins, the priority order, and custom statuses and custom field values the plan you import into doesn't have are not in it. ${PLAN_FILE}`;
+const LOST_JIRA = `This is Relyk Chains' own "For Jira" file. It does not hold the whole plan: an external's state, team and ticket, a milestone's target, where milestones and externals sit under a feature, each release's target, status, date and notes, link types other than finish-to-start, lag, link notes and blocked links, the External blocker text, a space in a label (it comes back as a dash), feature colours, pins, the priority order, and custom statuses and custom field values the plan you import into doesn't have are not in it. ${PLAN_FILE}`;
 /** For one of the app's own downloads, what it doesn't hold, for the dialog's notes when it goes into a new plan. */
 export const ownLost = (head: readonly string[]) => { const lh = head.map(h => String(h).trim().toLowerCase()); return isOwnCsv(lh) ? LOST_CSV : isOwnJira(lh) ? LOST_JIRA : '' };
 
@@ -52,13 +52,15 @@ export function repairPlan(P: Plan): string {
 
 /** One "Depends on" entry as csv() writes it: the item's number or key, the link's type, lag and state, its note. */
 const ENTRY = /^(.+?) (FS|SS|FF|SF)([+\u2212-]\d+)?( blocked)?(?: \(([\s\S]*)\))?$/;
+/** An outline number, as the CSV's first column shows one when Item IDs isn't set to ticket keys. */
+const OUTLINE = /^(\d+(\.\d+)*|[mx]\d+)$/i;
 const CAT = { todo: 'To Do', doing: 'In Progress', done: 'Done', blocked: 'Blocked' } as const;
 
 /** The CSV download as the import reads files: release rows taken out (they are the plan's releases), and columns
  * added for what a row doesn't say in a way the import reads (its parent, its status category, its type marker). */
 export function fromOwnCsv(head: string[], all: Rows) {
   const lh = head.map(h => String(h).trim().toLowerCase()), c = (...hs: string[]) => { for (const h of hs) { const i = lh.indexOf(h.toLowerCase()); if (i >= 0) return i } return -1 };
-  const col = { level: c('level'), name: c('name'), target: c('target'), status: c('status'), state: c('state'), deps: c(DEPS), blocker: c('external blocker'), notes: c('notes'), labels: c('labels'),
+  const col = { level: c('level'), name: c('name'), target: c('target text or team', 'target'), status: c('status'), state: c('state'), deps: c(DEPS), blocker: c('external blocker'), notes: c('notes'), labels: c('labels'),
     startBy: c(DATE_LABELS.startBy, 'start by'), due: c(DATE_LABELS.due, 'due'), startedOn: c(DATE_LABELS.startedOn, 'started'), doneOn: c(DATE_LABELS.doneOn, 'done') };
   const g = (r: string[], i: number) => i < 0 ? '' : String(r[i] ?? '').trim(), lvl = (r: string[]) => g(r, col.level).toLowerCase();
   const rels = all.filter(r => lvl(r) === 'release').map((r): Omit<Release, 'id'> => {
@@ -70,13 +72,15 @@ export function fromOwnCsv(head: string[], all: Rows) {
   // The rows are the plan's tree in order: a feature belongs to the objective above it, a task to the feature above it.
   let obj = -1, feat = -1;
   const par = rows.map((r, i) => { const l = lvl(r); if (l === 'objective') { obj = i; feat = -1; return -1 } if (l === 'feature') { feat = i; return obj } return l === 'task' ? feat : -1 });
-  const links: RowLink[] = [], more = new Map<number, Partial<Item>>(), id = (i: number) => i < 0 ? '' : `relyk_row-${i + 1}`, kc = c('ticket key');
+  const links: RowLink[] = [], more = new Map<number, Partial<ImpItem>>(), id = (i: number) => i < 0 ? '' : `relyk_row-${i + 1}`, kc = c('ticket key');
   const linksOf = (r: string[], i: number) => {
     const out: RowLink[] = []; let buf = '';
     // A note may hold "; " itself: pieces are joined until they read as an entry.
     for (const p of g(r, col.deps).split('; ').filter(Boolean)) {
       buf = buf ? `${buf}; ${p}` : p; const m = buf.match(ENTRY); if (!m) continue;
-      out.push({ to: i, from: byLbl.get(m[1]!.toLowerCase()) ?? -1, type: m[2] as LinkType, lag: m[3] ? +m[3].replace('\u2212', '-') : 0, st: m[4] ? 'blocked' : 'auto', note: m[5] ?? '' }); buf = '';
+      const lbl = m[1]!.toLowerCase(), from = byLbl.get(lbl) ?? -1;
+      // An outline number (1.2.3, M1) names a row of this file only; a ticket key may be on an item of the plan (#862).
+      out.push({ to: i, from, ...(from < 0 && !OUTLINE.test(lbl) ? { key: lbl } : {}), type: m[2] as LinkType, lag: m[3] ? +m[3].replace('\u2212', '-') : 0, st: m[4] ? 'blocked' : 'auto', note: m[5] ?? '' }); buf = '';
     }
     if (buf) out.push({ to: i, from: -1, type: 'FS', lag: 0, st: 'auto', note: '' });
     return out;
@@ -89,17 +93,19 @@ export function fromOwnCsv(head: string[], all: Rows) {
     links.push(...ls.filter(x => !up.some(u => same(u, x))));
     const st = g(r, col.status), state = g(r, col.state);
     let cat = '', own = '';
-    if (l === 'milestone') { cat = st === 'Marked reached' ? CAT.done : CAT.todo; more.set(i, { target: g(r, col.target), ...dates }) }
-    else if (l === 'external') { const xs = XS.find(x => x[1] === st)?.[0] ?? 'pending'; cat = xs === 'delivered' ? CAT.done : CAT.todo; more.set(i, { status: xs, team: g(r, col.target), ref: g(r, col.blocker), ...dates }) }
+    const wbs = g(r, 0).toUpperCase(), num = OUTLINE.test(wbs) && wbs !== g(r, kc).toUpperCase() ? { num: wbs } : {};
+    // A Status cell emptied, or holding none of the names the download writes, is no status (#860).
+    if (l === 'milestone') { cat = st === 'Marked reached' ? CAT.done : st === 'Automatic' ? CAT.todo : ''; more.set(i, { ...num, target: g(r, col.target), ...dates }) }
+    else if (l === 'external') { const xs = XS.find(x => x[1] === st)?.[0]; cat = !xs ? '' : xs === 'delivered' ? CAT.done : CAT.todo; more.set(i, { ...num, ...(xs ? { status: xs } : {}), team: g(r, col.target), ref: g(r, col.blocker), ...dates }) }
     else {
       // State is the task's effective state: Blocked there may come from a blocker or a link, so then the name decides.
-      if (l === 'task') { own = st; cat = state === 'Done' ? CAT.done : state === 'In progress' ? CAT.doing : state === 'Blocked' ? CAT[pstatus(st)] : CAT.todo }
-      if (g(r, col.blocker)) more.set(i, { blocker: g(r, col.blocker) });
+      if (l === 'task') { own = st; cat = state === 'Done' ? CAT.done : state === 'In progress' ? CAT.doing : state === 'Blocked' ? CAT[pstatus(st)] : CAT.todo; if (!st && state !== 'Done' && state !== 'In progress') cat = '' }
+      if (num.num || g(r, col.blocker)) more.set(i, { ...num, ...(g(r, col.blocker) ? { blocker: g(r, col.blocker) } : {}) });
     }
     const labels = [l === 'milestone' ? 'relyk-milestone' : l === 'external' ? 'relyk-external' : '', g(r, col.labels)].filter(Boolean).join(', ');
     // A file from before the Ticket key column: the first column held the key when Item IDs showed keys, so there a
     // key is anything but an outline number.
-    return [id(i), id(par[i]!), own, cat, labels, ...(kc < 0 ? [lh[0] === 'id' && !/^(\d+(\.\d+)*|[mx]\d+)$/i.test(g(r, 0)) ? g(r, 0) : ''] : [])];
+    return [id(i), id(par[i]!), own, cat, labels, ...(kc < 0 ? [lh[0] === 'id' && !OUTLINE.test(g(r, 0)) ? g(r, 0) : ''] : [])];
   });
   // Relyk Chains status is the name the import knows the app's own status column by; the others say where they are from.
   const n = head.length, names = ['Issue id (Relyk Chains)', 'Parent (Relyk Chains)', 'Relyk Chains status', 'Status category (Relyk Chains)', 'Labels (Relyk Chains)', ...(kc < 0 ? ['Ticket key (Relyk Chains)'] : [])];
