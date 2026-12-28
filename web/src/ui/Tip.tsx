@@ -59,14 +59,15 @@ export function TipLayer() {
     let timer = 0, cur: Element | null = null, last = 0;
     // A [data-tipcut] element (a Grid note) shows its hint only when its text is on several lines or cut off; "child"
     // says its first child is the part that's cut (a Select's words).
-    const show = (el: Element) => { const cut = el.getAttribute('data-tipcut'), box = cut === 'child' ? el.firstElementChild ?? el : el; if (cut !== null && !el.getAttribute('data-tip')!.includes('\n') && box.scrollWidth <= box.clientWidth) return; const r = el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
+    // One marked [data-tipat] (a long, bent line, whose box says little) shows it where the pointer came onto it.
+    const show = (el: Element, x?: number, y?: number) => { const cut = el.getAttribute('data-tipcut'), box = cut === 'child' ? el.firstElementChild ?? el : el; if (cut !== null && !el.getAttribute('data-tip')!.includes('\n') && box.scrollWidth <= box.clientWidth) return; const r = x !== undefined && el.hasAttribute('data-tipat') ? new DOMRect(x, y, 0, 0) : el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
     const hide = () => { clearTimeout(timer); if (cur) last = performance.now(); cur = null; setT(null) };
     const over = (e: PointerEvent) => {
       if (e.buttons) { hide(); return } // a drag is under way: no tip over what it passes
       const el = e.pointerType === 'touch' ? null : (e.target as Element).closest?.('[data-tip]') ?? null;
       if (el === cur) return;
       hide(); if (!el) return;
-      cur = el; timer = window.setTimeout(() => show(el), performance.now() - last < SKIP ? 0 : DELAY);
+      cur = el; timer = window.setTimeout(() => show(el, e.clientX, e.clientY), performance.now() - last < SKIP ? 0 : DELAY);
     };
     const focus = (e: FocusEvent) => {
       const t = e.target as Element;
