@@ -1331,7 +1331,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         const open = async () => {$(`#grid .lr[data-id="${id}"]`).dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true})); await until(isOpen, 'the side panel')};
         await open(); await go('history'); seen.push(!!$('#hist-btn[aria-pressed=true]') && !$('#f-name'));
         await open(); await go('plan settings'); seen.push(!$('#f-name') && isOpen());
-        ok(seen.every(Boolean), `Go to History and Plan settings take the place of an open item (${seen})`);
+        for (const [t, there] of [['history', () => $('#hist-btn[aria-pressed=true]')], ['plan settings', () => isOpen() && !$('#f-name')], ['go to grid', () => $('#tab-grid[aria-selected=true]')]]) {
+          $('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); row('Open its page').click(); await until(() => $('#itemp'), 'the item\'s page');
+          await go(t); await until(() => !$('#itemp'), t + ' from the page'); seen.push(!!there())}
+        await go('go to dependency map');
+        ok(seen.every(Boolean), `Go to History and Plan settings take the place of an open item, in the panel or on its page (${seen})`);
         key('Escape', {}, d.body); await settle(); key('Escape', {}, d.body); await settle()}
       // Go to every settings section there is (commands.ts keeps their names).
       $('#srch-box').click(); await settle(); setv(box(), '>settings:'); await settle(); $('#qf-list [data-g=cmd-set] .qf-more')?.click(); await settle();

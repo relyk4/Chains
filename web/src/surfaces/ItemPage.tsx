@@ -8,13 +8,14 @@ import { statuses, stOf } from '../model/statuses';
 import type { Computed, Item as PlanItem, Plan, View } from '../model/types';
 import { openRel } from '../state/actions';
 import { ApiError } from '../state/api';
+import { copyLink } from '../state/clipboard';
 import { useDecOn } from '../state/decisions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { go, move } from '../state/items';
 import { actTab, closedSecs, openSec } from '../state/itemPage';
 import { cameFrom, leaveItemPage, leavingItem, useItemRoute } from '../state/itemRoute';
 import { useRaidOn } from '../state/raid';
-import { beginEdit, dtFmt, openPlan, setView, soft, store, toast } from '../state/store';
+import { beginEdit, dtFmt, openPlan, setView, soft, store } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Empty, Skeleton } from '../ui/parts';
@@ -121,10 +122,6 @@ function Crumbs({ S, C, it }: { S: Plan; C: Computed; it: PlanItem }) {
 
 /** Leaves the page and shows the item in a view of the plan. */
 function showIn(view: View, id: string) { leaveItemPage(false, () => { setView({ view }); go(id) }) }
-function copyLink() {
-  const l = location.href;
-  Promise.resolve().then(() => navigator.clipboard.writeText(l)).then(() => toast('Link copied.'), () => toast('Couldn\'t copy the link. Copy it from the address bar: ' + l));
-}
 function addComment(id: string) {
   openSec('activity', true); if (actTab.get() === 'history') actTab.set('comments');
   requestAnimationFrame(() => { const t = document.getElementById('icm-add-' + id); t?.scrollIntoView({ block: 'center' }); t?.focus({ preventScroll: true }) });
@@ -141,7 +138,7 @@ function Buttons({ S, C, it, signedIn, edit }: { S: Plan; C: Computed; it: PlanI
       <Sep /><Item data-m="del" className="danger" onSelect={() => { if (delText(id)) requestAnimationFrame(() => delAsk.set(id)) }}><Ico n="trash" />Delete…</Item>
     </Menu> : null}
     <span className="grow"></span>
-    <button className="btn quiet" id="itp-copy" onClick={copyLink}><Ico n="copy" />Copy link</button>
+    <button className="btn quiet" id="itp-copy" onClick={() => void copyLink(location.href, 'Link copied.', 'Couldn\'t copy the link. Copy it from the address bar:')}><Ico n="copy" />Copy link</button>
     <button className="btn quiet" id="itp-map" onClick={() => showIn('map', id)}><Ico n="map" />Show on map</button>
     <button className="btn quiet" id="itp-panel" onClick={() => leaveItemPage(true, () => openItem(id, { full: store.get().v.view !== 'backlog', key: true }))}><Ico n="panel" />Open in side panel</button>
   </div>;

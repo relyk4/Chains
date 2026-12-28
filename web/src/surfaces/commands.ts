@@ -11,6 +11,7 @@ import { addDecision, showDecisions } from '../state/decisions';
 import { showRoadmap } from '../state/roadmap';
 import { showReport } from '../state/report';
 import { showObjectives } from '../state/objectives';
+import { showNews } from '../state/news';
 import { addRaid, showRaid } from '../state/raid';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
@@ -177,6 +178,7 @@ export const COMMANDS: Cmd[] = [
   ...CAL_PAGES.map(([v, l, icon]): Cmd => ({ id: 'go-cal-' + v, g: 'go', name: `Go to Calendar: ${l}`, icon, on: () => !!document.getElementById('cal-btn') && calPage(v), run: () => { goCalendar(); showView(v) } })),
   { id: 'go-inbox', g: 'go', name: 'Go to Inbox', icon: 'bell', on: there('inbox-btn'), run: () => { press('inbox-btn') } },
   { id: 'go-hist', g: 'go', name: 'Go to History', words: 'versions change log', icon: 'history', on: () => !!store.get().cur, run: () => onPlan({ histOpen: true, sel: null, selRel: null, calOpen: false }) },
+  { id: 'go-news', g: 'go', name: 'Go to What\'s new', icon: 'megaphone', on: () => true, run: () => { if (leaveSettings()) showNews() } },
   { id: 'go-set', g: 'go', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'set-plan', g: 'set', name: 'Plan settings', words: 'status date item ids ticket link address team scoring rules statuses fields step widths task box owner out live sync', icon: 'settings', on: hasPlan,
     run: () => onPlan({ calOpen: true, sel: null, selRel: null, histOpen: false }) },
