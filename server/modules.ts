@@ -10,7 +10,6 @@ import { now, type Dict } from "./compat";
 import { CFG } from "./config";
 import { setting } from "./groups";
 import type { Person } from "./access";
-import { grantsOf } from "./privs";
 import { err, type Reply } from "./routes";
 
 /** Who may use a module (#429). all: everyone; view: everyone sees it, only PMs and admins change it; pm: only PMs
@@ -134,10 +133,7 @@ export const mayChange = (con: Database, me: Person | null, id: string) => !me |
  * module owns the path). */
 export function refusedPath(con: Database, me: Person | null, method: string, p: string[]): Reply | null {
   const m = MODULES.find(x => x.paths.includes(p[0] ?? ""));
-  if (!m || !me) return null;
-  // Someone let manage sprints (#748) does so though members only view the Calendar; the route checks which team.
-  if (p[0] === "sprints" && mayView(con, me, m.id) && grantsOf(con, me.id).some(g => g.priv === "sprints")) return null;
-  return refused(con, me, m.id, method);
+  return m && me ? refused(con, me, m.id, method) : null;
 }
 
 /** Each module as a refusal names it: "Only PMs and admins can use Scrum poker", "… the Status report". */

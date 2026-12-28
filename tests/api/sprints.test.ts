@@ -29,7 +29,7 @@ describe("SprintsTest", () => {
       expect(t.rows.every((x: Json) => x.planned_sp > 0 && x.completed_sp !== null)).toBe(true);
       expect((await as(PAT, "GET", "/api/sprints")).can_edit).toBe(true);
       // someone with no team has no sprints
-      expect(await as(NIA, "GET", "/api/sprints")).toEqual({ team_id: null, can_edit: false, cadence: null, sprints: [], pis: [] });
+      expect(await as(NIA, "GET", "/api/sprints")).toEqual({ team_id: null, can_edit: false, can_setup: false, cadence: null, sprints: [], pis: [] });
     },
 
     async test_2_a_pm_adds_sprints_that_show_their_working_days() {
@@ -61,10 +61,10 @@ describe("SprintsTest", () => {
     },
 
     async test_4_members_can_look_but_not_change() {
-      const msg = "Only an admin or the team's PM can change sprints and story points";
-      await refused(MO, "POST", "/api/sprints", { name: "X", start: "2031-03-03", end: "2031-03-14" }, 403, msg);
-      await refused(MO, "PATCH", `/api/sprints/${s1}`, { name: "Mine" }, 403, msg);
-      await refused(MO, "DELETE", `/api/sprints/${s1}`, {}, 403, msg);
+      const msg = "Only an admin or the team's PM can change sprints and story points", own = "Only an admin, the team's PM or someone they let manage sprints can change sprints";
+      await refused(MO, "POST", "/api/sprints", { name: "X", start: "2031-03-03", end: "2031-03-14" }, 403, own);
+      await refused(MO, "PATCH", `/api/sprints/${s1}`, { name: "Mine" }, 403, own);
+      await refused(MO, "DELETE", `/api/sprints/${s1}`, {}, 403, own);
       await refused(MO, "PATCH", `/api/capacity/${s1}/${id[MO]}`, { planned_sp: 20 }, 403, msg);
       await refused(MO, "POST", `/api/capacity/${s2}/copy`, {}, 403, msg);
       expect((await as(MO, "GET", `/api/capacity?sprint=${s1}`)).can_edit).toBe(false);

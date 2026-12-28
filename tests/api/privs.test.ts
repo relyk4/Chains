@@ -63,15 +63,7 @@ describe("PrivsTest", () => {
       }
     },
 
-    async test_4_it_works_while_members_only_view_the_calendar() {
-      await as(ADA, "PATCH", "/api/modules/calendar", { access: "view" });
-      const s = await as(MO, "POST", "/api/sprints", { name: "Viewed", start: "2031-02-03", end: "2031-02-14" });
-      expect((await call(SAM, "DELETE", `/api/sprints/${s.id}`, {}))[0]).toBe(403);
-      await as(MO, "DELETE", `/api/sprints/${s.id}`, {});
-      await as(ADA, "PATCH", "/api/modules/calendar", { access: "all" });
-    },
-
-    async test_5_an_admin_gives_it_on_another_team_with_its_sprint_list_and_no_more() {
+    async test_4_an_admin_gives_it_on_another_team_with_its_sprint_list_and_no_more() {
       expect((await call(MO, "GET", `/api/sprints?team=${other}`))[0]).toBe(403);
       const [c] = await give(ADA, MO, [...sprints(team), ...sprints(other)]);
       expect(c).toBe(200);
@@ -86,18 +78,19 @@ describe("PrivsTest", () => {
       await give(ADA, MO, [...sprints(team), ...sprints(other)]);
     },
 
-    async test_6_export_and_restore_carry_it() {
+    async test_5_export_and_restore_carry_it() {
       const file = (await as(ADA, "GET", "/api/export")).team_data, had = (await person(MO)).privs;
-      expect(file.people.find((p: Json) => p.login === MO).privs.map((g: Json) => g.priv)).toEqual(["sprints", "sprints"]);
+      expect(file.privs.map((g: Json) => [g.login, g.priv])).toEqual([[MO, "sprints"], [MO, "sprints"]]);
       await give(ADA, MO, []);
       // A file from before privileges leaves them as they are here.
-      await as(ADA, "POST", "/api/team/restore", { team_data: { ...file, people: file.people.map(({ privs: _, ...p }: Json) => p) } });
+      const older = Object.fromEntries(Object.entries(file).filter(([k]) => k !== "privs"));
+      await as(ADA, "POST", "/api/team/restore", { team_data: older });
       expect((await person(MO)).privs).toEqual([]);
       await as(ADA, "POST", "/api/team/restore", { team_data: file });
       expect((await person(MO)).privs).toEqual(had);
     },
 
-    async test_7_leaving_the_team_ends_it_there() {
+    async test_6_leaving_the_team_ends_it_there() {
       const mo = (await person(MO)).id;
       await as(PAT, "PATCH", `/api/people/${mo}`, { team_id: null });
       await as(ADA, "PATCH", `/api/people/${mo}`, { team_id: team });
@@ -107,7 +100,7 @@ describe("PrivsTest", () => {
       expect((await person(MO)).privs).toEqual([]);
     },
 
-    async test_8_recent_changes_and_the_audit_log_say_so() {
+    async test_7_recent_changes_and_the_audit_log_say_so() {
       const name = (await as(ADA, "GET", "/api/teams")).find((t: Json) => t.id === team).name;
       const said = (await as(PAT, "GET", `/api/team/history?team=${team}`)).map((r: Json) => r.summary) as string[];
       expect(said).toContain(`Pat Manager let Mo Member manage ${name}'s sprints`);

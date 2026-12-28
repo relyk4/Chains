@@ -37,9 +37,9 @@ export function exportTeamData(con: Database): Dict | null {
   const all = <T>(sql: string) => con.query(sql).all() as T[];
   const ballots = con.query("SELECT x.login, b.value, b.reason FROM pi_ballots b JOIN people x ON x.id=b.person_id WHERE b.pi_id=? ORDER BY x.id");
   const periodBallots = con.query("SELECT x.login, b.value, b.reason FROM period_ballots b JOIN people x ON x.id=b.person_id WHERE b.team_id=? AND b.period=? ORDER BY x.id");
-  // cap_counted (#556) and privs (#748): an older reader ignores them, an older file has none.
-  const people = all<Dict>("SELECT p.id, p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance, p.cap_counted FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id")
-    .map(({ id, ...p }) => ({ ...p, cap_counted: p.cap_counted === 1, privs: all<Dict>(`SELECT t.name team, v.priv FROM person_privs v JOIN teams t ON t.id=v.team_id WHERE v.person_id=${Number(id)} ORDER BY t.id, v.priv`) }));
+  // cap_counted (#556): an older reader ignores it, an older file has none.
+  const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance, p.cap_counted FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id")
+    .map(p => ({ ...p, cap_counted: p.cap_counted === 1 }));
   // group, pm_group and source (#212): an older reader ignores them, an older file has none.
   // sprint_mode (#745) only for a team that starts and closes its sprints by hand.
   const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source, obj_level AS objectives_level, sprint_mode FROM teams ORDER BY id")
@@ -56,6 +56,8 @@ export function exportTeamData(con: Database): Dict | null {
     pto_settings: all<{ k: string; value: string; team: string | null }>("SELECT s.key k, s.value, t.name team FROM team_settings s LEFT JOIN teams t ON s.key='pto.' || t.id WHERE s.key LIKE 'pto.%'")
       .filter(s => s.team !== null || s.k === "pto.none").map(s => ({ team: s.team ?? "", ...JSON.parse(s.value) as Dict })),
     pto_rates: all("SELECT p.login, r.from_day AS 'from', r.rate FROM pto_rates r JOIN people p ON p.id=r.person_id ORDER BY p.id, r.from_day"),
+    // Privileges (#748): likewise.
+    privs: all("SELECT p.login, t.name team, v.priv FROM person_privs v JOIN people p ON p.id=v.person_id JOIN teams t ON t.id=v.team_id ORDER BY p.id, t.id, v.priv"),
     pto_people: all("SELECT p.login, x.joined FROM pto_people x JOIN people p ON p.id=x.person_id ORDER BY p.id"),
     pto_ledger: all("SELECT p.login, l.day, l.kind, l.hours, l.note FROM pto_ledger l JOIN people p ON p.id=l.person_id ORDER BY p.id, l.day, l.id"),
     // pi (#227): the PI's name; an older reader ignores it, an older file has none.
@@ -200,8 +202,8 @@ function restorePeople(ctx: Restore): void {
         .run(name, team, r, opt(p.ext_id), id, name, team, r, opt(p.ext_id)).changes) bump("people", false);
     }
     // Privileges (#748), as the file has them; an older file has none, so they keep theirs.
-    if (Array.isArray(p.privs)) {
-      const who = personId(login)!, privs = list(p.privs).flatMap(g => { const t = teamId(g.team), priv = PRIVS.find(k => k === g.priv); return t === null || !priv ? [] : [{ team_id: t, priv }] });
+    if (Array.isArray(td.privs)) {
+      const who = personId(login)!, privs = list(td.privs).filter(g => personId(g.login) === who).flatMap(g => { const t = teamId(g.team), priv = PRIVS.find(k => k === g.priv); return t === null || !priv ? [] : [{ team_id: t, priv }] });
       if (!sameGrants(grantsOf(con, who), privs)) { setGrants(con, who, privs, me.id, ts); if (id !== null) bump("people", false) }
     }
     // Counted toward capacity (#556); an older file has none, so they keep what they have here. Ended sprints keep

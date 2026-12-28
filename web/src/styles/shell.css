@@ -276,7 +276,7 @@
 .pt-self{color:var(--mute);font-weight:var(--w-regular)}
 /* Role: one neutral chip for every role; it labels, it isn't a state. */
 .chip.pt-priv{margin-left:var(--s2);border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-medium)}
-.pt-privs{display:flex;flex-direction:column;gap:var(--s2);min-width:0;margin:0;padding:var(--s3) 0 0;border:0;border-top:1px solid var(--hair)}
+.pt-privs{display:flex;flex-direction:column;gap:var(--s2);min-width:0;margin:0;padding:0;border:0}
 .pt-privs>.pt-h{padding:0}
 .chip.pt-role{border-color:var(--hair);background:var(--pane);color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .chip.pt-follow{margin-left:var(--s2);font-size:var(--t-xs)}
@@ -307,6 +307,8 @@
 .pt-dlg .pt-who .pt-role{flex:none;width:var(--pt-role-w);text-align:center}
 /* Members: the role chips, ⋯ and Remove each keep one column, whether or not a row has them. */
 .pt-mem .pt-row{grid-template-columns:minmax(0,1fr) calc(2 * var(--ctl-sm))}
+.pt-mm-2{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2)}
+.pt-mm-2 .chip.pt-priv{margin-left:0}
 .pt-mem-act{display:flex;justify-content:flex-end}
 .pt-pick-h{display:flex;align-items:center;gap:var(--s1);margin-left:calc(var(--s2) * -1)}
 .pt-none{font-size:var(--t-xs)}
