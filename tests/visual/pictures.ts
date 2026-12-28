@@ -125,6 +125,13 @@ const SCENES: Record<string, Scene> = {
     await size(s.p, 1600, 700); await s.p.keyboard.press('Control+k'); await s.p.keyboard.type('take pay', { delay: 30 }); await s.p.waitForTimeout(500);
     await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(400); await s.aim('#qf', 16, 0);
   } },
+  'undo-stays': { w: 600, async run(s) {
+    await tab(s.p, 'grid', 1100, 760); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
+    for (const [what, act, to] of [['take pay', 'Change owner', 'Tom'], ['test on', 'Move to sprint', 'Sprint 10']] as const) {
+      for (const say of [what, act, to]) { await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(300); await s.p.keyboard.type(say, { delay: 30 }); await s.p.waitForTimeout(400); if (say !== what) { await s.p.keyboard.press('Enter'); await s.p.waitForTimeout(400) } }
+    }
+    const b = await s.box('.toasts'); s.at = { x: 500, y: Math.round(b.y + b.height - s.h) };
+  } },
   'roadmap-export': { w: 680, async run(s) {
     await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
     await size(s.p, 928, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); s.at = { x: 248, y: 0 };
@@ -193,7 +200,7 @@ try {
         const css = document.createElement('style');
         // A headless page draws no pointer: this one follows the mouse. The keys said to be pressed stand in the corner.
         css.textContent = `#pic-c,#pic-k{position:fixed;z-index:2147483647;pointer-events:none;display:none}html.pic-on #pic-c{display:block}
-          #pic-k{padding:6px 12px;border-radius:8px;background:#1c2024;color:#fff;font:500 14px var(--font);box-shadow:0 2px 8px #0006}.toast,#demo-bar{display:none!important}`;
+          #pic-k{padding:6px 12px;border-radius:8px;background:#1c2024;color:#fff;font:500 14px var(--font);box-shadow:0 2px 8px #0006}.toasts:not(.pic-msg .toasts),#demo-bar{display:none!important}`;
         document.head.append(css);
         const c = document.createElement('div'), k = document.createElement('div'); c.id = 'pic-c'; k.id = 'pic-k';
         c.innerHTML = '<svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2v18l5-4.5 3.2 7.5 3.6-1.6-3.2-7.2H18z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';

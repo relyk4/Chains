@@ -28,3 +28,5 @@ body:has(.ov) .news-card{display:none}
 .tour>.btns{align-items:center;margin-top:var(--s1)}
 body:has(.ov) :is(.tour,.tour-ring){display:none}
 @media print{.news-card,.tour,.tour-ring{display:none}}
+/* Where the page is too narrow for both side by side, messages sit above the card, clear of its buttons. */
+@media(max-width:1250px){body:has(.news-card):not(:has(.ov)) .toasts{bottom:calc(var(--s5) + var(--news-h,0px) + var(--s2))}}

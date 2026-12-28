@@ -13,7 +13,7 @@ import { openItemPage } from '../state/itemRoute';
 import { putCell } from '../state/cells';
 import { calNames, sprintLbl } from '../state/planCal';
 import { KEY } from '../state/shortcuts';
-import { canEdit, mutate, onThisPlan, store, toast, undo } from '../state/store';
+import { canEdit, mutate, newestToast, store, toast, undoThis } from '../state/store';
 import { Avatar, sprintOpts } from './bkPickers';
 import { delAsk, delText, editSel, openSel, planShown } from './commands';
 import { capped, ico, leave, planOpt, type Ctx, type Group, type Opt } from './searchGroups';
@@ -35,11 +35,11 @@ export const STEP_HINT: Record<Step, string> = { status: 'Pick a status', owner:
 
 /** Runs an edit; when it went in, says what it did, with Undo. An edit that was refused has said why itself. */
 function edit(run: () => unknown, say: string) {
-  const { plan, toast: t } = store.get();
+  const { plan, toasts } = store.get();
   run();
   const s = store.get();
   // The edit changes S in place; plan itself is new after each one.
-  if (s.plan !== plan && s.toast?.n === t?.n) toast(say, { label: 'Undo', run: onThisPlan(undo) });
+  if (s.plan !== plan && newestToast(s.toasts)?.n === newestToast(toasts)?.n) toast(say, { label: 'Undo', run: undoThis() });
 }
 
 /** The steps an item offers: its fields that can be changed here, by the Grid's own rule. selected: the keys act on it. */
