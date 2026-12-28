@@ -582,6 +582,26 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#plans [data-unarch]') && /restored/.test($('#toast').textContent) && !still, 'Enter on a focused Restore puts the plan back (#640)')}
   $('#show-arch').click(); await settle();
   ok($$('#plans [data-plan]').length === nPlans + 1, 'and Back to plans lists it again');
+  // An archived plan open says so, and can be restored or deleted for good, after a question (#642).
+  {const x = await api('plans', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Throwaway', data: {title: 'Throwaway', items: []}})});
+    await api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived: true})});
+    $('#rail-plans').open = false; await settle();
+    $('#show-arch').click(); await until(() => $(`#plans [data-plan="${x.id}"]`), 'the archived list');
+    typeTo($('#plan-q'), 'zzz'); await until(() => $('#plans .pe'), 'no match');
+    ok($('#rail-plans').open && $('#plans .pe').textContent === 'No plans match.', 'a search opens the folded list and says when nothing matches');
+    typeTo($('#plan-q'), ''); await settle();
+    $(`#plans [data-plan="${x.id}"]`).click(); await until(() => $('#ttl').value === 'Throwaway', 'the archived plan');
+    $('#more-btn').click(); await settle();
+    ok($('#arch-badge') && $('#more [data-m=unarch]') && !$('#more [data-m=arch]'), 'an archived plan open is marked, with Restore in More');
+    $('#more [data-m=del]').click(); await until(() => $('#pdel-yes'), 'the question');
+    // Put back by someone else meanwhile: refused, and the question stays with the reason.
+    const arch = archived => api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived})});
+    await arch(false); $('#pdel-yes').click(); await until(() => $('#pdel-err'), 'the refusal');
+    ok($('#pdel-yes') && /Could not delete the plan/.test($('#pdel-err').textContent) && d.activeElement === $('#pdel-no'), 'a delete that fails keeps the question open, says why, and puts the focus on Cancel');
+    await arch(true);
+    $('#pdel-yes').click(); await until(() => !$('#pdel-yes') && $('#ttl').value !== 'Throwaway', 'the plan to go');
+    ok(!(await api('plans?archived=1')).some(p => p.id === x.id) && !$('#arch-badge') && !$(`#plans [data-plan="${x.id}"]`), 'Delete for good removes it, and another plan opens');
+    $('#show-arch').click(); await settle()}
   $(`#plans [data-plan="${id}"]`).click(); await settle();
   ok($('#plans .rli:is(.on,.cur)').dataset.plan === id && w.localStorage.getItem('planner.last') === id, 'clicking a plan opens it and remembers it');
 
@@ -688,7 +708,21 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const t0 = isOn($('#ap-tags')); $('#ap-tags').click(); await settle();
     $('#ap-x').click(); await until(() => $('#vw-btn'), 'the plan to show again'); $('#vw-btn').click(); await settle();
     ok(w.localStorage.getItem('planner.tags') === (t0 ? '' : '1') && $('#tags').getAttribute('aria-checked') === String(!t0), 'Settings > Show link tags is the same preference as View > Link tags');
-    key('Escape'); await settle(); $('#app-set').click(); await settle(); $('#ap-tags').click(); await settle()}
+    key('Escape'); await settle(); $('#app-set').click(); await settle(); $('#ap-tags').click(); await settle();
+    const named = b => b.getAttribute('aria-labelledby').split(' ').map(i => d.getElementById(i).textContent).join(' '), l0 = isOn($('#ap-lines'));
+    if (l0) {$('#ap-lines').click(); await settle()}
+    ok($('#ap-tags').disabled && named($('#ap-tags')) === 'Link tags Show type and lag', 'Link tags is off limits while Dependency lines is off, and is read without its key (#687)');
+    if (l0) {$('#ap-lines').click(); await settle()}}
+  // The sidebar as a drawer: focus goes in, Esc closes it and hands focus back (#687).
+  {$('#ap-x').click(); await until(() => $('#rail-tg'), 'the plan to show again');
+    $('#rail-tg').focus(); $('#rail-tg').click(); await settle();
+    const rail = $('#rail'), all = () => [...rail.querySelectorAll('button:not(:disabled),input,a[href],summary,[tabindex="0"]')];
+    ok($('#rail-tg').getAttribute('aria-expanded') === 'true' && d.activeElement === $('#new-plan'), 'opening the drawer says so and moves focus into it');
+    all().at(-1).focus(); all().at(-1).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true}));
+    ok(d.activeElement === all()[0], 'Tab stays in the open drawer');
+    d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(!$('#app').classList.contains('railopen') && d.activeElement === $('#rail-tg') && $('#rail-tg').getAttribute('aria-expanded') === 'false', 'Esc closes it and focus goes back to its button');
+    $('#app-set').click(); await settle()}
   {const pn = k => $('#ap-' + k), secs = () => $$('#apd section[data-apsec]').map(s => s.dataset.apsec).join();
     ok(secs() === 'gen,map,plans,int' && $$('#apd .apsec-sc').map(e => e.textContent).join() === 'This browser,This browser,This server,This server' && $$('#apd .setp-idx [data-api]').map(b => b.dataset.api).join() === 'gen,map,plans,int', 'Settings is one column of sections, each saying whose settings they are');
     ok(!pn('people') && !pn('mod') && !$('#no-team') && !$('#plans-mine') && !$('#c-team'), 'without a sign-in there is no Modules or People & teams section, team note or plan team');
@@ -736,7 +770,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await submit('Smoke-admin-token');
     ok($('#ap-adm') && /isn't this server's admin token/.test($('#ap-admmsg').textContent) && /--integrations-admin-token/.test($('#ap-admmsg').textContent), 'a wrong token (here only its case) says so and where the real one is set');
     await submit('smoke-admin-token');
-    ok($('#ap-lock') && !$('#ap-adm'), 'the right token unlocks');
+    ok($('#ap-lock') && !$('#ap-adm') && d.activeElement === $('#ap-lock') && d.getElementById($('#ap-lock').getAttribute('aria-describedby')).textContent === 'Unlocked', 'the right token unlocks, with focus on Lock, which reads Unlocked');
     ok(card() && chip() === 'Off' && !card().querySelector('[data-ik]') && card().querySelector('[data-ion][role=switch]'), 'an off Jira card is only its head and switch');
     {const cal = () => $('#ap-intb [data-int=calendar]'), s = () => cal().querySelector('[data-ion]');
       ok(cal().classList.contains('off') && !$('#cal-hosts') && s(), 'the Calendar sync card is folded to its head and switch while off');
@@ -753,10 +787,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     card().querySelector('[data-idep=server]').click(); await settle();
     ok(pane('cloud').hidden && !pane('server').hidden && pane('server').querySelector('[data-ik=ca_file]') && !pane('server').querySelector('[data-ik=email]'), 'the Data Center/Server tab swaps in base URL, access token and certificate options');
     ok(!isOn(card().querySelector('[data-ik=can_write]')) && card().querySelector('[data-ik=can_create]').disabled, 'Jira starts read only');
+    pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9/?x=1'; card().querySelector('[data-ia=save]').click();
+    await until(() => pane('server').querySelector('[data-ik=base_url]').getAttribute('aria-invalid') === 'true', 'the refused address');
+    {const f = pane('server').querySelector('[data-ik=base_url]'); await settle();
+      ok(d.activeElement === f && /can't have a \? part/.test(d.getElementById(f.getAttribute('aria-describedby')).textContent) && /Check the marked field/.test(card().querySelector('[role=status]').textContent), 'a refused Save marks its field, says why beside it and moves there')}
     pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9'; pane('server').querySelector('[data-ik=token]').value = 'tok-123';
     card().querySelector('[data-ia=save]').click();
-    await until(() => chip() === 'Read only' && /token is saved/.test(card().textContent), 'the card to say Read only and that the token is saved');
-    ok(chip() === 'Read only' && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
+    await until(() => chip() === 'Nothing allowed yet' && /token is saved/.test(card().textContent), 'the card to say that no project is allowed and that the token is saved');
+    ok(!isOn(card().querySelector('[data-ik=can_write]')) && !card().querySelector('.chip.ok') && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
     ok(!card().querySelector('[data-ia=test]').disabled, 'unlocked, an on Jira offers Test connection');
     $('#ap-lock').click(); await settle();
     ok(card().querySelector('[data-ia=test]').disabled && card().querySelector('[data-ia=save]').disabled, 'locked, Test connection is off like Save (#668)');
@@ -764,7 +802,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await flip(false);
     ok(chip() === 'Off' && !card().querySelector('[data-ik]'), 'switching Jira off hides its settings');
     await flip(true);
-    ok(chip() === 'Read only' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
+    ok(chip() === 'Nothing allowed yet' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
     {const f = card().querySelector('[data-ik=allow]'); f.value = 'TYPED'; f.dispatchEvent(new w.Event('input', {bubbles: true}))}
     {const cw = card().querySelector('[data-ik=can_write]'); cw.click(); await settle();
       ok(!card().querySelector('[data-ik=can_create]').disabled, 'allowing writing enables creating issues');
@@ -773,6 +811,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const gh = () => $('#ap-intb [data-int=github]'), gp = k => gh().querySelector(`[data-pane=${k}]`), gl = $('#ap-intb [data-int=gitlab]');
       ok(gh() && gl && !gh().querySelector('[data-ik]') && !gl.querySelector('[data-ik]'), 'GitHub and GitLab get their own cards, folded while off');
       const s = gh().querySelector('[data-ion]'); s.focus(); s.click(); await settle();
+      ok(gh().querySelector('.chip').textContent === 'Not saved yet' && /Fill in the settings below/.test(gh().textContent), 'GitHub switched on for the first time is not on until Save, like Jira');
       ok(!gp('cloud').hidden && gp('cloud').querySelector('input[readonly]').value === 'https://api.github.com' && !gp('cloud').querySelector('[data-ik=base_url]') && !gp('cloud').querySelector('[data-ik=email]') && gp('cloud').querySelector('[data-ik=token]'), 'GitHub.com shows its fixed API address read only, and a token');
       ok(card().querySelector('[data-ik=allow]').value === 'TYPED', 'switching GitHub on redraws only its card: Jira keeps what was typed');
       w.location.hash = '#settings/gen'; await settle(); w.location.hash = '#settings/int'; await settle();
@@ -1153,7 +1192,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!isOpen() && d.activeElement?.dataset.id === id, 'closing the editor puts focus back on its row')}
 
   // the app is named Relyk Chains (#63): title, sidebar and download names
-  ok(d.title === 'Relyk Chains' && $('.brand h1').textContent === 'Relyk Chains', 'tab title and sidebar heading say Relyk Chains');
+  ok(d.title.endsWith(' · Relyk Chains') && $('.brand h1').textContent === 'Relyk Chains', 'tab title and sidebar heading say Relyk Chains');
   {const got = [], click = w.HTMLAnchorElement.prototype.click, co = w.URL.createObjectURL;
     w.URL.createObjectURL = () => 'blob:smoke'; w.URL.revokeObjectURL = () => {};
     w.HTMLAnchorElement.prototype.click = function () {if (this.download) got.push(this.download); else click.call(this)};

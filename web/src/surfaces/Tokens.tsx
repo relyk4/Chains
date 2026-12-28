@@ -65,7 +65,7 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
         <div className="btns"><span className="grow"></span><button type="button" className="btn pri" id="tok-done" onClick={close}>Done</button></div></>
         : <Form.Root id="tok-form" onSubmit={submit} onChange={() => { setDirty(true); clear() }}>
           <p className="tok-can" id="tok-can"><Ico n="lock" />{`This token can do everything you can do in Relyk Chains as ${ROLE_AS[role]}. It can't make tokens, sign in or set passwords.`}</p>
-          <Field name="name" label="Name" err={errs.name} hint="Say what uses it, such as Claude or a nightly script."><Text autoFocus autoComplete="off" /></Field>
+          <Field name="name" label="Name" empty="Enter a name" err={errs.name} hint="Say what uses it, such as Claude or a nightly script."><Text autoFocus autoComplete="off" /></Field>
           <div className="field" role="group" aria-labelledby="tok-exp-l"><span id="tok-exp-l">Expires</span>
             <div className="tok-exp">
               <Segmented aria-labelledby="tok-exp-l" id="tok-exp" attr="data-exp" value={mode} onPick={m => { setMode(m); setDirty(true); clear() }}

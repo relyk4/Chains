@@ -119,9 +119,10 @@ export async function setListSettings(patch: Partial<Omit<ListSettings, 'groups'
   await api('PATCH', '/api/teams/settings', patch);
   await loadPeople();
 }
-/** One page of the people list: a filter, a search and where the page starts. */
-export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number, team?: number): Promise<PeoplePage> {
-  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit), ...team === undefined ? {} : { team: String(team) } });
+/** One page of the people list: a filter, a search and where the page starts. byName: the search looks at names only, for
+ * lists that don't show the sign-in id. */
+export function peoplePage(filter: PeopleFilter, q: string, offset: number, limit: number, team?: number, byName = false): Promise<PeoplePage> {
+  const s = new URLSearchParams({ filter, q, offset: String(offset), limit: String(limit), ...team === undefined ? {} : { team: String(team) }, ...byName ? { by: 'name' } : {} });
   return api<PeoplePage>('GET', '/api/people?' + s.toString());
 }
 /** Every page of a filter and search, for filters and grouping the server doesn't do (#428). */

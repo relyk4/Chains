@@ -158,7 +158,21 @@ interface PiFields { name?: string; ext_id?: string | null; sprint_ids?: number[
 export async function addPi(team: number, f: PiFields) { await api('POST', '/api/pis', { team_id: team, ...f }); await loadSprints() }
 export const editPi = (p: Pi, f: PiFields) => change('PATCH', '/api/pis/' + p.id, { ...f, rev: p.rev }, p.name);
 export const deletePi = (p: Pi) => change('DELETE', '/api/pis/' + p.id, { rev: p.rev }, p.name);
-export const copyForward = (s: Sprint) => change('POST', `/api/capacity/${s.id}/copy`, {}, 'the SP');
+/** Copy the planned SP set by hand in the sprint before `s`. from: that sprint; n: how many people's changed here; undo:
+ * puts each back (auto rows to auto), unless someone has changed it since. */
+export async function copyForward(s: Sprint): Promise<{ from: string; n: number; undo: () => Promise<void> }> {
+  const url = '/api/capacity?sprint=' + s.id, was = await api<CapTable>('GET', url), now = await api<CapTable & { copied_from: number }>('POST', `/api/capacity/${s.id}/copy`, {});
+  const same = (a: CapRow, b: CapRow) => a.planned_sp === b.planned_sp && a.planned_auto === b.planned_auto;
+  const moved = now.rows.flatMap(r => { const w = was.rows.find(x => x.person_id === r.person_id); return w && !same(w, r) ? [{ w, r }] : [] });
+  await loadSprints();
+  return {
+    from: sprints.get()?.sprints.find(x => x.id === now.copied_from)?.name ?? 'the sprint before', n: moved.length,
+    undo: async () => {
+      const cur = (await api<CapTable>('GET', url)).rows;
+      await Promise.all(moved.map(async ({ w, r }) => { const c = cur.find(x => x.person_id === r.person_id); if (c && same(c, r)) await setSp(s, c, 'planned_sp', w.planned_auto ? null : w.planned_sp) }));
+    },
+  };
+}
 
 /** Sync the team's sprints from Jira now (#201). A failed sync still loads, so its error shows on the line. */
 export async function syncJira(team: number, src: JiraSync['source']) {
