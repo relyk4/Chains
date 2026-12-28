@@ -1,7 +1,7 @@
 // A retro card (#329): its words, who wrote it, its votes (dots and, since #359, holes; the board's menu clears yours,
 // #368), its task, and its comment thread, which opens under it. Someone else's card before the reveal shows none of that but its
 // place and votes.
-import { useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { addComment, dot, editCard, groupCard, removeCard, removeComment, type Board, type Card, type TaskRef } from '../state/retro';
 import { toast } from '../state/store';
 import { IconButton } from '../ui/controls';
@@ -62,7 +62,13 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
 
 /** The writer changes a card's words in place: Enter saves, Escape leaves them. */
 function Words({ c, onClose }: { c: Card; onClose: () => void }) {
-  const [text, setText] = useState(c.text ?? ''), busy = useRef(false);
+  const [text, setText] = useState(c.text ?? ''), busy = useRef(false), box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    // Once the menu that opened it has given the focus back to its button; closed, the focus goes there again.
+    let t = 0;
+    const f = requestAnimationFrame(() => { t = window.setTimeout(() => { const el = box.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length) }) });
+    return () => { cancelAnimationFrame(f); clearTimeout(t); requestAnimationFrame(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-card="${c.id}"] .rt-cmb`)?.focus() }) };
+  }, [c.id]);
   const save = () => {
     const t = text.trim();
     if (!t || busy.current) return;
@@ -75,8 +81,7 @@ function Words({ c, onClose }: { c: Card; onClose: () => void }) {
     else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save() }
   };
   return <form className="rt-words" onSubmit={e => { e.preventDefault(); save() }}>
-    {/* After the menu that opened it has given the focus back to its button. */}
-    <textarea ref={el => { if (el) requestAnimationFrame(() => el.focus()) }} aria-label="The card's words" rows={3} maxLength={500} value={text} data-words={c.id} onChange={e => setText(e.target.value)} onKeyDown={key} />
+    <textarea ref={box} aria-label="The card's words" rows={3} maxLength={500} value={text} data-words={c.id} onChange={e => setText(e.target.value)} onKeyDown={key} />
     <div className="btns"><button className="btn sm pri" type="submit" disabled={!text.trim()}>Save</button><button className="btn sm" type="button" onClick={onClose}>Cancel</button></div>
   </form>;
 }

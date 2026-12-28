@@ -1646,7 +1646,7 @@ try {
     // #671: the invite link says why it doesn't open for someone on no team
     {N.w.location.hash = P.w.location.hash;
       await until(() => /^You can't open that retro: it's for a team you're not on, or it was deleted\. Ask its facilitator/.test(N.$('#toast')?.textContent ?? ''), 'Nia told why');
-      ok(!N.$('#rt-ttl') && P.w.location.hash.startsWith('#retro='), 'a team retro\'s invite link tells someone outside the team it isn\'t theirs to open, and whom to ask'); N.close()}
+      ok(!N.$('#rt-ttl') && P.w.location.hash.startsWith('#retro='), 'a team retro\'s invite link tells someone outside the team it isn\'t theirs to open, and whom to ask'); await settle(); N.close()}
     await Q.refresh();
     Q.$('#rt-btn').click(); await live(() => Q.$('#rt-boards [data-join]'), 'the board in Sam\'s list');
     {const w = Q.$('#rt-boards .rt-sec .rt-w'); // #394: the board is a widget in Sam's team's section, the first one
@@ -1679,9 +1679,9 @@ try {
     ok(Q.$('#rt-dots').getAttribute('aria-label') === '5 dots left of 5, 3 holes left of 3', 'Clear my votes, from the Retro menu, gives back your dots and holes');
     // #684: the writer rewords a card, the menu groups without a drag, and a used-up allowance says so instead of failing.
     await until(() => Q.$(`[data-dot="${cid}"]`) && !P.$('.rt-card [data-editcard]'), 'the card');
-    Q.$(`[data-card="${cid}"] .rt-cmb`).click(); await until(() => Q.$(`[data-editcard="${cid}"]`), 'the card\'s menu'); Q.$(`[data-editcard="${cid}"]`).click(); await until(() => Q.$(`[data-words="${cid}"]`), 'the words field');
+    Q.$(`[data-card="${cid}"] .rt-cmb`).click(); await until(() => Q.$(`[data-editcard="${cid}"]`), 'the card\'s menu'); Q.$(`[data-editcard="${cid}"]`).click(); await until(() => Q.d.activeElement === Q.$(`[data-words="${cid}"]`), 'the words field, with the focus');
     Q.typeTo(Q.$(`[data-words="${cid}"]`), 'Write the runbook'); Q.$('.rt-words').requestSubmit();
-    ok(await live(() => P.$(`[data-card="${cid}"] .rt-ct`)?.textContent === 'Write the runbook', 'the new words on Mo\'s page') && !Q.$('.rt-words'), 'a card\'s writer changes its words in place');
+    ok(await live(() => P.$(`[data-card="${cid}"] .rt-ct`)?.textContent === 'Write the runbook', 'the new words on Mo\'s page') && await live(() => !Q.$('.rt-words') && Q.d.activeElement?.matches(`[data-card="${cid}"] .rt-cmb`), 'the focus back on the card\'s menu'), 'a card\'s writer changes its words in place');
     for (let i = 5; i > 0; i--) {await live(() => Q.$('#rt-dots').getAttribute('aria-label').startsWith(`${i} dot`), 'a dot used'); Q.$(`[data-dot="${cid}"]`).click()}
     await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-disabled') === 'true', 'no dots left');
     Q.$(`[data-dot="${cid}"]`).click(); await settle();
