@@ -733,8 +733,11 @@ try {
       B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
       {const ov = B.$('#pi-dlg').parentElement; B.ptr(ov, 'pointerdown'); B.ptr(ov, 'click'); await settle()}
       ok(B.$('#pi-name')?.value === 'PI X' && /unsaved changes/.test(B.$('#pi-dlg .dlg-nudge').textContent), 'a click outside the PI form keeps what was typed and says there are unsaved changes (#992)');
-      await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); const asked = B.$('#pi-drop-dlg p')?.textContent; await cancel(B);
-      ok(/^What you changed in the new PI isn't saved yet/.test(asked) && !B.$('#pi-drop-dlg') && B.$('#pi-name').value === 'PI X', 'picking another PI asks before it drops what was typed, and Cancel keeps it (#1030)');
+      await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); const asked = B.$('#pi-drop-dlg p')?.textContent;
+      {const key = t => !B.d.activeElement.dispatchEvent(new B.w.KeyboardEvent(t, {key: 'Enter', bubbles: true, cancelable: true})), same = key('keypress'); key('keydown');
+        ok(same && !key('keypress'), 'the Enter that picked the PI doesn\'t also press Cancel; the next one does (#1030)')}
+      await cancel(B);
+      ok(/^What you changed in the new PI isn't saved yet/.test(asked) && !B.$('#pi-drop-dlg') && B.$('#pi-name').value === 'PI X' && B.d.activeElement?.id === 'pi-pick', 'picking another PI asks before it drops what was typed, and Cancel keeps it, back on the list (#1030)');
       await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); B.$('#pi-drop-ok').click(); await settle();
       ok(B.$('#pi-name').value === p1 && !B.$('#pi-drop-dlg'), 'Drop changes shows the PI picked (#1030)');
       await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), 'PI X'); await settle();

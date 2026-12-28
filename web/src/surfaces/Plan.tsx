@@ -253,7 +253,8 @@ function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: S
   const [name, setName] = useState(pi?.name ?? ''), [ext, setExt] = useState(pi?.ext_id ?? '');
   const [ids, setIds] = useState<number[]>(pi?.sprint_ids ?? free.slice(0, 6).map(s => s.id)), [ip, setIp] = useState<number | null>(pi?.ip_sprint_id ?? null);
   const now = JSON.stringify([name, ext, ids.toSorted(), ip]), [first] = useState(now), dirty = now !== first;
-  useEffect(() => { onDirty(dirty) }, [dirty, onDirty]);
+  // Before the next key: an effect after the paint draws the form again between two fast ones, and the second is lost.
+  useLayoutEffect(() => { onDirty(dirty) }, [dirty, onDirty]);
   // nameErr: the name's refusal, under it; sure: the move of sprints from other PIs was said, so Save makes it (#588).
   const { busy, err, run } = useBusy(), [nameErr, setNameErr] = useState(''), [sure, setSure] = useState(false);
   const toggle = (id: number) => { const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; setIds(next); setSure(false); if (ip !== null && !next.includes(ip)) setIp(null) };
