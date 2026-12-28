@@ -35,13 +35,13 @@ export function putHook(con: Database, b: Dict): Dict {
   let url = secretToken(KEY);
   if (typeof b.url === "string" && b.url.trim()) {
     const u = webUrl(b.url.trim());
-    if (!u) throw new BadValue("The address must be an http:// or https:// address with a host and no user name or password");
+    if (!u) throw new BadValue("The address must be an http:// or https:// address with a host and no user name or password", "url");
     url = u.href;
   }
   if (Object.hasOwn(b, "allow_http")) next.allow_http = b.allow_http === true;
   if (Object.hasOwn(b, "enabled")) next.enabled = b.enabled === true;
-  if (next.enabled && !url) throw new BadValue("Enter the webhook address before turning posts on");
-  if (next.enabled && url.startsWith("http:") && !next.allow_http) throw new BadValue("Only https:// addresses are allowed unless plain http is allowed");
+  if (next.enabled && !url) throw new BadValue("Enter the webhook address before turning posts on", "url");
+  if (next.enabled && url.startsWith("http:") && !next.allow_http) throw new BadValue("Only https:// addresses are allowed unless plain http is allowed", "url");
   con.query("INSERT INTO team_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=rev+1").run(KEY, JSON.stringify(next));
   setSecretToken(KEY, url);
   return hookPublic(con);

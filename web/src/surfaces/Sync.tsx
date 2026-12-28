@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { eq } from '../../../shared/eq';
 import { okUrl, tkUrl } from '../model/core';
-import { heldSay, onceSay, syncApply, syncGone, syncKeep, syncKept, syncPending, syncUpdated, type Change, type SyncKept, type SyncOnce, type SyncState } from '../model/sync';
+import { heldSay, onceSay, ownsSay, sentSay, syncApply, syncGone, syncKeep, syncKept, syncPending, syncUpdated, type Change, type SyncKept, type SyncOnce, type SyncState } from '../model/sync';
 import type { Plan } from '../model/types';
 import { api, ApiError } from '../state/api';
 import { cell } from '../state/cell';
@@ -37,6 +37,8 @@ function keptDrop(pid: string, kind: keyof SyncOnce, shown: string[]) {
   const k = keptLoad(pid);
   if (k) keep(pid, { ...k, [kind]: k[kind].filter(x => !shown.includes(x)) }); else kept.set(null);
 }
+/** A pull or push asked for here is under way: its button says so, and a second press does nothing. */
+const going = cell<'now' | 'push' | null>(null);
 /** Send changes: what goes out, while the dialog is open. */
 const out = cell<{ label: string; changes: Change[]; create: { item_id: string }[]; say: string[]; held: string[] } | null>(null);
 let openSettings = () => {};
@@ -77,8 +79,10 @@ async function syncCheck() {
   if (st.ts && String(st.ts) !== LS.get(K.syncseen(pid)) && !busy()) syncRun(st, false);
 }
 async function syncNow() {
-  await flush(); const pid = store.get().cur!.id;
+  if (going.get() === 'now') return;
+  const was = going.get(); if (!was) going.set('now');
   try {
+    await flush(); const pid = store.get().cur!.id;
     const st = await api<SyncState>('POST', syncUrl(pid), {}); if (store.get().cur?.id !== pid || !syncFor(st)) return;
     if (st.running) { last.set(st); toast('A sync of these issues is already running. Its result shows when it ends.'); return }
     syncRun(st, true);
@@ -86,7 +90,7 @@ async function syncNow() {
     const err = e as ApiError;
     if (err.body?.int && err.status !== 429) last.set(err.body as SyncState);
     toast(err.status === 429 ? err.message : 'Sync failed: ' + err.message);
-  }
+  } finally { going.set(was) }
 }
 function pushOpen() {
   const st = last.get(); if (!st?.records) { toast('Sync first, so there is something to compare with.'); return }
@@ -98,15 +102,15 @@ function pushOpen() {
   out.set({ label: st.label, ...o });
 }
 async function send() {
-  const o = out.get()!; out.set(null); await flush(); const pid = store.get().cur!.id;
+  const o = out.get()!; out.set(null); going.set('push');
   try {
-    const r = await api<{ sent: number; created: { item_id: string; key: string; url?: string }[]; results: { ok: boolean; key?: string; field: string; error: string }[] }>('POST', syncUrl(pid, 'push'), { changes: o.changes, create: o.create });
+    await flush(); const pid = store.get().cur!.id;
+    const r = await api<{ sent: number; created: { item_id: string; key: string; url?: string }[]; results: { ok: boolean; item_id: string; key?: string; field: string; error: string }[] }>('POST', syncUrl(pid, 'push'), { changes: o.changes, create: o.create });
     if (store.get().cur?.id === pid && r.created.length) mutate(S => { for (const c of r.created) { const it = S.items.find(i => i.id === c.item_id); if (it) { it.key = c.key; if (!it.url && okUrl(c.url) && tkUrl(S, it) !== c.url) it.url = c.url! } } });
-    const bad = r.results.filter(x => !x.ok);
     // Pull again so the plan compares against what the tracker now holds; the send summary is the toast that stays.
     await syncNow(); reloadHist();
-    toast(`Sent ${r.sent} ${r.sent === 1 ? 'change' : 'changes'} to ${last.get()?.label || 'the tracker'}.${bad.length ? ` ${bad.length} failed: ${bad.slice(0, 2).map(x => `${x.key || 'new issue'} ${x.field}: ${x.error}`).join('; ')}` : ''}`);
-  } catch (e) { toast('Could not send: ' + (e as Error).message) }
+    toast(sentSay(o.label, o.changes.length + o.create.length, r.results));
+  } catch (e) { toast('Could not send: ' + (e as Error).message) } finally { going.set(null) }
 }
 
 function SendChanges() {
@@ -124,7 +128,7 @@ function SendChanges() {
 const Appset = () => <button className="lnk inl" data-appset="" onClick={() => openSettings()}>Settings</button>;
 /** Plan settings > Live sync: what syncSet() rendered, plus the Send changes dialog. */
 export function LiveSync() {
-  const { S } = usePlan(), i = intg.use(), lst = last.use(), up = useStore(s => s.server.up), scope = useRef<HTMLInputElement>(null);
+  const { S } = usePlan(), i = intg.use(), lst = last.use(), up = useStore(s => s.server.up), scope = useRef<HTMLInputElement>(null), act = going.use();
   const pid = useStore(s => s.cur?.id), all = kept.use();
   // Plan settings opening reads the server's list, so a change made in Settings shows.
   useEffect(() => { void intLoad() }, []);
@@ -150,6 +154,7 @@ export function LiveSync() {
   const n = st?.records?.length || 0, when = st && st.ts ? `Last pulled ${ago(st.ts)}, ${n} ${n === 1 ? 'issue' : 'issues'}.` : 'Not pulled yet.';
   const told = all && all.pid === pid && all.int === ln.int && all.scope === (ln.scope || '') ? all : null;
   const g = st?.records ? syncGone(S, st as Pulled) : [];
+  const own = ownsSay(p.kind, p.label, p.owns);
   return <>{h}{pick}
     {p.allow ? <p className="hint">{`Only issues in ${p.allow} are synced. The server adds this limit to whatever you type.`}</p>
       : <p className="hint"><span className="ferr">{`No projects are allowed for ${p.label} yet, so nothing syncs.`}</span> An admin picks them in <Appset /> &gt; <i>Integrations</i>.</p>}
@@ -160,8 +165,8 @@ export function LiveSync() {
     {told ? (['desc', 'kept'] as const).map(k => told[k].length ? <p className="hint" data-synote={k} key={k}>{onceSay(k, told[k], p.label) + ' '}<button className="lnk inl" onClick={() => keptDrop(told.pid, k, told[k])}>Dismiss</button></p> : null) : null}
     {/* These hold until something changes, and every pull says them again: nothing to dismiss. */}
     {told?.holds.map(t => <p className="hint" data-synote="holds" key={t}>{t}</p>)}
-    <div className="btns"><button className="btn" data-sa="now" disabled={!ln.scope} onClick={syncNow}><Ico n="download" />Sync now</button><Tip tip={p.can_write ? '' : 'Read only. An admin can allow sending changes in Settings > Integrations'} wrap={!p.can_write}><button className="btn" data-sa="push" disabled={!p.can_write} onClick={pushOpen}><Ico n="upload" />Send changes</button></Tip></div>
-    <p className="hint">{`${p.label} decides names, status, assignee and dates (and adds Blocks links). Blocked is the plan's own: a task you mark Blocked here stays so until you change its status here or the issue is done. It fills notes from the description and mapped custom fields, but never over your own edits. The plan keeps its steps, link types and lag, pins and where items sit. `}{p.can_write ? <><i>Send changes</i>{' writes this plan\'s status, assignee, due dates, Blocks links and writable custom fields back.'}</> : 'Read only: nothing is sent back to the tracker.'}</p>
+    <div className="btns"><button className="btn" data-sa="now" disabled={!ln.scope} aria-disabled={!!act} aria-busy={act === 'now'} onClick={() => { if (!act) void syncNow() }}><Ico n="download" />{act === 'now' ? 'Syncing…' : 'Sync now'}</button><Tip tip={p.can_write ? '' : 'Read only. An admin can allow sending changes in Settings > Integrations'} wrap={!p.can_write}><button className="btn" data-sa="push" disabled={!p.can_write} aria-disabled={!!act} onClick={() => { if (!act) pushOpen() }}><Ico n="upload" />{act === 'push' ? 'Sending…' : 'Send changes'}</button></Tip></div>
+    <p className="hint" id="c-owns">{own.pull}{p.can_write ? <><i>Send changes</i>{` writes ${own.send} back.`}</> : 'Read only: nothing is sent back to the tracker.'}</p>
     <SendChanges />
   </>;
 }

@@ -6,7 +6,7 @@ import { newItem, type AddPut } from '../model/addAt';
 import type { Computed, Item, ItemType, Release } from '../model/types';
 import { editView, gReveal, mutate, setGCol, setView, store, toast, ZMAX, ZMIN, ZSTEPS } from './store';
 import { K, LS } from './prefs';
-import { reveal } from './items';
+import { reveal, showFirst } from './items';
 
 /** Where Add > Feature or Task puts the new item: under the selection's objective or feature, else the last one. */
 export function addHome(C: Computed, sel: string | null, type: 'feat' | 'task'): Item | null {
@@ -66,9 +66,13 @@ export function unnudge() {
   mutate(S => S.items.forEach(i => i.deps.forEach(l => { delete l.nudge })));
   toast(`${ls.length === 1 ? '1 line is' : ls.length + ' lines are'} back on automatic routing. Undo brings ${ls.length === 1 ? 'it' : 'them'} back.`);
 }
-/** A summary chip or bar part: highlight its items, or clear the highlight when it's already on. */
-/** Highlights a kind of item on the map, or stops. Only the map can show it, so another view gives way to it. */
-export function toggleFocus(k: string) { const v = store.get().v; setView({ focus: v.focus === k && v.view === 'map' ? null : k, sel: null, selRel: null, view: 'map' }) }
+/** A summary chip or bar part: highlight its items and show the first, or clear the highlight when it's already on. Only
+ * the map can show one, so another view gives way to it. */
+export function toggleFocus(k: string) {
+  const v = store.get().v, on = v.focus !== k || v.view !== 'map';
+  setView({ focus: on ? k : null, sel: null, selRel: null, view: 'map' });
+  if (on) requestAnimationFrame(() => showFirst('#grid .chart :is(.b,.mk,.xk):not(.dim)'));
+}
 export function zoomBy(dir: 1 | -1) {
   const z = store.get().v.mapZ, next = dir > 0 ? ZSTEPS.find(s => s > z + .005) ?? ZMAX : [...ZSTEPS].reverse().find(s => s < z - .005) ?? ZMIN;
   zoomTo(next);

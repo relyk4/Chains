@@ -11,9 +11,13 @@ import { Arm } from './edparts';
 import { missedMentions } from '../model/textLinks';
 import { LinkText, LinkTextArea } from './LinkText';
 
+/** Comments being written, by plan and item: opening another item, one click in the Backlog (#743), loses none. */
+const drafts = new Map<string, string>();
+
 export function ItemComments({ pid, id }: { pid: string; id: string }) {
-  const [list, setList] = useState<ItemComment[] | null>(null), [failed, setFailed] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false);
+  const [list, setList] = useState<ItemComment[] | null>(null), [failed, setFailed] = useState(''), [text, setText0] = useState(drafts.get(`${pid}:${id}`) ?? ''), [busy, setBusy] = useState(false);
   const [ed, setEd] = useState<{ id: number; text: string } | null>(null), rev = useRef(''), box = useRef<HTMLUListElement>(null);
+  const setText = (t: string) => { setText0(t); if (t) drafts.set(`${pid}:${id}`, t); else drafts.delete(`${pid}:${id}`) };
   // Still the plan and item this thread was asked for.
   const live = () => store.get().cur?.id === pid;
 
@@ -51,7 +55,7 @@ export function ItemComments({ pid, id }: { pid: string; id: string }) {
   const send = async (e: FormEvent) => {
     e.preventDefault(); const t = text.trim(); if (!t || busy) return;
     setBusy(true);
-    try { const c = await postComment(pid, id, t); tell(c); if (mounted.current && live()) { after(l => [...l, c]); setText('') } }
+    try { const c = await postComment(pid, id, t); drafts.delete(`${pid}:${id}`); tell(c); if (mounted.current && live()) { after(l => [...l, c]); setText('') } }
     catch (err) { toast('Couldn\'t post the comment: ' + (err as Error).message) }
     finally { if (mounted.current) setBusy(false) }
   };

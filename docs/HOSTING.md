@@ -75,7 +75,7 @@ variable too. `--help` lists them.
 | `--backups` | `PLANNER_BACKUPS` | `14` | Daily copies of `planner.db` to keep in `<data>/backups/` (`planner-YYYY-MM-DD.db`); `0` turns them off |
 | `--allowed-hosts` | `PLANNER_ALLOWED_HOSTS` | *(none)* | Comma list of extra host names the server answers to, such as the name a reverse proxy serves it under. IP addresses, `localhost` and this machine's own name always work; `*` turns the host check off |
 | `--open` | | off | Open the app in the default browser |
-| `--integrations` | `PLANNER_INTEGRATIONS=1` | off | Allow live links to Jira (see *Integrations*). Without it the server never calls another system |
+| `--integrations` | `PLANNER_INTEGRATIONS=1` | off | Allow calls to other systems: live links to Jira, GitHub and GitLab, calendar sync, and chat and webhook posts (see *Integrations*). Without it the server never calls another system |
 | `--integrations-admin-token` | `PLANNER_INTEGRATIONS_ADMIN_TOKEN` | *(none)* | Required with `--integrations` (16+ characters; the server won't start without it). Changing integration settings, including turning writing on, needs this token. Prefer the environment variable or the file below: a flag shows in every local user's process list, and the server warns when it gets one |
 | `--integrations-admin-token-file` | `PLANNER_INTEGRATIONS_ADMIN_TOKEN_FILE` | *(none)* | Read the admin token from this file instead (keep it `chmod 600`) |
 | `--integrations-pull-timeout` | `PLANNER_INTEGRATIONS_PULL_TIMEOUT` | `120` | Seconds one sync may take in total before the server gives up on it |
@@ -133,8 +133,10 @@ Item attachments are stored inside `planner.db`, so each daily copy holds them
 too: with the default caps, uploads can add up to `--files-max-mb` (1 GB) to
 `planner.db` and to each of the backups kept. Lower `--files-max-mb` or
 `--backups` if disk space is tight.
-Integration tokens are not in `planner.db` or its backups but in
-`<data>/secrets.json`; copy that too when moving the data folder.
+Tracker tokens, the webhook's address and token, and people's secret calendar
+addresses are not in `planner.db` or its backups but in `<data>/secrets.json`;
+copy that too when moving or restoring the data folder. Without it an admin has
+to type the tokens again and everyone has to paste their calendar address again.
 
 ## Sharing it with a team
 
@@ -518,6 +520,10 @@ may use it. PMs and admins always can; the choice is about members:
 | Standup, Health check, Ideas | Everyone, or PMs and admins only | Everyone (Health check starts off) |
 | Access tokens | Everyone, or PMs and admins only (members' tokens stop working too) | Everyone, once an admin turns it on (it starts off) |
 
+Scrum poker, Retrospectives, Standup and Objectives each have a *Chat in the
+meeting* option under their row, on until an admin turns it off. Chat is kept in the server's memory only and is gone after a
+restart; it is never in `planner.db`, a backup or the log.
+
 With *PMs and admins only*, members don't see the module, and the server
 refuses them its data (403). The Decision log and Risks & issues are part of
 each plan, so there the choice only hides them from members in the page and
@@ -597,9 +603,10 @@ planner.corp {
 
 ## Integrations
 
-A plan can follow issues in Jira, GitHub or GitLab and stay in step with them. This is the one
-feature that talks to another system, so it is **off until an administrator
-turns it on**:
+A plan can follow issues in Jira, GitHub or GitLab and stay in step with them,
+people can bring in time off from their own calendars, and plan changes can be
+posted to a chat channel. These are the only features that talk to another
+system, so they are **off until an administrator turns them on**:
 
 ```sh
 openssl rand -base64 24 > admin-token && chmod 600 admin-token
@@ -623,7 +630,9 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   the saved token unless a new one is typed at the same time. *Test connection*
   checks it; it calls the tracker with that token, so like the settings it
   needs the section unlocked with the admin token.
-- **On and off.** The switch in each card's head saves at once. Off, the card
+- **On and off.** The switch in each card's head saves at once, except the first
+  time: a tracker with no token and no allowed project opens its settings, says
+  *Not saved yet*, and is on after *Save*. Off, the card
   is only its head; every setting and the token stay saved, the server makes no
   call for it (no sync, send, test or background check), and switching it back
   on shows them again.
@@ -634,15 +643,18 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
 - **Read only by default.** *Allow writing back to Jira* lets *Send changes*
   update status, assignee, due date and Blocks links of issues that have a key;
   *Also create issues for new tasks* (needs writing) makes new issues for tasks
-  without a key. The card shows **Read only** or **Can write**.
+  without a key. The card shows **Read only** or **Can write**, or *No token yet*
+  or *Nothing allowed yet* while one of those is missing.
 - **Link a plan** in *More* > *Plan settings* > *Live sync*: pick Jira and type
   a JQL query. *Sync now* pulls at once (at most every 30 seconds per query; a
-  second press while one runs waits for it); *Check for changes* (off by
-  default) lets the server pull every few minutes, and open plans pick up what
-  changed within a minute. What a sync changes goes through Undo and History
+  second press while one runs waits for it). What a sync changes goes through Undo and History
   like any edit, with a short summary. One sync stops after two minutes, the
   server follows at most 50 different queries per tracker, and it forgets
   cached results no open plan uses.
+- **Check for changes** on the tracker's card is the admin's setting, for every
+  plan that follows that tracker: how often the server pulls by itself, from
+  every 5 minutes to once a day. It is off by default, so plans then change only
+  on *Sync now*. Open plans pick up what a pull changed within a minute.
 - **Sending** only reaches issues the plan's own last sync returned, under each
   plan item's own key, and Blocks links only between those issues.
 - **Who wins:** Jira decides names, status, assignee and due date (and start
@@ -731,7 +743,25 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
 - For GitHub and GitLab the allow-list holds `owner/repo` (or `group/project`)
   entries, or an owner or group on its own to allow everything under it
   (`acme` allows `acme/shop` and `acme/tools/cli`, not `acme-labs/x`). Paths
-  with `.` or `..` segments or `?`, `#` or `%` are refused.
+  with `.` or `..` segments or `?`, `#` or `%` are refused when you save, and so
+  is anything that isn't a project key on the Jira card.
+- **Calendar sync** (#358): lets people bring time off into the Calendar from
+  their own Google, Outlook or other calendar. On the card, list the *Allowed
+  calendar hosts*, such as `calendar.google.com` or `outlook.office365.com` (a
+  host also allows its subdomains; without one, nothing can be turned on), and,
+  for an in-house calendar server, a *CA bundle on the server* path. Each person
+  then pastes their calendar's secret iCal address themselves
+  ([how](GUIDE.md#sync-your-own-calendar)); it needs a sign-in and the Calendar
+  module.
+  - *What leaves the network:* one read of each saved address, by the server,
+    every 3 hours and on *Sync now*, only from hosts on the list. Nothing is
+    sent to the calendar.
+  - *What is stored:* the address in `secrets.json`, never shown again, since
+    anyone holding it can read that calendar. The calendar's events from 30 days
+    back to a year ahead, titles included, are kept in `planner.db`, and so in
+    its backups; only those that pass the person's filters become time off. A
+    removed address takes both away.
+  - Turning the card off stops the reading and keeps the addresses.
 - **Chat and webhooks** (#415): paste a Slack or Microsoft Teams incoming
   webhook address, or any address that takes a JSON POST, and turn the card on.
   After each save of a plan open to everyone, the server posts who changed it
@@ -746,16 +776,17 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   name only the host. A post waits at most 15 seconds and reads at most 8 KB of
   reply; a failed post never fails the save.
 
-**Who can change it.** There are no logins, so integrations require an admin
-token of at least 16 characters: `--integrations` without one (from
+**Who can change it.** With or without a sign-in, and also for Chains' own
+admins, integration settings need a separate admin token of at least 16
+characters: `--integrations` without one (from
 `PLANNER_INTEGRATIONS_ADMIN_TOKEN`, `--integrations-admin-token-file` or
 `--integrations-admin-token`) won't start. An install that already used
 integrations with a shorter token keeps working with that token, with a warning;
 a new or changed token must be 16 or more. Settings that send data out
 of the network (address, token, allowed projects, certificates, writing) can
-only be changed by whoever runs the server: *Settings* > *Integrations* shows
-**Locked** until that token is typed in *Unlock to change settings*, then
-**Unlocked** with a *Lock* button; it is kept for that browser tab only. The
+only be changed by whoever runs the server: the bar at the top of *Settings* >
+*Integrations* shows **Locked** until that token is typed in its *Admin token*
+field and *Unlock* is pressed, then **Unlocked** with a *Lock* button; it is kept for that browser tab only. The
 token is case-sensitive, and a wrong one says whether the server took it from
 its start command, a file or its environment. After 10 different wrong tokens
 from one computer in 15 minutes, the server refuses that computer's admin
