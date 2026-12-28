@@ -6,7 +6,9 @@ import { api } from './api';
 import { cell } from './cell';
 import { POLL_MS, store } from './store';
 
-export interface ItemComment { id: number; item: string; by_name: string; body: string; created: number; edited: number | null; mine: boolean; can_delete: boolean }
+export interface ItemComment { id: number; item: string; by_name: string; body: string; created: number; edited: number | null; mine: boolean; can_delete: boolean;
+  /** The people it reaches, as written after the @, in lower case (#693). */
+  mentions: string[] }
 export interface Thread { rev: string; comments: ItemComment[] }
 type Unchanged = { rev: string; unchanged: true };
 
@@ -42,6 +44,8 @@ export const useCommentCount = (id: string) => useSyncExternalStore(counts.subsc
 
 /** An item's thread, or { unchanged } when rev is still current. */
 export const loadThread = (pid: string, item: string, rev?: string) => api<Thread | Unchanged>('GET', threadUrl(pid, item) + (rev ? `?rev=${encodeURIComponent(rev)}` : ''));
+/** People to @mention: those who can open the plan with q in their name. mention: what goes after the @. */
+export const mentionable = (pid: string, q: string) => api<{ people: { id: number; name: string; mention: string }[] }>('GET', `${plansUrl(pid)}/mentions?q=${encodeURIComponent(q)}`).then(r => r.people);
 export const postComment = (pid: string, item: string, body: string) => api<ItemComment>('POST', threadUrl(pid, item), { body });
 export const editComment = (pid: string, id: number, body: string) => api<ItemComment>('PATCH', `${plansUrl(pid)}/comments/${id}`, { body });
 export const deleteComment = (pid: string, id: number) => api('DELETE', `${plansUrl(pid)}/comments/${id}`);
