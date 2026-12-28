@@ -14,5 +14,9 @@ body:has(.ov) .news-card{display:none}
 .chip.news-new{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .rail .btn.icon.news-dot{position:relative}
 .news-dot::after{content:'';position:absolute;top:var(--s2);right:var(--s2);width:var(--dot);height:var(--dot);border-radius:var(--r-full);background:var(--railacc);box-shadow:0 0 0 2px var(--rail)}
+.news-pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:var(--s3)}
+.news-pic{position:relative;margin:0;max-width:30rem}
+.news-pic img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-md);background:var(--wash)}
+.news-pic .btn{position:absolute;right:var(--s2);bottom:var(--s2);background:var(--raised)}
 @media(max-width:600px){.news-card{right:var(--s4);bottom:var(--s4)}}
 @media print{.news-card{display:none}}

@@ -14,6 +14,7 @@ import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Card, CardHead, Empty } from '../ui/parts';
 import { goPlace } from './newsGo';
+import { NewsPicture } from './NewsPicture';
 import { ToolPage } from './ToolPage';
 import { useHeldBack } from './newsQuiet';
 
@@ -45,6 +46,7 @@ export function NewsPage() {
       {[...mine].reverse().map(e => <Card as="li" key={e.id} data-news={e.id}>
         <CardHead as="div"><h3 className="card-t">{e.title}</h3>{marked.has(e.id) ? <span className="chip news-new">New</span> : null}<span className="meta">{e.kind === 'welcome' ? 'Tour' : monDay(e.date)}</span></CardHead>
         <p className="card-p">{e.text}</p>
+        <div className="news-pics">{e.pictures.map(p => <NewsPicture key={p.name} pic={p} />)}</div>
         <div><button type="button" className="btn sm" data-news-show={e.id} aria-label={`Show me: ${e.title}`} onClick={() => goPlace(e.place)}>Show me</button></div>
       </Card>)}
     </ol> : <Empty icon="megaphone" title="Nothing here yet" level={3}>What's new shows what you can do in the open plan. Open a plan to see it.</Empty>}

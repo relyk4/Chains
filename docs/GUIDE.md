@@ -469,7 +469,8 @@ open, and the server keeps your newest 200 for 90 days.
 The megaphone at the foot of the sidebar opens **What's new**: everything
 recent that you can do in the app, newest first, with what you haven't read
 marked *New*. Search finds it too (*Go to What's new*). *Show me* opens the
-place an entry is about. You only see entries for things you can do: without
+place an entry is about. Where it helps to see the movement, the picture has
+a *Play* button. You only see entries for things you can do: without
 a team, on a plan you can only view, with a module off or on a touch screen,
 the ones that don't apply are left out.
 
