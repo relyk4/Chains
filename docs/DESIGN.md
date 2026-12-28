@@ -233,7 +233,7 @@ Shared React pieces live in `web/src/ui/`: `controls.tsx` (`IconButton`,
 "Owner out" chip, `LateFlag`), `fields.tsx` (`Select`,
 `Checkbox`, `NumberField`, `SwatchPicker`), `DateField.tsx` (`DateField`, and
 `readDate` its parser), `Tip.tsx` (`Tip`, `TipProvider`, `TipLayer`),
-`Dialog.tsx` (`DialogShell`), `back.ts` (`useBack`, focus back to a dialog's opener),
+`Dialog.tsx` (`DialogShell`), `Confirm.tsx` (`Confirm`), `back.ts` (`useBack`, focus back to a dialog's opener),
 `menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`; `CtxItem`, `CtxSep`, `CtxSub` for
 right-click menus; `InDialog`, `usePopClass` and `inFlow` for pop-ups opened from a
 dialog and placed by Radix) and `Icon.tsx` (`Ico`). Row and editor bits shared
@@ -494,6 +494,10 @@ and the legend's too.
 Only the backdrop itself counts: a click in a menu or date picker opened from a
 dialog, or in a dialog stacked over it, never closes the dialog under it; while
 such a pop-up is open, a backdrop click closes only the pop-up.
+
+A question before something is deleted or ended is a `<Confirm>` (`ui/Confirm.tsx`):
+it opens on Cancel, so Enter changes nothing, sends once, and stays open with
+the reason when it fails.
 
 ### Button rows `.btns` and `.acts`
 `.btns`: buttons (and a short `.muted` note) in a wrapping row. `.acts`: the
