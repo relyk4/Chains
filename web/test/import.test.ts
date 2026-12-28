@@ -30,7 +30,7 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
  * classic scripts have none (labels.test.ts covers them). */
 function canon(v: unknown, ...lists: { id: string }[][]) {
   const m = new Map<string, string>(); lists.forEach((l, k) => l.forEach((x, n) => { if (!m.has(x.id)) m.set(x.id, `#${k}.${n}`) }));
-  return JSON.parse(JSON.stringify(v, (k, x) => k === 'labels' && Array.isArray(x) || k === 'stn' || k === 'nth' || k === 'blank' ? undefined : typeof x === 'string' && m.has(x) ? m.get(x) : x));
+  return JSON.parse(JSON.stringify(v, (k, x) => k === 'labels' && Array.isArray(x) || k === 'stn' || k === 'blank' ? undefined : typeof x === 'string' && m.has(x) ? m.get(x) : x));
 }
 // objName is the classic import.js's; the port takes place.
 // PI and Sprint (#336) stay unmapped here: import.js doesn't have them (pisprint.test.ts covers them).
@@ -38,7 +38,7 @@ const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: row
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place, the counts of dates left out, #653) is left out.
 // import.js counts a link left out for making a loop with the missing entries; the port counts it on its own (#659).
-const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
+const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, held: undefined, all: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;

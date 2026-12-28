@@ -114,7 +114,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   const say: string[] = [], mapped = syncFields(P, st, say);
   const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom }, own: ownBlocked(i) ? { said: i.synced?.blocked === 'plan', st: i.st, startedOn: i.startedOn, doneOn: i.doneOn } : null }]));
   // A pull makes only the links between the issues it holds, as before #862.
-  const b = { ...buildImport(syncRows(st, mapped, P.fields ?? [])), refs: [] }, x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
+  const b = { ...buildImport(syncRows(st, mapped, P.fields ?? [])), refs: [], live: true }, x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
   const desc: string[] = [], kept: string[] = [], held: string[] = [];
   /** tb: the tracker itself says Blocked (the import read its status so). */

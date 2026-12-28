@@ -988,6 +988,18 @@ status yourself; an empty Status cell leaves the status as it is. A row whose ti
 (an epic in the file, a task in the plan) says *New: key in use (task)*: it
 comes in as a new item unless you untick it.
 
+**Items with the same name.** Into this plan, a ticket key says which item a row
+is. Without one, a name does, when the file and the plan each have it once: for a
+task or feature in the same place, for a milestone, external or objective
+anywhere. When either has more of that name, a row from the plan's own CSV
+download is matched by its outline number (`1.2.3`, `M2`), if the file has as many
+as the plan and no row now reads the same as another of them; a row with no number
+only by being the same as exactly one of them. Any other row says *Several
+match*: nothing is changed or added for it or for new rows under it (*Skipped*),
+and a note counts them. To import them, give the items different names, or each
+the same ticket key in the plan and in the file. Rows under such an objective or
+feature can also be given a place in *Goes under*.
+
 **Adding to a plan.** Into this plan, a feature or objective the file names
 goes into the plan's one with the same ticket key, or the same name when only
 one has it, wherever it sits; nothing new is made for it. When the file has tasks with
@@ -1074,9 +1086,8 @@ feature colours, pins, the priority order, earliest steps, the Decision log,
 Risks & issues, the roadmap and the plan's settings are not in it, and the
 dialog's notes say so. Imported into the plan it came from (*This plan*), it
 changes only what you changed in the sheet: a milestone or external under a
-feature is found by its name and stays where it is. Where several have one name,
-a row is matched by its outline number, owner or end date; when those don't tell,
-it says *Several match* and comes in as a new item.
+feature is found by its name and stays where it is. An import doesn't
+change a release the plan has: when one differs in the sheet, a note says which.
 
 ## Portfolio
 
