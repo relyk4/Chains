@@ -6,8 +6,8 @@
 // since. Present (#571) hides the sidebar, the header and everything for editing. Print shows only the sheet, on white
 // (roadmap.css).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { bareDay, isoDay } from '../../../shared/dates';
-import { dn, dObj, fd, fr, uNext, uStart } from '../model/core';
+import { fullDay, isoDay } from '../../../shared/dates';
+import { dn, fd, frYear, uNext, uStart } from '../model/core';
 import { ragChip, RAGS, type Rag } from '../model/report';
 import type { RmBars } from '../model/roadmapPlan';
 import { okRange, RM_KINDS, RM_ZOOMS } from '../model/roadmap';
@@ -64,6 +64,12 @@ function quick(T: number): [string, string, number, number][] {
     ['n3', 'Next 3 months', T, T + 91], ['n6', 'Next 6 months', T, T + 182], ['n12', 'Next 12 months', T, T + 365]];
 }
 
+/** Delete lane asks for a second click, as an entry's Delete does: the menu stays open for it. */
+function DeleteLane({ id }: { id: string }) {
+  const [on, setOn] = useState(false);
+  return <Item className="danger" data-rm-del-lane={id} onSelect={e => { if (on) { deleteLane(id); return } e.preventDefault(); setOn(true) }}><Ico n="trash" />{on ? 'Click again to delete' : 'Delete lane'}</Item>;
+}
+
 /** A lane's own controls: fold (view state, for anyone), and its menu when you may change the roadmap. */
 function LaneTools({ l, i, n, edit }: { l: RmLaneShown; i: number; n: number; edit: boolean }) {
   const name = l.name || 'Untitled lane';
@@ -76,7 +82,7 @@ function LaneTools({ l, i, n, edit }: { l: RmLaneShown; i: number; n: number; ed
       <Sep />
       <Item data-rm-up={l.id} disabled={i === 0} onSelect={() => moveLane(l.id, i - 1)}><Ico n="arrow-up" />Move up</Item>
       <Item data-rm-down={l.id} disabled={i === n - 1} onSelect={() => moveLane(l.id, i + 1)}><Ico n="arrow-down" />Move down</Item>
-      <Sep /><Item className="danger" data-rm-del-lane={l.id} onSelect={() => deleteLane(l.id)}><Ico n="trash" />Delete lane</Item>
+      <Sep /><DeleteLane id={l.id} />
     </RowMenu> : null}
   </span>;
 }
@@ -87,8 +93,9 @@ function RangePop({ range, T }: { range: { from: string; to: string } | null; T:
   const ok = okRange(from, to), say = !from || !to || ok ? '' : from > to ? 'The end comes before the start.' : 'Show at most ten years at a time.';
   const show = (a: string, b: string) => { setFrom(a); setTo(b); setRange({ from: a, to: b }) };
   // Under 900px the toolbar's buttons show only their icons, so each carries its name and a tooltip.
-  const face = range ? fr(dn(range.from)!, dn(range.to)!) : 'Fit to entries';
-  return <Pop id="rm-range" label="Time frame" className="menu rm-rangep" trigger={<button className="btn sm" id="rm-range-btn" aria-label={`Time frame: ${face}`} data-tip={`Time frame: ${face}`}><Ico n="calendar" /><span className="bl">{face}</span></button>}>
+  const say2 = range ? frYear(dn(range.from)!, dn(range.to)!) : 'Fit to entries', pick = quick(T).find(([, , a, b]) => range?.from === isoDay(a) && range.to === isoDay(b));
+  const face = pick?.[1] ?? say2, tip = pick ? `Time frame: ${face}, ${say2}` : `Time frame: ${face}`;
+  return <Pop id="rm-range" label="Time frame" className="menu rm-rangep" trigger={<button className="btn sm" id="rm-range-btn" aria-label={tip} data-tip={tip}><Ico n="calendar" /><span className="bl">{face}</span></button>}>
     <form className="rm-rangef" onSubmit={e => { e.preventDefault(); setRange({ from, to }) }}>
       <div className="rm-quick" role="group" aria-label="Quick picks">{quick(T).map(([k, l, a, b]) => {
         const on = range?.from === isoDay(a) && range.to === isoDay(b);
@@ -140,7 +147,7 @@ export function Roadmap() {
         <RoadmapChart v={v} edit={edit && !full} pick={id => rmEdit.set(id)} laneTools={full ? undefined : (l, i) => <LaneTools l={l} i={i} n={lanes} edit={edit} />}
           corner={edit && !full ? <span className="rm-tools rm-act"><IconButton icon="undo" className="sm quiet" id="rm-undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} />
             <IconButton icon="redo" className="sm quiet" id="rm-redo" label="Redo" tip={withKey('Redo', 'redo')} disabled={!canRedo()} onClick={redo} /></span> : undefined}
-          cap={<><b>{S.title}</b><span>{`High-level roadmap as of ${bareDay(isoDay(C.T))}, ${dObj(C.T).getUTCFullYear()}`}</span><span className={ragChip(v.rag)}>{`Overall: ${RAGS[v.rag]}`}</span></>} />
+          cap={<><b>{S.title}</b><span>{`High-level roadmap as of ${fullDay(isoDay(C.T))}`}</span><span className={ragChip(v.rag)}>{`Overall: ${RAGS[v.rag]}`}</span></>} />
         {full ? <button className="btn sm rm-exit rm-act" id="rm-exit" onClick={() => setFull(false)}><Ico n="minimize" />Exit</button>
           : <p className="hint rm-hint rm-act">{edit ? 'Double-click a lane to add a bar. Click an entry to edit it; drag it to move it.' : 'Click an entry to see it.'}
             {edit ? <Pop id="rm-tips" label="Tips" className="menu rm-tips" trigger={<button className="btn sm quiet" id="rm-tips-btn"><Ico n="help" />More tips</button>}>

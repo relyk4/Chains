@@ -435,8 +435,10 @@ those semantics.
   184), and the arrows between entries (`roadmap.arrows`). The chart is one SVG
   beside a sticky lane column, `RoadmapChart.tsx` placing and dragging what
   `RoadmapShapes.tsx` draws, each entry in its layer (`zOf()`); an entry's look
-  is edited in `RoadmapLook.tsx`. Export reuses the map's `snapSvg()`
-  (`state/mapExport.ts`) on the white `--paper`; the Status report can freeze
+  is edited in `RoadmapLook.tsx`. The PNG reuses the map's `snapSvg()`
+  (`state/mapExport.ts`) on the white `--paper`; the SVG is written by
+  `plainSvg()` (`state/plainSvg.ts`, `model/svgOut.ts`, decision 223) with plain
+  attributes, for programs that aren't browsers; the Status report can freeze
   the resolved roadmap into a saved report, whose look fields are all optional.
   Roadmap-only entries are never read outside these files, and deleting an
   item leaves the links in place so the entry can say it's gone. What
@@ -787,7 +789,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
     name, key, owner, status, notes, collapsed,
     deps: [{ id, type: 'FS'|'SS'|'FF'|'SF', lag, st: 'auto'|'blocked', note,
              nudge }],           // nudge: hand offsets of the map line {x,a,b,y,s,e}, px at 100% zoom
-    blocker,                     // free text; non-empty makes a task Blocked
+    blocker,                     // free text; non-empty holds a task up
     earliest,                    // task pinned to a step (null = auto)
     gate,                        // milestone/external pinned to a gate (null = auto)
     rel,                         // release id; '' = inherit from feature; '-' = none
@@ -828,7 +830,10 @@ selectors) and rewrites every reference to it.
 - **Satisfied**: predecessor side `S` needs it started; `F` needs it done.
 - **Effective state** (`C.eff`): tasks `done` > `blocked` (status, blocker
   text or blocked link) > `doing` > `waiting` (unsatisfied `?S` link) >
-  `ready`; milestones `reached`/`open`; externals their status.
+  `ready`; milestones `reached`/`open`; externals their status. What the page,
+  search, downloads and AI tools show is `taskState()`: Blocked only for the
+  Blocked status; a task held back by a blocked link or its blocker text stays
+  in progress or waiting, and is held up (`heldUp()`, `stateSay()` for words).
 - **Warnings** (`C.warn`): status contradicts a link (started before an `?S`
   link was satisfied, done before an `?F` one).
 - **Chains**: `C.chain` = held up by a blocker upstream (red outline);

@@ -2,14 +2,17 @@
 // Pure functions of S and C; golden-tested against the classic code.
 import { days, KIND, LBL, RST, tag, XSL } from './core';
 import { linksText } from './textLinks';
-import { flagT, tasksUnder } from './compute';
+import { flagT, stateSay, tasksUnder } from './compute';
 import { grpFlagT } from './grpDates';
 import type { Computed, Item, Plan } from './types';
 import { cfText } from './fields';
 import { statuses, stOf } from './statuses';
+import { bareDay, isoDay } from '../../../shared/dates';
 import { DATE_LABELS } from '../../../shared/plan';
 
 type Cell = string | number;
+/** A day inside a CSV cell's words: never with its year, so a file reads the same whichever year it is made in (#611). */
+const csvDay = (n: number) => bareDay(isoDay(n));
 /** The "For Jira" download's columns after Relyk Chains id, before the custom fields (#661). */
 export const JIRA_MORE = ['Relyk Chains status', 'Sprint', 'PI', 'Actual start', 'Resolved'] as const;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
@@ -32,7 +35,7 @@ export function csv(S: Plan, C: Computed) {
   const rn = (id: string) => S.releases.find(r => r.id === id)?.name || '';
   const dl = (n: Item) => C.links(n).map(l => `${C.lbl[l.id]} ${tag(l)}${l.note ? ` (${l.note})` : ''}`).join('; ');
   const ul = (n: Item) => (C.succL[n.id] || []).map(({ n: s, l }) => `${C.lbl[s.id]} ${tag(l)}`).join('; ');
-  const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f)] };
+  const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f, csvDay)] };
   // Custom fields (#360) go last, one column each, under their names. Ticket key (#661) is before them: the first column
   // holds the key or the outline number, as Item IDs says, so on its own a key could be nowhere in the file.
   const fs = S.fields ?? [], cv = (n: Item) => [n.key || '', ...fs.map(f => cfText(n, f))], blank = ['', ...fs.map(() => '')], labs = (n: Item) => (n.labels ?? []).join(', ');
@@ -41,7 +44,7 @@ export function csv(S: Plan, C: Computed) {
   for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, '', x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, linksText(x.notes, S, C), ...dcols(x), '', '', labs(x), ...cv(x)]);
   for (const it of tree(C)) {
     const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), isT = it.type === 'task';
-    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? stOf(statuses(S), it).name : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S, C), ...(isT ? dcols(it) : [it.startBy || '', it.due || '', '', '', grpFlagT(C, C.gd[it.id])]), it.pi || '', it.sprint || '', labs(it), ...cv(it)]);
+    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : it.type === 'feat' ? rn(it.rel) : '', '', isT ? stOf(statuses(S), it).name : '', isT ? stateSay(C, it) : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S, C), ...(isT ? dcols(it) : [it.startBy || '', it.due || '', '', '', grpFlagT(C, C.gd[it.id])]), it.pi || '', it.sprint || '', labs(it), ...cv(it)]);
   }
   for (const x of C.rel) out.push(['', 'Release', x.r.name, '', x.r.name, x.r.target, RST[x.r.status]!, `${x.done} of ${x.ts.length} done`, x.land || '', x.up.map(d => C.lbl[d]).join('; '), '', '', x.r.notes, '', x.r.due!, '', '', x.od ? `Overdue ${days(x.od)}` : x.rk ? `At risk: ${x.rk} due after release` : '', '', '', '', ...blank]);
   return csvText(out);

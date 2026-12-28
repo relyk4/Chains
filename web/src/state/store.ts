@@ -75,7 +75,7 @@ export interface ViewState extends ViewCtx {
   /** The Board's sprint pick (#374): a sprint's name, ALL or NO_SPRINT (model/board.ts); null: the current sprint. */
   bdSprint: string | null;
 }
-interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean; locks?: string[];
+interface Cur { id: string; rev: number; name: string; archived?: boolean; updated?: number; my?: PlanLevel; manage?: boolean; locks?: string[]; owner?: boolean; team?: number | null;
   /** Set when the plan is a scenario (#409): the live plan's id. */
   scenario?: { of: string };
   /** The open plan's links into other plans (#380), by external item id, as the server read them. */
@@ -286,6 +286,13 @@ export function switchDemo(id: string) {
   if (!p) return;
   LS.set(K.demo, id); setDemoId(id); setSignin(p.name);
   set({ demo: { ...state.demo!, id }, signin: p.name, me: p.name });
+  // The plan list, and what the open plan follows in others, are the new person's (#831).
+  void (pollP ?? Promise.resolve()).then(poll).then(async () => {
+    const cur = state.cur;
+    if (!cur || !Object.keys(cur.xrefs ?? {}).length) return;
+    const p = await db.get(cur.id).catch(() => null);
+    if (p && state.demo?.id === id && state.cur?.id === p.id && p.rev >= state.cur.rev && !busy()) pullIn(p);
+  });
 }
 /** Your name as typed (both name fields stay in step); saveMe() stores it when the field commits. */
 export function typeMe(me: string) { if (state.signin === null) set({ me }) }
@@ -296,6 +303,13 @@ export function setTags(on: boolean) { LS.set(K.tags, on ? '1' : ''); setView({ 
 export function setOwnerOut(d: OwnerOutData | null) { set({ ownerOut: d, ...computeAll(state.plan.S, state.v, d) }) }
 /** New People & teams lists (#333): the team and My work filters follow, with nothing saved. */
 export function setWho(w: Who | null) { set({ who: w, ...computeAll(state.plan.S, state.v, state.ownerOut, state.plan, false, w) }) }
+/** Shows or hides the tasks in one state; picking states by hand ends the Blocked and waiting pick. */
+export function setHide(k: string, show: boolean) {
+  const flt = { ...state.v.flt }, h = new Set(flt.hide);
+  delete flt.stuck;
+  if (show) h.delete(k); else h.add(k);
+  setFlt({ ...flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) });
+}
 /** The filter's Show all: every part off, Close up empty steps kept. */
 export function clearFlt() { setFlt({ hide: [], compact: state.v.flt.compact }) }
 export function setFlt(flt: Flt) { if (state.cur) LS.set(K.flt(state.cur.id), JSON.stringify(flt)); setView({ flt }) }
@@ -317,7 +331,7 @@ const nums = (v: unknown) => Array.isArray(v) ? v.filter((x): x is number => Num
 function fltLoad(id: string, S: Plan): Flt {
   let v: Partial<Flt> | null = null; try { v = JSON.parse(LS.get(K.flt(id)) || 'null') as Partial<Flt> | null } catch { /* corrupt: defaults */ }
   const rels = strs(v?.rels).filter(x => !x || S.releases.some(r => r.id === x)), feats = strs(v?.feats).filter(x => S.items.some(i => i.id === x));
-  return { hide: Array.isArray(v?.hide) ? FST.map(f => f[0]).filter(k => v.hide!.includes(k)) : [], compact: !(v && v.compact === false), ...(v?.owner === true ? { owner: true } : {}),
+  return { hide: Array.isArray(v?.hide) ? FST.map(f => f[0]).filter(k => v.hide!.includes(k)) : [], compact: !(v && v.compact === false), ...(v?.stuck === true ? { stuck: true } : {}), ...(v?.owner === true ? { owner: true } : {}),
     ...strs(v?.owners).length ? { owners: strs(v?.owners) } : {}, ...nums(v?.teams).length ? { teams: nums(v?.teams) } : {}, ...strs(v?.labels).length ? { labels: strs(v?.labels) } : {}, ...strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)).length ? { sts: strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)) } : {}, ...typeof v?.q === 'string' && v.q.trim() ? { q: v.q.slice(0, 200) } : {},
     ...v?.mine === true || typeof v?.mine === 'string' && v.mine.trim() ? { mine: v.mine } : {}, ...strs(v?.sprints).length ? { sprints: strs(v?.sprints) } : {}, ...rels.length ? { rels } : {}, ...feats.length ? { feats } : {} };
 }
@@ -419,11 +433,15 @@ async function lockArrived(id: string, keep: boolean): Promise<'put back' | 'don
 }
 // The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
 let clash: Record<string, unknown> = {};
+/** Who a save is by when nobody gave a name: the page's own stand-in, the server's, or none. */
+const NAMELESS: ReadonlySet<string> = new Set(['me', 'unknown', '']);
 /** Opens the conflict dialog for a 409's body. Also used by Save version. */
 export function conflict(b: Record<string, unknown>) {
   conflicted = true; clash = b;
-  const by = typeof b.updated_by === 'string' && b.updated_by ? b.updated_by : 'Someone', at = typeof b.updated === 'number' ? ' at ' + dtFmt(b.updated) : '';
-  set({ conflict: `${by} saved this plan${at} after you opened it.`, clashDelta: null, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
+  const name = typeof b.updated_by === 'string' ? b.updated_by : '', at = typeof b.updated === 'number' ? ' at ' + dtFmt(b.updated) : '';
+  // Without a sign-in a save may carry no name, and is most often this person's own other tab (#772).
+  const by = NAMELESS.has(name) ? 'the other copy' : name;
+  set({ conflict: NAMELESS.has(name) ? `This plan was saved in another tab or browser${at} after you opened it.` : `${by} saved this plan${at} after you opened it.`, clashDelta: null, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
   void compareClash(by);
 }
 /** What the saved copy and this page each changed since the copy this page last saved or loaded (#690). */
@@ -524,7 +542,7 @@ async function lastGone() {
  * drop them from the save line so it doesn't stay at Unsaved. */
 function setAccess(r: PlanMeta) {
   const lost = r.my_access === 'view' && state.cur?.my !== 'view' && JSON.stringify(state.plan.S) !== lastSaved;
-  set({ cur: { ...state.cur!, my: r.my_access, manage: r.manage_access, locks: r.locks } });
+  set({ cur: { ...state.cur!, my: r.my_access, manage: r.manage_access, locks: r.locks, owner: r.owner, team: r.team } });
   if (!lost) return;
   clearTimeout(saveT); lastSaved = JSON.stringify(state.plan.S);
   set({ save: { text: 'View only: changes not saved', cls: 'err', tip: '' } });
@@ -546,12 +564,15 @@ export async function openPlan(id: string) {
   if (state.cur) await flush();
   const said = backLeft();
   let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
-  conflicted = false; histClear(); behind = false; toastClear();
+  conflicted = false; histClear(); behind = false;
+  // The last plan's messages (an Undo) go with it. The first plan of a visit leaves what was said while it loaded, such
+  // as why an invite link didn't open (#671).
+  if (state.cur) toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
   set({
-    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1', noPlans: false,
+    cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, owner: p.owner, team: p.team, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1', noPlans: false,
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });
@@ -601,7 +622,7 @@ async function pollRun() {
   const [list, arch] = await Promise.all([db.list(false, state.cur?.id), state.showArch ? db.list(true) : null]);
   reach(true);
   const cur = state.cur, S = state.plan.S, had = state.plans.length;
-  set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch } : {}) });
+  set({ plans: list.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p), ...(arch ? { archList: arch.map(p => cur && p.id === cur.id ? { ...p, name: S.title } : p) } : {}) });
   // Someone with no plans (#770) was given one: it opens, as losing the last one closed it.
   if (state.noPlans && !had && list.length) await openBehind(list[0]!.id);
   if (!cur) return;
@@ -618,7 +639,9 @@ async function pollRun() {
     return;
   }
   // Access or the field locks (#829) changed since (#375): the page follows at once, without waiting for a new rev.
-  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage || String(r.locks) !== String(state.cur!.locks))) setAccess(r);
+  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage || r.owner !== state.cur!.owner || r.team !== state.cur!.team || String(r.locks) !== String(state.cur!.locks))) setAccess(r);
+  // Archived or restored since, here or by someone else: the page says which (#642).
+  if (r && still() && !!r.archived !== !!state.cur!.archived) set({ cur: { ...state.cur!, archived: r.archived } });
   if (!r || !still() || !(r.rev > state.cur!.rev)) return;
   if (busy()) { behind = true; return }
   const p = await db.get(id);
@@ -629,7 +652,8 @@ async function pollRun() {
 // Loads someone else's version of the open plan, keeping what this page is looking at: view state in the plan, and the
 // selection, editor, filters, zoom and scroll, which live outside it. Undo starts over, so it can't revert their changes.
 function pullIn(p: PlanDoc) {
-  const mine = state.plan.S, n = norm(p.data) || blank(), col = new Map(mine.items.map(i => [i.id, i.collapsed]));
+  // The same version again, as another person sees it (switchDemo): nobody changed anything, so nothing is said.
+  const again = p.rev === state.cur?.rev, mine = state.plan.S, n = norm(p.data) || blank(), col = new Map(mine.items.map(i => [i.id, i.collapsed]));
   if (!n.title) n.title = p.name;
   // lastSaved is their version as stored, so view state that differs here is saved back as a view-only save.
   const theirs = JSON.stringify(n);
@@ -641,11 +665,12 @@ function pullIn(p: PlanDoc) {
   lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
+  if (again) return;
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
   const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
   const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
   if (pk && sp.length === 1) { toast(sp[0]!.sp === undefined ? `${pk[1]} cleared the points via Scrum poker` : `${pk[1]} set ${spText(sp[0]!.sp)} SP via Scrum poker`); return }
-  const who = p.updated_by && p.updated_by !== 'me' ? p.updated_by + "'s" : "someone else's";
+  const who = !NAMELESS.has(p.updated_by ?? '') ? p.updated_by + "'s" : "someone else's";
   toast(`Updated with ${who} changes (${tmFmt(p.updated || Date.now() / 1000)})`);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
@@ -667,11 +692,24 @@ export async function archivePlan() {
   try {
     await db.patch(state.cur!.id, { archived: true }); const rest = state.plans.filter(p => p.id !== state.cur!.id); set({ plans: rest, cur: null });
     if (rest.length) await openPlan(rest[0]!.id); else await lastGone();
-    toastWithBack('Plan archived. Find it with the archive button next to Plans in the sidebar.');
+    // A new empty plan stands in for the last one (lastGone); say so, or it looks like it came from nowhere (#642).
+    toastWithBack(`Plan archived${!rest.length && state.cur ? ', and a new empty one opened, as it was your only plan' : ''}. Find it with the archive button next to Plans in the sidebar.`);
   } catch (e) { toast((e as Error).message) }
 }
 export async function restorePlan(id: string) {
-  try { await db.patch(id, { archived: false }); set({ archList: state.archList.filter(p => p.id !== id), plans: await db.list(false) }); toast('Plan restored to the list.') } catch (e) { toast((e as Error).message) }
+  try { await db.patch(id, { archived: false }); if (state.cur?.id === id) set({ cur: { ...state.cur, archived: false } }); set({ archList: state.archList.filter(p => p.id !== id), plans: await db.list(false) }); toast('Plan restored to the list.') } catch (e) { toast((e as Error).message) }
+}
+/** Deletes an archived plan for good. Open here (or one of its scenarios is): the next plan opens in its place. */
+export async function deletePlan(id: string, name: string): Promise<string | null> {
+  const here = state.cur?.id === id || state.cur?.scenario?.of === id;
+  try {
+    if (here) await flush();
+    await db.del(id);
+    set({ archList: state.archList.filter(p => p.id !== id) });
+    if (here) { clearTimeout(saveT); set({ cur: null }); await openBehind(state.plans[0]?.id) }
+    toast(`${name} was deleted for good.`);
+    return null;
+  } catch (e) { return 'Could not delete the plan: ' + (e as Error).message }
 }
 export async function toggleArchived() {
   const showArch = !state.showArch; let archList = state.archList;

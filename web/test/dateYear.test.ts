@@ -1,7 +1,7 @@
 // Dates show their year when it isn't the current one (#611), and a range over New Year shows both.
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { bareDay, dayPair, labelRoom, monDay, yearOpt } from '../../shared/dates';
-import { dn, fd, fdPair, fr } from '../src/model/core';
+import { bareDay, dayPair, labelRoom, monDay, yearOpt, yearPair } from '../../shared/dates';
+import { dn, fd, fdPair, fr, frYear } from '../src/model/core';
 
 const at = (y: number, m = 6, d = 15) => setSystemTime(new Date(y, m - 1, d, 12)), n = (s: string) => dn(s)!;
 afterEach(() => { setSystemTime() });
@@ -23,6 +23,13 @@ test('a range says one year once, and both when it runs over New Year, whichever
   expect(fdPair(n('2027-03-02'), n('2027-04-03'))).toEqual(['Mar 2', 'Apr 3, 2027']);
   expect([fr(n('2026-03-02'), n('2026-03-20')), fr(n('2027-03-02'), n('2027-03-20')), fr(n('2027-03-02'), n('2027-03-02')), fr(n('2026-03-02'), n('2027-03-20'))])
     .toEqual(['Mar 2–20', 'Mar 2–20, 2027', 'Mar 2, 2027', 'Mar 2, 2026 – Mar 20, 2027']);
+});
+test('where the year is always said, it is said once', () => {
+  for (const y of [2026, 2027]) {
+    at(y); expect(yearPair('2027-01-01', '2027-06-30')).toEqual(['Jan 1', 'Jun 30, 2027']);
+    expect(yearPair('2026-12-28', '2027-01-08')).toEqual(['Dec 28, 2026', 'Jan 8, 2027']);
+    expect([frYear(n('2027-03-02'), n('2027-03-20')), frYear(n('2027-03-02'), n('2027-03-02'))]).toEqual(['Mar 2–20, 2027', 'Mar 2, 2027']);
+  }
 });
 test('an instant follows the same rule, and a chart leaves more room for labels with years', () => {
   at(2026); const s = (y: number) => new Date(y, 2, 4, 9).getTime() / 1000;

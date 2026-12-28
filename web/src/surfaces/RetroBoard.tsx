@@ -58,7 +58,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         {ro ? null : <Info id="rt-votes-info" label="About votes">{VOTE_TIP}</Info>}
       </div>
       <SearchBox />
-      {ro ? null : <button className="btn pk-inv" id="rt-invite" aria-label="Copy invite link" onClick={() => copyRetroLink(b.id)}><Ico n="link" /><span>Copy invite link</span></button>}
+      {ro ? null : <button className="btn pk-inv" id="rt-invite" aria-label="Copy invite link" onClick={() => copyRetroLink(b)}><Ico n="link" /><span>Copy invite link</span></button>}
       <ChatButton module="retros" room={ro ? null : `retro:${b.id}`} />
       {waiting && b.can_facilitate ? <button className="btn pri" id="rt-reveal" onClick={() => { void reveal().then(ok => { if (ok) toast('Cards revealed.') }) }}><Ico n="eye" />Reveal</button> : null}
       <Menu id="rt-menu" label="Retro" open={menu} onOpenChange={setMenu} trigger={<button className="btn pk-sess" id="rt-more" aria-label="Retro"><span className="pk-wide-only">Retro</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button>}>
@@ -196,7 +196,7 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
   const remove = () => { if (n) setRm(true); else void removeColumn(col.id) };
   const drop = (e: DragEvent) => {
     e.preventDefault(); setOver(false);
-    const c = b.cards.find(x => x.id === drag.take());
+    const id = drag.take(), c = b.cards.find(x => x.id === id);
     if (c && (c.col !== col.id || c.group)) void editCard(c.id, { col: col.id });
   };
   const tone = toneOf(col), grab = !ro && b.can_facilitate && naming === null;

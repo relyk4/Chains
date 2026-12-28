@@ -3,23 +3,25 @@
 // keep their drag, click and forms), and each person's capacity per sprint with a PI tally. Every SP is the server's
 // (the Capacity tab's tables, #106), only summed here; PMs and admins edit planned SP in place and handle flags.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { bareDay, dayPair, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
+import { dayPair, holidays, isoDay, monDay, observed, weekday, yearPair } from '../../../shared/dates';
+import { MAX_SP } from '../../../shared/plan';
 import { DOW, pl, sameName } from '../model/core';
-import { bands, diff, load, piTotal, planDays, tally, type Plan } from '../model/plan';
+import { bands, diff, load, piTotal, planDays, tally, type Plan, type Sum } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
 import { api } from '../state/api';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { fedOf, showView, type CalData } from '../state/ooo';
 import { planCap, showPlan } from '../state/plan';
+import { toast } from '../state/store';
 import { addPi, deletePi, editPi, sprintTitle, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
 import { moduleOn, people } from '../state/team';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { FieldErr, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
-import { commitSp, FlagActs, NOT_COUNTED_TIP } from './Capacity';
+import { commitSp, FlagActs, NOT_COUNTED_TIP, spWhy } from './Capacity';
 import { daysOff, Row, showToday, type Form } from './Ooo';
 import { PiSummary } from './PiObjectives';
 import { whoColor } from './OooMonth';
@@ -28,7 +30,7 @@ type Drag = { person: number; a: string; b: string } | null;
 type APlan = Plan<Sprint, Pi>;
 
 /** "Jan 4 – Mar 26, 2027". */
-const span = (a: string, b: string) => `${bareDay(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${bareDay(b)}, ${b.slice(0, 4)}`;
+const span = (a: string, b: string) => yearPair(a, b).join(' – ');
 const isIp = (plan: APlan, s: Sprint) => plan.pi?.ip_sprint_id === s.id;
 /** "5 sprints + IP" */
 const sprintCount = (plan: APlan) => { const ip = plan.sprints.some(s => isIp(plan, s)), n = plan.sprints.length - (ip ? 1 : 0); return pl(n, 'sprint') + (ip ? ' + IP' : '') };
@@ -88,7 +90,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
     <div className="plan-sum" id="plan-sum" role="group" aria-label="Summary">
       <div className="plan-card"><b id="plan-planned">{tot.planned}</b><span>{`Planned SP (${totLabel})`}</span></div>
       <div className="plan-card"><b id="plan-avail">{tot.available}</b><span>Available after time off</span></div>
-      <div className={'plan-card' + (tot.available < tot.planned ? ' bad' : '')} id="plan-over"><b>{diff(tot.available - tot.planned)}</b><span>{`Over capacity · ${pl(tot.flagged, 'flag')}`}</span></div>
+      <div className={'plan-card' + (tot.live && tot.live.available < tot.live.planned ? ' bad' : '')} id="plan-over"><b>{tot.live ? diff(tot.live.available - tot.live.planned) : '–'}</b><span>{`Over capacity · ${pl(tot.flagged, 'flag')}`}</span></div>
       <div className="plan-card"><b id="plan-off">{data.people.reduce((n, p) => n + offOf(p.id), 0)}</b><span>{`Days off in the ${totLabel}`}</span></div>
       <div className="plan-card"><b id="plan-vel">{avg === null ? '–' : `~${avg}`}</b><span>Avg completed SP / sprint (last 3)</span></div>
     </div>
@@ -124,7 +126,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
         <tbody className="plan-cap" id="plan-cap">
           <tr className="plan-caph">
             <th scope="col" className="ooo-who plan-capk">Capacity (SP)<Info className="cal-ib" id="plan-key" label="What the capacity numbers mean">
-              <p className="cal-info-t">{`Planned: SP the PM plans for the person (auto = their available days). Available: working days in the sprint minus PTO and Holiday days (1 day = 1 SP). Free: available − planned; orange when planned is more than available.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></Info></th>
+              <p className="cal-info-t">{`Planned: SP the PM plans for the person (auto = their available days). Available: working days in the sprint minus PTO and Holiday days (1 day = 1 SP). Free: available − planned; orange when planned is more than available; a sprint that has ended doesn't count.${cap?.can_edit ? ' Click a cell to edit planned SP.' : ''}`}</p></Info></th>
             {bs.map(b => <td key={b.first} colSpan={b.cols} className="plan-capl">{b.sprint ? <span className="plan-pa"><span>Planned</span><span>Available</span></span> : null}</td>)}
             <th scope="col" className="ooo-off plan-tallh"><span className="plan-th">{`${plan.zoom === 'pi' ? 'PI' : 'Sprint'} tally`}</span>
               <span className="plan-tg"><Key n="Planned" short="Plan" tip="Planned SP" /><Key n="Available" short="Avail" tip="Available SP after time off" /><Key n="Free" tip="Available − planned" /></span></th>
@@ -134,11 +136,11 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
             // Left out of every sprint's team totals here (#556); a sprint that leaves them out alone mutes its cell.
             const nc = rs.length > 0 && rs.every(r => !r.counted);
             return <tr key={p.id} data-cap={p.id} data-counted={nc ? 'no' : undefined} className={nc ? 'cap-nc' : undefined}>
-              <th scope="row" className="ooo-who"><span className="ooo-nm"><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}
-                {nc ? <Tip tip={NOT_COUNTED_TIP}><span className="chip cap-ncc">Not counted</span></Tip> : null}</span></th>
-              {bs.map(b => b.sprint ? <CapCell key={b.first} cols={b.cols} s={b.sprint} who={p.name} r={tableOf(b.sprint)?.rows.find(r => r.person_id === p.id)} ip={isIp(plan, b.sprint)} edit={cap.can_edit} />
+              <th scope="row" className="ooo-who"><span className="ooo-nm" data-tip={p.name} data-tipcut><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}</span>
+                {nc ? <Tip tip={NOT_COUNTED_TIP}><span className="chip cap-ncc">Not counted</span></Tip> : null}</th>
+              {bs.map(b => b.sprint ? <CapCell key={b.first} cols={b.cols} s={b.sprint} who={p.name} r={tableOf(b.sprint)?.rows.find(r => r.person_id === p.id)} ended={!!tableOf(b.sprint)?.ended} ip={isIp(plan, b.sprint)} edit={cap.can_edit} />
                 : <td key={b.first} colSpan={b.cols}></td>)}
-              <Tally planned={t.planned} available={t.available} label={`${p.name}, ${plan.pi?.name ?? plan.sprints[0]!.name} tally`} />
+              <Tally t={t} label={`${p.name}, ${plan.pi?.name ?? plan.sprints[0]!.name} tally`} />
             </tr>;
           }) : <tr><th className="ooo-who"></th><td colSpan={days.length} className="muted">Loading capacity…</td><td className="ooo-off"></td></tr>}
           {cap ? <tr className="plan-team" id="plan-team">
@@ -146,7 +148,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
             {bs.map(b => {
               const t = b.sprint && tableOf(b.sprint);
               if (!b.sprint || !t) return <td key={b.first} colSpan={b.cols}></td>;
-              const p = t.totals.planned_sp, a = t.totals.available_sp, l = load(p, a);
+              const p = t.totals.planned_sp, a = t.totals.available_sp, l = t.ended ? ENDED : load(p, a);
               if (isIp(plan, b.sprint) && p === 0) return <td key={b.sprint.id} colSpan={b.cols} className="plan-tc"><span className="muted">IP</span></td>;
               const vel = avg === null ? '' : `recent velocity ~${avg} SP` + (round1(a - avg) ? ` · ${Math.abs(round1(a - avg))} ${a > avg ? 'above' : 'below'} it` : '');
               return <Tip key={b.sprint.id} tip={l.tip}><td colSpan={b.cols} className="plan-tc" data-sprint={b.sprint.id} aria-label={`Team, ${b.sprint.name}: planned ${p}, available ${a}, ${l.text}${vel ? ', ' + vel : ''}`}>
@@ -155,7 +157,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
                 {vel ? <span className="plan-v">{vel}</span> : null}
               </td></Tip>;
             })}
-            <Tally planned={tot.planned} available={tot.available} label={`Team, ${plan.pi?.name ?? plan.sprints[0]!.name} total`} id="plan-total" />
+            <Tally t={tot} label={`Team, ${plan.pi?.name ?? plan.sprints[0]!.name} total`} id="plan-total" />
           </tr> : null}
         </tbody>
       </table>
@@ -169,11 +171,15 @@ function Key({ n, short, tip }: { n: string; short?: string; tip: string }) {
   return <Tip tip={tip}><span className="plan-k">{short ? <><span className="plan-kl">{n}</span><span className="plan-ks" aria-hidden="true">{short}</span></> : n}</span></Tip>;
 }
 
+/** What stands for free SP once every sprint counted has ended (#589). */
+const ENDED = { over: false, text: 'Ended', fill: 0, tip: 'Ended: days off don\'t make a finished sprint over capacity' };
+
 /** A tally (#553): planned, available and free SP in their own columns, and a load bar: planned ÷ available, late
- * past 100%. */
-function Tally({ planned, available, label, id }: { planned: number; available: number; label: string; id?: string }) {
-  const l = load(planned, available);
-  return <Tip tip={l.tip}><td className="ooo-off plan-tally" id={id} aria-label={`${label}: planned ${planned}, available ${available}, ${l.text}`}>
+ * past 100%. Free and the bar count the sprints that haven't ended (#589). */
+function Tally({ t, label, id }: { t: Sum; label: string; id?: string }) {
+  const { planned, available, live } = t, l = live ? load(live.planned, live.available) : ENDED;
+  const some = live && (live.planned !== planned || live.available !== available) ? ', in the sprints that haven\'t ended' : '';
+  return <Tip tip={l.tip + some}><td className="ooo-off plan-tally" id={id} aria-label={`${label}: planned ${planned}, available ${available}, ${l.text}${some}`}>
     <span className="plan-tg"><b data-n="planned">{planned}</b><b data-n="available">{available}</b><span className={'plan-fr' + (l.over ? ' bad' : '')} data-n="free">{l.text}</span></span>
     <span className="plan-bar" aria-hidden="true"><i className={l.over ? 'over' : undefined} style={{ width: `${l.fill}%` }}></i></span>
   </td></Tip>;
@@ -182,15 +188,15 @@ function Tally({ planned, available, label, id }: { planned: number; available: 
 /** One person's SP in one sprint (#553): Planned and Available side by side, Planned late with a Short flag when time
  * off lowers Available under it (#106). PMs and admins click it to edit planned SP, with the Capacity tab's checks,
  * and Accept or Keep a flag. */
-function CapCell({ s, r, who, ip, edit, cols }: { s: Sprint; r: CapRow | undefined; who: string; ip: boolean; edit: boolean; cols: number }) {
+function CapCell({ s, r, ended, who, ip, edit, cols }: { s: Sprint; r: CapRow | undefined; ended: boolean; who: string; ip: boolean; edit: boolean; cols: number }) {
   const [open, setOpen] = useState(false), btn = useRef<HTMLButtonElement>(null), back = useRef(false);
   // After Enter or Escape, focus goes back to the cell, not the top of the page.
   useEffect(() => { if (!open && back.current) { back.current = false; btn.current?.focus() } }, [open]);
   if (!r) return <td colSpan={cols} className="plan-c"><span className="muted">–</span></td>;
-  const off = r.ooo_days - r.worked_days, offTxt = `${pl(off, 'day')} off`, idle = ip && r.planned_sp === null;
-  const l = r.planned_sp !== null && r.available_sp !== null ? load(r.planned_sp, r.available_sp) : null;
+  const off = r.ooo_days, offTxt = `${pl(off, 'day')} off`, idle = ip && r.planned_sp === null;
+  const l = !ended && r.planned_sp !== null && r.available_sp !== null ? load(r.planned_sp, r.available_sp) : null;
   const label = `${who}, ${s.name}: ` + (idle ? 'IP, not planned' : [r.planned_sp === null ? 'not planned' : `planned ${r.planned_sp}${r.planned_auto ? ' (auto)' : ''}`,
-    r.available_sp !== null && `available ${r.available_sp}`, l?.text, off && offTxt, r.flag === 'ack' && 'kept', !r.counted && 'not counted in the team total'].filter(Boolean).join(', '));
+    r.available_sp !== null && `available ${r.available_sp}`, l ? l.text : ended && 'ended', off && offTxt, r.flag === 'ack' && 'kept', !r.counted && 'not counted in the team total'].filter(Boolean).join(', '));
   const cls = 'plan-c' + (r.flag === 'open' ? ' flag' : r.flag === 'ack' ? ' kept' : '') + (r.counted ? '' : ' cap-nc');
   const body = idle ? <span className="muted">IP</span> : <span className="plan-pa">
     <span className="plan-pv">{r.planned_sp === null ? <span className="muted" data-n="planned">–</span> : <b data-n="planned">{r.planned_sp}</b>}
@@ -205,12 +211,14 @@ function CapCell({ s, r, who, ip, edit, cols }: { s: Sprint; r: CapRow | undefin
       const input = e.target instanceof HTMLInputElement ? e.target : null;
       if (e.key !== 'Escape' && !(e.key === 'Enter' && input)) return;
       e.preventDefault();
+      // A number it can't take stays up, marked, with the reason said.
+      if (input && e.key === 'Enter' && spWhy(input.value)) { input.dispatchEvent(new Event('change')); return }
       if (input && e.key === 'Enter') commitSp(s, r, 'planned_sp', input.value);
       else if (input) input.value = r.planned_sp === null ? '' : String(r.planned_sp);
       back.current = true; setOpen(false);
     };
-    return <td colSpan={cols} className={cls + ' editing'} data-flag={r.flag || undefined} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }} onKeyDown={close}>
-      <NumberField className="cap-n" autoFocus value={r.planned_sp === null ? '' : String(r.planned_sp)} min={0} max={999} step={0.5} aria-label={`Planned SP, ${who}, ${s.name}`} data-k="planned_sp" onCommit={v => { if (!back.current) commitSp(s, r, 'planned_sp', v) }} />
+    return <td colSpan={cols} className={cls + ' editing'} data-flag={r.flag || undefined} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !spWhy(e.currentTarget.querySelector('input')?.value ?? '')) setOpen(false) }} onKeyDown={close}>
+      <NumberField className="cap-n" autoFocus value={r.planned_sp === null ? '' : String(r.planned_sp)} min={0} max={MAX_SP} step={0.5} aria-label={`Planned SP, ${who}, ${s.name}`} data-k="planned_sp" check={spWhy} onRefuse={toast} onCommit={v => { if (!back.current) commitSp(s, r, 'planned_sp', v) }} />
       {r.flag ? <FlagActs s={s} r={r} /> : null}
     </td>;
   }
@@ -250,7 +258,7 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
   // asking: the PI as just read, while Delete PI's question is open; it closes once the PI is gone, and a failure shows
   // in it. The PI is read again first, so objectives added since the list loaded are counted.
   const [asking, setAsking] = useState<Pi | null>(null);
-  const del = (p: Pi) => run(async () => { await deletePi(p); setAsking(null) }, list.pis.find(x => x.id !== p.id)?.id ?? null);
+  const del = (p: Pi) => run(async () => { await deletePi(p); setAsking(null); toast(`PI "${p.name}" deleted.`) }, list.pis.find(x => x.id !== p.id)?.id ?? null);
   const ask = async (p: Pi) => {
     setBusy(true); setErr('');
     try { const now = await api<Pi>('GET', '/api/pis/' + p.id); if (bare(now)) await del(now); else setAsking(now) }
@@ -289,7 +297,7 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
       <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Close</button>
       <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{sure ? 'Move and save' : pi ? 'Save' : 'Add PI'}</button>
     </div>
-    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="pi-del-h" id="pi-del-dlg" className="sm">
+    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="pi-del-h" onOpenAutoFocus={focusCancel} id="pi-del-dlg" className="sm">
       {asking ? <><h2 id="pi-del-h">{`Delete ${asking.name}?`}</h2>
         <p>{piGoes(asking)}</p>
         {err ? <p className="ferr" id="pi-del-err" role="alert">{err}</p> : null}

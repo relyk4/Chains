@@ -72,15 +72,16 @@ export function Portfolio() {
     const next = on ? plans.filter(p => p.id === id || ids.includes(p.id)).map(p => p.id) : ids.filter(x => x !== id);
     setPick(next); LS.set(K.portfolio, JSON.stringify(next));
   };
-  const all = () => { setPick(null); LS.del(K.portfolio) };
+  // The button goes off, or away, once every plan shows: focus moves to `next` in its place.
+  const all = (next: string) => { document.querySelector<HTMLElement>(next)?.focus(); setPick(null); LS.del(K.portfolio) };
   // A pick that named plans but none came back: they were archived, deleted or are no longer shared with this person.
-  const picked = <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans picked" action={<button className="btn" onClick={all}>Show every plan</button>}>
+  const picked = <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans picked" action={<button className="btn" onClick={() => all('#pf-pick-btn')}>Show every plan</button>}>
     {pick?.length ? 'The plans you picked are no longer available to you. Pick others with the Plans button above.' : 'Pick the plans to show with the Plans button above.'}</Empty>;
   return <main className="main pf-page" id="pf">
     <PageHeader icon="gantt" title="Portfolio" titleId="pf-h" search={false} bar={
       <Pop id="pf-pick" label="Plans in the portfolio" trigger={<button className="btn sm" id="pf-pick-btn"><Ico n="filter" />{`Plans: ${pick === null ? 'all' : ids.length}`}<Ico n="chev-down" c="cv" /></button>}>
         <div className="pf-picks">
-          <button className="btn sm quiet" id="pf-all" disabled={pick === null} onClick={all}>Show every plan</button>
+          <button className="btn sm quiet" id="pf-all" disabled={pick === null} onClick={() => all('#pf-pick [data-pf]')}>Show every plan</button>
           {plans.map(p => <CheckRow key={p.id} cls="fo" data-pf={p.id} checked={ids.includes(p.id)} onChange={(v: boolean) => toggle(p.id, v)} inner={<span className="pf-pn">{p.name || 'Untitled plan'}{dup(p) ? <span className="muted">{dup(p)}</span> : null}</span>} />)}
         </div>
       </Pop>} />
@@ -131,7 +132,8 @@ const ownSay = (o: PfOwn) => [o.sb !== null ? 'Start ' + fd(o.sb) : '', o.due !=
 
 function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) => string; now: string }) {
   const what = r.kind === 'rel' ? 'Release' : r.kind === 'obj' ? 'Objective' : 'Feature', o = r.own;
-  const when = r.a === null || r.b === null ? 'no dates' : r.a === r.b ? fd(r.a) : fdPair(r.a, r.b).join(' – ');
+  const when = r.a === null || r.b === null ? '' : r.a === r.b ? fd(r.a) : fdPair(r.a, r.b).join(' – ');
+  const say = `${what} ${r.name}: ${o ? ownSay(o) + ', tasks ' : ''}${when}, ${r.done} of ${pl(r.total, 'task')} done`;
   const ownTip = o ? [ownSay(o), o.flag].filter(Boolean).join('. ') : '';
   return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
     <span className="pf-name" role="rowheader">
@@ -145,11 +147,11 @@ function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) =>
     <span className="pf-track" role="cell">
       <span className="pf-now" style={{ left: now }} />
       {o?.due != null ? <span className={'pf-dl' + (o.late ? ' bad' : '')} style={{ left: x(o.due) }} aria-hidden="true" /> : null}
-      {r.a !== null && r.b !== null ? <Tip tip={`${what} ${r.name}: ${o ? ownSay(o) + ', tasks ' : ''}${when}, ${r.done} of ${pl(r.total, 'task')} done`}>
-        {r.kind === 'rel' ? <span className={'pf-mark' + (r.od || r.rk ? ' bad' : '')} style={{ left: x(r.a) }} />
-          : <span className={'pf-bar' + (r.od || r.ls ? ' bad' : r.rk ? ' rk' : '')} style={{ left: x(r.a), width: `calc(${x(r.b + 1)} - ${x(r.a)})` }}>
+      {r.a !== null && r.b !== null ? <Tip tip={say}>
+        {r.kind === 'rel' ? <span className={'pf-mark' + (r.od || r.rk ? ' bad' : '')} role="img" aria-label={say} tabIndex={0} style={{ left: x(r.a) }} />
+          : <span className={'pf-bar' + (r.od || r.ls ? ' bad' : r.rk ? ' rk' : '')} role="img" aria-label={say} tabIndex={0} style={{ left: x(r.a), width: `calc(${x(r.b + 1)} - ${x(r.a)})` }}>
             <i style={{ width: `${r.total ? (r.done / r.total) * 100 : 0}%` }} /></span>}
-      </Tip> : null}
+      </Tip> : <span className="vh">No dates</span>}
     </span>
   </div>;
 }
