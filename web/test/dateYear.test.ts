@@ -1,7 +1,8 @@
 // Dates show their year when it isn't the current one (#611), and a range over New Year shows both.
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { bareDay, dayPair, monDay, yearOpt, yearPair } from '../../shared/dates';
+import { bareDay, dayPair, monDay, stampDay, yearPair } from '../../shared/dates';
 import { dn, fd, fdPair, fr, frYear } from '../src/model/core';
+import { revealText } from '../src/model/poker';
 
 const at = (y: number, m = 6, d = 15) => setSystemTime(new Date(y, m - 1, d, 12)), n = (s: string) => dn(s)!;
 afterEach(() => { setSystemTime() });
@@ -31,7 +32,13 @@ test('where the year is always said, it is said once', () => {
     expect([frYear(n('2027-03-02'), n('2027-03-20')), frYear(n('2027-03-02'), n('2027-03-02'))]).toEqual(['Mar 2–20, 2027', 'Mar 2, 2027']);
   }
 });
-test('an instant follows the same rule', () => {
-  at(2026); const s = (y: number) => new Date(y, 2, 4, 9).getTime() / 1000;
-  expect([yearOpt(s(2026)), yearOpt(s(2025))]).toEqual([{}, { year: 'numeric' }]);
+test("an instant is written the same way, whatever the browser's own order", () => {
+  at(2026); const s = (y: number) => new Date(y, 2, 4, 9).getTime() / 1000, P = Date.prototype, real = [P.toLocaleString, P.toLocaleDateString] as const;
+  // A browser set to British English, which on its own writes "4 Mar 2025".
+  P.toLocaleString = function (l?: unknown, o?: Intl.DateTimeFormatOptions) { return real[0].call(this, l as string ?? 'en-GB', o) };
+  P.toLocaleDateString = function (l?: unknown, o?: Intl.DateTimeFormatOptions) { return real[1].call(this, l as string ?? 'en-GB', o) };
+  try {
+    expect([stampDay(s(2026)), stampDay(s(2025))]).toEqual(['Mar 4, 2026', 'Mar 4, 2025']);
+    expect([revealText(s(2026)), revealText(s(2025))].map(x => x.replace(/, \d+:.*/, ''))).toEqual(['Wed, Mar 4', 'Tue, Mar 4, 2025']);
+  } finally { [P.toLocaleString, P.toLocaleDateString] = real }
 });

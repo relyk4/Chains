@@ -6,6 +6,7 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
+import { copyLink } from './clipboard';
 import { planReady } from './serverEdit';
 import { orToast, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
@@ -135,7 +136,7 @@ export async function leaveRetro() {
 /** The toast says who the link works for (decision 219), since someone else who follows it is only told they can't. */
 export function copyRetroLink(b: { id: string; team_id: number | null; team: string | null }) {
   const link = `${location.origin}${location.pathname}#retro=${b.id}`, who = b.team_id === null ? 'Anyone signed in can open it.' : `Only ${b.team ?? 'its team'} and admins can open it.`;
-  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied. ' + who), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+  void copyLink(link, 'Invite link copied. ' + who, 'Couldn\'t copy the invite link. Copy it by hand:');
 }
 
 const card = (id: string) => '/cards/' + encodeURIComponent(id);
