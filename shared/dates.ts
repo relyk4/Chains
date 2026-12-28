@@ -20,9 +20,6 @@ export const yearPair = (a: string, b: string): [string, string] => [a.slice(0, 
 export const dayPair = (a: string, b: string): [string, string] => (a.slice(0, 4) === b.slice(0, 4) ? [bareDay(a), monDay(b)] : yearPair(a, b));
 /** The same rule for an instant (seconds) that toLocaleString() writes: the option that adds its year, or none. */
 export const yearOpt = (sec: number): { year?: "numeric" } => (new Date(sec * 1000).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" });
-/** The room a chart leaves per date label on an axis that has `px` for "Mar 7": over twice that
- * with years, so the last label, which ends at the edge, stays clear of the one before it. */
-export const labelRoom = (px: number, ...ds: string[]): number => (ds.some(d => monDay(d).length > 6) ? px * 2.2 : px);
 
 /** A YYYY-MM-DD day as its day number, or null when it isn't one (Feb 31 and month 13 included). */
 export function dayNum(s: string): number | null {

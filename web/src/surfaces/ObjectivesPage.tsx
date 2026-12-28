@@ -61,14 +61,14 @@ export function ObjectivesPage() {
       toast(`Objectives are now set per ${v === 'pi' ? 'PI' : v}. Objectives at other levels are kept.`);
     }, (e: Error) => toast('Couldn\'t change the level: ' + e.message));
   };
-  return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" wide end={<ChatButton module="objectives" room={team !== null && period ? `objectives:${team}:${period.key}` : null} />} bar={<>
+  return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" wide end={<ChatButton module="objectives" room={team !== null && period ? `objectives:${team}:${period.key}` : null} />} bar={<div className="pio-picks">
       {teams.length > 1 && team !== null ? <Select id="pio-team" aria-label="Team" value={String(team)} options={teams.map(x => ({ v: String(x.id), l: x.name }))}
         onChange={v => objPick.set({ team: Number(v), period: null })} /> : null}
       {d?.level.can_edit ? <Tip tip="The time level this team sets its objectives at"><Select id="pio-level" data-tip={undefined} aria-label="Level" value={level}
         options={LEVELS.map(v => ({ v, l: `Per ${v === 'pi' ? 'PI' : v}` }))} onChange={v => setLevel(v as Level)} /></Tip> : null}
       {list?.length && period ? <Select id="pio-pi" aria-label={LEVEL_NAME[level]} value={period.key} options={list.map(x => ({ v: x.key, l: x.name }))}
         onChange={v => objPick.set({ team, period: v })} /> : null}
-    </>}>
+    </div>}>
       {team === null ? (p?.me.role === 'admin'
         ? <PioEmpty title="No teams yet" text="Objectives belong to a team. Add teams in Settings > People & teams."><button className="btn pri" id="pio-teams" onClick={() => openSettings('people')}><Ico n="users" />People &amp; teams</button></PioEmpty>
         : <PioEmpty title="You're not on a team yet" text="Objectives belong to a team. Ask an admin to add you to one." />)

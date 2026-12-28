@@ -3,7 +3,7 @@
 // task with its percentiles, and throughput per week. Computed from the change log (model/flow.ts) and drawn in plain
 // SVG (no chart library, AGENTS.md rule 1).
 import { useMemo, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react';
-import { dayNum, dayPair, isoDay, labelRoom, monDay, today } from '../../../shared/dates';
+import { dayNum, dayPair, isoDay, monDay, today } from '../../../shared/dates';
 import { stateOf } from '../../../shared/sprintstate';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
@@ -101,12 +101,6 @@ function Card({ id, title, note, tools, children }: { id: string; title: string;
   </section>;
 }
 
-/** Day labels every so often, so each has room. */
-function dayLabels(days: readonly string[], x: (i: number) => number, w: number) {
-  const every = Math.max(1, Math.ceil(labelRoom(64, ...days) / ((w - LEFT - RIGHT) / Math.max(1, days.length))));
-  return days.flatMap((d, i) => (days.length - 1 - i) % every === 0 ? [{ x: x(i), t: monDay(d), anchor: i === days.length - 1 ? 'end' as const : undefined }] : []);
-}
-
 /** A chart's marks, one per key, are one Tab stop: the one last on, else the last. ← → walk them, each showing its
  * tooltip (#610). group goes on the element holding only the marks, mark(i, tip) on each. */
 function useMarks(keys: readonly string[]) {
@@ -139,7 +133,7 @@ function Cfd({ days, cfd }: { days: string[]; cfd: FlowCounts[] }) {
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg met-cfd-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="group"
       aria-label={last ? `Tasks by status at the end of each day; on the last day ${BCOLS.map(k => `${last[k]} ${BCOL_NAME[k].toLowerCase()}`).join(', ')}` : 'No days in the range'}>
-      <Axis w={w} ticks={ticks} y={y} labels={dayLabels(days, x, w)} />
+      <Axis w={w} ticks={ticks} y={y} labels={days.map((d, i) => ({ x: x(i), t: monDay(d) }))} />
       {bands.map(b => <path key={b.k} className={'met-' + b.k} d={b.d} data-k={b.k} />)}
       <g {...marks.group}>{cfd.map((c, i) => <rect key={days[i]} className="met-day" x={x(i) - day / 2} y={y(top)} width={day} height={y(0) - y(top)}
         {...marks.mark(i, `${monDay(days[i]!)}: ${[...ORDER].reverse().map(k => `${c[k]} ${BCOL_NAME[k].toLowerCase()}`).join(', ')}`)} />)}</g>
@@ -160,7 +154,7 @@ function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; s
   return <figure className="vel-fig" ref={fig}>
     <p className="vel-sum" id="met-ct-sum">{ps.map(p => `${p.p}% within ${pl(p.v, 'day')}`).join(' · ') + ` (${pts.length} ${pts.length === 1 ? 'task' : 'tasks'})`}</p>
     <svg className="vel-svg" id="met-ct-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="group" aria-label={`${time === 'cycle' ? 'Cycle' : 'Lead'} time in days per finished task`}>
-      <Axis w={w} ticks={ticks} y={y} labels={[{ x: LEFT, t: monDay(start), anchor: 'start' }, { x: w - RIGHT, t: monDay(end), anchor: 'end' }]} />
+      <Axis w={w} ticks={ticks} y={y} labels={[{ x: LEFT, t: monDay(start) }, { x: w - RIGHT, t: monDay(end) }]} />
       {lines.map(([v, l]) => <g key={v}><line className="met-pct" x1={LEFT} x2={w - RIGHT} y1={y(v)} y2={y(v)} /><text className="vel-ax" x={w - RIGHT} y={y(v) - 3} textAnchor="end">{l}</text></g>)}
       <g {...marks.group}>{pts.map((p, i) => <circle key={p.t.id} className="met-dot" cx={x(p.t.done)} cy={y(p.d)} r="4" data-id={p.t.id} {...marks.mark(i, `${p.t.name}: ${pl(p.d, 'day')}, done ${monDay(localDay(p.t.done))}`)} />)}</g>
     </svg>
@@ -170,13 +164,13 @@ function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; s
 function Bars({ weeks }: { weeks: FlowWeek[] }) {
   const [fig, w] = useChartWidth(W, LEFT * 8), { ticks, y } = scale(Math.max(0, ...weeks.map(x => x.n))), marks = useMarks(weeks.map(x => x.week));
   const band = (w - LEFT - RIGHT) / Math.max(1, weeks.length), bar = Math.max(2, Math.min(24, band - 6));
-  const every = Math.max(1, Math.ceil(labelRoom(64, ...weeks.map(x => x.week)) / band)), total = weeks.reduce((s, x) => s + x.n, 0);
+  const total = weeks.reduce((s, x) => s + x.n, 0);
   const avg = perWeek(weeks), part = weeks.some(x => x.part);
   if (!total) return <Empty id="met-tp-none" icon="clock">No task finished in the range while History was kept.</Empty>;
   return <figure className="vel-fig" ref={fig}>
     <p className="vel-sum" id="met-tp-sum">{`${total} ${total === 1 ? 'task' : 'tasks'} finished${avg === null ? '. No whole week to average yet.' : `, about ${avg} a week${part ? '. The last week isn’t whole, so the average leaves it out.' : ''}`}`}</p>
     <svg className="vel-svg" id="met-tp-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="group" aria-label="Tasks finished per week">
-      <Axis w={w} ticks={ticks} y={y} labels={weeks.flatMap((x, i) => (weeks.length - 1 - i) % every === 0 ? [{ x: LEFT + band * i + band / 2, t: monDay(x.week) }] : [])} />
+      <Axis w={w} ticks={ticks} y={y} labels={weeks.map((x, i) => ({ x: LEFT + band * i + band / 2, t: monDay(x.week) }))} />
       <g {...marks.group}>{weeks.map((x, i) => <rect key={x.week} className={'vel-done' + (x.part ? ' part' : '')} x={LEFT + band * i + (band - bar) / 2} y={y(x.n)} width={bar} height={y(0) - y(x.n)} data-week={x.week} {...marks.mark(i, `Week of ${monDay(x.week)}${x.part ? ' (not whole)' : ''}: ${x.n}`)} />)}</g>
     </svg>
   </figure>;

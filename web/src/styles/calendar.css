@@ -31,7 +31,9 @@
   .ooo .plan-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
 }
 
-.ooo-scroll{overflow-x:auto;padding-bottom:var(--s2);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg)}
+/* The fixed columns lie over everything that scrolls under them: blocks, their handles and the holiday chips (#968). The
+   scroller is its own layer, so their z-index counts only in here. */
+.ooo-scroll{isolation:isolate;overflow-x:auto;padding-bottom:var(--s2);border:1px solid var(--line);border-radius:var(--r-2);background:var(--bg)}
 .ooo-g{width:100%;min-width:calc(var(--cal-who) + 31*var(--cal-day) + var(--s6) * 2);border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:var(--t-sm)}
 .ooo-g th,.ooo-g td{height:var(--ctl);padding:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ooo-g tr>:last-child{border-right:0}
@@ -39,7 +41,7 @@
 .ooo-g thead th{height:auto;padding:var(--s1) 0;color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular);text-align:center;line-height:1.3}
 .ooo-dw,.ooo-dn{display:block}
 .ooo-dn{color:var(--ink);font-weight:var(--w-medium)}
-.ooo-g .ooo-who{position:sticky;left:0;z-index:1;width:var(--cal-who);padding:0 var(--s3);background:var(--bg);text-align:left;font-weight:var(--w-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--hair)}
+.ooo-g .ooo-who{position:sticky;left:0;z-index:3;width:var(--cal-who);padding:0 var(--s3);background:var(--bg);text-align:left;font-weight:var(--w-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--hair)}
 .ooo-g thead .ooo-who{color:var(--mute);font-size:var(--t-xs)}
 .ooo-you{color:var(--mute);font-weight:var(--w-regular)}
 .ooo-g .wk{background:var(--cal-wk)}
@@ -635,7 +637,7 @@
 .plan-card span{color:var(--mute);font-size:var(--t-xs)}
 .plan-card.bad b{color:var(--late)}
 .plan-g{min-width:calc(var(--cal-who) + var(--plan-n) * var(--cal-day) + var(--plan-tally))}
-.plan-g .ooo-off{position:sticky;right:0;z-index:1;width:var(--plan-tally);background:var(--bg);border-left:1px solid var(--hair)}
+.plan-g .ooo-off{position:sticky;right:0;z-index:3;width:var(--plan-tally);background:var(--bg);border-left:1px solid var(--hair)}
 .plan-g thead .ooo-off{text-align:center}
 .plan-g thead .plan-r1>*{background:var(--plan-head);color:var(--plan-head-ink);font-weight:var(--w-bold);text-align:left;padding:var(--s1) var(--s3)}
 .plan-g thead .plan-r1 .plan-tot{text-align:center}
@@ -703,7 +705,10 @@ button.plan-cb:hover{background:var(--hover)}
 .pio-sum{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin:var(--s5) 0 0;padding-top:var(--s4);border-top:1px solid var(--hair);font-variant-numeric:tabular-nums}
 .pio-sum .ico{color:var(--mute)}
 .pio-content{flex:1;gap:var(--s5);container-type:inline-size}
-.pio-page .appbar .sel{width:auto;flex:none;--fh:var(--ctl-sm)}
+.pio-picks{display:flex;gap:var(--s2);min-width:0}
+.pio-picks .sel{width:auto;min-width:0;--fh:var(--ctl-sm)}
+/* A phone's bar is full with the page's name, Chat and Search: the pickers share a row under it. */
+@media(max-width:600px){.pio-picks{order:9;flex:1 0 100%}.pio-picks .sel{flex:1 1 0}}
 .pio-empty{flex:1;justify-content:center;padding-block:var(--s7)}
 .pio-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s3);margin-bottom:var(--s4)}
 .pio-head h3{margin:0;font-size:var(--t-md)}

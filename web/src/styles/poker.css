@@ -138,7 +138,7 @@
 .pk-say.hi{color:var(--pk-hi)}
 .pk-say.lo{color:var(--doing)}
 
-.pk-btns{display:flex;gap:var(--s2);margin-left:auto}
+.pk-btns{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--s2);min-width:0;margin-left:auto}
 .pk-status{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .pk-timer{display:inline-flex;align-items:center;gap:var(--s2);color:var(--ink);font-weight:var(--w-medium)}
 .pk-timer.low{color:var(--late)}
@@ -148,8 +148,8 @@
 .pk-count-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);width:var(--pk-count);height:var(--pk-count);border-radius:var(--r-full);background:var(--solid);color:var(--on-solid);box-shadow:var(--e3)}
 .pk-count-in b{font-size:var(--pk-count-t);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums}
 .pk-count-in span{font-size:var(--t-md);font-weight:var(--w-medium)}
-.pk-elapsed,.pk-who{display:inline-flex;align-items:center;gap:var(--s2)}
-.pk-elapsed .ico,.pk-who .ico{font-size:var(--ico-sm)}
+.pk-elapsed,.pk-who{display:inline-flex;align-items:center;gap:var(--s2);min-width:0;overflow-wrap:anywhere}
+.pk-elapsed .ico,.pk-who .ico{flex:none;font-size:var(--ico-sm)}
 .pk-deckw{display:flex;flex-direction:column;gap:var(--s4)}
 .pk-deck{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s3)}
 .pk-card{display:grid;place-items:center;width:var(--pk-pick-w);height:var(--pk-pick-h);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--pk-pick-t);font-variant-numeric:tabular-nums;font-weight:var(--w-bold);cursor:pointer;transition:transform var(--dur) ease-out}
@@ -207,7 +207,9 @@
  .pk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pk-grid{grid-template-columns:minmax(0,1fr)}
  .pk-btns,.pk-final>.btn{flex:1 1 100%}
- .pk-btns>.btn{flex:1}
+ .pk-btns>.btn{flex:1 1 auto}
+ /* Who reveals the cards is a line of words, over the buttons (#968). */
+ .pk-btns>.pk-who{order:-1;flex:1 0 100%}
  .pk-arow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1)}
  .pk-arow>.ico{display:none}
  .pk-inv span,.pk-deckpill{display:none}
