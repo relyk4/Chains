@@ -6,9 +6,9 @@ import { FOLLOWED_HINT } from '../../../shared/xref';
 import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
-import { isoDay, MON } from '../../../shared/dates';
-import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
-import { offBy, offTxt } from '../model/taskDates';
+import { isoDay, MON, today } from '../../../shared/dates';
+import { featsOf, held, heldUp, idk, isBlocked, lvlOf, tasksUnder, tlDates } from '../model/compute';
+import { itemDateWhy, offBy, offTxt } from '../model/taskDates';
 import { grpFlagT, grpLate, grpRisk, grpSay, grpSet, isGrp, setGrpDate } from '../model/grpDates';
 import type { Computed, GrpDates, Item, Plan, Release, Row } from '../model/types';
 import { usePlan, useStore } from '../state/hooks';
@@ -96,13 +96,27 @@ function tdEnd(cancel: boolean) {
   if (!td) return; const t = td; td = null;
   if (!t.on) { if (t.mode === 'n') t.el.remove(); return }
   noClick = true; setTimeout(() => { noClick = false }, 0);
-  const [s, en, D] = tdRange(t), C = store.get().plan.C, n = C.map[t.id]!, c = C.lbl[n.id];
+  const [s, en, D] = tdRange(t);
   undrag(t);
   if (cancel || (D === 0 && t.mode !== 'n')) { toastClear(); return }
   if (t.grp) { grpCommit(t.id, t.grp, s, en); return }
+  barCommit(t.id, t.mode, s, en);
+}
+/** A task's, milestone's or external's new dates from a drag or a key: s and en for a bar moved or drawn, else the one `mode` changes. */
+function barCommit(id: string, mode: string, s: number, en: number) {
+  const C = store.get().plan.C, n = C.map[id]!, c = C.lbl[id];
+  // An external's marker is its target end, which stays on or after its target start (#565), as its editor has it.
+  const why = mode === 'd' ? itemDateWhy(n, 'due', isoDay(s), today()) : ''; if (why) { toast(why); return }
   // Refused by a field lock (#421): the lock's message stays, not the dates the drag showed (#629).
-  if (!mutate(() => { if (t.mode === 'd') n.due = isoDay(s); else if (t.mode === 's') n.startBy = isoDay(s); else if (t.mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
-  toast(t.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : t.mode === 's' ? `${c} target start ${fd(s)}.` : t.mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
+  if (!mutate(() => { if (mode === 'd') n.due = isoDay(s); else if (mode === 's') n.startBy = isoDay(s); else if (mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
+  toast(mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : mode === 's' ? `${c} target start ${fd(s)}.` : mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
+}
+/** The days a task's bar or a milestone's or external's marker stands on, to move it from; null when it has none or its
+ * date follows another plan's. */
+function barDates(n: Item): [number, number] | null {
+  if (n.type !== 'task') { const d = dn(n.due); return d === null || n.xref ? null : [d, d] }
+  const a = dn(n.startBy) ?? dn(n.startedOn) ?? dn(n.due), b = dn(n.due) ?? dn(n.startBy) ?? dn(n.doneOn);
+  return a === null || b === null ? null : [Math.min(a, b), Math.max(a, b)];
 }
 let tdOn = false;
 function tdWire() {
@@ -127,8 +141,8 @@ function tdStart(e: RPointerEvent) {
       else { const d0 = g.due ?? g.sb; if (d0 !== null) at(h, { id: n.id, mode: 'd', s0: d0, e0: d0, grp: g.due !== null ? 'due' : 'startBy' }) }
       return;
     }
-    if (n.type === 'task') { let s0 = dn(n.startBy) ?? dn(n.startedOn) ?? dn(n.due), e0 = dn(n.due) ?? dn(n.startBy) ?? dn(n.doneOn); if (s0 === null || e0 === null) return; if (s0 > e0) [s0, e0] = [e0, s0]; at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0, e0 }) }
-    else { const d0 = dn(n.due); if (d0 === null || n.xref) return; at(h, { id: n.id, mode: 'd', s0: d0, e0: d0 }) }
+    const r = barDates(n); if (!r) return;
+    at(h, { id: n.id, mode: n.type === 'task' ? tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm' : 'd', s0: r[0], e0: r[1] });
     return;
   }
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko')) return;
@@ -151,19 +165,27 @@ function onClick(e: MouseEvent) {
   const el = tg.closest<HTMLElement>('[data-id]');
   if (el) { e.stopPropagation(); if (e.shiftKey) mselToggle(el.dataset.id!); else openItem(el.dataset.id!, { full: e.metaKey || e.ctrlKey, el, toggle: true }) }
 }
-/** Arrow Left and Right on an objective's or feature's own bar or marker: its dates a day earlier or later (Shift: a
- * week), both together. */
-function grpKey(e: KeyboardEvent, el: HTMLElement): boolean {
-  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || !el.matches('[data-tdrag]')) return false;
-  const s = store.get(), g = s.plan.C.gd[el.dataset.id!]; if (!g || !grpSet(g) || !canEdit(s)) return false;
-  const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1);
-  if (g.sb !== null && g.due !== null) grpCommit(el.dataset.id!, 'both', Math.min(g.sb, g.due) + d, Math.max(g.sb, g.due) + d);
-  else { const v = (g.due ?? g.sb)! + d; grpCommit(el.dataset.id!, g.due !== null ? 'due' : 'startBy', v, v) }
+/** Arrow Left and Right on a bar or marker, as a drag does: its dates a day earlier or later (Shift: a week); with Alt
+ * only a bar's end, never before its start. */
+function dateKey(e: KeyboardEvent, el: HTMLElement): boolean {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || !el.matches('[data-tdrag]')) return false;
+  const st = store.get(), id = el.dataset.id!, n = st.plan.C.map[id], g = st.plan.C.gd[id]; if (!n || !canEdit(st)) return false;
+  const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1), end = e.altKey;
+  if (isGrp(n)) {
+    if (!g || !grpSet(g)) return false;
+    if (g.sb !== null && g.due !== null) { const a = Math.min(g.sb, g.due), b = Math.max(g.sb, g.due), to = end ? Math.max(a, b + d) : b + d; if (to !== b) grpCommit(id, 'both', end ? a : a + d, to) }
+    else if (!end) { const v = (g.due ?? g.sb)! + d; grpCommit(id, g.due !== null ? 'due' : 'startBy', v, v) }
+    return true;
+  }
+  const r = barDates(n); if (!r) return false;
+  if (n.type !== 'task') { if (!end) barCommit(id, 'd', r[0] + d, r[0] + d) }
+  else if (end) { const to = Math.max(r[0], r[1] + d); if (to !== r[1]) barCommit(id, 'e', r[0], to) }
+  else barCommit(id, 'm', r[0] + d, r[1] + d);
   return true;
 }
 function onKey(e: KeyboardEvent) {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tll,.tk,.tmk,.tsum'); if (!el || e.target !== el) return;
-  if (grpKey(e, el)) { e.preventDefault(); e.stopPropagation(); return }
+  if (dateKey(e, el)) { e.preventDefault(); e.stopPropagation(); return }
   if (!(e.key === 'Enter' || e.key === ' ')) return;
   e.preventDefault(); e.stopPropagation();
   openItem(el.dataset.id!, { full: e.shiftKey, el, key: true });
@@ -188,9 +210,9 @@ function TaskBar({ C, n, y, X, ppd, T, ms, out }: { C: Computed; n: Item; y: num
   if (a0 !== null && a1 !== null && a1 >= a0) { const c = done ? 'done' : 'prog'; if (du !== null && a1 > du) { if (du >= a0) segs.push([a0, du, c]); segs.push([Math.max(a0, du + 1), a1, 'over']) } else segs.push([a0, a1, c]) }
   if (!started && s0 !== null && T > s0) segs.push([s0, T, 'ls']);
   const what = stOf(L, n).name, dt = datesTip(sb, du, st, dd, done);
-  const tip = `${C.lbl[n.id]} ${n.name}. ${what}` + (dt ? '. ' + dt : '') + (f.od ? `. ${days(f.od)} past its target end` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
+  const tip = `${C.lbl[n.id]} ${n.name}. ${what}` + (heldUp(C, n) ? held(C, n.id) ? '. Held up by blocked work' : '. Held up by its external blocker' : '') + (dt ? '. ' + dt : '') + (f.od ? `. ${days(f.od)} past its target end` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
   const seg = (base: number) => segs.map(([a, b, c]) => <i key={a + c} className={'sg ' + c} style={{ left: px(X(a) - base), width: px(Math.max(4, (b - a + 1) * ppd)) }}></i>);
-  if (s0 !== null) return <div data-tip={tip} className={'tk' + (n.status === 'blocked' || C.eff[n.id] === 'blocked' ? ' blk' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i></div>;
+  if (s0 !== null) return <div data-tip={tip} className={'tk' + (isBlocked(n) ? ' blk' : heldUp(C, n) ? ' chain' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i></div>;
   if (segs.length) return <div data-tip={tip} className="tko" data-id={n.id} role="img" aria-label={tip} style={{ left: 0, top: px(y + 6) }}>{seg(0)}</div>;
   return null;
 }
@@ -254,7 +276,7 @@ function OwnSummary({ C, n, g, y, X, ppd, lateIn, label, tip, bar }: { C: Comput
 /** The timeline box. full: the Gantt (its own row collapse, no box collapse, as tall as its rows); flat: the map's Priority rows (labels at the
  *  left edge). body and rz are the map's: its box height and resize handle. */
 export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W: number; LW: number; full: boolean; flat?: boolean; body?: TlBody; rz?: ReactNode }) {
-  const P = usePlan(), { S, C, oo } = P, msel = useStore(s => s.v.msel), gCol = useStore(s => s.v.gCol), rf = useRaidFlags();
+  const P = usePlan(), { S, C, oo } = P, msel = useStore(s => s.v.msel), gCol = useStore(s => s.v.gCol), rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs);
   const spans = compared.use()?.spans;
   // P, not S: S changes in place, and P is new after every edit, S.tl's included.
   const L = useMemo(() => tlLayout(P.S, P.C, rows, W, LW, full, body), [P, rows, W, LW, full, body]), { list, lo, hi, ppd, z, T } = L;
@@ -283,7 +305,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   const car = (id: string, open: boolean, what: string) => <button type="button" className="car" data-gtog={id} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${what}`} data-tip={open ? 'Collapse' : 'Expand'}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>;
   const lab = list.map(n => n.type === 'lane' ? <div key={n.id} className="tlrow"><div className="tll tlsec tllane" style={{ width: px(LW) }}><Ico n={S.tl.lanes === 'team' ? 'users' : 'user'} /><span className="nm">{n.name}</span></div></div>
     : isHead(n) ? <div key={n.id} className="tlrow"><div className="tll tlsec" style={{ width: px(LW) }}>{car(n.id, !n.hid, SEC[n.type as keyof typeof SEC])}<span className="nm">{SEC[n.type as keyof typeof SEC]}</span></div></div>
-    : <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, n)} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{n.xref ? <XrefFlag id={n.id} /> : null}<RaidFlag f={rf.get(n.id)} />{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
+    : <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, n, xr?.[n.id]?.state === 'unavailable')} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{n.xref ? <XrefFlag id={n.id} /> : null}<RaidFlag f={rf.get(n.id)} />{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
   return <div {...props}>
     <Head S={S} full={full} range={rangeTxt} open />
     {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(TLA_H), width: px(L.span), height: px(L.H2) }}>{gl}{bars}</div></div></div>

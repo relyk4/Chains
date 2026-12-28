@@ -3,7 +3,7 @@
 // key already handled is skipped. Nothing fires while typing in a field. On Scrum poker the round owns the single keys
 // (votes, ?, C, R, V, Enter), so only Ctrl/Cmd+K, / and the G sequences apply there. Settings can turn the single keys off.
 import { useEffect, useRef } from 'react';
-import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings, goView, keysOpen, linkSel, moveSel, newTask, openSel, toggleLines, toggleTags } from './commands';
+import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings, goView, keysOpen, linkSel, moveSel, newTask, openSel, selItem, toggleLines, toggleTags } from './commands';
 import { del } from '../state/items';
 import { inSettings } from '../state/route';
 import { onItems, overlayOpen, singleKeys, typingIn } from '../state/shortcuts';
@@ -12,7 +12,7 @@ import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { openFind } from './Find';
-import { shutEditor } from './Editor';
+import { edBack, shutEditor } from './Editor';
 import { escHistory } from './History';
 import { clearHits } from '../state/search';
 import { mselAll, mselClear } from './Bulk';
@@ -27,26 +27,24 @@ function esc() {
   const v = store.get().v;
   if (v.msel.length && !v.sel) { mselClear(); return }
   if (v.sel && v.qe !== v.sel && v.drShut !== v.sel && !v.selRel && !v.calOpen) { shutEditor(); return }
-  if (v.sel || v.selRel || v.calOpen) setView({ sel: null, selRel: null, calOpen: false });
+  if (v.sel || v.selRel || v.calOpen) {
+    const id = v.sel; setView({ sel: null, selRel: null, calOpen: false });
+    // A row a filter hides shows only while it's selected: focus goes on to its ghost.
+    if (id) requestAnimationFrame(() => { if (document.activeElement === document.body) edBack(store.get().v, id, null, false) });
+  }
   else if (v.focus && v.view === 'map') setView({ focus: null });
   else if (v.full) { if (document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(() => {}); setView({ full: false }) }
 }
-/** With nothing selected, an item key pressed on a focused map row starts from that row (#687). */
-function adoptRow(t: EventTarget | null) {
-  const id = t instanceof HTMLElement && t.matches('#grid .lr') ? t.dataset.id : undefined;
-  if (id && !store.get().v.sel && store.get().plan.C.map[id]) setView({ sel: id, selRel: null, drShut: id });
-}
 /** A single key on the plan's views. true: it was used. */
 function planKey(e: KeyboardEvent, k: string, single: boolean): boolean {
-  if (/^(Arrow|Delete$|Backspace$)/.test(e.key) || single && k === 'e') adoptRow(e.target);
-  const v = store.get().v, items = onItems(e.target);
+  const v = store.get().v, items = onItems(e.target), it = selItem();
   if (!items && (e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === 'Delete' || e.key === 'Backspace')) return false;
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') return !e.shiftKey && moveSel(e.key);
-  if (e.key === 'Enter') { if (!v.sel) return false; openSel(); return true }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (!v.sel) return false; delSel(); return true }
+  if (e.key === 'Enter') { if (!it) return false; openSel(); return true }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (!it) return false; delSel(); return true }
   if (!single) return false;
   if (k === 'n') { newTask(); return true }
-  if (k === 'e') { if (!v.sel) return false; editSel(); return true }
+  if (k === 'e') { if (!it) return false; editSel(); return true }
   // L links from the selection; with nothing selected it is the View menu's Dependency lines, as before.
   if (k === 'l') { if (v.sel) return linkSel(); if (v.view !== 'map') return false; toggleLines(); return true }
   if (k === 't' && v.view !== 'rel' && v.linesOn) { toggleTags(); return true }

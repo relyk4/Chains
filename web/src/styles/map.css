@@ -229,6 +229,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tlsp{flex:1}
 .tk{position:absolute;height:18px;border-radius:var(--r-1);background:var(--plan);border:1px solid var(--planb);cursor:grab;touch-action:none}
 .tk.blk{border:2px solid var(--red)}
+.tk.chain{border-color:var(--red)}
 .tko{position:absolute;height:18px;pointer-events:auto}
 .sg{position:absolute;top:3px;height:10px;border-radius:var(--r-1);pointer-events:none}
 .tk .sg{top:3px}

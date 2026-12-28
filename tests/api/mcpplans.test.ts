@@ -14,7 +14,8 @@ describe("McpPlansTest", () => {
   const { as } = d;
   const tok: Record<string, string> = {};
   // The sample, as of today, so the server and this test work out the same flags.
-  const data = { ...appSample(), cal: { ...appSample().cal, asof: today() } }, S = norm(structuredClone(data))!, C = planCalc(S);
+  const sample = appSample(), data = { ...sample, cal: { ...sample.cal, asof: today() } }; sample.items.find((i: Json) => i.type === "ext")!.rel = sample.releases[0]!.id;
+  const S = norm(structuredClone(data))!, C = planCalc(S);
   let q1 = "", other = "";
 
   /** A tool's answer (a 2025-11-25 client, the simplest): its structured content, with isError. */
@@ -76,7 +77,7 @@ describe("McpPlansTest", () => {
       const problems = await tool(SAM, "plan_problems", { plan: q1 });
       expect(problems.problems.map((p: Json) => p.problem)).toEqual(sum.probs.filter(p => p[6]).map(p => `${p[2]} ${p[4]}`));
       const blocked = problems.problems[0].items.filter((i: Json) => i.status === "Blocked").map((i: Json) => i.id);
-      expect(blocked.sort()).toEqual(C.order.filter(t => C.eff[t.id] === "blocked").map(t => t.id).sort());
+      expect(blocked.sort()).toEqual(C.order.filter(t => t.status === "blocked").map(t => t.id).sort());
       const path = await tool(SAM, "plan_critical_path", { plan: q1 });
       expect(path.path.map((i: Json) => i.id)).toEqual([...C.crit].reverse());
       const rel = await tool(SAM, "plan_releases", { plan: q1 });
@@ -84,10 +85,11 @@ describe("McpPlansTest", () => {
     },
 
     async test_5_one_item_in_full_and_finding_items() {
-      const it = C.order.find(t => C.eff[t.id] === "blocked" && C.links(t).length)!;
+      // Behind a blocked link: held up, not Blocked itself (#816).
+      const it = C.order.find(t => t.status === "todo" && C.links(t).some(l => l.st === "blocked"))!;
       const r = await tool(SAM, "plan_item", { plan: "Q1 plan", item: C.lbl[it.id] });
-      expect(r.item).toMatchObject({ id: it.id, no: C.lbl[it.id], status: "Blocked", waits_on: C.links(it).map(l => expect.objectContaining({ no: C.lbl[l.id], type: l.type })) });
-      expect(r.item.why.some((w: string) => w.startsWith("Blocked"))).toBe(true);
+      expect(r.item).toMatchObject({ id: it.id, no: C.lbl[it.id], status: "To do, waiting on a link", held_up: true, waits_on: C.links(it).map(l => expect.objectContaining({ no: C.lbl[l.id], type: l.type })) });
+      expect(r.item.why.some((w: string) => w.startsWith("Blocked link"))).toBe(true);
       expect((await tool(SAM, "plan_item", { plan: q1, item: it.id })).item.no).toBe(C.lbl[it.id]);
       expect((await tool(SAM, "plan_item", { plan: q1, item: "9.9.9" })).isError).toBe(true);
       // An external's own release (#565): it has none through a feature.
