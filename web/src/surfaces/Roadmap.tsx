@@ -43,7 +43,7 @@ function AddItems({ lane }: { lane?: string }) {
 /** Build from the plan (#571): what it can draw, each adding only what the roadmap doesn't link to yet. The bars come
  * with the key dates. dec: whether you may see the Decision log, for its open decisions. */
 const BUILDS: [string, RmBars | null, string, string][] = [['feat', 'feat', 'gantt', 'A lane per objective, a bar per feature'], ['obj', 'obj', 'minus', 'One lane, a bar per objective'],
-  ['keys', null, 'flag', 'Key dates only: releases, milestones, decisions, dependencies']];
+  ['keys', null, 'flag', 'Key dates only: releases, milestones, decisions, external items']];
 function BuildItems({ dec, pre = '' }: { dec: boolean; pre?: string }) {
   return <>{BUILDS.map(([k, bars, i, l]) => <Item key={k} data-rm-build={k} onSelect={() => buildFromPlan({ keys: true, bars, dec })}><Ico n={i} />{pre + l}</Item>)}</>;
 }
@@ -51,7 +51,7 @@ function BuildItems({ dec, pre = '' }: { dec: boolean; pre?: string }) {
 /** How to change the roadmap, a click away (More tips, under the chart) instead of a paragraph there. */
 const TIPS: [string, string][] = [
   ['Add', 'Double-click an empty spot in a lane for a bar from that day; the + on a lane for anything else; Add > From the plan for what the plan already has.'],
-  ['Move', 'Drag across to change dates. A roadmap-only entry and an open decision\'s Needed by just move. A linked release, milestone or dependency, and a bar linked to objectives or features, change their dates in the plan itself, after you confirm, so every view follows. Drag up or down to place anything anywhere, in another lane too.'],
+  ['Move', 'Drag across to change dates. A roadmap-only entry and an open decision\'s Needed by just move. A linked release, milestone or external item, and a bar linked to objectives or features, change their dates in the plan itself, after you confirm, so every view follows. Drag up or down to place anything anywhere, in another lane too.'],
   ['Undo', 'Undo and Redo are at the chart\'s top left corner; Ctrl+Z and Ctrl+Shift+Z (⌘ on a Mac) do the same, in an entry\'s editor too.'],
   ['Resize', 'Drag a bar\'s ends for its dates and its bottom edge for its height; a lane\'s bottom edge for the lane.'],
   ['Connect', 'Drag the dot at an entry\'s right onto another entry for an arrow.'],
@@ -170,7 +170,7 @@ function PlanDatesDialog() {
   const due = ask ? dueDates(S, C, ask.id, ask.ch) : null, r = ask && !due ? barDates(S, C, ask.id, ask.ch) : null;
   const ns = (r?.edits ?? []).flatMap(x => { const n = C.map[x.id]; return n ? [{ x, n }] : [] });
   const kinds = new Set(ns.map(({ n }) => n.type)), word = kinds.size > 1 ? 'item' : kinds.has('obj') ? 'objective' : 'feature';
-  const what = due ? `the ${due.rel ? 'release' : C.map[due.id]?.type === 'ext' ? 'external dependency' : 'milestone'}'s due date` : ns.length === 1 ? `the ${word}'s dates` : `the dates of ${ns.length} ${word}s`;
+  const what = due ? `the ${due.rel ? 'release' : C.map[due.id]?.type === 'ext' ? 'external item' : 'milestone'}'s due date` : ns.length === 1 ? `the ${word}'s dates` : `the dates of ${ns.length} ${word}s`;
   return <DialogShell open={!!due || !!r} onClose={() => rmDates.set(null)} ovId="rm-gd-dlg" labelledBy="rm-gd-h" dismiss="backdrop"
     onOpenAutoFocus={e => { e.preventDefault(); no.current?.focus() }}>
     <h2 id="rm-gd-h">{`Change ${what}?`}</h2>

@@ -15,8 +15,8 @@ export const isOwnCsv = (lh: readonly string[]) => (lh[0] === 'wbs' || lh[0] ===
 const isOwnJira = (lh: readonly string[]) => lh.includes('relyk chains id') && lh.includes('issue type');
 
 const PLAN_FILE = 'To copy a whole plan, use More > Download > Plan file (JSON).';
-const LOST_CSV = `This is Relyk Chains' own CSV download, a report. It does not hold the whole plan: custom statuses and fields the plan you import into doesn't have, where milestones and externals sit under a feature, feature colours, pins, the priority order, earliest steps, the Decision log, Risks & issues, the roadmap and the plan's settings are not in it. ${PLAN_FILE}`;
-const LOST_JIRA = `This is Relyk Chains' own "For Jira" file. It does not hold the whole plan: an external's state, team and ticket, a milestone's target, where milestones and externals sit under a feature, each release's target, status, date and notes, link types other than finish-to-start, lag, link notes and blocked links, the External blocker text, a space in a label (it comes back as a dash), feature colours, pins, the priority order, and custom statuses and custom field values the plan you import into doesn't have are not in it. ${PLAN_FILE}`;
+const LOST_CSV = `This is Relyk Chains' own CSV download, a report. It does not hold the whole plan: custom statuses and fields the plan you import into doesn't have, where milestones and external items sit under a feature, feature colours, pins, the priority order, earliest steps, the Decision log, Risks & issues, the roadmap and the plan's settings are not in it. ${PLAN_FILE}`;
+const LOST_JIRA = `This is Relyk Chains' own "For Jira" file. It does not hold the whole plan: an external item's state, team and ticket, a milestone's target, where milestones and external items sit under a feature, each release's target, status, date and notes, link types other than finish-to-start, lag, link notes and blocked links, the External blocker text, a space in a label (it comes back as a dash), feature colours, pins, the priority order, and custom statuses and custom field values the plan you import into doesn't have are not in it. ${PLAN_FILE}`;
 /** For one of the app's own downloads, what it doesn't hold, for the dialog's notes when it goes into a new plan. */
 export const ownLost = (head: readonly string[]) => { const lh = head.map(h => String(h).trim().toLowerCase()); return isOwnCsv(lh) ? LOST_CSV : isOwnJira(lh) ? LOST_JIRA : '' };
 
@@ -62,7 +62,7 @@ export function fromOwnCsv(head: string[], all: Rows) {
   const lh = head.map(h => String(h).trim().toLowerCase()), c = (...hs: string[]) => { for (const h of hs) { const i = lh.indexOf(h.toLowerCase()); if (i >= 0) return i } return -1 };
   const col = { level: c('level'), name: c('name'), target: c('target text or team', 'target'), status: c('status'), state: c('state'), deps: c(DEPS), blocker: c('external blocker'), notes: c('notes'), labels: c('labels'),
     startBy: c(DATE_LABELS.startBy, 'start by'), due: c(DATE_LABELS.due, 'due'), startedOn: c(DATE_LABELS.startedOn, 'started'), doneOn: c(DATE_LABELS.doneOn, 'done') };
-  const g = (r: string[], i: number) => i < 0 ? '' : String(r[i] ?? '').trim(), lvl = (r: string[]) => g(r, col.level).toLowerCase();
+  const g = (r: string[], i: number) => i < 0 ? '' : String(r[i] ?? '').trim(), lvl = (r: string[]) => g(r, col.level).toLowerCase().replace(/^external (item|dependency)$/, 'external');
   const rels = all.filter(r => lvl(r) === 'release').map((r): Omit<Release, 'id'> => {
     const st = Object.entries(RST).find(([, l]) => l === g(r, col.status))?.[0] as RelStatus | undefined, due = okd(g(r, col.due));
     return { name: g(r, col.name), target: g(r, col.target), status: st ?? 'planned', notes: g(r, col.notes), ...(due ? { due } : {}) };

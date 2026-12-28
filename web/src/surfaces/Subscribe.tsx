@@ -35,7 +35,7 @@ export function SubscribeDialog({ onClose }: { onClose: () => void }) {
       </span></label>
       <p className="hint" id="feed-once">Copy it now; for safety it won't be shown again. Regenerate to get a new one. Anyone with this address can see your team's time off.</p>
     </> : null}
-    {feed && !url && feed.on ? <p className="hint" id="feed-on">{`You have a feed address, made ${feed.created ? new Date(feed.created * 1000).toLocaleDateString() : 'earlier'}. For safety it isn't shown again: Regenerate makes a new one and turns the old one off.`}</p> : null}
+    {feed && !url && feed.on ? <p className="hint" id="feed-on">{`You have a feed address, made ${feed.created ? new Date(feed.created * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : 'earlier'}. For safety it isn't shown again: Regenerate makes a new one and turns the old one off.`}</p> : null}
     {feed && !feed.on ? <p className="hint" id="feed-none">You have no feed address yet.</p> : null}
     {err ? <p className="ferr" id="feed-err" role="alert">{err}</p> : null}
     <div className="btns">

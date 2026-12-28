@@ -334,7 +334,7 @@ describe('rmLayout packs entries clear of each other', () => {
     // In the bar: after the RAG dot, before its end. Beside and above it: up to the chart's right end.
     expect([nameRoom('in', b, 1000), nameRoom('right', b, 1000), nameRoom('above', b, 1000)]).toEqual([30, 34, 98]);
   });
-  test('a chart wider than its box opens at Time now, and keeps the days in view when only its first day moves (#605)', () => {
+  test('a chart wider than its box opens at the status date, and keeps the days in view when only its first day moves (#605)', () => {
     const at = (lo: number, ppd = 3) => ({ lo, ppd });
     expect(chartScroll(null, at(0), 0, 900, 12000)).toBe(11700);
     expect(chartScroll(null, at(0), 0, 900, 600)).toBe(0);
@@ -463,7 +463,7 @@ describe('key dates know their day, and an open decision goes overdue (#571)', (
     expect([bar.lp, bar.short]).toEqual([undefined, undefined]);
   });
 
-  test('a name beside a marker goes to its left where the right has no room: across the Time now line and at the chart\'s end', () => {
+  test('a name beside a marker goes to its left where the right has no room: across the status date line and at the chart\'s end', () => {
     const ms = (id: string, label: string, start: string) => ({ id, lane: 'l1', kind: 'ms', label, start, end: '' });
     const v = showRoadmap(S, C, { lanes: [lane], entries: [ms('now', 'Decide the thing now', '2029-12-29'), ms('far', 'Far', '2030-01-15'), ms('end', 'The very last thing here', '2030-02-27')] as RmEntry[] },
       C.T, { dec: true, view: { zoom: 'month', range: { from: '2029-11-01', to: '2030-02-28' } } });

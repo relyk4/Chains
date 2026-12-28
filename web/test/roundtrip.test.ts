@@ -200,6 +200,11 @@ describe('the CSV download into the plan it came from (#860)', () => {
     expect(only(second[2]!, 'Fay')).toEqual([0, ['obj2 Fay']]);
     expect(only('Under the second', 'Gus')).toEqual([0, ['task2 Gus']]);
   });
+  test('a Level typed as the page names it, now or before (#678), is an external item as External is', () => {
+    const S = plan(), C = calc(S), text = csv(S, C), into = (t: string) => { const P: Plan = { ...blank(), items: [] }; impApply(P, buildImport(src(t))); return shape(P, calc(P)) };
+    expect(text.match(/,External,/g)?.length).toBe(C.exts.length);
+    for (const w of ['External dependency', 'External item']) expect(into(text.replace(/,External,/g, `,${w},`))).toEqual(shape(S, C));
+  });
   test('an edited External blocker, milestone target and external\'s team and ticket are applied (#860)', () => {
     const S = full(), t = S.items.find(i => i.type === 'task')!; S.items.push(mk('m9', 'ms', null, 'Signed', { target: 'Sprint 1' }), mk('x9', 'ext', null, 'Hardware', { team: 'Ops', ref: 'OPS-1' }));
     const rows = parseCSV(csv(S, calc(S))), at = (h: string) => rows[0]!.indexOf(h), row = (n: string) => rows.find(r => r[2] === n)!;

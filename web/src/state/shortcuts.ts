@@ -21,7 +21,7 @@ export const KEY = {
 /** A tooltip with its key: "Undo (Ctrl+Z)", "Undo (⌘Z)". */
 export const withKey = (tip: string, k: keyof typeof KEY) => `${tip} (${KEY[k]})`;
 
-type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Gantt' | 'Board' | 'Backlog' | 'Calendar' | 'Poker';
+type Group = 'General' | 'Go to' | 'Items' | 'Map' | 'Grid' | 'Gantt' | 'Board' | 'Backlog' | 'Calendar' | 'Scrum poker';
 /** The sheet, by group. A key's text splits at ", or ", ", ", " + " and " then " into separate keys; each goes through kl(). */
 export const SHEET: [Group, [string, string][]][] = [
   ['General', [
@@ -33,12 +33,12 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Mod + Z', 'Undo the last change (outside text fields)'],
     ['Mod + Shift + Z', 'Redo what Undo took back, until you change something else (Mod + Y too)'],
     ['Esc', 'Close a dialog, menu or the editor (the item stays selected); press again to clear the selection; cancel a drag; leave full screen'],
-    ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board, Backlog and Metrics'],
+    ['← →', 'On the view tabs: switch between Dependency map, Grid, Gantt, Releases, Board, Backlog, Story map and Metrics'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
     ['Alt + ← →', 'On a step\'s edge on the map: resize every step without its own width'],
   ]],
   ['Go to', [
-    ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'], ['G then K', 'Backlog'], ['G then I', 'Metrics'],
+    ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'], ['G then K', 'Backlog'], ['G then Y', 'Story map'], ['G then I', 'Metrics'],
     ['G then C', 'Calendar (signed in, when it is on)'], ['G then P', 'Scrum poker (signed in, when it is on)'], ['G then S', 'Settings'],
   ]],
   ['Items', [
@@ -47,7 +47,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Enter', 'On a map row or the page: open the selection in quick edit (a feature or objective in the side panel)'],
     ['Shift + Enter on a row', 'Open that row in the side panel'],
     ['Del, or Backspace', 'On a map row: delete that item; on the page: the selection. Asks first'],
-    ['L', 'Add a dependency to the row with focus, or the selection'],
+    ['L', 'Add a link to the row with focus, or the selection'],
     ['↑ ↓', 'On a map row or the page: select the previous or next item'],
     ['Shift + click', 'Select tasks, milestones and external items for bulk changes'],
     ['Mod + A', 'Select every task, milestone and external item in view'],
@@ -93,7 +93,7 @@ export const SHEET: [Group, [string, string][]][] = [
   ['Calendar', [
     ['T', 'Today'], ['[, ]', 'Previous and next'], ['W', 'Week'], ['M', 'Month'], ['Y', 'Year'],
   ]],
-  ['Poker', [
+  ['Scrum poker', [
     ['1 … 9, 0', 'Vote the card at that place in the deck'], ['?', 'Not sure'], ['T', 'Count down 3, 2, 1, then the cards turn over'], ['R', 'Reveal the votes'],
     ['Enter', 'Save the estimate, after the reveal'], ['V', 'Vote again'],
   ]],

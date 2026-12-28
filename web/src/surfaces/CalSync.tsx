@@ -75,7 +75,7 @@ export function CalSyncDialog({ onClose }: { onClose: () => void }) {
 export function SyncedEntry({ entry: o, onClose, onSettings }: { entry: OooEntry; onClose: () => void; onSettings?: () => void }) {
   return <DialogShell open onClose={onClose} className="feed-dlg" id="cs-entry" labelledBy="cs-eh" dismiss="form" dirty={false}>
     <h2 id="cs-eh">{o.note || 'Time off'}</h2>
-    <p>{`${o.start === o.end ? monDay(o.start) : dayPair(o.start, o.end).join(' to ')}. ${daysLabel(o.days)}.`}</p>
+    <p>{`${o.start === o.end ? monDay(o.start) : dayPair(o.start, o.end).join(' – ')}. ${daysLabel(o.days)}.`}</p>
     <p className="hint"><Ico n="calendar" />This came from a synced calendar, so it is read only here. Change it in that calendar; it updates at the next sync. Days typed in here always win over synced ones.</p>
     <div className="btns"><span className="grow"></span>{onSettings ? <button type="button" className="btn" id="cs-entry-set" onClick={onSettings}>Calendar sync…</button> : null}<button type="button" className="btn pri" id="cs-entry-ok" onClick={onClose}>Close</button></div>
   </DialogShell>;

@@ -334,7 +334,7 @@ function fltLoad(id: string, S: Plan): Flt {
 // ------------------------------------------------------------------ saving (store.js save/flush/saveNow)
 const tmFmt = (ts: number) => new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const mdFmt = (ts: number) => new Date(ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', ...yearOpt(ts) });
-export const dtFmt = (ts: number) => mdFmt(ts) + ' ' + tmFmt(ts);
+export const dtFmt = (ts: number) => mdFmt(ts) + ', ' + tmFmt(ts);
 export const ago = (ts: number) => { const s = Date.now() / 1000 - ts; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : mdFmt(ts) };
 const setSave = (text: string, cls: SaveLine['cls'] = '', tip = '') => set({ save: { text, cls, tip } });
 /** Whether a request failed because the server can't be reached, as opposed to the server refusing it. */

@@ -47,7 +47,7 @@ function Body() {
   return <>
     <Toolbar label="Backlog">
       {edit ? <QuickAdd C={C} /> : null}
-      <span className="muted bk-n">{C.fs ? `${shown} of ${tasksN(all.length)} · ${sum('shownSp')} of ${sum('sp')} SP` : `${tasksN(all.length)} · ${sum('sp')} SP`}</span>
+      <span className="muted bk-n" data-tip="SP: story points">{C.fs ? `${shown} of ${tasksN(all.length)} · ${sum('shownSp')} of ${sum('sp')} SP` : `${tasksN(all.length)} · ${sum('sp')} SP`}</span>
       <CreateSprint cal={cal} id="bk-sp-new" />
       <BarMenu secs={secs} />
     </Toolbar>

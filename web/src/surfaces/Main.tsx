@@ -19,7 +19,7 @@ import { Board } from './Board';
 import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
-import { fd } from '../model/core';
+import { fd, pl } from '../model/core';
 import { FST, fltN, liveFlt, initials, taskState } from '../model/compute';
 import { planSummary } from '../model/summary';
 import { SprintFilter, WhoFilter } from './WhoFilter';
@@ -141,12 +141,12 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
   const onMap = useStore(s => s.v.view === 'map'), focus = useStore(s => s.v.view === 'map' ? s.v.focus : null), see = onMap ? 'Click to highlight them' : 'Click to see them on the map';
   const { c, n, nd, pct, mr, xd, probs } = planSummary(C);
   const pr = (k: string) => ({ 'data-focus': k, 'aria-pressed': focus === k, onClick: () => toggleFocus(k) });
-  const segs = ([['done', 'done'], ['doing', 'in progress'], ['ready', 'ready now'], ['waiting', 'waiting'], ['blocked', 'blocked']] as const).filter(([k]) => c[k]);
+  const segs = ([['done', 'done'], ['doing', 'in progress'], ['ready', 'ready to start'], ['waiting', 'waiting on a link'], ['blocked', 'blocked']] as const).filter(([k]) => c[k]);
   // Three problems show as compact chips (blocked, late, at risk); every problem, with its full counts, and the
   // milestones and externals progress sit behind Details. All of them toggle the same highlight.
   const chip = (k: string, cls: string, n: number, word: string, tip: string) => <Tip key={k} tip={`${tip}. ${see}`}><button className={'chip alert ' + cls} {...pr(k)}><span><b>{n}</b>{' ' + word}</span></button></Tip>;
   const more = probs.filter(p => p[6]), top = more.filter(p => p[3]).map(p => chip(p[0], p[1], p[2], p[3] + (p[2] ? '' : p[4].slice(p[3].length)), p[5]));
-  const ms = C.mss.length ? `${mr} of ${C.mss.length} milestones` : '', xb = C.exts.length ? <Tip tip="Highlight the external items not yet delivered and the work that waits on them"><button className="pmx" {...pr('ext')}>{`${xd} of ${C.exts.length} external items delivered`}</button></Tip> : null;
+  const ms = C.mss.length ? `${mr} of ${pl(C.mss.length, 'milestone')}` : '', xb = C.exts.length ? <Tip tip="Highlight the external items not yet delivered and the work that waits on them"><button className="pmx" {...pr('ext')}>{`${xd} of ${pl(C.exts.length, 'external item')} delivered`}</button></Tip> : null;
   // A highlight picked in Details has no chip on this line: it gets one while it is on, to say so and to end it (#642).
   const lit = focus === 'warn' || focus === 'bklink' || focus === 'ext' ? probs.find(p => p[0] === focus) : undefined;
   // The status date sits in the header; phones hide that, so the summary carries its own copy.
@@ -306,7 +306,7 @@ function Toolbar({ C }: { C: Computed }) {
         <Item data-add="task" disabled={!home('task')} onSelect={() => addItem('task', home('task')!.id)}><KindMark k="task" />Task<kbd className="vkb">{KEY.newTask}</kbd><span className="msub">{addSub('task', 'a feature')}</span></Item>
         <p className="fh" aria-hidden="true">Checkpoints</p>
         <Item data-add="ms" onSelect={() => addItem('ms')}><KindMark k="ms" />Milestone</Item>
-        <Item data-add="ext" onSelect={() => addItem('ext')}><KindMark k="ext" />External dependency</Item>
+        <Item data-add="ext" onSelect={() => addItem('ext')}><KindMark k="ext" />External item</Item>
         <Item data-add="rel" onSelect={addRel}><KindMark k="rel" />Release</Item>
       </Menu>
       <IconButton icon="undo" className="quiet" id="undo" label="Undo" tip={withKey('Undo', 'undo')} disabled={!canUndo()} onClick={undo} /></> : null}

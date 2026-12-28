@@ -86,7 +86,7 @@ export function del(id: string) {
   const { S, C } = st(), { gone, back } = delPlan(S, id), ms = back.some(i => i.type === 'ms'), xs = back.some(i => i.type === 'ext'), names = back.map(i => C.lbl[i.id]).join(', ');
   if (!mutate(S => { delApply(S, gone, back); return true })) return;
   setView({ sel: null });
-  if (back.length) toast(`${names} ${back.length === 1 ? 'was' : 'were'} shown under it and ${back.length === 1 ? 'is' : 'are'} back in ${ms && xs ? 'their sections' : ms ? 'the Milestones section' : 'the External dependencies section'} at the top.`);
+  if (back.length) toast(`${names} ${back.length === 1 ? 'was' : 'were'} shown under it and ${back.length === 1 ? 'is' : 'are'} back in ${ms && xs ? 'their sections' : ms ? 'the Milestones section' : 'the External items section'} at the top.`);
 }
 /** Move up or down: past the sibling of its kind, or a milestone or external one row within its group (#175). */
 export function move(id: string, dir: number) {
@@ -161,7 +161,7 @@ export function showFirst(q: string) {
 }
 /** The Grid's Add rows: a new item at the end of its group, which opens if collapsed. */
 export function addRow(type: ItemType, parent?: string): Item {
-  const it = mk(nid(), type, parent || null, { obj: 'New objective', feat: 'New feature', task: 'New task', ms: 'New milestone', ext: 'New external dependency' }[type]);
+  const it = mk(nid(), type, parent || null, { obj: 'New objective', feat: 'New feature', task: 'New task', ms: 'New milestone', ext: 'New external item' }[type]);
   if (type === 'ext') it.status = 'pending';
   mutate((S, C) => { S.items.push(it); if (parent) C.map[parent]!.collapsed = false; if (type === 'ms') S.msCollapsed = false; if (type === 'ext') S.extCollapsed = false });
   return it;

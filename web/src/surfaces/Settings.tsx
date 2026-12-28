@@ -68,10 +68,10 @@ function MapPrefs() {
   return <>
     <SetRow label="Dependency lines">{lid => <Check id="ap-lines" lid={lid} checked={lines} onChange={setLines} kbd="L">Show all</Check>}</SetRow>
     <SetRow label="Link tags" help={lines ? undefined : 'Turn on Dependency lines to see link tags.'}>{lid => <Check id="ap-tags" lid={lid} checked={tags} onChange={setTags} disabled={!lines} kbd="T">Show type and lag</Check>}</SetRow>
-    <SetRow label="Editor">{lid => <Check id="ap-edmore" lid={lid} checked={edmore} onChange={on => { setEdmore(on); LS.set(K.edmore, on ? '1' : '0') }}>Open <i>More options</i></Check>}</SetRow>
+    <SetRow label="Side panel">{lid => <Check id="ap-edmore" lid={lid} checked={edmore} onChange={on => { setEdmore(on); LS.set(K.edmore, on ? '1' : '0') }}>Open <i>More options</i></Check>}</SetRow>
     <SetRow label="Clicking an item" labelId="ap-click-l" help={`Applies to tasks, milestones and external items. ${kl('Mod click')} always opens the side panel.`}>
       <Segmented aria-labelledby="ap-click-l" id="ap-click" attr="data-click" value={click} onPick={c => { setClick(c); LS.set(K.clickOpens, c) }}
-        choices={[{ v: 'quick', label: 'Quick edit' }, { v: 'panel', label: 'Full panel' }]} /></SetRow>
+        choices={[{ v: 'quick', label: 'Quick edit' }, { v: 'panel', label: 'Side panel' }]} /></SetRow>
     <SetRow label="Sizes and zoom" help="Puts the panel, column, step and timeline sizes and the map zoom back to their defaults.">
       {lid => <button className="btn sm" id="ap-lay" aria-labelledby={`${lid} ap-lay`} onClick={resetSizes}><Ico n="reset" />Reset</button>}</SetRow>
   </>;
@@ -86,7 +86,7 @@ function PlansPrefs() {
   const server = useStore(s => s.server);
   const backup = async () => { try { download('relyk-chains-backup-' + today() + '.json', JSON.stringify(await db.exportAll())) } catch (e) { toast((e as Error).message) } };
   return <>
-    <SetRow label="Storage" help={<span>{server.up ? `The server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}, in planner.db. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</span>}><Conn id="ap-conn" /></SetRow>
+    <SetRow label="Storage" help={<span>{server.up ? `The server at ${location.host}${server.ver ? ' (version ' + server.ver + ')' : ''}. Every version and the change log are saved there too.` : 'The server cannot be reached, so nothing can be saved.'}</span>}><Conn id="ap-conn" /></SetRow>
     <SetRow label="Backup" help={<>To restore one, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data.</>}>
       <button className="btn sm" id="ap-backup" onClick={backup}><Ico n="download" />Back up every plan</button></SetRow>
     <SetRow label="Starter plan" help="A small plan whose tasks are short lessons, to learn the basics.">

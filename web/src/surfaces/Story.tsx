@@ -167,7 +167,7 @@ const Card = memo(function Card({ id, lbl, name, owner, sp, eff, st, cat, od, ls
     <button type="button" className="sm-card" data-id={id} aria-current={on || undefined} onClick={cardClick} onKeyDown={cardKey}
       aria-keyshortcuts={edit ? 'Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown' : undefined}>
       <span className="sm-top"><span className={'dot ' + eff} role="img" aria-label={st}></span><span className="sm-lbl">{lbl}</span>
-        {sp !== undefined ? <span className="chip sm-sp">{`${sp} SP`}</span> : null}</span>
+        {sp !== undefined ? <span className="chip sm-sp" data-tip="Story points">{`${sp} SP`}</span> : null}</span>
       <span className="sm-name">{name || 'Untitled'}</span>
       {dense ? null : <span className="sm-meta">
         <span className={'sm-own' + (owner ? '' : ' muted')}><Ico n="user" />{owner || 'No owner'}</span>

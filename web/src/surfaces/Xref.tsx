@@ -39,7 +39,7 @@ export function XrefFacts({ it }: { it: Item }) {
   const x = useStore(s => s.cur?.xrefs?.[it.id]), ok = x?.state === 'ok', day = (v: string) => (v ? fd(dn(v)!) : '–');
   const ro = (label: string, id: string, v: string) => <label className="field">{label}<input id={id} readOnly aria-readonly="true" aria-describedby="f-xref-say" value={v} /></label>;
   return <>
-    <div className="two">{ro('Status', 'f-xref-st', XSL[it.status] ?? it.status)}{ro('Expected date', 'f-xref-due', day(it.due))}</div>
+    <div className="two">{ro('Status', 'f-xref-st', XSL[it.status] ?? it.status)}{ro('Due date', 'f-xref-due', day(it.due))}</div>
     {it.doneOn ? <div className="two">{ro('Delivered on', 'f-xref-done', day(it.doneOn))}</div> : null}
     <p className={'hint' + (x && !ok ? ' ferr' : '')} id="f-xref-say" data-xref={x?.state ?? 'new'}>
       <Ico n={ok || !x ? 'link' : 'unlink'} />{say(x) + ' Its status and dates come from there, so they can\'t be changed here.'}</p>

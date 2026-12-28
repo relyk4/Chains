@@ -36,7 +36,7 @@ export const tl = { reset: true };
 /** The drawn geometry the date drag reads; null while the timeline is collapsed. */
 const drawn: { geo: { lo: number; ppd: number; RH2: number; ids: string[] } | null } = { geo: null };
 
-const SEC = { msh: 'Milestones', exth: 'External dependencies' } as const;
+const SEC = { msh: 'Milestones', exth: 'External items' } as const;
 // Gantt swimlanes (#399): the plan's breakdown, or a lane of tasks per owner or team.
 const LANES = [{ v: 'none', label: 'Breakdown', tip: 'Rows under their objectives and features' }, { v: 'owner', label: 'By owner', tip: 'A swimlane of tasks per owner' },
   { v: 'team', label: 'By team', tip: 'A swimlane of tasks per team (the Team field)' }] as const;
@@ -86,7 +86,7 @@ function tdMove(e: PointerEvent) {
   e.preventDefault();
   const g = drawn.geo, [s, en] = tdRange(td), X = (d: number) => (d - g.lo) * g.ppd, C = store.get().plan.C, n = C.map[td.id]!, c = C.lbl[n.id];
   if (td.mode === 'd') td.el.style.left = px(X(s) + g.ppd / 2 - 7); else { td.el.style.left = px(X(s)); td.el.style.width = px(Math.max(6, (en - s + 1) * g.ppd)) }
-  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}` : td.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : td.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
+  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} due ${fd(s)}` : td.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : td.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
 }
 /** An objective's or feature's new dates in words, for the drag's and the keys' toast. */
 const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} target start ${fd(s)}, target end ${fd(en)}` : `${c} ${f === 'due' ? 'target end' : 'target start'} ${fd(s)}`;
@@ -122,7 +122,7 @@ function barCommit(id: string, mode: string, s: number, en: number) {
   const why = mode === 'd' ? itemDateWhy(n, 'due', isoDay(s), today()) : ''; if (why) { toast(why); return }
   // Refused by a field lock (#421): the lock's message stays, not the dates the drag showed (#629).
   if (!mutate(() => { if (mode === 'd') n.due = isoDay(s); else if (mode === 's') n.startBy = isoDay(s); else if (mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
-  toast(mode === 'd' ? `${c} ${n.type === 'ext' ? 'expected' : 'due'} ${fd(s)}.` : mode === 's' ? `${c} target start ${fd(s)}.` : mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
+  toast(mode === 'd' ? `${c} due ${fd(s)}.` : mode === 's' ? `${c} target start ${fd(s)}.` : mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
 }
 /** The days a task's bar or a milestone's or external's marker stands on, to move it from; null when it has none or its
  * date follows another plan's. */
@@ -239,7 +239,7 @@ const isDay = (d: number | null) => d !== null;
 /** row: the days of every mark on this row, its own included; last: the bottom row, where there's no room under it. */
 function Marks({ C, n, y, X, ppd, row, edit, last }: { edit: boolean; last: boolean; C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; row: readonly number[] }) {
   const f = C.df[n.id] || {}, [d, dd] = markDays(n), cls = n.type === 'ms' ? 'dia' : 'xq';
-  const tip = `${C.lbl[n.id]} ${n.name}. ${LBL[C.eff[n.id]!]}. ${[tipD(n.type === 'ms' ? 'Due' : 'Expected', n.due), tipD('delivered', dd !== null ? n.doneOn : '')].filter(Boolean).join(', ')}${f.od ? `. ${days(f.od)} past due` : ''}`;
+  const tip = `${C.lbl[n.id]} ${n.name}. ${LBL[C.eff[n.id]!]}. ${[tipD('Due', n.due), tipD('delivered', dd !== null ? n.doneOn : '')].filter(Boolean).join(', ')}${f.od ? `. ${days(f.od)} past due` : ''}`;
   // On the marker its lines leave: the delivered one once there is one.
   const grip = edit && n.type === 'ext' && !n.xref ? <Grip id={n.id} tip="Drag onto a task held up until this is delivered" up={last} /> : null, pick = n.type === 'ms' ? 'Click to choose the tasks it requires' : 'Click to choose the tasks it holds up';
   const at = (day: number) => { const { l, r } = markReach(day, row, ppd); return { left: px(X(day) + ppd / 2 - 8), top: px(y + 7), '--hit-l': l === undefined ? undefined : px(l), '--hit-r': r === undefined ? undefined : px(r) } as CSSProperties };
@@ -268,7 +268,7 @@ function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: num
     <span className="hit"></span><i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
   if (own) return <OwnSummary C={C} n={n} g={gd!} y={y} X={X} ppd={ppd} lateIn={!!(late || past)} label={label} tip={done} bar={bar} />;
   return <>
-    {bar(x, wd, late || past ? ' late' : '', `${done}, ${fdPair(a, b).join(' to ')} by its tasks. Drag to set its own target start and end`, true)}
+    {bar(x, wd, late || past ? ' late' : '', `${done}, ${fdPair(a, b).join(' – ')} by its tasks. Drag to set its own target start and end`, true)}
     <span className="tsl" style={{ left: px(x + wd + 10), top: px(y + 6) }}>{label}</span>
   </>;
 }
@@ -298,7 +298,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   // P, not S: S changes in place, and P is new after every edit, S.tl's included.
   const L = useMemo(() => tlLayout(P.S, P.C, rows, W, LW, full, body), [P, rows, W, LW, full, body]), { list, lo, hi, ppd, z, T } = L;
   const N = useMemo(() => L.open ? tlLines(P.C, L) : null, [P, L]);
-  const rangeTxt = list.length ? `${mY(L.lo0)} to ${mY(L.hi0)}` : 'No dates yet';
+  const rangeTxt = list.length ? `${mY(L.lo0)} – ${mY(L.hi0)}` : 'No dates yet';
   const props = { className: 'tl', style: { width: px(W) } as CSSProperties, onClick, onKeyDown: onKey, onPointerDown: tdStart };
   useLayoutEffect(() => { drawn.geo = L.open ? { lo, ppd, RH2: L.RH2, ids: L.ids } : null });
   if (!L.open) return <div {...props}><Head S={S} full={full} range={rangeTxt} open={false} /></div>;

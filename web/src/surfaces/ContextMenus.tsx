@@ -192,20 +192,20 @@ function ItemMenu({ id }: { id: string }) {
   const fold = grp ? <I data-cm="fold" onSelect={() => editView((_, C) => { C.map[id]!.collapsed = !C.map[id]!.collapsed })}><Ico n={n.collapsed ? 'unfold' : 'fold'} />{n.collapsed ? 'Expand' : 'Collapse'}</I> : null;
   if (!edit) return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
-    <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
+    <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in side panel<kbd className="vkb">{KEY.edit}</kbd></I>
     <I data-cm="page" onSelect={() => later(() => openItemPage(id))}><Ico n="maximize" />Open page</I>
     {fold}
   </>;
   return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
     {leaf ? <I data-cm="quick" onSelect={() => later(() => openItem(id, { el: document.querySelector(`[data-id="${id}"]`) }))}><Ico n="pencil" />Quick edit<kbd className="vkb">Enter</kbd></I> : null}
-    <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
+    <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in side panel<kbd className="vkb">{KEY.edit}</kbd></I>
     <I data-cm="page" onSelect={() => later(() => openItemPage(id))}><Ico n="maximize" />Open page</I>
     {view === 'board' && n.type === 'task' ? <Sub id="move" label="Move to" icon="board">{L.filter(s => s.id !== cur).map(s => <I key={s.id} data-mv={s.id} onSelect={() => moveCard(id, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
       : view === 'story' && n.type === 'task' ? <StoryMove id={id} />
       : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + (L.find(s => s.id === v)?.cat ?? v)} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
     <Sep />
-    <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add dependency<kbd className="vkb">{KEY.link}</kbd></I>
+    <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add link<kbd className="vkb">{KEY.link}</kbd></I>
     {raidOn ? <I data-cm="raid" onSelect={() => later(() => addRaid([id]))}><Ico n="alert" />New risk or issue</I> : null}
     {map || tree ? <Sub id="ins" label={map ? 'Add' : 'Insert row'} icon="plus"><AddSub id={id} grid={tree ? { prio: gv.sort.length > 0 } : undefined} /></Sub> : null}
     {n.type === 'task' ? <I data-cm="after" onSelect={() => addItem('task', n.parent, n.id)}><Ico n="plus" />Add a task after it</I> : null}
@@ -346,7 +346,7 @@ function MapMenu() {
   const { C } = usePlan(), edit = useCanEdit(), sel = store.get().v.sel, home = (k: 'feat' | 'task') => addHome(C, sel, k);
   const add: [string, ReactNode, (() => void) | null][] = [
     ['obj', 'Objective', () => addItem('obj')], ['feat', 'Feature', home('feat') && (() => addItem('feat', home('feat')!.id))],
-    ['task', 'Task', home('task') && (() => addItem('task', home('task')!.id))], ['ms', 'Milestone', () => addItem('ms')], ['ext', 'External dependency', () => addItem('ext')],
+    ['task', 'Task', home('task') && (() => addItem('task', home('task')!.id))], ['ms', 'Milestone', () => addItem('ms')], ['ext', 'External item', () => addItem('ext')],
   ];
   return <>
     {edit ? <><Sub id="add" label="Add" icon="plus">{add.map(([k, l, f]) => <I key={k} data-add={k} disabled={!f} onSelect={f ?? undefined}><KindMark k={k} />{l}</I>)}</Sub>

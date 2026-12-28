@@ -7,7 +7,7 @@ import { isoDay, today } from '../../../shared/dates';
 import type { Rag } from './report';
 import type { Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry, RmFill, RmKind, RmLabelAt, RmLane, RmSymShape, RmView, RmZoom, Roadmap } from './types';
 
-export const RM_KINDS: Record<RmKind, string> = { bar: 'Bar', rel: 'Release', ms: 'Milestone', ext: 'External dependency', dec: 'Decision', sym: 'Symbol', text: 'Text', line: 'Line' };
+export const RM_KINDS: Record<RmKind, string> = { bar: 'Bar', rel: 'Release', ms: 'Milestone', ext: 'External item', dec: 'Decision', sym: 'Symbol', text: 'Text', line: 'Line' };
 export const RM_ZOOMS: Record<RmZoom, string> = { day: 'Days', week: 'Weeks', month: 'Months', quarter: 'Quarters', year: 'Years' };
 export const MAX_LANES = 50, MAX_ENTRIES = 1000, MAX_LINKS = 50, MAX_ARROWS = 1000;
 /** How far from its lane's top an entry may be placed, in pixels, either way; also the tallest a lane is set by hand. */

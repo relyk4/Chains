@@ -21,7 +21,7 @@ export function itemDateWhy(it: Pick<Item, 'type' | 'status' | 'startBy' | 'due'
   if (k === 'due') return it.startBy && v < it.startBy ? GRP_ORDER : '';
   if (it.type === 'ext') {
     if (k !== 'doneOn') return '';
-    if (it.status !== 'delivered') return 'Only a delivered external has a delivered date: set its status to Delivered first.';
+    if (it.status !== 'delivered') return 'Only a delivered external item has a delivered date: set its status to Delivered first.';
   } else if (k === 'startedOn' ? it.status === 'todo' : it.status !== 'done') {
     return k === 'startedOn' ? 'A task that hasn\'t started has no actual start: set its status to In progress first.'
       : 'Only a done task has an actual end: set its status to Done first.';

@@ -66,10 +66,10 @@ function PiLine({ pi, team }: { pi: number; team: number }) {
 }
 
 const STATE: Record<BvState, { l: string; cls: string; tip: string }> = {
-  open: { l: 'Open', cls: '', tip: 'No actual BV yet' },
-  met: { l: 'Met', cls: ' ok', tip: 'Actual BV at or above planned' },
-  part: { l: 'Partly met', cls: ' late', tip: 'Some of the planned BV delivered' },
-  missed: { l: 'Missed', cls: ' bad', tip: 'No BV delivered' },
+  open: { l: 'Open', cls: '', tip: 'No actual business value yet' },
+  met: { l: 'Met', cls: ' ok', tip: 'Actual business value at or above planned' },
+  part: { l: 'Partly met', cls: ' late', tip: 'Some of the planned business value delivered' },
+  missed: { l: 'Missed', cls: ' bad', tip: 'No business value delivered' },
 };
 
 /** The objectives, committed first and stretch under them, each group with its count and planned BV. */
@@ -78,7 +78,7 @@ export function ObjectiveList({ s, onOpen }: { s: PiSection; onOpen: (id: number
     { k: 'stretch', l: 'Stretch', tip: 'adds to actual BV only', list: s.objectives.filter(o => o.stretch) }].filter(g => g.list.length);
   return <div className="pio-scroll"><table className="pio-t" id="pio-list" aria-label="Objectives">
     <colgroup><col /><col className="pio-cbv" /><col className="pio-cbv" /><col className="pio-cst" /><col className="pio-cit" /></colgroup>
-    <thead><tr><th scope="col">Objective</th><th scope="col" className="num">Planned BV</th><th scope="col" className="num">Actual BV</th><th scope="col">Status</th><th scope="col" className="num pio-it">Items</th></tr></thead>
+    <thead><tr><th scope="col">Objective</th><th scope="col" className="num" data-tip="Planned business value">Planned BV</th><th scope="col" className="num" data-tip="Actual business value">Actual BV</th><th scope="col">Status</th><th scope="col" className="num pio-it">Items</th></tr></thead>
     {groups.map(g => <tbody key={g.k} data-group={g.k}>
       <tr className="pio-grp"><th scope="rowgroup" colSpan={5}><span className="pio-gl">{g.l}</span><Count n={g.list.length} label={pl(g.list.length, 'objective')} />
         <span className="muted">{`${g.list.reduce((n, o) => n + o.planned_bv, 0)} BV planned · ${g.tip}`}</span></th></tr>
@@ -96,7 +96,7 @@ function KrSum({ ks, onOpen }: { ks: readonly KeyResult[]; onOpen: () => void })
     <Meter className="pio-bvt" value={p} max={100} label={`Key results ${p}% done`} />{`${pl(ks.length, 'key result')} · ${p}%`}</button>;
 }
 
-const PLANNED_SAY = `Planned BV is a whole number from ${BV_MIN} to ${BV_MAX}.`, ACTUAL_SAY = `Actual BV is a whole number from 0 to ${BV_MAX}, or empty.`;
+const PLANNED_SAY = `Planned business value is a whole number from ${BV_MIN} to ${BV_MAX}.`, ACTUAL_SAY = `Actual business value is a whole number from 0 to ${BV_MAX}, or empty.`;
 /** A typed actual BV's problem: blank, or a whole number from 0 to BV_MAX (#644). */
 const actualWhy = (v: string) => !v.trim() || numIn(v, 0, BV_MAX) !== null ? '' : ACTUAL_SAY;
 /** Planned BV as a bar out of BV_MAX with its number. */
@@ -108,8 +108,8 @@ function ObjectiveRow({ o, edit, onOpen }: { o: Objective; edit: boolean; onOpen
   const commit = (el: HTMLInputElement) => {
     const t = el.value.trim(), n = t === '' ? null : Number(t), was = o.actual_bv === null ? '' : String(o.actual_bv);
     if (t === was) return;
-    if (n !== null && (!Number.isInteger(n) || n < 0 || n > BV_MAX)) { el.value = was; toast(`Actual BV is a whole number from 0 to ${BV_MAX}, or empty.`); return }
-    editObjective(o, { actual_bv: n }).catch((e: Error) => { el.value = was; toast('Couldn\'t save the actual BV: ' + e.message) });
+    if (n !== null && (!Number.isInteger(n) || n < 0 || n > BV_MAX)) { el.value = was; toast(`Actual business value is a whole number from 0 to ${BV_MAX}, or empty.`); return }
+    editObjective(o, { actual_bv: n }).catch((e: Error) => { el.value = was; toast('Couldn\'t save the actual business value: ' + e.message) });
   };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') e.currentTarget.blur();
@@ -119,7 +119,7 @@ function ObjectiveRow({ o, edit, onOpen }: { o: Objective; edit: boolean; onOpen
     <th scope="row"><button className="lnk pio-open" onClick={() => onOpen(o.id)}>{o.title}</button><KrSum ks={o.key_results} onOpen={() => onOpen(o.id)} /></th>
     <td className="num" data-l="Planned BV"><Bv n={o.planned_bv} /></td>
     <td className="num" data-k="actual" data-l="Actual BV">{edit
-      ? <input key={o.rev} className="pio-in" inputMode="numeric" aria-label={`Actual BV of ${o.title}`} placeholder="–" defaultValue={o.actual_bv ?? ''} onBlur={e => commit(e.currentTarget)} onKeyDown={key} />
+      ? <input key={o.rev} className="pio-in" inputMode="numeric" aria-label={`Actual business value of ${o.title}`} placeholder="–" defaultValue={o.actual_bv ?? ''} onBlur={e => commit(e.currentTarget)} onKeyDown={key} />
       : o.actual_bv ?? '–'}</td>
     <td><Tip tip={st.tip}><span className={'chip pio-state' + st.cls} data-state={bvState(o.planned_bv, o.actual_bv)}>{st.l}</span></Tip></td>
     <td className={'num pio-it' + (o.items.length ? '' : ' pio-none')} data-l="Items">{o.items.length ? <Count n={o.items.length} label={pl(o.items.length, 'linked item')} /> : <span className="muted">–</span>}</td>
@@ -241,11 +241,11 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
           <FieldGroup className="pio-type" label="Type">{id => <Segmented id="pio-type" attr="data-type" aria-labelledby={id} value={stretch ? 'stretch' : 'committed'} onPick={v => setStretch(v === 'stretch')}
             choices={[{ v: 'committed', label: 'Committed', tip: 'Counts toward predictability' }, { v: 'stretch', label: 'Stretch', tip: 'Adds to actual BV only' }]} />}</FieldGroup>
           {/* Out of range is refused, never made 1 or 10 (#644). */}
-          <label className="field">{`Planned BV (${BV_MIN}–${BV_MAX})`}<NumberField id="pio-planned" min={BV_MIN} max={BV_MAX} value={planned} check={v => numIn(v, BV_MIN, BV_MAX) === null ? PLANNED_SAY : ''} err={errOf('planned')}
+          <label className="field">{`Planned business value (${BV_MIN}–${BV_MAX})`}<NumberField id="pio-planned" min={BV_MIN} max={BV_MAX} value={planned} check={v => numIn(v, BV_MIN, BV_MAX) === null ? PLANNED_SAY : ''} err={errOf('planned')}
             onInput={v => { setPlanned(v); if (bad?.k === 'planned') setBad(null) }} onCommit={setPlanned} /></label>
           {/* Actual BV is known only once the period is over, so a new objective doesn't ask for it; the row and this
               dialog take it later. */}
-          {o ? <label className="field">Actual BV<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} check={actualWhy} err={errOf('actual')}
+          {o ? <label className="field">Actual business value<NumberField id="pio-actual" min={0} max={BV_MAX} value={actual} check={actualWhy} err={errOf('actual')}
             onInput={v => { setActual(v); if (bad?.k === 'actual') setBad(null) }} onCommit={setActual} /></label> : null}
         </div>
       </> : o ? <p className="pio-facts">{`${o.stretch ? 'Stretch' : 'Committed'} · planned BV ${o.planned_bv} · actual BV ${o.actual_bv ?? 'not yet'}`}</p> : null}

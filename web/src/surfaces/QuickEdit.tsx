@@ -100,7 +100,7 @@ export function QuickEdit() {
         onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if ((!v.sel || v.drShut === it.id) && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
         <div className="panel-hd" onPointerDown={dragFrom}><h2 id="qe-h" data-tip="Drag to move it out of the way">{`${KIND[it.type]} ${C.lbl[it.id] || ''}`}</h2>
           <IconButton icon={min ? 'chev-down' : 'chev-up'} id="qe-min" label={min ? 'Expand quick edit' : 'Collapse quick edit'} tip={min ? 'Expand' : 'Collapse to this bar'} aria-expanded={!min} onClick={() => setView({ qeMin: !min })} />
-          <IconButton icon="panel" id="qe-full" label="Open in panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
+          <IconButton icon="panel" id="qe-full" label="Open in side panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
           <IconButton icon="maximize" id="qe-page" label="Open as page" tip="Open as page" onClick={() => openItemPage(it.id)} />
           <IconButton icon="x" id="qe-x" label="Close quick edit" tip="Close" onClick={close} /></div>
         <Placer id={it.id} set={setPlaced} />
@@ -138,11 +138,11 @@ function QuickFields({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       <div className="two"><label className="field">Release<Select id="q-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label><SpField it={it} id="q-sp" /></div>
       <p className="hint">{`Step ${C.step[id]} of ${C.N}`}</p>
     </> : it.type === 'ms' ? <>
-      <div className="two">{status('Reached', [['todo', 'When links are met'], ['done', 'Mark as reached']], it.status === 'done' ? 'done' : 'todo')}{owner}</div>
+      <div className="two">{status('Reached', [['todo', 'When links are met'], ['done', 'Marked by hand']], it.status === 'done' ? 'done' : 'todo')}{owner}</div>
       {date('due', 'Due date')}
       <p className="hint">{`Gate after step ${C.step[id]}`}</p>
     </> : <>
-      {it.xref ? <XrefFacts it={it} /> : <div className="two">{status('Status', XS)}{date('due', 'Expected date')}</div>}
+      {it.xref ? <XrefFacts it={it} /> : <div className="two">{status('Status', XS)}{date('due', 'Due date')}</div>}
       {owner}
     </>}
   </>;

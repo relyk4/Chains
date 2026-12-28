@@ -63,7 +63,7 @@ function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
   </div>)}</>;
 }
 
-/** A change's kind as the page names it: "External dependency" for external, "Roadmap lane" for roadmap lane. */
+/** A change's kind as the page names it: "External item" for external, "Roadmap lane" for roadmap lane. */
 const typeSay = (t: string) => Object.hasOwn(TYPE_KEY, t) ? KIND[TYPE_KEY[t]!] : t.charAt(0).toUpperCase() + t.slice(1);
 function Changes({ cs, more, older }: { cs: Change[]; more: boolean; older: () => void }) {
   const { C } = usePlan();

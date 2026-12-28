@@ -9,6 +9,8 @@ import { DOW } from '../model/core';
 import { Ico } from '../ui/Icon';
 
 export const TYPE_NAME: Record<DayType, string> = { ooo: 'OOO', pto: 'PTO', holiday: 'Holiday' };
+/** The type spelled out, for the first place each shows (#678). */
+export const TYPE_TIP: Record<DayType, string> = { ooo: 'Out of office for part of the day', pto: 'Paid time off', holiday: 'A day from the Holiday bank' };
 /** Why an entry can't be saved on days with no working day in them (#840, #881). */
 export const NO_WORK = 'No working days: weekends and holidays don\'t count';
 /** The tag on a block: short, upper case like the mockups. PTO has none: its colour says it (#220). */
@@ -80,9 +82,9 @@ export function TypeSegs({ days, lo, hi, label, time, lead, at = n => n - lo }: 
 export function TypeLegend({ extra, id = 'tt-legend', className, children }: { extra?: ReactNode; id?: string; className?: string; children?: ReactNode }) {
   return <p className={'tt-legend' + (className ? ' ' + className : '')} id={id}>
     {children ?? <>
-      <span><i className="tt-sw pto" aria-hidden="true"></i>PTO</span>
-      <span><i className="tt-sw holiday" aria-hidden="true"></i>Holiday</span>
-      <span><i className="tt-sw ooo" aria-hidden="true"></i>OOO (part day)</span>
+      <span data-tip={TYPE_TIP.pto}><i className="tt-sw pto" aria-hidden="true"></i>PTO</span>
+      <span data-tip="A day from the Holiday bank, tagged HOL"><i className="tt-sw holiday" aria-hidden="true"></i>Holiday</span>
+      <span data-tip={TYPE_TIP.ooo}><i className="tt-sw ooo" aria-hidden="true"></i>OOO (part day)</span>
       <span><i className="tt-sw fed" aria-hidden="true"></i>Federal holiday</span>
       <span><i className="tt-sw worked" aria-hidden="true"></i>Federal holiday worked</span>
     </>}

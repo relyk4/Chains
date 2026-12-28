@@ -108,7 +108,7 @@ Jira. The [README](../README.md) has the short tour.
   closes it, and the page remembers which you closed. The page has its own
   address: *Copy link* copies it to send or bookmark; whoever opens it needs
   access to the plan. Back, or the button at the top left, returns to where you
-  were; *Open in panel* does too, with the panel open on the item, and *Show on
+  were; *Open in side panel* does too, with the panel open on the item, and *Show on
   map* finds it there. Clicking an item still opens what it did before.
 - **The item's own map**: the page's *Dependency map* section draws the item
   with what it is linked to, as the map does, and only the steps those rows
@@ -140,7 +140,7 @@ Jira. The [README](../README.md) has the short tour.
   task's step has its own *Step* box. The actual dates fill in when the status
   moves to In progress and Done, and you can correct them. An end can't come
   before its start, an actual date can't be after today, an actual start needs
-  the task started and an actual end needs it done (an external's *Delivered*
+  the task started and an actual end needs it done (an external item's *Delivered*
   date needs it delivered); a date that breaks one of these is refused and the
   field says why. Quick edit shows all
   four, and the selection bar's *Dates* sets or clears the actual dates of
@@ -149,28 +149,28 @@ Jira. The [README](../README.md) has the short tour.
   *Start by*, *Due*, *Started* and *Done*. On the Gantt a task's outline
   is its target dates and the fill its actual ones; a fill that runs past the
   outline's end is an overrun (finished, or still going, after its target end).
-  Milestones keep *Due*, and externals *Expected* and *Delivered*.
-- **Milestone and external lines**: the Gantt and the map's timeline always
-  draw what each milestone and external dependency is connected to. Lines run
+  Milestones have one date, *Due*, and external items *Due* and *Delivered*.
+- **Milestone and external item lines**: the Gantt and the map's timeline always
+  draw what each milestone and external item is connected to. Lines run
   from the end of every task a milestone requires up into its diamond, and
-  from an external down to the tasks it holds up: into a task's start when it
-  can't start until the external is delivered, into its end when it can't
+  from an external item down to the tasks it holds up: into a task's start when it
+  can't start until the external item is delivered, into its end when it can't
   finish until then. A line in the late colour is a conflict: a task planned
-  to start (or finish) before its external is expected, or to finish after its
+  to start (or finish) before its external item is expected, or to finish after its
   milestone is due. Point at a line and it says so in words. When the other
   end has no dates, or a filter or collapsed row hides it, a short line ends in
   its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
   drawn here; the map shows them.
 - **Choosing the tasks on the timeline**: click a milestone's diamond there for
   a list of the plan's tasks, by feature, and tick the ones it is achieved by.
-  Click an external for the tasks it holds up; each ticked one says whether it
-  can't *Start* or can't *Finish* until the external is delivered. Or drag:
+  Click an external item for the tasks it holds up; each ticked one says whether it
+  can't *Start* or can't *Finish* until the external item is delivered. Or drag:
   point at a task's bar and drag the round handle at its end onto a milestone,
-  or drag the handle under an external onto a bar (its first half for *Start*,
-  its second for *Finish*); Esc cancels. These are the same links as *Requires*
-  and *Depends on* in the editor, one Undo step each, and a task that would
+  or drag the handle under an external item onto a bar (its first half for *Start*,
+  its second for *Finish*); Esc cancels. These are the same links under
+  *Depends on* in the editor, one Undo step each, and a task that would
   make a loop can't be picked. A link set on a feature is changed on the
-  feature. An external that follows another plan's item shows its tasks but
+  feature. An external item that follows another plan's item shows its tasks but
   can't be changed here. The diamond's or square's own fields are one click
   away: *Open in the side panel* in the list, Ctrl+click (⌘ on a Mac), or its
   row's name.
@@ -178,7 +178,7 @@ Jira. The [README](../README.md) has the short tour.
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
   its bar, or its ends; before it has its own, the bar shows its tasks' span and
   dragging it sets them; with the bar focused, ← → move it a day, with Shift a
-  week, and with Alt only its end; tasks, milestones and externals too), the
+  week, and with Alt only its end; tasks, milestones and external items too), the
   roadmap (dragging a linked bar asks first) or for
   several at once from the selection bar or right-click. Its *Actual* dates are
   worked out from its tasks and can't be typed: it started when its first task
@@ -270,7 +270,7 @@ Jira. The [README](../README.md) has the short tour.
   time-based picture of the plan for stakeholders. Name, colour, background,
   order and fold *Lanes* (stakeholder categories, separate from objectives),
   then *Add* phase bars and markers: a release, a milestone, an external
-  dependency or a decision (★) with who it's needed from. Each one either links
+  item or a decision (★) with who it's needed from. Each one either links
   to the plan, and follows it (a bar can span several features; its status
   turns red when the work is late or blocked, amber when at risk, unless you
   set it), or is *roadmap only*: typed in, and shown nowhere else in the plan.
@@ -287,9 +287,9 @@ Jira. The [README](../README.md) has the short tour.
     never anything twice. An item with no dates is left out (the message says
     how many); an open decision with no date in the log is placed two weeks
     out, for you to set its *Needed by*.
-  - **Key dates.** A release, milestone, external dependency or decision shows
+  - **Key dates.** A release, milestone, external item or decision shows
     only its name on the chart, beside its symbol on one line (on its left
-    where the right has no room: at the chart's end, or across the *Time now*
+    where the right has no room: at the chart's end, or across the *Status date*
     line), so a row of them stays readable. A long name is cut at a word with
     "…"; give it a *Short name* in its editor to choose what the chart says
     instead ("Retention policy" for "Approve the data retention policy").
@@ -298,7 +298,7 @@ Jira. The [README](../README.md) has the short tour.
     the name* in its *Look*, where *Name position* also puts it above, below or
     in the symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
-    *Milestones and dependencies*, each with its date, who it's needed from
+    *Milestones and external items*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
     its *Needed by* date turns red and is listed as overdue, even when the
     time frame no longer shows it. A linked decision that is still open keeps
@@ -316,7 +316,7 @@ Jira. The [README](../README.md) has the short tour.
     another lane, and it stays there, in front of what you drop it on (*Back in
     line* in its editor stacks it with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
-    taller. A release, milestone or external dependency linked to the plan
+    taller. A release, milestone or external item linked to the plan
     moves too: dragging it across (or the arrow keys, or the *Date* in its
     editor) changes its due date in the plan itself, so the map, Grid, Gantt
     and Releases follow. A drag or the arrow keys ask first, saying the old
@@ -355,7 +355,7 @@ Jira. The [README](../README.md) has the short tour.
     of this.
   - **Time:** pick days, weeks, months, quarters or years; set the *Time
     frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
-    months) or two dates. A roadmap wider than the window opens at *Time now*.
+    months) or two dates. A roadmap wider than the window opens at *Status date*.
     *Export* a PNG or SVG, or print, on white (the SVG
     is made of plain shapes and text, so slides and drawing programs can place,
     scale and edit it): the picture carries the plan's name, the day and the overall status, then the
@@ -390,7 +390,7 @@ Jira. The [README](../README.md) has the short tour.
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
   slipped (a later step, target start or target end), what was added or removed,
-  milestones and externals that are late, at risk (the map's Late and At
+  milestones and external items that are late, at risk (the map's Late and At
   risk flags) or held up by late work, and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
   write a summary and *Save report*; the preview on the right follows as you
@@ -410,8 +410,8 @@ An external item can stand for an item in another plan. In its editor,
 under *Another plan*, pick the plan and then the task or milestone
 to follow. From then on its status and dates come from that item,
 read each time the plan opens, and you can't change them here; *Stop
-following* makes it an ordinary external again. If the item is deleted, or
-you can't view its plan, the external shows a broken link instead of its
+following* makes it an ordinary external item again. If the item is deleted, or
+you can't view its plan, the external item shows a broken link instead of its
 name or dates. Its status and dates can't be changed in the Grid, quick
 edit or the timeline while it follows.
 
@@ -509,8 +509,8 @@ The Grid shows the plan as a spreadsheet, and every cell does one of three
 things:
 
 - **A field the item keeps** is changed in the cell: press Enter, double-click
-  or start typing. Objectives, milestones and external dependencies can have a
-  *Release* of their own, a milestone a *Ticket*, and an external a *Target
+  or start typing. Objectives, milestones and external items can have a
+  *Release* of their own, a milestone a *Ticket*, and an external item a *Target
   start*; their editors show the same fields. A release on an objective is for
   the objective only: a task takes its release from itself or its feature.
 - **A value worked out from other items or fields** is marked with a small
@@ -525,7 +525,7 @@ things:
 Rows can be changed too:
 
 - **Add**: *Add task*, *Add feature*, *Add objective*, *Add milestone* and *Add
-  external dependency*, or *Insert row* above or below in a row's ⋯ menu.
+  external item*, or *Insert row* above or below in a row's ⋯ menu.
 - **Move**: drag a row by its number, pick another *Parent*, or press Alt+↑ or
   Alt+↓ (past the end of a group it goes into the next one). In a sorted or
   grouped view rows keep the sort's order, so only *Parent* moves them.
@@ -728,11 +728,11 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
 - **Edit in the row**: status, sprint, story points and owner. Without a team
   or the Calendar, Sprint is free text.
 - **Details beside the list**: click a row (or press Enter on it) to open the
-  task on the right, in the same fields as the full editor, with Status, Sprint,
+  task on the right, in the same fields as the side panel, with Status, Sprint,
   Story points, Priority, Feature, Release, Labels and Owner at the top. Up and
   Down in the list move the panel along; changing Sprint there moves the row. A
   feature chip opens its feature the same way. Drag the panel's left edge to
-  resize it, press Esc or ✕ to close it, and *Full editor* (or Ctrl/Cmd+click
+  resize it, press Esc or ✕ to close it, and *Open in side panel* (or Ctrl/Cmd+click
   on a row) to open the side panel over the page. Where the page
   beside the sidebar is narrower than 900px, a click opens that side panel
   instead.
@@ -1155,7 +1155,7 @@ comes in as a new item unless you untick it.
 
 **Items with the same name.** Into this plan, a ticket key says which item a row
 is. Without one, a name does, when the file and the plan each have it once: for a
-task or feature in the same place, for a milestone, external or objective
+task or feature in the same place, for a milestone, external item or objective
 anywhere. When either has more of that name, a row from the plan's own CSV
 download is matched by its outline number (`1.2.3`, `M2`), if the file has as many
 as the plan and no row now reads the same as another of them; a row with no number
@@ -1217,10 +1217,10 @@ Jira can't hold some of the plan. Those parts are written as follows:
 - Steps, lag, start-to-start, finish-to-finish and start-to-finish links,
   link notes and blocked links: listed as text at the end of the description,
   under `-- Relyk Chains --`. They are not Jira links.
-- Milestones and external dependencies: plain *Task* rows labelled
+- Milestones and external items: plain *Task* rows labelled
   `relyk-milestone` or `relyk-external`, with their team and ticket in the
   description. Importing the file back turns them into milestones and
-  externals again.
+  external items again.
 - Feature and objective status: worked out from their tasks.
 
 **The file back into its own plan.** Importing the "For Jira" file into the
@@ -1231,8 +1231,8 @@ writes the label `two words` as `two-words`, and the plan keeps its spelling).
 **Into a new plan, the "For Jira" file is not a copy.** It brings the tree,
 names, owners, statuses, dates, sprint and PI, releases by name, labels and
 finish-to-start links. It does not hold, and the dialog's notes say so: an
-external's state (committed, at risk, blocked), team and ticket; a milestone's
-target; where milestones and externals sit under a feature; each release's
+external item's state (committed, at risk, blocked), team and ticket; a milestone's
+target; where milestones and external items sit under a feature; each release's
 target, status, date and notes; link types other than finish-to-start, lag,
 link notes and blocked links; the External blocker text; a space in a label
 (it comes back as a dash); feature colours, pins
@@ -1242,20 +1242,20 @@ the plan you import into doesn't have them. To copy a whole plan, use *More* >
 
 **The CSV download** (*More* > *Download* > *CSV*) is a report for a
 spreadsheet, and it can be imported back: the dialog recognises it and reads
-its rows as what they are. Milestones, externals and releases come back as
+its rows as what they are. Milestones, external items and releases come back as
 themselves, features and tasks under the rows above them, and each link to the
 item it names with its type, lag, blocked state and note. *Ticket key* is a
 column of its own, whatever *Item IDs* shows in the first column. It does not
 hold the whole plan either: statuses of your own and custom fields the plan you
-import into doesn't have, where milestones and externals sit under a feature,
+import into doesn't have, where milestones and external items sit under a feature,
 feature colours, pins, the priority order, earliest steps, the Decision log,
 Risks & issues, the roadmap and the plan's settings are not in it, and the
 dialog's notes say so. Imported into the plan it came from (*This plan*), it
-changes only what you changed in the sheet: a milestone or external under a
+changes only what you changed in the sheet: a milestone or external item under a
 feature is found by its name and stays where it is. An import doesn't
 change a release the plan has: when one differs in the sheet, a note says which.
 *Target text or team* is a milestone's or release's own words for when, or an
-external's team; a CSV from before, where that column is headed *Target*, still
+external item's team; a CSV from before, where that column is headed *Target*, still
 reads.
 
 ## Portfolio

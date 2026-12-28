@@ -53,7 +53,7 @@ export function SprintPick({ t, label, edit, cal, onPick }: P & { cal: CalNames 
 const SIZES = [0.5, 1, 2, 3, 5, 8, 13, 21];
 export function PointsPick({ t, label, edit }: P) {
   const [open, setOpen] = useState(false), v = t.sp === undefined ? '' : String(t.sp);
-  const face = <>{v || '–'}</>, tip = v ? `${v} story points` : 'Not estimated';
+  const face = <>{v || '–'}</>, tip = v ? `${v} ${+v === 1 ? 'story point' : 'story points'}` : 'Not estimated';
   if (!edit) return <span className="bk-pk bk-pts" data-tip={tip}>{face}</span>;
   const pick = (x: string) => { if (putCell(t.id, 'sp', x)) setOpen(false) };
   return <Pop id={'bk-pt-' + t.id} label={`Story points of ${label}`} className="menu bk-ptp" open={open} onOpenChange={setOpen}

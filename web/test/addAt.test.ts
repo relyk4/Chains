@@ -49,7 +49,7 @@ describe('Add › Above or Below a row (#219)', () => {
     const { add } = plan();
     expect(add('1.2', 'task', false)).toBe('Tasks go inside a feature. Use Below to add one first in 1.2');
     expect(add('1', 'feat', false)).toBe('Features go inside an objective. Use Below to add one first in 1');
-    expect(add('M1', 'ext', true)).toBe("External dependencies can't go in the Milestones section");
+    expect(add('M1', 'ext', true)).toBe("External items can't go in the Milestones section");
   });
 
   test('in priority rows a task below a ranked task takes the next rank, in its feature', () => {

@@ -26,7 +26,7 @@ export const LBL: Record<string, string> = { done: 'Done', doing: 'In progress',
 export const RST: Record<string, string> = { planned: 'Planned', active: 'In progress', released: 'Released' };
 /** The map's collapsible top sections: the row's data-tog id and the plan field holding whether it's collapsed. */
 export const TOGK = { __ms: 'msCollapsed', __ext: 'extCollapsed', __rel: 'relCollapsed' } as const;
-export const KIND: Record<ItemType, string> = { obj: 'Objective', feat: 'Feature', task: 'Task', ms: 'Milestone', ext: 'External dependency' };
+export const KIND: Record<ItemType, string> = { obj: 'Objective', feat: 'Feature', task: 'Task', ms: 'Milestone', ext: 'External item' };
 export const XS: [string, string][] = [['pending', 'Not delivered yet'], ['committed', 'Committed to a date'], ['atrisk', 'At risk (their call)'], ['blocked', 'Blocked'], ['delivered', 'Delivered']];
 const XSV = XS.map(x => x[0]);
 export const XSL: Record<string, string> = Object.fromEntries(XS);

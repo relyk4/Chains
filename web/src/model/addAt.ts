@@ -6,7 +6,7 @@ import { mk, nid } from './core';
 import { placeMark, spotPh } from './items';
 import type { Computed, Item, ItemType, Plan, ViewCtx } from './types';
 
-const NEW: Record<ItemType, string> = { obj: 'New objective', feat: 'New feature', task: 'New task', ms: 'New milestone', ext: 'New external dependency' };
+const NEW: Record<ItemType, string> = { obj: 'New objective', feat: 'New feature', task: 'New task', ms: 'New milestone', ext: 'New external item' };
 /** A new item of a type, named for it, with no parent. */
 export function newItem(type: ItemType): Item {
   const it = mk(nid(), type, null, NEW[type]);
@@ -66,7 +66,7 @@ export function addSpot(C: Computed, id: string, t: ItemType, below: boolean, pr
   }
   // A milestone or external: its own row right above or below, in the clicked row's group; right under an open
   // objective or feature, first in it.
-  const sec = (x: ItemType) => x === 'ms' ? 'Milestones' : 'External dependencies';
+  const sec = (x: ItemType) => x === 'ms' ? 'Milestones' : 'External items';
   const own = (g: string | null, k: number): Spot => {
     const R = g === null ? (t === 'ms' ? C.mss : C.exts).filter(inTop) : groupRows(C, g);
     return { put: (S, C, i) => placeMark(S, C, i, g, k), ph: spotPh(C, R, k, g === ROOT, g === null ? sec(t) : C.lbl[g] ?? '') };

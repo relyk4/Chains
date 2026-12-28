@@ -57,11 +57,11 @@ function flag(C: Computed, id: string): string {
 }
 
 /** What slipped on a changed item: its step moved later, or its target start or end moved later (a milestone's Due, an
- * external's Expected date). '' when neither. */
+ * external item's Due date). '' when neither. */
 function slip(d: ItemDiff): string {
   const out: string[] = [];
   if (d.step && d.step.delta > 0) out.push(`Step ${d.step.from} to ${d.step.to} (${stepTxt(d.step.delta)})`);
-  for (const [k, l] of [['startBy', DATE_LABELS.startBy], ['due', d.type === 'ms' ? 'Due' : d.type === 'ext' ? 'Expected' : DATE_LABELS.due]] as const) {
+  for (const [k, l] of [['startBy', DATE_LABELS.startBy], ['due', d.type === 'ms' || d.type === 'ext' ? 'Due' : DATE_LABELS.due]] as const) {
     const c = d.dates?.[k], a = c && dn(c.from), b = c && dn(c.to);
     if (c && a !== null && a !== undefined && b !== null && b !== undefined && b > a) out.push(`${l} ${day(c.from)} to ${day(c.to)}`);
   }

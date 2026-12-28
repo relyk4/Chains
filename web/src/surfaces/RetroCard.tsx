@@ -17,7 +17,7 @@ import { Tip } from '../ui/Tip';
 let dragging: string | null = null;
 export const drag = { take: () => { const id = dragging; dragging = null; return id } };
 
-export const taskSay = (t: TaskRef) => t.gone ? `Task gone from ${t.plan_name}` : `Task in ${t.plan_name} · ${t.status === 'done' ? 'Done' : t.status === 'doing' ? 'In progress' : 'To do'}`;
+export const taskSay = (t: TaskRef) => t.gone ? `Task gone from ${t.plan_name}` : `Task in ${t.plan_name} · ${t.status === 'done' ? 'Done' : t.status === 'doing' ? 'In progress' : 'Not started'}`;
 const stamp = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', ...yearOpt(sec), hour: 'numeric', minute: '2-digit' });
 
 /** Cards' words being changed, by card id: kept by the board, so a card someone moves meanwhile keeps its draft. */

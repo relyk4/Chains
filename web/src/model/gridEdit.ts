@@ -28,7 +28,7 @@ export const cellOpens = (it: Item | undefined, k: string, ro: boolean) => !ro &
 /** The tip of a worked-out cell; '' for a list of its own (Checklist) and for flags, whose chips say it. */
 export const srcTip = (t: ItemType, k: string) => cellMode(t, k) !== 'src' || k === 'check' || k === 'flags' ? '' : k === 'score' ? 'Worked out from this task\'s fields. Enter opens them' : 'Worked out from its tasks. Enter opens them';
 
-const KINDS: Record<ItemType, string> = { obj: 'Objectives', feat: 'Features', task: 'Tasks', ms: 'Milestones', ext: 'External dependencies' };
+const KINDS: Record<ItemType, string> = { obj: 'Objectives', feat: 'Features', task: 'Tasks', ms: 'Milestones', ext: 'External items' };
 /** Why column k doesn't apply to an item of this type; '' when it does. */
 export function whyNone(t: ItemType, k: string): string {
   if (cellMode(t, k) !== 'none' || !CELLS[k]) return '';
@@ -37,5 +37,5 @@ export function whyNone(t: ItemType, k: string): string {
   if (k === 'deps') return 'Objectives don\'t wait on anything themselves: link their features or tasks';
   if (k === 'prio' || k === 'score') return `Only tasks are ${k === 'prio' ? 'prioritized' : 'scored'}`;
   if (t === 'ms') return k === 'startBy' || k === 'startedOn' || k === 'doneOn' ? 'Milestones have one date: Target end' : 'Milestones have no work of their own to estimate';
-  return k === 'startedOn' ? 'External dependencies have an Actual end only: the day they were delivered' : 'Their work isn\'t estimated in this plan';
+  return k === 'startedOn' ? 'External items have an Actual end only: the day they were delivered' : 'Their work isn\'t estimated in this plan';
 }

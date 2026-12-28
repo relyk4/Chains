@@ -43,7 +43,7 @@ export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
     <KindGlyph C={C} n={t} rich />
     <div className="bk-main">
       <div className="bk-l1">
-        <button type="button" className="bk-name" data-tip={rk ? `Priority ${rk}` : 'Not prioritized'} onClick={e => openItem(t.id, { el: e.currentTarget, full: e.metaKey || e.ctrlKey })} onKeyDown={key}>
+        <button type="button" className="bk-name" data-tip={rk ? `Priority ${rk}` : 'Not prioritised'} onClick={e => openItem(t.id, { el: e.currentTarget, full: e.metaKey || e.ctrlKey })} onKeyDown={key}>
           <span className="bk-key">{C.lbl[t.id]}</span><span className="bk-tt">{t.name || 'Untitled'}</span>
         </button>
         <span className="bk-chips">

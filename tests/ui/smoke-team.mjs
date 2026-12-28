@@ -734,7 +734,7 @@ try {
     // A planned BV out of 1–10 is refused under the field, never made 1 or 10 (#644).
     {const said = [];
       for (const v of ['99', '0', '11', '-1']) {B.commit(B.$('#pio-planned'), v); await settle(); B.$('#pio-save').click(); await settle(); said.push(B.$('#pio-dlg') && B.$('#pio-planned').value === v && B.$('#pio-planned').getAttribute('aria-invalid') === 'true' && B.$('#pio-planned-err')?.textContent)}
-      ok(said.every(s => s === 'Planned BV is a whole number from 1 to 10.') && !(await api(PAT, 'GET', 'objectives?pi=' + (await api(PAT, 'GET', 'pis')).pis[0].id)).objectives.length,
+      ok(said.every(s => s === 'Planned business value is a whole number from 1 to 10.') && !(await api(PAT, 'GET', 'objectives?pi=' + (await api(PAT, 'GET', 'pis')).pis[0].id)).objectives.length,
         'Add objective refuses a planned BV of 99, 0, 11 and -1 with the message under the field, and saves nothing')}
     B.commit(B.$('#pio-planned'), '8'); await settle();
     B.$('#pio-kr-add').click(); await settle(); const kr = B.$$('#pio-krs [data-kr] input');
@@ -1905,7 +1905,7 @@ try {
     P.$('#rt-tk-ok').click(); await live(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
     const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
     const made = await items();
-    ok(made.length === 1 && made[0].name === 'Write the runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
+    ok(made.length === 1 && made[0].name === 'Write the runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · Not started', 'an action becomes a task under the picked feature of the picked plan');
     P.$('#toast-act').click(); await live(async () => (await items()).length === 0 && !P.$(`[data-card="${cid}"] .rt-task`), 'Undo taking the task back out');
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();

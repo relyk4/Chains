@@ -11,7 +11,7 @@ import { Tip } from '../ui/Tip';
 /** Where plans are kept: one line in the account menu and in Settings (every .conn). store.js connSet(). */
 export function Conn({ id }: { id: string }) {
   const up = useStore(s => s.server.up);
-  return <Tip tip={up ? 'Plans, versions and the change log are kept in planner.db' : 'The server cannot be reached'}><div id={id} className={'conn' + (up ? '' : ' off')}>
+  return <Tip tip={up ? 'Plans, versions and the change log are kept on the server' : 'The server cannot be reached'}><div id={id} className={'conn' + (up ? '' : ' off')}>
     <Ico n={up ? 'server' : 'alert'} />{up ? 'Saved on the local server' : 'Cannot reach the server'}
   </div></Tip>;
 }

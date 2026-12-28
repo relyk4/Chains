@@ -111,7 +111,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await fetch(origin + 'api/plans/' + np.id, {method: 'PATCH', headers: h, body: JSON.stringify({archived: true})});
       await fetch(origin + 'api/plans/' + np.id, {method: 'DELETE', headers: h}); d.dispatchEvent(new w.Event('visibilitychange')); await settle();
       ok(!$(`#plans [data-plan="${np.id}"]`), 'the test plan is gone again')}
-    ok($('#save [role=status]') && $('#save').tabIndex === 0 && /^Saved \w+ \d+ /.test($('#save').getAttribute('aria-label')) && $('#save').nextElementSibling === $('#hist-btn'), 'the save state is a focusable dot with a live status, left of History, its date and time in its label');
+    ok($('#save [role=status]') && $('#save').tabIndex === 0 && /^Saved \w+ \d+, /.test($('#save').getAttribute('aria-label')) && $('#save').nextElementSibling === $('#hist-btn'), 'the save state is a focusable dot with a live status, left of History, its date and time in its label');
     $('#save').click(); await until(() => $('#savep') && !/Loading/.test($('#savep').textContent), 'the save popover to load');
     ok($('#savep') && $('#savep').getAttribute('role') === 'dialog' && $('#savep').getAttribute('aria-label') && /Last change/.test($('#savep').textContent) && !/Loading/.test($('#savep').textContent) && $('#savep [data-act=open-hist]'), 'clicking the dot shows when it was saved and the last change');
     $('#savep [data-act=open-hist]').click(); await settle();
@@ -255,7 +255,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     row('1').querySelector('[data-tog]').click(); await settle();
     const h = row('1').querySelector('.lhc');
     ok(x && !into1().length && $$('#grid path.e').length < n0, 'collapsing an objective hides every line with an end inside it');
-    ok(h && +h.textContent > 0 && h.dataset.tip.startsWith(`${h.textContent} dependency links hidden while collapsed: `) && h.dataset.tip.includes(out), 'the collapsed row shows how many links it hides and names their other ends');
+    ok(h && +h.textContent > 0 && h.dataset.tip.startsWith(`${h.textContent} links hidden while collapsed: `) && h.dataset.tip.includes(out), 'the collapsed row shows how many links it hides and names their other ends');
     barOf(out).click(); await settle();
     ok(into1().length > 0 && into1().every(p => p.classList.contains('cl')), 'selecting a task draws its chain\'s lines into the collapsed row');
     press('Escape'); await settle(); press('Escape'); await settle();
@@ -901,7 +901,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(qe() && $('#qe #q-name'), 'quick edit closed while collapsed opens expanded next time');
     pc($('#tal')); await settle();
     pc(barOf('2.1.3')); await settle(); $('#qe-full').click(); await settle();
-    ok(!qe() && isOpen() && $('#f-name').value === n0 && d.activeElement === $('#f-name'), 'Open in panel swaps quick edit for the drawer on the same item');
+    ok(!qe() && isOpen() && $('#f-name').value === n0 && d.activeElement === $('#f-name'), 'Open in side panel swaps quick edit for the drawer on the same item');
     $('#dr [data-act=close]').click(); await settle(); $('#hist-btn').click(); await settle(); pc(barOf('2.1.3')); await settle();
     ok(qe() && $('#hist-btn').getAttribute('aria-pressed') === 'true', 'quick edit leaves History open');
     $('#qe-full').click(); await settle();
@@ -941,10 +941,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#app-set').click(); await settle();
     ok($('#ap-click [data-click=quick]').getAttribute('aria-pressed') === 'true', 'Settings > Map shows Clicking an item opens: Quick edit');
     $('#ap-click [data-click=panel]').click(); await settle();
-    ok(w.localStorage.getItem('planner.clickopens') === 'panel' && $('#ap-click [data-click=panel]').getAttribute('aria-pressed') === 'true', 'Clicking an item opens: Full panel is kept in this browser');
+    ok(w.localStorage.getItem('planner.clickopens') === 'panel' && $('#ap-click [data-click=panel]').getAttribute('aria-pressed') === 'true', 'Clicking an item opens: Side panel is kept in this browser');
     $('#ap-x').click(); await settle();
     pc(barOf('2.1.3')); await settle();
-    ok(!qe() && isOpen(), 'with Full panel, a click opens the drawer');
+    ok(!qe() && isOpen(), 'with Side panel, a click opens the drawer');
     $('#dr [data-act=close]').click(); await settle()}
 
   // multi-select: Shift+click picks items for the bulk bar; each bulk action is one Undo step; Esc clears
@@ -1028,7 +1028,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle();
     ok(barOf('2.1.3').classList.contains('blocked') === blk0, 'and one Undo takes it back');
     cm(barOf('2.1.3')); await settle(); await pick('#cm [data-cm=panel]'); await settle();
-    ok(isOpen() && $('#dr .panel-hd h2').textContent.endsWith(' 2.1.3'), 'Open in panel opens the drawer');
+    ok(isOpen() && $('#dr .panel-hd h2').textContent.endsWith(' 2.1.3'), 'Open in side panel opens the drawer');
     $('#dr [data-act=close]').click(); await settle();
     let P0 = await pdata();
     cm(barOf('2.1.3')); await settle(); await pick('#cm [data-cm=after]'); await settle();
