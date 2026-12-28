@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CHAT_TEXT_MAX } from '../../../shared/chat';
 import { emojiTrigger, searchEmoji } from '../../../shared/emoji';
-import { chatDraft, sendMessage, usedEmoji } from '../state/chat';
+import { chat, chatDraft, inRoom, sendMessage, usedEmoji } from '../state/chat';
 import { IconButton } from '../ui/controls';
 import { EmojiPicker } from './EmojiPicker';
 
@@ -32,11 +32,12 @@ export function ChatBox({ note }: { note?: string }) {
     ta.current?.setSelectionRange(caret.current, caret.current); caret.current = -1;
   }, [text]);
   const send = () => {
-    const t = text.trim();
+    const t = text.trim(), room = chat.get()?.room;
     if (!t || long) return;
-    // The box is free for the next message at once; one that wasn't sent comes back, unless something new is there.
+    // The box is free for the next message at once; one that wasn't sent comes back, unless something new
+    // is there or the page has gone to another meeting.
     type(''); setTrig(null);
-    sendMessage(t).catch((e: Error) => { setErr(`Not sent: ${e.message}`); if (!chatDraft.get()) chatDraft.set(text) });
+    sendMessage(t).catch((e: Error) => { if (!inRoom(room)) return; setErr(`Not sent: ${e.message}`); if (!chatDraft.get()) chatDraft.set(text) });
   };
   const take = (e: string) => { if (trig) { usedEmoji(e); insert(e + ' ', trig.start, trig.start + 1 + trig.q.length) } };
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {

@@ -45,7 +45,10 @@ Jira. The [README](../README.md) has the short tour.
   *Access…*, a manager ticks field groups (planned dates, status, owner,
   release, estimates, PI and sprint, dependencies, or adding, removing and
   moving items). People who can edit still change everything else; an edit to
-  a locked field is refused with a message, in the page and by the server.
+  a locked field is refused with a message, in the page and by the server. A page
+  already open picks up a new lock at its regular check; a change made just
+  before that is put back when it can't be saved, with any later change that
+  builds on it, and the rest is kept.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
@@ -177,7 +180,8 @@ Jira. The [README](../README.md) has the short tour.
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
   *Replaced by* never offers a decision this one already replaces, directly or
-  through others, so replacements can't go round in a loop).
+  through others, so replacements can't go round in a loop; a plan saved with
+  one loses the link that closes it when it opens).
   Search the list, pick one to edit it, and link it to plan items; each item's
   editor lists its decisions under *Decisions*. Decisions are part of the plan,
   so Undo, versions, the change log, plan downloads and Search include them.
@@ -360,7 +364,7 @@ covers the meeting until you close it.
   poker session or the retro, the team's PM in a standup or objectives, and
   admins can delete anyone's. *Message deleted* stays in its place.
 - **It isn't kept.** The chat lasts as long as the meeting: it goes when the
-  session ends, the retro is finished or the standup's day is over, after 12 hours with nobody in it, and when the server restarts.
+  session ends, the retro is finished, the standup's day is over or an admin turns it off, after 12 hours with nobody in it, and when the server restarts.
   It is never saved, and isn't in backups, exports, Search or History.
 
 An admin turns it off per module in *Settings > Modules*, under *Chat in the
@@ -552,7 +556,9 @@ in priority order, for grooming. Ranked tasks come first, in the order of the
 plan's priority list (the one *Priority* rows show on the map), then the rest.
 
 - **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
-  then any other sprint a task names, then *Unplanned* for tasks without one.
+  then any other sprint a task names, marked *(not on the Calendar)* when the
+  team's Calendar doesn't have it (deleted or renamed there), then *Unplanned*
+  for tasks without one.
   A section's header shows its story points against what the team has
   available in that sprint on the Calendar's *Capacity* tab; it turns orange
   when the sprint is over capacity.

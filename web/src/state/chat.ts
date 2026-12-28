@@ -13,7 +13,8 @@ import { people, type People } from './team';
 export interface Reaction { emoji: string; names: string[]; mine: boolean }
 /** A message. at: Unix seconds; text is empty once deleted. */
 export interface ChatMessage { id: number; at: number; by: number; by_name: string; mine: boolean; text: string; deleted: boolean; can_delete: boolean; reactions: Reaction[] }
-interface Room { rev: number; messages: ChatMessage[] }
+/** since: only what changed after that revision, and the ids of messages dropped to make room; else the whole room. */
+interface Room { rev: number; messages: ChatMessage[]; since?: number; gone?: number[] }
 /** The room you're in: its messages, null until the first answer; err: why they couldn't load. read: the newest message
  * you've seen, so the unread count is the others' messages after it. */
 interface Chat { room: string; messages: ChatMessage[] | null; rev: number | null; err: string; read: number }
@@ -31,7 +32,19 @@ const readKey = (room: string) => K.chatRead(me(), room);
 const url = (room: string, rest = '') => '/api/chat/' + room + rest;
 
 let asked = 0, asking = '';
-const land = (r: Room) => { asked++; const c = chat.get(); if (c) chat.set({ ...c, messages: r.messages, rev: r.rev, err: '' }) };
+/** A room's answer, whole or what changed, put into the messages here. A change older than what's here says nothing new,
+ * and one to messages this page no longer has can't be placed; the next poll asks for the room. */
+function land(r: Room) {
+  const c = chat.get(); if (!c) return;
+  let messages = r.messages;
+  if (r.since !== undefined) {
+    if (!c.messages || c.rev === null || c.rev < r.since || c.rev > r.rev) return;
+    const gone = new Set(r.gone), now = new Map(r.messages.map(m => [m.id, m])), had = new Set(c.messages.map(m => m.id));
+    messages = [...c.messages.filter(m => !gone.has(m.id)).map(m => now.get(m.id) ?? m), ...r.messages.filter(m => !had.has(m.id))];
+  }
+  asked++;
+  chat.set({ ...c, messages, rev: r.rev, err: '' });
+}
 
 /** Ask for what's new. A meeting's poll calls it each time it runs; with no chat on the page it does nothing. */
 export async function pollChat(): Promise<void> {
@@ -72,13 +85,15 @@ export function markRead() {
   SS.set(readKey(c.room), String(last));
   chat.set({ ...c, read: last });
 }
+/** Is the page still in this room? */
+export const inRoom = (room: string | undefined) => chat.get()?.room === room;
 export const unread = (c: Chat | null) => c?.messages?.filter(m => m.id > c.read && !m.mine && !m.deleted).length ?? 0;
 
-/** A change to the room: the reply is the room as it is now. */
+/** A change to the room: the reply is what changed since the revision here. */
 async function act(method: string, rest: string, body: unknown = {}) {
   const c = chat.get();
   if (!c) return;
-  const r = await api<Room>(method, url(c.room, rest), body);
+  const r = await api<Room>(method, url(c.room, rest) + (c.rev ? '?rev=' + c.rev : ''), body);
   if (chat.get()?.room === c.room) land(r);
 }
 export const sendMessage = (text: string) => act('POST', '', { text });

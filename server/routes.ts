@@ -44,6 +44,9 @@ import { dumps, get, head, loads, now, toInt, str, strftime, strip, truthy, type
 
 export type Reply = [body: unknown, status: number];
 
+/** Replies to log although their path isn't (meeting chat, #863): the request changed something else. */
+export const notable = new WeakSet<Reply>();
+
 export const err = (code: number, msg: string, extra: Dict = {}): Reply => [{ error: msg, ...extra }, code];
 
 /** v when it's a YYYY-MM-DD date, else null. */
