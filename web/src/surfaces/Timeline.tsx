@@ -20,9 +20,10 @@ import { tlLines } from '../model/tlLines';
 import { openItem } from './QuickEdit';
 import { TimelineLines } from './TimelineLines';
 import { pickMark } from './TimelinePick';
-import { connecting, connectStart } from './tlConnect';
+import { connectStart } from './tlConnect';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
+import { press } from '../ui/press';
 import { useRaidFlags } from '../state/raid';
 import { RaidFlag } from './raidparts';
 import { Ico } from '../ui/Icon';
@@ -62,31 +63,19 @@ const px = (n: number) => n + 'px';
 // ---------------------------------------------------------------- date drag (drag.js td)
 /** Which of an objective's or feature's own dates a drag or key changes: both (its bar) or the one it has (a lone marker). */
 type GrpF = 'startBy' | 'due' | 'both';
-interface Td { id: string; mode: string; el: HTMLElement; x0: number; s0: number; e0: number; dx: number; on: boolean; pid: number; l0: string; w0: string; grp?: GrpF }
-let td: Td | null = null, noClick = false;
-export const tdActive = () => td !== null || connecting();
-/** Drops the click the browser sends as a drag ends; held: Esc ended it, so that click comes with the release still to come. */
-function eatClick(held: boolean) {
-  noClick = true;
-  if (!held) { setTimeout(() => { noClick = false }, 0); return }
-  // A new press first means that release was never seen here, and its click is a real one.
-  const off = new AbortController(), o = { signal: off.signal, capture: true };
-  window.addEventListener('pointerup', () => { off.abort(); setTimeout(() => { noClick = false }, 0) }, o);
-  window.addEventListener('pointerdown', () => { off.abort(); noClick = false }, o);
-}
-function tdRange(t: Td): [number, number, number] {
-  const D = Math.round(t.dx / drawn.geo!.ppd); let s = t.s0, en = t.e0;
+/** A date drag: which item and what of it (its bar, an end, a new bar, a lone marker), and the days it stood on. */
+interface Td { id: string; mode: string; s0: number; e0: number; grp?: GrpF }
+function tdRange(t: Td, dx: number): [number, number, number] {
+  const D = Math.round(dx / drawn.geo!.ppd); let s = t.s0, en = t.e0;
   if (t.mode === 'm') { s += D; en += D } else if (t.mode === 's') s = Math.min(t.s0 + D, t.e0); else if (t.mode === 'e') en = Math.max(t.e0 + D, t.s0);
   else if (t.mode === 'n') { const x = t.s0 + D; s = Math.min(t.s0, x); en = Math.max(t.s0, x) } else { s = en = t.s0 + D }
   return [s, en, D];
 }
-function tdMove(e: PointerEvent) {
-  if (!td || !drawn.geo) return; td.dx = e.clientX - td.x0;
-  if (!td.on) { if (Math.abs(td.dx) < 4) return; td.on = true; try { td.el.setPointerCapture(td.pid) } catch { /* the pointer is already gone */ } td.el.classList.add('tdrag') }
-  e.preventDefault();
-  const g = drawn.geo, [s, en] = tdRange(td), X = (d: number) => (d - g.lo) * g.ppd, C = store.get().plan.C, n = C.map[td.id]!, c = C.lbl[n.id];
-  if (td.mode === 'd') td.el.style.left = px(X(s) + g.ppd / 2 - 7); else { td.el.style.left = px(X(s)); td.el.style.width = px(Math.max(6, (en - s + 1) * g.ppd)) }
-  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} due ${fd(s)}` : td.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : td.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
+function tdMove(t: Td, el: HTMLElement, dx: number) {
+  const g = drawn.geo; if (!g) return;
+  const [s, en] = tdRange(t, dx), X = (d: number) => (d - g.lo) * g.ppd, C = store.get().plan.C, c = C.lbl[t.id];
+  if (t.mode === 'd') el.style.left = px(X(s) + g.ppd / 2 - 7); else { el.style.left = px(X(s)); el.style.width = px(Math.max(6, (en - s + 1) * g.ppd)) }
+  toast(t.grp ? grpTxt(c!, t.grp, s, en) : t.mode === 'd' ? `${c} due ${fd(s)}` : t.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : t.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
 }
 /** An objective's or feature's new dates in words, for the drag's and the keys' toast. */
 const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} target start ${fd(s)}, target end ${fd(en)}` : `${c} ${f === 'due' ? 'target end' : 'target start'} ${fd(s)}`;
@@ -103,17 +92,20 @@ function grpCommit(id: string, f: GrpF, s: number, en: number) {
   });
   if (done) toast(grpTxt(C.lbl[id]!, f, s, en) + '.');
 }
-function undrag(t: Td) { if (t.mode === 'n') t.el.remove(); else { t.el.classList.remove('tdrag'); t.el.style.left = t.l0; t.el.style.width = t.w0 } }
-/** Ends a date drag; cancel puts the bar back; held: with the button still down (Esc). */
-function tdEnd(cancel: boolean, held = false) {
-  if (!td) return; const t = td; td = null;
-  if (!t.on) { if (t.mode === 'n') t.el.remove(); return }
-  eatClick(held);
-  const [s, en, D] = tdRange(t);
-  undrag(t);
-  if (cancel || (D === 0 && t.mode !== 'n')) { toastClear(); return }
-  if (t.grp) { grpCommit(t.id, t.grp, s, en); return }
-  barCommit(t.id, t.mode, s, en);
+/** Drags the dates of t: its bar or marker el, or for a new bar (mode n) what el() draws. */
+function tdDrag(e: RPointerEvent, t: Td, el: HTMLElement | (() => HTMLElement)) {
+  let b: HTMLElement, l0 = '', w0 = '';
+  press(e, {
+    ...(el instanceof HTMLElement ? { el } : {}), axis: 'x',
+    start: () => { b = el instanceof HTMLElement ? el : el(); l0 = b.style.left; w0 = b.style.width; b.classList.add('tdrag') },
+    move: at => tdMove(t, b, at.dx),
+    end: (ok, at) => {
+      if (t.mode === 'n') b.remove(); else { b.classList.remove('tdrag'); b.style.left = l0; b.style.width = w0 }
+      const [s, en, D] = drawn.geo ? tdRange(t, at.dx) : [0, 0, 0];
+      if (!ok || !drawn.geo || (D === 0 && t.mode !== 'n')) { toastClear(); return }
+      if (t.grp) grpCommit(t.id, t.grp, s, en); else barCommit(t.id, t.mode, s, en);
+    },
+  });
 }
 /** A task's, milestone's or external's new dates from a drag or a key: s and en for a bar moved or drawn, else the one `mode` changes. */
 function barCommit(id: string, mode: string, s: number, en: number) {
@@ -131,46 +123,37 @@ function barDates(n: Item): [number, number] | null {
   const a = dn(n.startBy) ?? dn(n.startedOn) ?? dn(n.due), b = dn(n.due) ?? dn(n.startBy) ?? dn(n.doneOn);
   return a === null || b === null ? null : [Math.min(a, b), Math.max(a, b)];
 }
-let tdOn = false;
-function tdWire() {
-  if (tdOn) return; tdOn = true;
-  window.addEventListener('pointermove', tdMove, { passive: false });
-  window.addEventListener('pointerup', () => tdEnd(false));
-  window.addEventListener('pointercancel', () => tdEnd(true));
-  // Capture, like the map's drags: Esc cancels the drag before the page's Esc closes the drawer.
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && td) { e.preventDefault(); e.stopImmediatePropagation(); tdEnd(true, true) } }, { capture: true });
-}
 function tdStart(e: RPointerEvent) {
   if (e.button !== 0 || !drawn.geo || !canEdit(store.get())) return;
   const tg = e.target as HTMLElement, C = store.get().plan.C, h = tg.closest<HTMLElement>('[data-tdrag]'), k = tg.closest<HTMLElement>('[data-cn]'), kn = k && C.map[k.dataset.cn!];
-  if (kn) { e.preventDefault(); connectStart(e, k, kn, eatClick); return }
-  const at = (el: HTMLElement, o: Omit<Td, 'el' | 'x0' | 'dx' | 'on' | 'pid' | 'l0' | 'w0'>) => { tdWire(); td = { ...o, el, x0: e.clientX, dx: 0, on: false, pid: e.pointerId, l0: el.style.left, w0: el.style.width } };
+  if (kn) { e.preventDefault(); connectStart(e, k, kn); return }
   if (h) {
     const n = C.map[h.dataset.tdrag!]; if (!n) return;
     const g = C.gd[n.id];
     if (g && isGrp(n)) {
-      if (g.sb !== null && g.due !== null) at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0: Math.min(g.sb, g.due), e0: Math.max(g.sb, g.due), grp: 'both' });
+      if (g.sb !== null && g.due !== null) tdDrag(e, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0: Math.min(g.sb, g.due), e0: Math.max(g.sb, g.due), grp: 'both' }, h);
       // Without dates of its own the bar is its tasks' span (#594): dragged, it sets both from there.
-      else if (!grpSet(g)) { const ds = tlDates(C, n); if (ds.length) at(h, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0: Math.min(...ds), e0: Math.max(...ds), grp: 'both' }) }
-      else { const d0 = g.due ?? g.sb; if (d0 !== null) at(h, { id: n.id, mode: 'd', s0: d0, e0: d0, grp: g.due !== null ? 'due' : 'startBy' }) }
+      else if (!grpSet(g)) { const ds = tlDates(C, n); if (ds.length) tdDrag(e, { id: n.id, mode: tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm', s0: Math.min(...ds), e0: Math.max(...ds), grp: 'both' }, h) }
+      else { const d0 = g.due ?? g.sb; if (d0 !== null) tdDrag(e, { id: n.id, mode: 'd', s0: d0, e0: d0, grp: g.due !== null ? 'due' : 'startBy' }, h) }
       return;
     }
     const r = barDates(n); if (!r) return;
-    at(h, { id: n.id, mode: n.type === 'task' ? tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm' : 'd', s0: r[0], e0: r[1] });
+    tdDrag(e, { id: n.id, mode: n.type === 'task' ? tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm' : 'd', s0: r[0], e0: r[1] }, h);
     return;
   }
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko,.gcaps')) return;
   const g = drawn.geo, r = p.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / g.RH2), n = C.map[g.ids[i]!];
   if (!n || n.type !== 'task' && !isGrp(n) || n.startBy || n.due || isGrp(n) && tlDates(C, n).length) return;
-  const d0 = g.lo + Math.floor((e.clientX - r.left) / g.ppd), el = document.createElement('div');
-  el.className = 'tk draw'; el.style.cssText = `left:${(d0 - g.lo) * g.ppd}px;width:${Math.max(6, g.ppd)}px;top:${i * g.RH2 + 3}px`; p.appendChild(el);
-  at(el, { id: n.id, mode: 'n', s0: d0, e0: d0, ...(isGrp(n) ? { grp: 'both' as const } : {}) });
+  const d0 = g.lo + Math.floor((e.clientX - r.left) / g.ppd);
+  tdDrag(e, { id: n.id, mode: 'n', s0: d0, e0: d0, ...(isGrp(n) ? { grp: 'both' as const } : {}) }, () => {
+    const el = document.createElement('div');
+    el.className = 'tk draw'; el.style.cssText = `left:${(d0 - g.lo) * g.ppd}px;width:${Math.max(6, g.ppd)}px;top:${i * g.RH2 + 3}px`; p.appendChild(el); return el;
+  });
 }
 
 // ---------------------------------------------------------------- clicks and keys (handlers.js)
 function onClick(e: MouseEvent) {
   const tg = e.target as HTMLElement;
-  if (noClick) { noClick = false; return }
   if (tg.closest('a[href]')) return;
   const g = tg.closest<HTMLElement>('[data-gtog]');
   if (g) { e.stopPropagation(); const id = g.dataset.gtog!, c = store.get().v.gCol; setGCol(c.includes(id) ? c.filter(x => x !== id) : [...c, id]); return }
