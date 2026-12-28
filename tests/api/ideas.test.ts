@@ -108,7 +108,7 @@ describe("IdeasTest", () => {
     await as(MO, "PUT", `/api/plans/${pl}/locks`, { locks: ["structure"] });
     const before = await as(SAM, "GET", `/api/plans/${pl}`), i = await as(SAM, "POST", "/api/ideas", { title: "Under the lock" });
     expect(await call(SAM, "POST", `/api/ideas/${i.id}/promote`, { plan: pl, type: "task", parent: "f1" }))
-      .toEqual([403, { error: "Adding, removing and moving items is locked on this plan: only its managers can change it" }]);
+      .toEqual([403, { error: "Adding, removing and moving items are locked on this plan: only its managers can do that" }]);
     const after = await as(SAM, "GET", `/api/plans/${pl}`);
     expect([after.rev, after.data.items.length]).toEqual([before.rev, before.data.items.length]);
     expect((await as(SAM, "GET", "/api/ideas")).ideas.find((x: Json) => x.id === i.id)).toMatchObject({ status: "new", promoted: null });
