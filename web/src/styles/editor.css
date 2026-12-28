@@ -62,7 +62,6 @@
 .dlg.cf-dlg{width:min(calc(var(--s6) * 26),100%)}
 .cf-dlg form{display:flex;flex-direction:column;gap:var(--s3)}
 .cf-dlg .hint{margin:0}
-.cf-rows{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
 .cf-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;align-items:end;gap:var(--s2) var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
 .cf-row .cf-opts{grid-column:1/-1}
 .st-acts{display:flex;gap:var(--s1)}
@@ -82,12 +81,12 @@
 .ckl-add{display:flex;gap:var(--s2)}
 .ckl-add input{flex:1;min-width:0}
 /* Automation rules (#414): one wrapping row per rule. */
-.rules{display:flex;flex-direction:column;gap:var(--s3);margin:0 0 var(--s3);padding:0;list-style:none}
+.rules{margin-bottom:var(--s3)}
 .rule-row{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:var(--s2);padding-bottom:var(--s3);border-bottom:1px solid var(--line)}
 .rule-w{color:var(--mute);text-align:right}
 .rule-lk{grid-column:1/-1;margin:0}
 /* A GitLab task's merge requests (#542): one row per request; a long title wraps. */
-.mr-list{display:flex;flex-direction:column;gap:var(--s1);margin:0;padding:0;list-style:none}
+.mr-list{gap:var(--s1)}
 .mr-row{display:flex;align-items:baseline;gap:var(--s2);min-width:0}
 .mr-row .mr-t{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .mr-ref{color:var(--mute);font-variant-numeric:tabular-nums}

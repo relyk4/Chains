@@ -132,7 +132,7 @@ export function EntryArrows({ e, rm, nameOf, ends }: { e: RmEntry; rm: Roadmap; 
     </li>;
   };
   return <div className="field" id="rm-arw-l">Arrows to other entries
-    {mine.length ? <ul className="rm-ars">{mine.map(row)}</ul> : null}
+    {mine.length ? <ul className="stack rm-ars">{mine.map(row)}</ul> : null}
     {targets.length ? <Select id="rm-arw-add" aria-labelledby="rm-arw-l" value="" options={[{ v: '', l: 'Add an arrow to…' }, ...targets.map(x => ({ v: x.id, l: nameOf(x) }))]}
       onChange={v => { if (v) addArrow(e.id, v) }} /> : null}
     <span className="hint">Or drag the dot at its right onto another entry. Drag an arrow sideways on the chart to move it.</span>

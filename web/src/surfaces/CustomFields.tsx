@@ -11,6 +11,7 @@ import { beginEdit, mutate, soft, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { DateIn } from './edparts';
 
@@ -79,19 +80,14 @@ function FieldsDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
     <h2 id="cf-h">Custom fields</h2>
     <form onSubmit={e => { e.preventDefault(); save() }}>
       <p className="hint">Every item in this plan can have these fields. They show in the editor and as Grid columns, and travel with exports. Values that don't fit a changed type are cleared.</p>
-      {rows.length ? <ul className="cf-rows">{rows.map((r, i) => <li key={r.id} className="cf-row" data-cfr={r.id}>
+      {rows.length ? <ul className="cards">{rows.map((r, i) => <li key={r.id} className="cf-row" data-cfr={r.id}>
         <label className="field">Name<input data-cfn="" maxLength={CF_NAME} value={r.name} placeholder="e.g. Acceptance criteria" autoFocus={r.fresh} onChange={e => set(i, { name: e.target.value })} /></label>
         <label className="field">Type<Select data-cft="" value={r.type} onChange={v => set(i, { type: v as CFieldType })} options={CF_TYPES.map(([v, l]) => ({ v, l }))} /></label>
         <IconButton icon="trash" className="cf-del" label={`Remove ${r.name.trim() || 'this field'}`} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} />
         {r.type === 'select' ? <label className="field cf-opts">Choices, separated by commas<input data-cfo="" value={r.opts} placeholder="Low, Medium, High" onChange={e => set(i, { opts: e.target.value })} /></label> : null}
       </li>)}</ul> : <p className="hint" id="cf-none">No fields yet.</p>}
       <div><button type="button" className="btn sm" id="cf-add" disabled={rows.length >= MAX_FIELDS} onClick={() => setRows(rs => [...rs, { id: nid(), name: '', type: 'text', opts: '', fresh: true }])}><Ico n="plus" />Add field</button></div>
-      {err ? <p className="ferr" id="cf-err" role="alert">{err}</p> : null}
-      <div className="btns">
-        <span className="grow"></span>
-        <button type="button" className="btn" id="cf-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="cf-save">Save</button>
-      </div>
+      <FormFoot id="cf" err={err} ok="Save" onCancel={onClose} />
     </form>
   </DialogShell>;
 }

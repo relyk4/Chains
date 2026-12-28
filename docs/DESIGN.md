@@ -221,10 +221,10 @@ Shared React pieces live in `web/src/ui/`: `controls.tsx` (`IconButton`,
 "Owner out" chip, `LateFlag`), `fields.tsx` (`Select`,
 `Checkbox`, `NumberField`, `SwatchPicker`), `DateField.tsx` (`DateField`, and
 `readDate` its parser), `Tip.tsx` (`Tip`, `TipProvider`, `TipLayer`),
-`Dialog.tsx` (`DialogShell`), `Confirm.tsx` (`Confirm`), `back.ts` (`useBack`, focus back to a dialog's opener),
-`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`; `CtxItem`, `CtxSep`, `CtxSub` for
-right-click menus; `InDialog`, `usePopClass` and `inFlow` for pop-ups opened from a
-dialog and placed by Radix) and `Icon.tsx` (`Ico`). Row and editor bits shared
+`Dialog.tsx` (`DialogShell`), `Confirm.tsx` (`Confirm`), `form.tsx` (`useBusy`, `FormFoot`), `back.ts` (`useBack`, focus back to a dialog's opener),
+`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`, `DayPop`, `PopAt`, `PopClose`; `CtxMenu`, `CtxItem`,
+`CtxSep`, `CtxSub`, `CtxWhere` for right-click menus; `PopBody`, `InDialog`, `usePopClass` and `inFlow` for
+new pop-ups in `ui/`), `authForm.tsx` (`Form`, `Field`, `Text`, `Password`, `SetupCode`, `Submit`) and `Icon.tsx` (`Ico`). Row and editor bits shared
 by several surfaces live in `web/src/surfaces/rowbits.tsx` (`KindGlyph`, `Fcs`,
 `Tk`, `rowLbl`, `fcol`, `featDone`/`featLate`/`featRisk`) and `edparts.tsx` (`J`,
 `ItemChip`, `FeatDot`, `DateSay`, `RelSay`, `CommitInput`, `DateIn`, `Arm`,
@@ -487,6 +487,9 @@ A question before something is deleted or ended is a `<Confirm>` (`ui/Confirm.ts
 it opens on Cancel, so Enter changes nothing, sends once, and stays open with
 the reason when it fails.
 
+A form that saves takes `useBusy()` and ends in a `<FormFoot>` (`ui/form.tsx`): the
+reason it failed, then Cancel and the button that sends it, off while it saves.
+
 ### Button rows `.btns` and `.acts`
 `.btns`: buttons (and a short `.muted` note) in a wrapping row. `.acts`: the
 same, ruled off as a panel's footer.
@@ -550,7 +553,8 @@ in a toast.
 ```
 
 Text helpers: `.muted` secondary text, `.hint` a field's help line, `.empty`
-an empty state ("No tasks yet. …"), `.dsay` a sentence in a panel.
+an empty state ("No tasks yet. …"), `.dsay` a sentence in a panel. A plain
+stacked list is `ul.stack`, or `ul.cards` with more room between its rows.
 
 ### Select `.sel`
 `<Select value options onChange>` from `ui/fields.tsx`, on
