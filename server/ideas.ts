@@ -2,14 +2,18 @@
 // (new, considering, planned, declined). *Promote* makes it a task (under a feature) or a feature (under an objective)
 // in a plan the person can edit (#375), through the normal plan save, with the idea named in its notes; the idea links
 // to it and turns planned. A team's ideas are for whoever can see the team, one with no team for anyone signed in, like
-// Retrospectives. Live by polling like Standup: GET /api/ideas?rev=N answers {rev, unchanged: true} until any changed.
+// Retrospectives. Live by polling like Standup: GET /api/ideas?rev=N answers {rev, unchanged: true} until any
+// changed, or the people or teams did.
 import type { Database } from "bun:sqlite";
-import { can, canSee, type Person } from "./access";
-import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
+import { can, type Person } from "./access";
+import { latest } from "./changes";
+import { get, head, isDict, loads, newId, now, txt, type Dict } from "./compat";
 import { display, signed } from "./people";
 import { needFields, needPlan } from "./planaccess";
 import { planById, savePlan } from "./plans";
 import { err, type Reply } from "./routes";
+import { scopeSql, sees, teamName } from "./teamscope";
+import { ID } from "../shared/dashboard";
 import { SCORE_KEYS, scoreFrom, type FactorModel } from "../shared/score";
 
 export const IDEAS_SCHEMA = `
@@ -27,7 +31,6 @@ export const TITLE_LEN = 200, DESC_LEN = 5000, IDEAS_MAX = 1000;
 export const HORIZONS = ["now", "next", "later"] as const;
 type Horizon = (typeof HORIZONS)[number];
 const score = (v: unknown): number | null | undefined => (v === null ? null : typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 5 ? v : undefined);
-const ID = /^[\w-]{1,64}$/;
 
 /** What the plan item it became was, when made: a task under a feature or a feature under an objective. */
 export interface Promoted { plan: string; plan_name: string; item: string; type: "task" | "feat" }
@@ -59,14 +62,9 @@ interface Row { id: string; team_id: number | null; title: string; created: numb
 
 const START = Math.floor(now() * 1000);
 let bumps = 0;
-const rev = () => START + bumps;
+const rev = (con: Database) => START + bumps + latest(con);
 
-const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
 const isStatus = (v: unknown): v is Status => STATUSES.includes(v as Status);
-const teamName = (con: Database, id: number | null) =>
-  id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
-const sees = (me: Person, team: number | null) => team === null || canSee(me, { team_id: team });
 /** Who may change or delete an idea: who added it, the PM of its team, or an admin. */
 const mayEdit = (me: Person, r: Row) => r.created_by === me.id || (r.team_id === null ? me.role === "admin" : can(me, "team", { team_id: r.team_id }));
 
@@ -97,13 +95,11 @@ function json(con: Database, r: Row, me: Person, cache: PlanCache = new Map()): 
 
 function listJson(con: Database, me: Person, team: string | undefined): Dict {
   // Ideas of teams `me` can see, and those with no team; ?team= (an id, or none) narrows them.
-  const where = ["(team_id IS NULL" + (me.role === "admin" ? " OR 1)" : me.team_id === null ? ")" : " OR team_id=?)")], args: (number | null)[] = me.role !== "admin" && me.team_id !== null ? [me.team_id] : [];
-  if (team === "none") where.push("team_id IS NULL");
-  else if (team) { where.push("team_id=?"); args.push(Number(team)) }
-  const rows = con.query(`SELECT * FROM ideas WHERE ${where.join(" AND ")} ORDER BY json_array_length(data, '$.votes') DESC, created DESC LIMIT ?`).all(...args, IDEAS_MAX) as Row[];
+  const [where, args] = scopeSql(me, team);
+  const rows = con.query(`SELECT * FROM ideas WHERE ${where} ORDER BY json_array_length(data, '$.votes') DESC, created DESC LIMIT ?`).all(...args, IDEAS_MAX) as Row[];
   // Most votes first, then newest (sorted in SQL, so the limit keeps the most voted).
   const cache: PlanCache = new Map(), ideas = rows.map(r => json(con, r, me, cache));
-  return { rev: rev(), statuses: STATUSES, ideas };
+  return { rev: rev(con), statuses: STATUSES, ideas };
 }
 
 const store = (con: Database, r: Row, d: Data, t: number) => {
@@ -184,7 +180,7 @@ export function routeIdeas(method: string, p: string[], q: Map<string, string>, 
   if (p[0] !== "ideas") return null;
   if (!me) return err(404, "Ideas need a sign-in proxy (--trust-user-header)");
   const t = now();
-  if (p.length === 1 && method === "GET") return q.get("rev") === String(rev()) ? [{ rev: rev(), unchanged: true }, 200] : [listJson(con, me, q.get("team")), 200];
+  if (p.length === 1 && method === "GET") return q.get("rev") === String(rev(con)) ? [{ rev: rev(con), unchanged: true }, 200] : [listJson(con, me, q.get("team")), 200];
   if (p.length === 1 && method === "POST") return create(con, me, b, t);
   const r = con.query("SELECT * FROM ideas WHERE id=?").get(p[1] ?? "") as Row | null;
   if (!r || !sees(me, r.team_id)) return err(404, "Idea not found");
