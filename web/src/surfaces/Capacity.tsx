@@ -76,7 +76,7 @@ export function Capacity() {
       : !list.sprints.length ? <p className="hint" id="cap-empty">{list.can_edit ? 'Add your team\'s first sprint to plan its story points.' : 'Your PM hasn\'t added any sprints yet.'}</p>
       : table ? <><Table key={table.sprint.id} t={table} first={i === 0} />
         {!ours ? <p className="cal-note" id="cap-other-plan"><Ico n="info" /><span>The open plan belongs to another team, so its tasks aren't counted in this team's sprints: no burndown or sprint report shows for it here.</span></p>
-          : <><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.state !== 'planned' ? <SprintReportView sprint={table.sprint} later={list.sprints.slice(i + 1).filter(x => x.state !== 'closed')} today={cal.today} /> : null}</>}
+          : <><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.state !== 'planned' ? <SprintReportView sprint={table.sprint} x={ctx} today={cal.today} /> : null}</>}
         <Velocity list={list} today={cal.today} /></> : null}
     {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}

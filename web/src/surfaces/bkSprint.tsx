@@ -34,6 +34,7 @@ export function CreateSprint({ cal, id }: { cal: CalNames | null; id: string }) 
 
 /** The Calendar's Capacity tab on this sprint; at: what to scroll to there. */
 const goCapacity = (s: Sprint, at?: string) => openCal(() => { capPick.set(s.id); showView('cap'); if (at) whenShown(at) });
+export const goReport = (s: Sprint) => goCapacity(s, '#sprep-h');
 
 /** The sprint's part of its section menu. */
 export function SprintItems({ s, canEdit }: { s: Sprint; canEdit: boolean }) {
@@ -44,7 +45,7 @@ export function SprintItems({ s, canEdit }: { s: Sprint; canEdit: boolean }) {
     {edit ? <MItem data-sprint-act="move" disabled={!S.items.some(i => i.sprint === s.name)} onSelect={() => opened.set({ k: 'move', s })}><Ico n="chev-right" />Move all tasks to…</MItem> : null}
     {canEdit ? <>
       <Sep />
-      <MItem data-sprint-act="report" disabled={s.state === 'planned'} tip={s.state === 'planned' ? 'It has a report once it starts' : undefined} onSelect={() => goCapacity(s, '#sprep-h')}><Ico n="list-checks" />Open the sprint report</MItem>
+      <MItem data-sprint-act="report" disabled={s.state === 'planned'} tip={s.state === 'planned' ? 'It has a report once it starts' : undefined} onSelect={() => goReport(s)}><Ico n="list-checks" />Open the sprint report</MItem>
       <MItem data-sprint-act="capacity" onSelect={() => goCapacity(s)}><Ico n="calendar" />Open in Capacity</MItem>
       <Sep />
       <MItem data-sprint-act="delete" className="danger" onSelect={del}><Ico n="trash" />Delete sprint…</MItem></> : null}

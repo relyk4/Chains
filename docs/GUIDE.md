@@ -665,9 +665,16 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
 - **A sprint's ⋯**: *Edit sprint*, *Move all tasks to* another sprint or back to
   the backlog, *Open the sprint report*, *Open in Capacity* and *Delete sprint*,
   which puts its tasks back in the backlog. One Undo takes the tasks back.
+- **Complete sprint**, on the current sprint's header and in its ⋯, lists what
+  isn't done and moves it to the next sprint, another one or the backlog. When
+  the team closes its sprints by hand it closes the sprint too, and offers to
+  start the next. One Undo puts the tasks back; *Reopen sprint* is what reopens
+  the sprint. Only the open plan's tasks move. The sprint report under
+  *Calendar* > *Capacity* has the same button.
 - **Start and close**: when the team starts its sprints by hand (*Calendar* >
-  *Capacity* > ⋯), a PM has *Start sprint* or *Close sprint* in the header, and
-  *Reopen sprint* in the ⋯ of a closed one that still has tasks.
+  *Capacity* > ⋯), a PM has *Start sprint* in the header, *Close sprint* in the
+  current one's ⋯ (its tasks stay in it), and *Reopen sprint* in the ⋯ of a
+  closed one that still has tasks.
 - **Edit in the row**: status, sprint, story points and owner. Without a team
   or the Calendar, Sprint is free text.
 - **Details beside the list**: click a row (or press Enter on it) to open the

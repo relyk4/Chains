@@ -4,6 +4,8 @@
 import { inSprint } from './burndown';
 import { planCalc } from './compute';
 import { comparePlans } from './compare';
+import { pl } from './core';
+import { round1 } from './velocity';
 import type { Computed, Item, Plan } from './types';
 
 /** One item in the report: what it is, its SP then, and a word on how it came or went. */
@@ -28,6 +30,12 @@ export function sprintReport(name: string, B: Plan | null, N: Plan, bc?: Compute
 /** A version's plan with its items' sprints under the names they have now, for a sprint renamed since (#746). */
 export function underNow(P: Plan, now: (name: string) => string): Plan {
   return P.items.some(n => n.sprint && now(n.sprint) !== n.sprint) ? { ...P, items: P.items.map(n => (n.sprint ? { ...n, sprint: now(n.sprint) } : n)) } : P;
+}
+
+/** "18 tasks done (35 SP) · 6 not done (14 SP)": a sprint's items as Complete sprint sums them up. */
+export function completeText(done: SprintRow[], left: SprintRow[]): string {
+  const sp = (l: SprintRow[]) => { const n = round1(l.reduce((s, r) => s + r.sp, 0)); return n ? ` (${n} SP)` : '' };
+  return `${pl(done.length, [...done, ...left].some(r => r.type !== 'task') ? 'item' : 'task')} done${sp(done)} · ${left.length} not done${sp(left)}`;
 }
 
 /** Every item that names sprint `name`, done or not, goes to sprint `to`, or out of any sprint with null (#746). Returns
