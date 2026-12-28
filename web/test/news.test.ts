@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { newsSeen } from '../../shared/news';
 import { ENTRIES, meetingFor, suits, unread, whyNot, type Seat } from '../src/model/news';
 
@@ -48,4 +50,11 @@ test('older updates are not new to a new person, whose tour is; both the other w
   expect([...unread(ENTRIES, { start: n, seen: [] })]).toEqual(['welcome']);
   expect([...unread(ENTRIES, { start: 0, seen: ['grid-paste'] })]).toEqual(all.filter(id => id !== 'welcome' && id !== 'grid-paste'));
   expect([...unread([...ENTRIES, { ...ENTRIES[1]!, id: 'later' }], { start: n, seen: ['welcome'] })]).toEqual(['later']);
+});
+
+test('every picture is there in light and dark, none is left over, and the set stays small', () => {
+  const dir = join(import.meta.dir, '..', 'pictures');
+  const want = ENTRIES.flatMap(e => e.pictures).flatMap(p => ['light', 'dark'].flatMap(t => [`${p.name}-${t}.webp`, ...p.moves ? [`${p.name}-${t}-play.webp`] : []]));
+  expect(readdirSync(dir).sort()).toEqual([...new Set(want)].sort());
+  expect(want.reduce((n, f) => n + statSync(join(dir, f)).size, 0)).toBeLessThan(3 * 1024 * 1024);
 });

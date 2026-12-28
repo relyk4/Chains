@@ -9,6 +9,7 @@ the map's drag layer, the server): `docs/ARCHITECTURE.md`. The look: `docs/DESIG
 web/
   index.html            page template: theme script, app.css, <!--sprite--> (filled from src/sprite.svg), #root, app.js
   scripts/build.ts      Bun.build → dist/ (iife app.js, app.css joined from src/styles/); --watch rebuilds on change
+  pictures/             What's new's pictures (tests/visual/pictures.ts takes them), copied into dist/ as they are
   scripts/radix.ts      generates src/styles/radix.css from @radix-ui/colors
   src/
     styles/             every style: radix.css (generated), tokens.css, then one file per part; palette.ts PAL (docs/DESIGN.md)
@@ -84,7 +85,7 @@ web/
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooPanel, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
                         Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
-                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ newsGo, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
+                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ NewsPicture, newsGo, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
                         hold pieces the views share, legend.html the map legend
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts

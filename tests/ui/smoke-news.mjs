@@ -15,6 +15,11 @@ await smoke(async ({$, $$, d, w, press, typeTo, api}) => {
   const dates = (await api('whatsnew')).seen, ids = $$('[data-news]').map(e => e.dataset.news);
   ok(ids.at(-1) === 'welcome' && ids[0] !== 'gantt-links' && $$('.news-new').length === ids.length - 1 && !$('#news-card'), 'Search opens the page: newest first, the unread updates marked, and no card over it');
   ok(dates.length === ids.length - 1 && !$('.news-dot'), 'opening the list reads it, on the server too');
+  {const src = () => $('[data-news=grid-paste] img').getAttribute('src'), still = src(); $('[data-news-play=grid-paste]').click(); await settle();
+    const got = await fetch(new URL(src(), w.location.origin));
+    ok(/^pictures\/grid-paste-(light|dark)\.webp$/.test(still) && src().startsWith(still.replace('.webp', '-play.webp?')) && got.ok && got.headers.get('content-type') === 'image/webp', 'a picture that moves is a still until Play');
+    $('[data-news=grid-paste] img').dispatchEvent(new w.Event('load')); await until(() => $('[data-news-play=grid-paste]').textContent === 'Play', 'the clip to end', 12000);
+    ok(src().includes('-play.webp?'), 'and rests on its last picture when it ends')}
   $('[data-news-show=grid-paste]').click(); await settle();
   ok($('#tab-grid').getAttribute('aria-selected') === 'true' && !$('#news'), 'Show me goes to the place');
   w.document.getElementById('news-btn').click(); await settle();

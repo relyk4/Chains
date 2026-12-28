@@ -44,6 +44,18 @@ bun run typecheck                         # tsc over web/ and tests/visual
 cd ../tests/ui && npm ci --ignore-scripts && node smoke.mjs    # jsdom smoke test against a real server
 ```
 
+### What's new's pictures
+
+`tests/visual/pictures.ts` takes the pictures on the *What's new* page into `web/pictures/`, light and dark, from a small
+made-up plan on a server of its own. Retake one when the place it shows has changed:
+
+```sh
+cd web && bun run pictures     # or: bun run pictures -- --only grid-paste
+```
+
+It needs `/usr/bin/chromium` (or `$CHROMIUM`) and the Noto Color Emoji font (OFL) installed, for the emoji in the chat's
+picture; without the font they come out as empty boxes.
+
 ### Visual check
 
 `tests/visual/shoot.ts` screenshots the same states from two servers (a reference, such as the previous release, and
