@@ -89,6 +89,8 @@ export function SetupCode({ value, onChange, autoFocus }: { value: string; onCha
   const at = (i: number) => root.current?.querySelector<HTMLInputElement>(`[data-radix-index="${i}"]`);
   const key = (i: number) => (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // A second one in the box just emptied moves back: the character shown there now came from the right.
+    if (e.key === 'Backspace' && gap.current === i) { e.preventDefault(); at(i - 1)?.focus(); return }
     if (e.key === 'Backspace' && value[i]) { e.preventDefault(); gap.current = i; onChange(value.slice(0, i) + value.slice(i + 1)); return }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); at(Math.min(i + (e.key === 'ArrowLeft' ? -1 : 1), value.length))?.focus(); return }
     if (gap.current === i && /^[a-z0-9]$/i.test(e.key)) {
