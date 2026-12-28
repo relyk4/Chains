@@ -131,18 +131,24 @@ export function utf8Error(b: Uint8Array): string | null {
   return null;
 }
 
+/** As long as a silent connection is kept (idleTimeout, main.ts). */
+const DISCARD_MS = 30_000;
+
 async function readBody(req: Request): Promise<Dict> {
   const cl = req.headers.get("content-length");
   let raw: Uint8Array;
   if (!cl && req.body) {
-    // A chunked body has no length up front: read it chunk by chunk and stop once it passes the cap.
-    const parts: Uint8Array[] = [];
+    // A chunked body has no length up front: read it chunk by chunk and stop once it passes the cap. A reader, not
+    // for await, which would cancel the rest and leave discard() nothing to read.
+    const parts: Uint8Array[] = [], from = (req.body as ReadableStream<Uint8Array>).getReader();
     let size = 0;
-    for await (const chunk of req.body as AsyncIterable<Uint8Array>) {
-      size += chunk.byteLength;
-      if (size > MAX_BODY) throw new BadValue("Request is too large");
-      parts.push(chunk);
-    }
+    try {
+      for (let r = await from.read(); !r.done; r = await from.read()) {
+        size += r.value.byteLength;
+        if (size > MAX_BODY) throw new BadValue("Request is too large");
+        parts.push(r.value);
+      }
+    } finally { from.releaseLock() }
     raw = new Uint8Array(size);
     let at = 0;
     for (const part of parts) { raw.set(part, at); at += part.byteLength }
@@ -157,6 +163,24 @@ async function readBody(req: Request): Promise<Dict> {
   const b = loads(new TextDecoder().decode(raw) || "{}");
   if (!isDict(b)) throw new BadValue("Body must be a JSON object");
   return b;
+}
+
+/** Reads what is left of a refused request's body and drops it. Closing while the client still sends resets the
+ * connection, and most clients then report that instead of the refusal. It gives up after two bodies' worth, a second
+ * with nothing sent (a client waiting for the answer first) or DISCARD_MS. */
+async function discard(req: Request): Promise<void> {
+  if (!req.body || req.body.locked) return;
+  const from = (req.body as ReadableStream<Uint8Array>).getReader(), end = Date.now() + DISCARD_MS;
+  let left = 2 * MAX_BODY, timer: Timer | undefined;
+  try {
+    while (left > 0 && Date.now() < end) {
+      const r = await Promise.race([from.read(), new Promise<null>(ok => { timer = setTimeout(() => ok(null), 1000) })]);
+      clearTimeout(timer);
+      if (!r || r.done) break;
+      left -= r.value.byteLength;
+    }
+  } catch { /* the client has gone */ }
+  void from.cancel().catch(() => {});
 }
 
 /** The request target: path and query as the client sent them (Bun has already resolved dot segments), with a
@@ -178,6 +202,7 @@ export function makeHandler(files: StaticFiles) {
     const method = req.method;
     const path = target(req.url);
     const res = await handleAny(req, server, method, path);
+    if (res.headers.get("connection") === "close") await discard(req);
     // Scrum poker's once-a-second session polls (#157) would flood the log: those that found nothing new are left out.
     // One that changed something (a timer reveal can save a plan through auto-point) is logged.
     if (quiet.has(res) || CHAT.test(path) && res.status < 500 && !loud.has(res)) return res;
