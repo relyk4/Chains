@@ -1,6 +1,7 @@
 // Settings > Audit log (#420, decision 150), admins only: who changed a module, an integration, someone's role or team,
 // a team, or a plan's access or team, and when, newest first, a page at a time. The server keeps the newest entries.
 import { useEffect, useRef, useState } from 'react';
+import { stampDay } from '../../../shared/dates';
 import { api } from '../state/api';
 import { ago, toast } from '../state/store';
 import { ROLE_LABEL, type Role } from '../state/team';
@@ -55,7 +56,7 @@ export function AuditLog() {
           <table className="aud-t" id="aud-t">
             <thead><tr><th>When</th><th>Who</th><th>What</th><th>Change</th></tr></thead>
             <tbody>{list.map(e => <tr key={e.id} data-aud={e.action}>
-              <td data-tip={new Date(e.at * 1000).toLocaleString()}>{ago(e.at)}</td>
+              <td data-tip={`${stampDay(e.at)}, ${new Date(e.at * 1000).toLocaleTimeString()}`}>{ago(e.at)}</td>
               <td>{e.who || 'Unknown'}</td>
               <td>{`${WHAT[e.action] ?? e.action}: ${e.plan?.name ?? e.target}`}</td>
               <td>{change(e)}</td>

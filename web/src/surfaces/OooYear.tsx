@@ -6,11 +6,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { dayNum, holidays, isoDay, monDay, weekday } from '../../../shared/dates';
 import { dayWeight, offCount } from '../../../shared/timeoff';
-import { DOW, MONTHS } from '../model/core';
+import { DOW, MONTHS, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calPick, weekMonday, weekOrder, type CalData } from '../state/ooo';
 import { people } from '../state/team';
-import { focusDay, PeoplePanel, usePanel } from './OooMonth';
+import { focusDay } from './OooMonth';
+import { PeoplePanel, usePanel } from './oooPanel';
 import { TYPE_NAME, TypeLegend } from './oooTypes';
 
 
@@ -48,7 +49,7 @@ export function OooYear({ data, year, meId }: { data: CalData; year: number; meI
 
   return <div className="om oy">
     <div className="oy-cal" id="ooo-year" role="group" aria-label={`Out of office, ${year}. Arrow keys move between days`} onKeyDown={key}>{MONTHS.map((_, m) => month(m))}</div>
-    <PeoplePanel data={data} meId={meId} panel={panel} daysOut={daysOut} span="year" />
+    <PeoplePanel data={data} meId={meId} panel={panel} heading="People · days off" pre="om" sum={pid => { const n = daysOut(pid); return { text: `${n}d`, say: `${pl(n, 'day')} off this year` } }} />
     <TypeLegend id="oy-key" className="oy-key">
       <span><i className="oy-sw part" aria-hidden="true"></i>Part-day OOO only</span>
       {[1, 2, 3, 4].map(l => <span key={l}><i className={'oy-sw l' + l} aria-hidden="true"></i>{['Up to a quarter', 'Up to half', 'Up to three quarters', 'More'][l - 1]} of the team off</span>)}

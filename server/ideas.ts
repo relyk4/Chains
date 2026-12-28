@@ -2,9 +2,11 @@
 // (new, considering, planned, declined). *Promote* makes it a task (under a feature) or a feature (under an objective)
 // in a plan the person can edit (#375), through the normal plan save, with the idea named in its notes; the idea links
 // to it and turns planned. A team's ideas are for whoever can see the team, one with no team for anyone signed in, like
-// Retrospectives. Live by polling like Standup: GET /api/ideas?rev=N answers {rev, unchanged: true} until any changed.
+// Retrospectives. Live by polling like Standup: GET /api/ideas?rev=N answers {rev, unchanged: true} until any
+// changed, or the people or teams did.
 import type { Database } from "bun:sqlite";
 import { can, type Person } from "./access";
+import { latest } from "./changes";
 import { get, head, isDict, loads, newId, now, txt, type Dict } from "./compat";
 import { display, signed } from "./people";
 import { needFields, needPlan } from "./planaccess";
@@ -60,7 +62,7 @@ interface Row { id: string; team_id: number | null; title: string; created: numb
 
 const START = Math.floor(now() * 1000);
 let bumps = 0;
-const rev = () => START + bumps;
+const rev = (con: Database) => START + bumps + latest(con);
 
 const isStatus = (v: unknown): v is Status => STATUSES.includes(v as Status);
 /** Who may change or delete an idea: who added it, the PM of its team, or an admin. */
@@ -97,7 +99,7 @@ function listJson(con: Database, me: Person, team: string | undefined): Dict {
   const rows = con.query(`SELECT * FROM ideas WHERE ${where} ORDER BY json_array_length(data, '$.votes') DESC, created DESC LIMIT ?`).all(...args, IDEAS_MAX) as Row[];
   // Most votes first, then newest (sorted in SQL, so the limit keeps the most voted).
   const cache: PlanCache = new Map(), ideas = rows.map(r => json(con, r, me, cache));
-  return { rev: rev(), statuses: STATUSES, ideas };
+  return { rev: rev(con), statuses: STATUSES, ideas };
 }
 
 const store = (con: Database, r: Row, d: Data, t: number) => {
@@ -178,7 +180,7 @@ export function routeIdeas(method: string, p: string[], q: Map<string, string>, 
   if (p[0] !== "ideas") return null;
   if (!me) return err(404, "Ideas need a sign-in proxy (--trust-user-header)");
   const t = now();
-  if (p.length === 1 && method === "GET") return q.get("rev") === String(rev()) ? [{ rev: rev(), unchanged: true }, 200] : [listJson(con, me, q.get("team")), 200];
+  if (p.length === 1 && method === "GET") return q.get("rev") === String(rev(con)) ? [{ rev: rev(con), unchanged: true }, 200] : [listJson(con, me, q.get("team")), 200];
   if (p.length === 1 && method === "POST") return create(con, me, b, t);
   const r = con.query("SELECT * FROM ideas WHERE id=?").get(p[1] ?? "") as Row | null;
   if (!r || !sees(me, r.team_id)) return err(404, "Idea not found");

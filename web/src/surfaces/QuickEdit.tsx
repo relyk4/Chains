@@ -6,7 +6,6 @@
 // The item stays v.sel, so the dependency chain highlight and Esc work as with the drawer; v.qe marks it as quick.
 // It opens on the side that covers least of that chain (qePlace.ts); its header drags it anywhere (v.qePos) and
 // collapses it to the header (v.qeMin), both until it closes (#179).
-import * as PO from '@radix-ui/react-popover';
 import { useLayoutEffect, useMemo, useState, type PointerEvent as RPointerEvent } from 'react';
 import { KIND, XS } from '../model/core';
 import { itemDateWhy, type DateKey } from '../model/taskDates';
@@ -20,7 +19,7 @@ import { openItemPage } from '../state/itemRoute';
 import { mutate, setView, store } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { Select } from '../ui/fields';
-import { inFlow } from '../ui/menus';
+import { PopAt } from '../ui/menus';
 import { EditOnly, DateIn } from './edparts';
 import { edBack } from './Editor';
 import { XrefFacts } from './Xref';
@@ -88,31 +87,26 @@ export function QuickEdit() {
   const vref = useMemo(() => ({ current: { getBoundingClientRect: () => pos ? new DOMRect(pos.x, pos.y, 0, 0) : (id && anchorOf(id)?.getBoundingClientRect()) || new DOMRect() } }), [id, pos]);
   const [placed, setPlaced] = useState<{ id: string; side: Side } | null>(null), side = placed?.id === id ? placed.side : 'bottom';
   const at = pos ? { side: 'bottom', sideOffset: 0, avoidCollisions: false } as const : { side, sideOffset: GAP, collisionPadding: PAD, sticky: 'always' } as const;
-  return <PO.Root open={!!it} onOpenChange={o => { if (!o && id) shut(id) }}>
-    <PO.Anchor virtualRef={vref} />
-    <PO.Portal>
-      {it ? <PO.Content key={it.id} id="qe" className={'menu qe' + (min ? ' min' : '')} aria-labelledby="qe-h" align="start" {...at}
-        style={inFlow('popover')}
-        onOpenAutoFocus={e => { e.preventDefault(); document.getElementById('q-name')?.focus() }}
-        // A press outside is the page's: the views switch or close it on their click, the outside click closes it after a
-        // press that didn't drag (Editor.tsx useOutsideClose), so a drag on a bar leaves it open.
-        onInteractOutside={e => e.preventDefault()}
-        onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if ((!v.sel || v.drShut === it.id) && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
-        <div className="panel-hd" onPointerDown={dragFrom}><h2 id="qe-h" data-tip="Drag to move it out of the way">{`${KIND[it.type]} ${C.lbl[it.id] || ''}`}</h2>
-          <IconButton icon={min ? 'chev-down' : 'chev-up'} id="qe-min" label={min ? 'Expand quick edit' : 'Collapse quick edit'} tip={min ? 'Expand' : 'Collapse to this bar'} aria-expanded={!min} onClick={() => setView({ qeMin: !min })} />
-          <IconButton icon="panel" id="qe-full" label="Open in side panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
-          <IconButton icon="maximize" id="qe-page" label="Open as page" tip="Open as page" onClick={() => openItemPage(it.id)} />
-          <IconButton icon="x" id="qe-x" label="Close quick edit" tip="Close" onClick={close} /></div>
-        <Placer id={it.id} set={setPlaced} />
-        {min ? null : <EditOnly><QuickFields S={S} C={C} it={it} /></EditOnly>}
-      </PO.Content> : null}
-    </PO.Portal>
-  </PO.Root>;
+  if (!it) return null;
+  return <PopAt key={it.id} at={vref} onClose={() => shut(it.id)} id="qe" className={'menu qe' + (min ? ' min' : '')} aria-labelledby="qe-h" {...at}
+    onOpenAutoFocus={e => { e.preventDefault(); document.getElementById('q-name')?.focus() }}
+    // A press outside is the page's: the views switch or close it on their click, the outside click closes it after a
+    // press that didn't drag (Editor.tsx useOutsideClose), so a drag on a bar leaves it open.
+    onInteractOutside={e => e.preventDefault()}
+    onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if ((!v.sel || v.drShut === it.id) && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
+    <div className="panel-hd" onPointerDown={dragFrom}><h2 id="qe-h" data-tip="Drag to move it out of the way">{`${KIND[it.type]} ${C.lbl[it.id] || ''}`}</h2>
+      <IconButton icon={min ? 'chev-down' : 'chev-up'} id="qe-min" label={min ? 'Expand quick edit' : 'Collapse quick edit'} tip={min ? 'Expand' : 'Collapse to this bar'} aria-expanded={!min} onClick={() => setView({ qeMin: !min })} />
+      <IconButton icon="panel" id="qe-full" label="Open in side panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />
+      <IconButton icon="maximize" id="qe-page" label="Open as page" tip="Open as page" onClick={() => openItemPage(it.id)} />
+      <IconButton icon="x" id="qe-x" label="Close quick edit" tip="Close" onClick={close} /></div>
+    <Placer id={it.id} set={setPlaced} />
+    {min ? null : <EditOnly><QuickFields S={S} C={C} it={it} /></EditOnly>}
+  </PopAt>;
 }
 
 /**
- * Picks the side once per opening. It sits inside the content, so it runs once the portal has drawn the popover (a
- * commit after the one that drew the item's chain), before paint.
+ * Picks the side once per opening. Its layout effect runs when the popover and the item's chain are both drawn (one
+ * commit), before paint.
  */
 function Placer({ id, set }: { id: string; set: (p: { id: string; side: Side }) => void }) {
   useLayoutEffect(() => {

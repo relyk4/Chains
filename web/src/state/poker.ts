@@ -5,6 +5,7 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
+import { copyLink } from './clipboard';
 import { orToast, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
@@ -124,9 +125,7 @@ export async function endSession() {
 }
 const inviteLink = (id: string) => `${location.origin}${location.pathname}#poker=${id}`;
 export function copyInvite(id: string) {
-  const link = inviteLink(id);
-  // No clipboard (a plain-http page, or permission refused): say so, with the link to copy by hand.
-  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied.'), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+  void copyLink(inviteLink(id), 'Invite link copied.', 'Couldn\'t copy the invite link. Copy it by hand:');
 }
 
 /** The story the page shows, which a vote or a move is for. */
@@ -194,8 +193,9 @@ export async function saveDeck(id: string | null, d: { name: string; cards: stri
     return true;
   } catch (e) { toast('Couldn\'t save the deck: ' + (e as Error).message); return false }
 }
-/** Delete a deck; true when it's gone. */
+/** Delete a deck. */
 export async function deleteDeck(d: TeamDeck) {
-  try { await api('DELETE', '/api/poker/decks/' + encodeURIComponent(d.id), {}); toast(`Deck "${d.name}" deleted. Sessions using it keep its cards.`); await loadDecks(); return true }
-  catch (e) { toast('Couldn\'t delete the deck: ' + (e as Error).message); return false }
+  try { await api('DELETE', '/api/poker/decks/' + encodeURIComponent(d.id), {}) } catch (e) { throw new Error('Couldn\'t delete the deck: ' + (e as Error).message, { cause: e }) }
+  toast(`Deck "${d.name}" deleted. Sessions using it keep its cards.`);
+  await loadDecks();
 }

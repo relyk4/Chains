@@ -20,8 +20,9 @@ import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd, pl } from '../model/core';
-import { FST, fltN, liveFlt, initials, taskState } from '../model/compute';
+import { fltN, liveFlt, initials } from '../model/compute';
 import { planSummary } from '../model/summary';
+import { StatusFilter } from './FilterPicks';
 import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
@@ -35,9 +36,9 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
 import { planDelAsk } from './DeletePlan';
 import { ScenarioBar, ScenariosDialog } from './Scenarios';
-import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setHide, restorePlan, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
+import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, restorePlan, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
 import { PLAN_NAME_MAX } from '../../../shared/plan';
-import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
+import { CheckRow, Count, IconButton, Segmented, ZoomButtons } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { KindMark } from './ContextMenus';
 import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
@@ -221,9 +222,8 @@ function Tabs({ view }: { view: View }) {
 function Filter({ C }: { C: Computed }) {
   const { S } = usePlan();
   const flt = liveFlt(S, useStore(s => s.v.flt)), view = useStore(s => s.v.view);
-  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0, c: Record<string, number> = {}; C.order.forEach(t => { const k = taskState(C, t); c[k] = (c[k] || 0) + 1 });
+  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0;
   const pick = (p: string) => { if (p === 'all') { clearFlt(); return } const f = { ...flt }; delete f.stuck; setFlt(p === 'done' ? { ...f, hide: ['done'] } : { ...f, hide: ['ready', 'doing', 'done'], stuck: true }) };
-  const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
   // The Grid has its own Filter menu (decision 101), so this one is left out there rather than shown off beside it
   // (decision 173's one exception, #535); on Releases and Metrics it stays, off, saying why.
@@ -231,9 +231,7 @@ function Filter({ C }: { C: Computed }) {
   const tip = rv ? `Filter doesn't apply to ${VNAME[view]}` : 'Show or hide tasks by status, owner or sprint';
   return <Pop id="flt" className="menu fl" label="Filter"
     trigger={<Tip tip={tip} wrap={rv}><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={own} disabled={rv || own}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
-    <p className="fh">Show tasks that are</p>
-    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => setHide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
-    {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
+    <StatusFilter C={C} flt={flt} />
     <WhoFilter C={C} flt={flt} />
     <div className="fq" role="group" aria-label="Quick picks"><button className="btn sm" data-fp="done" onClick={() => pick('done')}>Hide done</button><button className="btn sm" data-fp="stuck" onClick={() => pick('stuck')}>Blocked and waiting</button><button className="btn sm" data-fp="all" disabled={!on} onClick={() => pick('all')}>Show all</button></div>
     <p className="fn">Hiding done work also hides reached milestones and delivered external items. The item you have open always shows.</p>
@@ -293,11 +291,8 @@ function Toolbar({ C }: { C: Computed }) {
         <Sep />
         <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
       </Menu>
-      <div className="seg zmg" id="zm-grp" role="group" aria-label="Map zoom" hidden={!map}>
-        <Tip tip={`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-out" aria-label="Zoom out" disabled={v.mapZ <= ZMIN + 1e-3} onClick={() => zoomBy(-1)}><Ico n="zoom-out" /></button></Tip>
-        <Tip tip="Map zoom. Click to reset to 100%"><button id="zm-0" onClick={() => zoomTo(1)}>{Math.round(v.mapZ * 100) + '%'}</button></Tip>
-        <Tip tip={`Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`}><button id="zm-in" aria-label="Zoom in" disabled={v.mapZ >= ZMAX - 1e-3} onClick={() => zoomBy(1)}><Ico n="zoom-in" /></button></Tip>
-      </div>
+      <ZoomButtons className="zmg" id="zm-grp" aria-label="Map zoom" hidden={!map} ids={['zm-out', 'zm-0', 'zm-in']} z={v.mapZ} min={ZMIN} max={ZMAX} onStep={zoomBy} onReset={() => zoomTo(1)}
+        tips={[`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`, 'Map zoom. Click to reset to 100%', `Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`]} />
       {edit ? <><span className="tsep"></span>
       <Menu id="add" label="Add to plan" trigger={<Tip tip="Add an objective, feature, task, milestone or release"><button className="btn quiet" id="add-btn"><Ico n="plus" /><span className="tbl">Add</span><Ico n="chev-down" c="cv" /></button></Tip>}>
         <p className="fh" aria-hidden="true">Work</p>

@@ -1,0 +1,18 @@
+/* ======================================================================= What's new (#988)
+   The corner card (#news-card), the page's list and the sidebar button's dot. The card floats over the page, under every
+   panel, menu and dialog, and the page's end scrolls clear of it. */
+.news-card{position:fixed;right:var(--s5);bottom:var(--s5);z-index:var(--z-toolbar);width:min(var(--news-w),calc(100vw - 2*var(--s4)));background:var(--raised);border-color:var(--rim);box-shadow:var(--e2);animation:news-in var(--dur) ease-out}
+@keyframes news-in{from{opacity:0;transform:translateY(var(--s3))}}
+body:has(.ov) .news-card{display:none}
+.news-card>p{margin:0}
+.news-t{display:flex;align-items:center;gap:var(--s2);font-weight:var(--w-medium)}
+.news-t .ico{color:var(--accent)}
+.news-p{color:var(--mute);font-size:var(--t-sm);overflow-wrap:anywhere}
+.news-card .btns{margin-top:var(--s1)}
+:root:has(.news-card) .main>.content{padding-bottom:calc(var(--news-h,0px) + 2*var(--s5))}
+.card-hd>h3.card-t{margin:0;font-size:var(--t-lg)}
+.chip.news-new{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
+.rail .btn.icon.news-dot{position:relative}
+.news-dot::after{content:'';position:absolute;top:var(--s2);right:var(--s2);width:var(--dot);height:var(--dot);border-radius:var(--r-full);background:var(--railacc);box-shadow:0 0 0 2px var(--rail)}
+@media(max-width:600px){.news-card{right:var(--s4);bottom:var(--s4)}}
+@media print{.news-card{display:none}}

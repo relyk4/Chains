@@ -6,7 +6,9 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
-import { flush, orToast, POLL_MS, setView, store, toast } from './store';
+import { copyLink } from './clipboard';
+import { planReady } from './serverEdit';
+import { orToast, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 import type { RetroCol } from '../../../shared/retro';
 
@@ -134,7 +136,7 @@ export async function leaveRetro() {
 /** The toast says who the link works for (decision 219), since someone else who follows it is only told they can't. */
 export function copyRetroLink(b: { id: string; team_id: number | null; team: string | null }) {
   const link = `${location.origin}${location.pathname}#retro=${b.id}`, who = b.team_id === null ? 'Anyone signed in can open it.' : `Only ${b.team ?? 'its team'} and admins can open it.`;
-  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied. ' + who), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+  void copyLink(link, 'Invite link copied. ' + who, 'Couldn\'t copy the invite link. Copy it by hand:');
 }
 
 const card = (id: string) => '/cards/' + encodeURIComponent(id);
@@ -193,9 +195,7 @@ export async function deleteTemplate(t: Template) {
 }
 /** Make the action a task on the plan, with an Undo that takes it back out. */
 export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
-  // Your unsaved edits to that plan go first, so the server's save of the task doesn't conflict with them.
-  if (store.get().cur?.id === f.plan) await flush();
-  if (!await act(card(id) + '/task', f)) return false;
+  if (!await planReady(f.plan) || !await act(card(id) + '/task', f)) return false;
   toast(`Task added to ${planName}.`, { label: 'Undo', run: () => { void act(card(id) + '/task', {}, 'DELETE').then(ok => { if (ok) toast('Task removed.') }) } });
   return true;
 }
