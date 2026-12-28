@@ -7,7 +7,7 @@ import { can, type Person } from "./access";
 import { loads, now, type Dict } from "./compat";
 import type { PlanRow } from "./plans";
 import { signed } from "./people";
-import { notifyComment } from "./inbox";
+import { mentionable, mentionsOf, notifyComment, notifyEdit } from "./inbox";
 import { err, type Reply } from "./routes";
 
 export const COMMENTS_SCHEMA = `
@@ -35,7 +35,8 @@ function revOf(con: Database, pid: string, item: string | null): string {
 /** Everyone deletes their own comments; the PM of the plan's team, or an admin, anyone's. Nobody edits someone else's words. */
 const canDelete = (me: Person, c: Pick<Row, "by">, team: number | null) => c.by === me.id || can(me, "team", { team_id: team });
 
-const view = (c: Row, me: Person, team: number | null) => ({ id: c.id, item: c.item_id, by_name: c.by_name, body: c.body, created: c.created, edited: c.edited,
+/** mentions: the people the text reaches, as written after the @ (in lower case), so the page can mark them (#693). */
+const view = (c: Row, me: Person, team: number | null, find: ReturnType<typeof mentionsOf>) => ({ mentions: find(c.body).map(x => x.n), id: c.id, item: c.item_id, by_name: c.by_name, body: c.body, created: c.created, edited: c.edited,
   mine: c.by === me.id, can_delete: canDelete(me, c, team) });
 
 function bodyArg(v: unknown): string | Reply {
@@ -45,12 +46,13 @@ function bodyArg(v: unknown): string | Reply {
   return s;
 }
 
-/** /api/plans/<pid>/comments… and /api/plans/<pid>/items/<item>/comments: null for other paths. */
+/** /api/plans/<pid>/comments…, /api/plans/<pid>/mentions and /api/plans/<pid>/items/<item>/comments: null for other paths. */
 export function routeComments(method: string, rest: string[], plan: PlanRow, q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
-  const own = rest[0] === "comments", thread = rest[0] === "items" && rest[2] === "comments" && rest.length === 3;
-  if (!own && !thread) return null;
+  const who = rest[0] === "mentions" && rest.length === 1 && method === "GET", own = rest[0] === "comments", thread = rest[0] === "items" && rest[2] === "comments" && rest.length === 3;
+  if (!own && !thread && !who) return null;
   if (!me) return err(404, "Comments need a sign-in proxy (--trust-user-header)");
-  const pid = plan.id, team = plan.team_id;
+  const pid = plan.id, team = plan.team_id, find = mentionsOf(con, plan);
+  if (who) return [{ people: mentionable(con, plan, me, q.get("q") ?? "") }, 200];
   if (own && rest.length === 1 && method === "GET") {
     const rev = revOf(con, pid, null);
     if (q.get("rev") === rev) return [{ rev, unchanged: true }, 200];
@@ -64,7 +66,7 @@ export function routeComments(method: string, rest: string[], plan: PlanRow, q: 
       const rev = revOf(con, pid, item);
       if (q.get("rev") === rev) return [{ rev, unchanged: true }, 200];
       const rows = con.query("SELECT * FROM item_comments WHERE plan_id=? AND item_id=? AND deleted IS NULL ORDER BY id").all(pid, item) as Row[];
-      return [{ rev, comments: rows.map(c => view(c, me, team)) }, 200];
+      return [{ rev, comments: rows.map(c => view(c, me, team, find)) }, 200];
     }
     if (method === "POST") {
       const items: unknown = (loads(plan.data) as Dict).items;
@@ -76,7 +78,7 @@ export function routeComments(method: string, rest: string[], plan: PlanRow, q: 
       const id = con.query("INSERT INTO item_comments(plan_id, item_id, by, by_name, body, created) VALUES (?,?,?,?,?,?)")
         .run(pid, item, me.id, signed(me), body, now()).lastInsertRowid;
       notifyComment(con, plan, item, Number(id), body, me, signed(me));
-      return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(id) as Row, me, team), 201];
+      return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(id) as Row, me, team, find), 201];
     }
     return err(404, "Unknown endpoint");
   }
@@ -87,8 +89,11 @@ export function routeComments(method: string, rest: string[], plan: PlanRow, q: 
     if (c.by !== me.id) return err(403, "You can only edit your own comments");
     const body = bodyArg(b.body);
     if (typeof body !== "string") return body;
-    if (body !== c.body) con.query("UPDATE item_comments SET body=?, edited=? WHERE id=?").run(body, now(), c.id);
-    return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(c.id) as Row, me, team), 200];
+    if (body !== c.body) {
+      con.query("UPDATE item_comments SET body=?, edited=? WHERE id=?").run(body, now(), c.id);
+      notifyEdit(con, plan, c.item_id, c.id, c.body, body, me, signed(me));
+    }
+    return [view(con.query("SELECT * FROM item_comments WHERE id=?").get(c.id) as Row, me, team, find), 200];
   }
   if (!canDelete(me, c, team)) return err(403, "Only who wrote a comment, the plan team's PM or an admin can delete it");
   con.query("UPDATE item_comments SET deleted=? WHERE id=?").run(now(), c.id);

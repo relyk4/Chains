@@ -431,12 +431,12 @@ export function setPassword(con: Database, me: Person, id: number, hash: string 
   con.query("UPDATE people SET pw_hash=?, pw_temp=? WHERE id=?").run(hash, hash === null ? 0 : 1, id);
   con.query("DELETE FROM sessions WHERE person_id=?").run(id);
   // The password itself is never logged, only that one was set or turned off.
-  audit(con, me, "password", display(x), x.pw_hash === null ? "No password" : "Password", hash === null ? "Password sign-in off" : "Temporary password set");
+  audit(con, me, "password", display(x), x.pw_hash === null ? "No password" : "", hash === null ? "Password sign-in off" : "Temporary password set");
   return [personJson(me, personById(con, id)!, followingTeams(con)), 200];
 }
 
 /** One page of the people list (#212): ?filter=team|none|all (team: ?team=<id>, else your own), ?q= matching a name
- * or sign-in id, ?limit= and ?offset=. counts are before the search, for the filter's labels. */
+ * or sign-in id (by=name: only the name shown), ?limit= and ?offset=. counts are before the search, for the filter's labels. */
 function pagePeople(q: Map<string, string>, rows: Person[], me: Person, follow: Set<number>): Reply {
   const f = q.get("filter") ?? "all";
   if (!["team", "none", "all"].includes(f)) return err(400, "filter must be team, none or all");
@@ -446,7 +446,7 @@ function pagePeople(q: Map<string, string>, rows: Person[], me: Person, follow: 
   const counts = { team: rows.filter(inTeam).length, none: rows.filter(x => x.team_id === null).length, all: rows.length };
   let out = f === "team" ? rows.filter(inTeam) : f === "none" ? rows.filter(x => x.team_id === null) : rows;
   const s = lower(strip(q.get("q") ?? ""));
-  if (s) out = out.filter(x => lower(display(x)).includes(s) || lower(x.login).includes(s));
+  if (s) out = out.filter(x => lower(display(x)).includes(s) || (q.get("by") !== "name" && lower(x.login).includes(s)));
   const limit = Math.max(1, Math.min(toInt(q.get("limit")), 200)), offset = Math.max(0, toInt(q.get("offset") ?? 0));
   return [{ people: out.slice(offset, offset + limit).map(x => personJson(me, x, follow)), total: out.length, offset, limit, team, counts }, 200];
 }
