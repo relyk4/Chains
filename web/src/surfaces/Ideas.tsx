@@ -7,7 +7,7 @@ import { FACTORS, scoreFrom } from '../../../shared/score';
 import { numIn } from '../model/numText';
 import { api, type PlanDoc } from '../state/api';
 import { useStore } from '../state/hooks';
-import { addIdea, deleteIdea, editIdea, ideas, promoteIdea, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';
+import { addIdea, deleteIdea, editIdea, ideas, ideasErr, promoteIdea, retryIdeas, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';
 import { go } from '../state/items';
 import { K, LS } from '../state/prefs';
 import { openPlan, toast } from '../state/store';
@@ -16,7 +16,7 @@ import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
+import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
@@ -34,7 +34,7 @@ export function IdeasButton({ on }: { on: boolean }) {
 }
 
 export function Ideas() {
-  const l = ideas.use(), [f, setF] = useState<'all' | IdeaStatus>('all'), [promote, setPromote] = useState<Idea | null>(null), [scoring, setScoring] = useState<Idea | null>(null);
+  const l = ideas.use(), err = ideasErr.use(), [f, setF] = useState<'all' | IdeaStatus>('all'), [promote, setPromote] = useState<Idea | null>(null), [scoring, setScoring] = useState<Idea | null>(null);
   const [adding, setAdding] = useState(false);
   const [by, setBy] = useState<'votes' | 'score'>('votes');
   // By score: scored ideas highest first, then the rest as listed (most votes first).
@@ -55,7 +55,8 @@ export function Ideas() {
         <span className="grow"></span>
         <button className="btn pri sm" id="id-new-btn" onClick={() => setAdding(true)}><Ico n="plus" />New idea</button>
       </Toolbar>
-      {!l ? <Skeleton label="Loading ideas" /> : !list.length ? <Empty id="id-none" icon="help">{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</Empty>
+      {!l ? (err ? <ErrorRetry id="id-err" retryId="id-retry" onRetry={retryIdeas}>{`Couldn't load the ideas: ${err}`}</ErrorRetry> : <Skeleton label="Loading ideas" />)
+        : !list.length ? <Empty id="id-none" icon="help">{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</Empty>
         : view === 'board' ? <Board list={list} /> : view === 'matrix' ? <Matrix list={list} />
         : <CardList id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} /></li>)}</CardList>}
     <PromoteDialog idea={promote} onClose={() => setPromote(null)} />

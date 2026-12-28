@@ -190,7 +190,20 @@ try {
     F.$('#db-btn').click(); await until(() => F.$('#db-pins .dw[data-kind=velocity]'), 'the dashboard on the next page'); await saved();
     const srv = await api(MO, 'GET', 'dashboard/layout?team=' + team);
     ok(F.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && srv.widgets?.find(w => w.kind === 'velocity')?.tall === true && JSON.parse(F.w.localStorage.getItem(k)).synced === true, 'a layout change the server never got comes back after a reload, and is sent then');
-    F.close()}
+    F.close();
+    // The layout on the server can't be read (#936): nothing can be changed, so what the page shows instead (nothing, or
+    // this browser's older copy) never replaces it; Try again brings it and the controls back.
+    const old = JSON.stringify({widgets: [{id: 'old', kind: 'velocity', plan: null, w: 1, tall: false}], synced: true});
+    for (const [had, what] of [[null, 'no copy'], [old, 'an older copy']]) {
+      const G = await page(MO, html), f = G.w.fetch; let puts = 0; if (had) G.w.localStorage.setItem(k, had);
+      G.w.fetch = (u, o) => {if (!String(u).startsWith('/api/dashboard/layout')) return f(u, o); if (o?.method === 'PUT') puts++; return Promise.reject(new Error('no network'))};
+      G.$('#db-btn').click(); await until(() => G.$('#db-err'), 'the layout\'s failed load'); await settle();
+      ok(G.$('#db-add').disabled && G.$('#db-more').disabled && !G.$('#dash .drag-handle') && !G.$('#dash .dw-more') && !!G.$('#db-pins') === !!had && /no network/.test(G.$('#db-err').textContent),
+        `with the person's layout not loaded and ${what} here, the Dashboard says so and offers no change`);
+      G.w.fetch = f; G.$('#db-retry').click(); await until(() => !G.$('#db-err') && !G.$('#db-add').disabled, 'Try again');
+      ok(G.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && G.$('#db-pins .drag-handle') && !puts && JSON.stringify((await api(MO, 'GET', 'dashboard/layout?team=' + team)).widgets) === JSON.stringify(srv.widgets),
+        `Try again loads the person's own layout (${what}) and leaves the saved one as it was`);
+      G.close()}}
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -1696,6 +1709,14 @@ try {
       await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
       ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
       W.close()}
+    // #936: a team page that can't load says so and offers Try again, instead of its loading placeholder for good
+    {const X = await page(PAT, html), f = X.w.fetch, pages = [['hc', '#health'], ['id', '#ideas'], ['pk', '#poker'], ['rt', '#retro'], ['pio', '#pio'], ['db', '#dash']], bad = [];
+      X.w.fetch = (u, o) => /^\/api\/(pulse|ideas|poker|retros|objectives|dashboard)(\?|$)/.test(String(u)) ? Promise.reject(new Error('no network')) : f(u, o);
+      await X.as(SAM); // the lists loaded for the sidebar's badges go with Pat
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await until(() => X.$(`#${k}-err`), 'the failed load of ' + main); if (!/^Couldn't load .+: ./.test(X.$(`#${k}-err p`).textContent) || X.$(main + ' .skel')) bad.push(k)}
+      X.w.fetch = f;
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await settle(); X.$(`#${k}-retry`)?.click(); await until(() => X.$(main) && !X.$(`#${k}-err`) && !X.$(main + ' .skel'), main + ' after Try again')}
+      ok(!bad.length, 'Health check, Ideas, Scrum poker, Retrospectives, Objectives and the Dashboard say when they can\'t load, and Try again loads them: ' + bad.join()); X.close()}
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // #631: on a plan you can only view, nothing offers a change the server would refuse

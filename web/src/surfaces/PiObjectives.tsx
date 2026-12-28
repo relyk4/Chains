@@ -13,7 +13,7 @@ import type { Level } from '../../../shared/objectives';
 import { db } from '../state/api';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
-import { addObjective, castVote, deleteObjective, editObjective, getLevel, levelSeq, piSection, setVoteOpen, showObjectives, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
+import { addObjective, castVote, deleteObjective, editObjective, getLevel, levelSeq, piErr, piSection, setVoteOpen, showObjectives, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
@@ -55,10 +55,10 @@ export function PiSummary({ pi, team }: { pi: number; team: number }) {
 }
 
 function PiLine({ pi, team }: { pi: number; team: number }) {
-  const sec = piSection.use(), period = `pi:${pi}`;
+  const sec = piSection.use(), err = piErr.use(), period = `pi:${pi}`;
   useEffect(() => watchObjectives(team, period), [team, period]);
   const s = sec?.team_id === team && sec.period === period ? sec : null, v = s?.vote;
-  const line = !s || !v ? 'Loading objectives…' : s.objectives.length
+  const line = !s || !v ? err ? `Couldn't load the objectives: ${err}` : 'Loading objectives…' : s.objectives.length
     ? `${pl(s.objectives.length, 'objective')} · Predictability ${predPct(s)} · ${v.count ? `Confidence ${v.average} from ${pl(v.count, 'vote')}` : 'No confidence votes yet'}`
     : 'No objectives for this PI yet';
   return <p className="pio-sum" id="pio-sum"><Ico n="flag" /><span id="pio-sum-t">{line}</span>

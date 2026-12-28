@@ -19,6 +19,8 @@ export interface IdeaScore { model: 'rice' | 'wsjf'; v: Record<string, number>; 
 interface List { rev: number; ideas: Idea[] }
 
 export const ideas = cell<List | null>(null);
+/** Why the ideas can't be shown, when they never loaded; '' otherwise. */
+export const ideasErr = cell('');
 
 const POLL = 3000;
 const on = () => moduleOn(people.get(), 'ideas');
@@ -31,8 +33,11 @@ async function poll(fresh = false) {
   const n = ++asked, cur = ideas.get();
   try {
     const r = await api<List | { rev: number; unchanged: true }>('GET', '/api/ideas' + (cur && !fresh ? '?rev=' + cur.rev : ''));
-    if (n === asked && !('unchanged' in r)) ideas.set(r);
-  } catch (e) { if (n === asked) toast('Couldn\'t load the ideas: ' + (e as Error).message) }
+    if (n === asked) { ideasErr.set(''); if (!('unchanged' in r)) ideas.set(r) }
+  } catch (e) {
+    // With nothing on screen the page itself says so, in place of the placeholder; the next poll tries again.
+    if (n === asked) { if (ideas.get()) toast('Couldn\'t load the ideas: ' + (e as Error).message); else ideasErr.set((e as Error).message) }
+  }
   if (n === asked) pollT = setTimeout(() => void poll(), POLL);
 }
 
@@ -40,6 +45,8 @@ export function showIdeas() {
   setView({ tool: 'ideas', retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
   void poll(true);
 }
+
+export const retryIdeas = () => { ideasErr.set(''); void poll(true) };
 
 /** Every change refreshes the list; true when it went through. */
 async function act(method: string, url: string, body: unknown, what: string): Promise<boolean> {
@@ -67,7 +74,7 @@ export async function promoteIdea(id: string, b: { plan: string; type: 'task' | 
 }
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
-onSwitch(() => { clearTimeout(pollT); asked++; ideas.set(null) });
+onSwitch(() => { clearTimeout(pollT); asked++; ideas.set(null); ideasErr.set('') });
 people.subscribe(() => {
   if (on()) { if (!ideas.get()) void poll(true); return }
   clearTimeout(pollT); ideas.set(null);
