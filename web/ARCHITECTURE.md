@@ -258,6 +258,9 @@ popover, never cmdk's own dialog.
 - cmdk's filter is off: rank and cap the rows yourself (`model/search.ts`) and build only those you draw.
 - Ids: cmdk owns the box's and the list's, so find the box by its class; row ids come from `Cmd`.
 
+`src/ui/pick.tsx` has the two ready-made ones (decision 277): `SuggestInput`, a text box that suggests values and still
+takes anything typed (never a `<datalist>`), and `PickList`, a search box and list for inside a `Pop`.
+
 ## Drag and drop
 
 Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166). Shapes and edges (time off in
