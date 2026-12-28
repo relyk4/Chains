@@ -33,7 +33,7 @@ export function StatusPick({ t, label, edit }: P) {
 
 /** The sprints a row can go to: the team's not yet ended, the current one marked, then none; the row's own stays listed
  * when it isn't one of them (ended, or not on the Calendar). null: free text, as in the item editor (#336). */
-function sprintOpts(cal: CalNames | null, own: string): { v: string; l: string }[] | null {
+export function sprintOpts(cal: CalNames | null, own: string): { v: string; l: string }[] | null {
   if (!psNames(cal, 'sprint') || !cal) return null;
   const mark = (s: string) => s === cal.now ? ' (current)' : cal.upcoming.includes(s) ? '' : cal.sprints.includes(s) ? ' (ended)' : ' (not on the Calendar)';
   return [...cal.upcoming, ...(own && !cal.upcoming.includes(own) ? [own] : [])].map(s => ({ v: s, l: (cal.titles[s] ?? s) + mark(s) })).concat({ v: '', l: 'No sprint (backlog)' });

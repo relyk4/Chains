@@ -39,7 +39,7 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
   const [asking, setAsking] = useState<Team | null>(null), [busy, setBusy] = useState(false);
   const ask = () => {
     setBusy(true);
-    void api<Team[]>('GET', '/api/teams').then(ts => setAsking(ts.find(x => x.id === t.id) ?? t), (e: Error) => toast(e.message)).finally(() => setBusy(false));
+    void api<Team[]>('GET', '/api/teams').then(ts => setAsking(ts.find(x => x.id === t.id) ?? t), (e: Error) => toast.err(e.message)).finally(() => setBusy(false));
   };
   const del = async (x: Team) => { if (await deleteTeam(x)) { onClose(); toast(`Team "${x.name}" deleted.`) } };
   const leave = () => { setAdding(false); setPicked(false); setBack(true) };
@@ -97,7 +97,7 @@ export function TeamsTab({ data, onDraft, warn }: { data: P; onDraft: (name: str
   // Everyone listed, for each team's PMs; again whenever the lists change.
   useEffect(() => {
     let live = true;
-    listedPeople().then(r => { if (live) setEveryone(r) }).catch((e: Error) => toast('Couldn\'t load the teams\' PMs: ' + e.message));
+    listedPeople().then(r => { if (live) setEveryone(r) }).catch((e: Error) => toast.err('Couldn\'t load the teams\' PMs: ' + e.message));
     return () => { live = false };
   }, [data]);
   const groups = data.settings.groups, cur = data.teams.find(t => t.id === open);

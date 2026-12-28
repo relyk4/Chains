@@ -32,7 +32,7 @@ export function InboxBell() {
   if (n === null) return null;
   const toggle = (o: boolean) => {
     setOpen(o);
-    if (o) loadInbox().then(r => { setList(r.entries); inboxN.set(r.unread) }).catch((e: Error) => { setList([]); toast('Couldn\'t load your inbox: ' + e.message) });
+    if (o) loadInbox().then(r => { setList(r.entries); inboxN.set(r.unread) }).catch((e: Error) => { setList([]); toast.err('Couldn\'t load your inbox: ' + e.message) });
   };
   const pick = async (e: InboxEntry) => {
     setOpen(false);

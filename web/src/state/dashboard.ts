@@ -51,7 +51,7 @@ async function send(key: string) {
   await api('PUT', '/api/dashboard/layout?team=' + p.team, { widgets: p.w }).then(() => {
     // A newer change waits its turn; this one only marks the copy synced when it is still the copy.
     if (!pending.has(key)) cache(p.person, p.team, p.w, true);
-  }, (e: Error) => toast('Couldn\'t save your dashboard layout: ' + e.message));
+  }, (e: Error) => toast.err('Couldn\'t save your dashboard layout: ' + e.message));
 }
 
 /** Keeps a change: this browser's copy now, the server's after a pause (one PUT for a burst of changes). */

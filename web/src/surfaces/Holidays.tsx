@@ -19,7 +19,7 @@ import { numIn } from '../model/numText';
 const WD = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
 const when = (d: string) => `${WD.format(new Date(d + 'T00:00:00Z'))}, ${dayRange(d, d)}`;
 /** Run a change; its error, if any, goes to a toast. */
-const run = (p: Promise<void>) => { p.catch((e: Error) => toast(e.message)) };
+const run = (p: Promise<void>) => { p.catch((e: Error) => toast.err(e.message)) };
 
 export function HolidaysDialog({ year: start, onClose }: { year: number; onClose: () => void }) {
   const [year, setYear] = useState(start), data = holidayYears.use().get(year), [dirty, setDirty] = useState(false);

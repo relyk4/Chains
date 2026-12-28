@@ -13,7 +13,7 @@ web/
   src/
     styles/             every style: radix.css (generated), tokens.css, then one file per part; palette.ts PAL (docs/DESIGN.md)
     main.tsx            createRoot + boot(); StrictMode in the development build
-    App.tsx             the page's body: #app (rail, scrim, main), #dr, #hp, dialogs, #toast
+    App.tsx             the page's body: #app (rail, scrim, main), #dr, #hp, dialogs, the toasts
     model/              pure TypeScript, no React, no DOM, no browser globals (golden-tested); the server imports it too
                         (server/planmodel.ts: norm() and compute() on stored plans, decision 190), so it stays runnable in Bun
       types.ts          Plan, Item, Link, Computed, ViewCtx…
@@ -49,7 +49,7 @@ web/
       dateText.ts       a typed date: readDate, and dateWhy, the message for a date a field refuses (#578)
       numText.ts        a typed number: numIn, the range-and-step check number fields refuse by (#584)
     state/
-      store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
+      store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, the list of toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
       actions.ts        plan actions shared by surfaces (add, expand, zoom…)
       items.ts          go, reveal and the item actions through mutate()
@@ -192,7 +192,7 @@ Use the panel's own components for fields, never a copy (`ItemEditor.tsx` export
   reads the saved plan on the server (Save version, Live sync).
 - New preferences: add the key to `K` in `prefs.ts` under `planner.` (AGENTS.md: stored names keep "planner").
 - New view-only plan fields need `VIEW_KEYS` in `shared/plan.ts`, which the server and `state/store.ts` both import.
-- Messages: `toast(text)`.
+- Messages: `toast(text)`; with an Undo, `toast(text, { label: 'Undo', run })`, whose `run` may come after other edits (`docs/DESIGN.md`, *Toast*).
 
 ## Radix usage
 
@@ -224,6 +224,17 @@ uses the part there, and a Radix part without one gets one there first. The pop-
   `CtxSub`, `CtxWhere` and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
   (`resolve()`) and opens the menu through a zero-size anchor; an unresolved target or a text field keeps the browser's
   menu. A new right-click target is a case in `resolve()` and a body that calls actions the page already has.
+
+## Searchable lists
+
+A box with a list the arrow keys walk goes through `src/ui/cmd.tsx` on cmdk (decision 276), inside `DialogShell` or a
+popover, never cmdk's own dialog.
+
+- `Cmd` takes `groups` (each group's row keys, in the order drawn) and `reset` (what is typed: a change marks the first
+  row again). Inside go a `CmdInput`, a `CmdList` of `CmdGroup`s and `CmdItem`s (`k`, one of those keys), and a `CmdAside`
+  around any other control, so its Enter and arrows stay its own.
+- cmdk's filter is off: rank and cap the rows yourself (`model/search.ts`) and build only those you draw.
+- Ids: cmdk owns the box's and the list's, so find the box by its class; row ids come from `Cmd`.
 
 ## Drag and drop
 

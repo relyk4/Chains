@@ -22,7 +22,7 @@ export function Confirm({ id, okId = id + '-ok', title, icon, ok, danger, run, o
   const go = () => {
     setBusy(true); setErr('');
     run().then(close, (e: Error) => {
-      if (!no.current) { toast(e.message); close(); return }
+      if (!no.current) { toast.err(e.message); close(); return }
       setErr(e.message); setBusy(false); no.current.focus(); // the pressed button was off meanwhile and lost the focus
     });
   };
