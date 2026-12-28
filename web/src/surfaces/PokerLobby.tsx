@@ -2,12 +2,12 @@
 // link, and under them the archive of ended sessions (decision 98), each opening read-only.
 import { useState, type FormEvent } from 'react';
 import { revealText, spText } from '../model/poker';
-import { copyInvite, getArchived, joinSession, newSession, pokerList, type Archived, type ArchivedSummary } from '../state/poker';
+import { copyInvite, getArchived, joinSession, newSession, pokerErr, pokerList, retryPoker, type Archived, type ArchivedSummary } from '../state/poker';
 import { toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
-import { Card, Empty, Meta, Section, Skeleton } from '../ui/parts';
+import { Card, Empty, ErrorRetry, Meta, Section, Skeleton } from '../ui/parts';
 import { PageHeader } from './ToolPage';
 
 /** A name for a session started without one: "Estimating, 5 Dec". */
@@ -16,13 +16,14 @@ const when = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { d
 const stories = (n: number) => `${n} ${n === 1 ? 'story' : 'stories'}`;
 
 export function Lobby() {
-  const list = pokerList.use();
+  const list = pokerList.use(), err = pokerErr.use();
   return <>
     <PageHeader icon="cards" title="Scrum poker" />
     <div className="content pg-narrow">
       <Hero />
       <Section title="Live now" level={2} count={list?.sessions.length || undefined} countLabel={`${list?.sessions.length ?? 0} live ${list?.sessions.length === 1 ? 'session' : 'sessions'}`}>
-        {!list ? <Skeleton label="Loading the sessions" /> : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
+        {!list ? (err ? <ErrorRetry id="pk-err" retryId="pk-retry" onRetry={retryPoker}>{`Couldn't load the sessions: ${err}`}</ErrorRetry> : <Skeleton label="Loading the sessions" />)
+          : list.sessions.length ? <ul className="pk-grid" id="pk-sessions">
           {list.sessions.map(x => <Card as="li" compact key={x.id}>
             <span className="card-t">{x.name}</span>
             <Meta as="span"><span className={'pk-dot' + (x.here ? '' : ' off')} />{`${x.here} here · ${x.stories ? `${x.done} of ${stories(x.stories)} done` : 'No stories yet'}`}</Meta>
@@ -42,7 +43,7 @@ export function Lobby() {
 function Hero() {
   const [open, setOpen] = useState(false);
   return <section className="pk-hero" aria-labelledby="pk-hero-h">
-    <h1 id="pk-hero-h">Estimate together</h1>
+    <h2 id="pk-hero-h">Estimate together</h2>
     <p>Everyone picks a card in secret, you reveal together, and the agreed points go straight onto the plan's tasks.</p>
     <div className="pk-start"><button className="btn pri lg" id="pk-new" onClick={() => setOpen(true)}><Ico n="plus" />Start session</button></div>
     <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="pk-start" labelledBy="pk-start-h" describedBy="pk-start-p" dismiss="backdrop">

@@ -214,14 +214,15 @@ function Saved({ st, sp }: { st: Story; sp: number }) {
 function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
   // Cards worth points are picked by their face (a size saves its points); a deck whose cards carry none picks points.
   const pts = spOf(s), worth = numCards(s.deck).filter(c => pts(c) !== null), own = worth.length > 0;
-  // Only a card worth points is preselected: the most picked (the higher in a tie), else the middle one.
-  const most = own ? (r && pts(r.most) !== null ? r.most : worth[(worth.length - 1) >> 1]!) : '3', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
+  // Only a card worth points is preselected: the most picked (the higher in a tie). With none, nothing is: a number
+  // nobody chose must not be one Enter away from the task (#647).
+  const most = own ? (r && pts(r.most) !== null ? r.most : '') : '', opts = !own ? FIB : r ? r.bars.map(b => b.card).filter(c => pts(c) !== null) : worth;
   const [pick, setPick] = useState<string>(most), [was, setWas] = useState(most);
   // A late vote (someone back from another tab) can change the most picked: preselect it again.
   if (was !== most) { setWas(most); setPick(most) }
-  const sp = (own ? pts(pick) : null) ?? Number(pick);
+  const sp = pick === '' ? null : (own ? pts(pick) : null) ?? Number(pick);
   const where = st.plan ? st.plan.code || st.title : '';
-  const save = () => { void saveEstimate(sp).then(ok => { if (ok) toast(`Saved ${spText(sp)} SP${where ? ` to ${where}` : ''}.`) }) };
+  const save = () => { if (sp !== null) void saveEstimate(sp).then(ok => { if (ok) toast(`Saved ${spText(sp)} SP${where ? ` to ${where}` : ''}.`) }) };
   // Enter on a focused button is that button's; anywhere else it saves.
   useKeys((k, e) => {
     if (k === 'Enter' && !(e.target instanceof Element && e.target.closest('button, a, [role=button]'))) { save(); return true }
@@ -240,9 +241,9 @@ function Revealed({ s, st, r }: { s: Session; st: Story; r: Results | null }) {
     <div className="pk-final">
       <span id="pk-final-l">Final estimate</span>
       <Segmented className="solid" choices={opts.map(c => ({ v: c, label: own && pts(c) !== Number(c) ? `${c} · ${spText(pts(c)!)}` : cardText(c) }))} value={pick} onPick={setPick} attr="data-final" aria-labelledby="pk-final-l" />
-      <Tip tip="Save and go to the next story (Enter)"><button className="btn pri" id="pk-save" aria-describedby="pk-where" aria-keyshortcuts="Enter" onClick={save}><Ico n="check" />{`Save ${spText(sp)} SP and next story`}</button></Tip>
+      <Tip tip="Save and go to the next story (Enter)"><button className="btn pri" id="pk-save" aria-describedby="pk-where" aria-keyshortcuts="Enter" disabled={sp === null} onClick={save}><Ico n="check" />{sp === null ? 'Save and next story' : `Save ${spText(sp)} SP and next story`}</button></Tip>
     </div>
-    <p className="hint pk-where" id="pk-where">{st.plan ? `Saves ${spText(sp)} SP to task ${where} in ${st.plan.name}` : 'No plan task is linked, so the points stay in this session.'}</p>
+    <p className="hint pk-where" id="pk-where">{sp === null ? 'Pick an estimate to save it.' : st.plan ? `Saves ${spText(sp)} SP to task ${where} in ${st.plan.name}` : 'No plan task is linked, so the points stay in this session.'}</p>
   </>;
 }
 

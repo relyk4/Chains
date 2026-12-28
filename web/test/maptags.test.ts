@@ -38,11 +38,12 @@ test('PtGrid.near finds every point in reach, in the order added', () => {
 
 // mapLayout reads the window's size and storage through the page's state modules, so a few globals stand in for them;
 // they are set before those modules load, hence the import below rather than a static one.
-const G = globalThis as Record<string, unknown>, stubs = ['localStorage', 'innerWidth', 'innerHeight', 'document', 'addEventListener'].filter(k => !(k in G));
+const G = globalThis as Record<string, unknown>, stubs = ['localStorage', 'innerWidth', 'innerHeight', 'document', 'addEventListener', 'location', 'history'].filter(k => !(k in G));
 const mem = new Map<string, string>();
 Object.assign(G, Object.fromEntries(Object.entries({
   localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) },
   innerWidth: 1400, innerHeight: 900, addEventListener() {},
+  location: { hash: '' }, history: { state: null },
   document: { documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' } }, querySelector: () => null, addEventListener() {}, getElementById: () => null },
 }).filter(([k]) => stubs.includes(k))));
 afterAll(() => { for (const k of stubs) delete G[k] });

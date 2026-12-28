@@ -32,6 +32,7 @@ import { people } from '../state/team';
 import { openCal } from './Editor';
 import { setStatus } from './ItemEditor';
 import { addLine, lineLink } from './mapDrag';
+import { openItemPage } from '../state/itemRoute';
 import { openItem } from './QuickEdit';
 import { moveCard } from './Board';
 import { current as storyNow, move as storyMove } from './Story';
@@ -187,12 +188,14 @@ function ItemMenu({ id }: { id: string }) {
   if (!edit) return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
     <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
+    <I data-cm="page" onSelect={() => later(() => openItemPage(id))}><Ico n="maximize" />Open page</I>
     {fold}
   </>;
   return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
     {leaf ? <I data-cm="quick" onSelect={() => later(() => openItem(id, { el: document.querySelector(`[data-id="${id}"]`) }))}><Ico n="pencil" />Quick edit<kbd className="vkb">Enter</kbd></I> : null}
     <I data-cm="panel" onSelect={() => later(() => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel<kbd className="vkb">{KEY.edit}</kbd></I>
+    <I data-cm="page" onSelect={() => later(() => openItemPage(id))}><Ico n="maximize" />Open page</I>
     {view === 'board' && n.type === 'task' ? <Sub id="move" label="Move to" icon="board">{L.filter(s => s.id !== cur).map(s => <I key={s.id} data-mv={s.id} onSelect={() => moveCard(id, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
       : view === 'story' && n.type === 'task' ? <StoryMove id={id} />
       : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + (L.find(s => s.id === v)?.cat ?? v)} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}

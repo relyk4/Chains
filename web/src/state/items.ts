@@ -4,6 +4,7 @@ import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeI
 import { inTop, tasksUnder } from '../model/compute';
 import { mk, nid } from '../model/core';
 import type { Computed, Item, ItemType, Plan } from '../model/types';
+import { whenView } from './itemRoute';
 import { editView, gReveal, mutate, setView, store, toast } from './store';
 
 export { gateTxt, allowTxt };
@@ -134,7 +135,7 @@ export function go(id: string, from?: string) {
   if (from) edLk.add(id + '>' + from);
   expandTo([id]);
   setView({ sel: id, selRel: null, calOpen: false, drShut: null, decisions: false, raid: false, report: false, roadmap: false, pio: false, portfolio: false });
-  requestAnimationFrame(() => {
+  whenView(() => {
     reveal(id);
     if (from) { const el = document.getElementById('dep-' + from); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash') } }
   });

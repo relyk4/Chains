@@ -113,7 +113,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#hp [data-hp=close]').click(); await settle();
     ok(/^As of \w+ \d+$/.test($('#asof-btn').textContent), 'the app bar shows the status date');
     $('#asof-btn').click(); await settle();
-    ok(isOpen() && $('#c-asof') && $('#dr .panel-hd h2').textContent === 'Plan settings', 'As of in the header opens the status date in Plan settings');
+    ok(isOpen() && $('#c-asof') && $('#dr .panel-hd h2').textContent === 'Plan settings' && $('#dr').getAttribute('aria-label') === 'Plan settings', 'As of in the header opens the status date in Plan settings, and the panel is named so (#674)');
     $('#dr [data-act=close]').click(); await settle()}
 
   // status filter
