@@ -91,6 +91,8 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gsp .field>.hint{font-weight:var(--w-regular)}
 .gsp-l{display:flex;flex-direction:column;gap:var(--s2)}
 .gsp-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:var(--s3)}
+/* The larger buttons on touch need more of the row for a whole date. */
+@media(pointer:coarse){.gsp-r{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
 .gsp-r>*{min-width:0}
 .gsp-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gsp-n .gcd{color:var(--mute);margin-right:var(--s2);font-variant-numeric:tabular-nums}

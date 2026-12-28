@@ -797,6 +797,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await fetch(url + '/edits', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({edits: [{op: 'set', id: other, set: {name: 'Edited by Alex'}}]})});
     await check();
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
+    // A date changed in the middle of its text goes in when its box is left (#955). jsdom doesn't fire change on blur, as browsers do.
+    {const was = w.localStorage.getItem('planner.clickopens'), row = $(`#grid .lr[data-id="${other}"]`), task = async () => (await (await fetch(url)).json()).data.items.find(t => t.id === other);
+      const mid = v => {const i = $('#q-due'); i.focus(); setVal(i, v); i.setSelectionRange(5, 5); i.dispatchEvent(new w.Event('input', {bubbles: true})); i.addEventListener('blur', () => i.dispatchEvent(new w.Event('change', {bubbles: true})), {once: true})};
+      const leave = () => {const e = new w.Event('beforeunload', {cancelable: true}); w.dispatchEvent(e); return e.defaultPrevented};
+      w.localStorage.setItem('planner.clickopens', 'quick'); await settle(); row.click(); await settle(); commit($('#q-due'), '2030-11-21'); $('#q-due').blur(); await saved();
+      const calm = !leave(); mid('Nov 25, 2030'); const asked = leave(); await saved();
+      ok(calm && asked && (await task()).due === '2030-11-25', 'reloading with a date half changed in its box asks first and saves it; with nothing changed it doesn\'t ask');
+      $('#q-due').focus(); await theirs(ts => {ts.find(t => t.id === other).name = 'While in quick edit'}); await check();
+      const held = nameOf(other) === 'Edited by Alex'; $('#q-due').blur(); await settle();
+      ok(held && nameOf(other) === 'While in quick edit', 'a newer version waits while a quick edit field has focus, and loads once it is left');
+      $('#qe-x').click(); await settle(); if (was === null) w.localStorage.removeItem('planner.clickopens'); else w.localStorage.setItem('planner.clickopens', was);
+      $(`#grid .lr[data-id="${tid}"]`).click(); await settle(); puts = 0}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
         if (xref) x.xref = xref; else delete x.xref;
@@ -1649,6 +1661,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#dec-title').maxLength === 200 && $('#dec-title').value.length === 200 && $('#dec-title-max')?.textContent === 'This field holds up to 200 characters.' && (await mplan()).data.decisions[0].title.length === 200 && $('#dec-text').maxLength === 10000, 'a decision\'s title stops at its 200 characters and says so, and only that is saved');
     typeTo($('#dec-title'), 'Use the vendor feed'); d.activeElement.blur(); await saved();
     ok(!$('#dec-title-max'), 'the limit note goes once the text is shorter');
+    // Someone else's save lands while a field has focus, before anything is typed in it: Undo takes back only the typing (#955).
+    {const put = async f => {const sv = await mplan(), t = sv.data.items.find(i => i.type === 'task'); const was = t.name; t.name = f; await fetch(origin + 'api/plans/' + encodeURIComponent(sv.id), {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: sv.data, base_rev: sv.rev})});
+        for (const v of ['hidden', 'visible']) {Object.defineProperty(d, 'visibilityState', {value: v, configurable: true}); d.dispatchEvent(new w.Event('visibilitychange'))} await settle(); return was};
+      const now = async () => {const p = (await mplan()).data; return [p.items.find(i => i.type === 'task').name, p.decisions[0].title].join('|')};
+      $('#dec-title').focus(); const was = await put('Renamed by Alex'); const in1 = $('#toast').textContent.startsWith('Updated with Alex');
+      typeTo($('#dec-title'), 'Typed after'); d.activeElement.blur(); await saved(); const typed = await now(); press('z', d.body, {ctrlKey: true}); await saved(); const undone = await now();
+      ok(in1 && typed === 'Renamed by Alex|Typed after' && undone === 'Renamed by Alex|Use the vendor feed', 'Undo after someone else\'s change came in while a field had focus keeps their change, on the server too: ' + undone);
+      await put(was); await saved()}
     typeTo($('#dec-q'), 'zz-nothing'); await settle();
     ok($('#dec-none')?.textContent === 'No decisions match.', 'the list search says when nothing matches');
     typeTo($('#dec-q'), ''); await settle();
