@@ -93,6 +93,14 @@ export function deleteAll(ids: string[]) {
   setView({ msel: [], sel: null });
 }
 
+/** A date and the button that sets it, as a form: a date the field refuses can't be set (#826). */
+function SetDate({ id, label, go, value, onChange, onSet }: { id: string; label: string; go: string; value: string; onChange: (v: string) => void; onSet: () => void }) {
+  return <form className="bulk-set" onSubmit={e => { e.preventDefault(); onSet() }}>
+    <DateField id={id} label={label} value={value} onChange={onChange} />
+    <button className="btn sm" id={id + '-go'} disabled={!value}>{go}</button>
+  </form>;
+}
+
 export function BulkBar() {
   const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7'), [sb, setSb] = useState(''), [due, setDue] = useState('');
   const [asb, setAsb] = useState(''), [aend, setAend] = useState(''), people = usePeopleList('bulk-ow');
@@ -119,19 +127,15 @@ export function BulkBar() {
       {dated ? <div className="bulk-f"><label className="field">Shift target start and end dates by<NumberField id="bulk-dt-in" min={1} value={days} onInput={setDays} /></label>
         <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}><Ico n="chev-left" />Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later<Ico n="chev-right" /></button></div></div> : null}
       {tasks ? <div className="bulk-f">
-        <DateField id="bulk-act-sb" label={`Set actual start for ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`} value={asb} onChange={setAsb} />
-        <button className="btn sm" id="bulk-act-sb-go" disabled={!asb} onClick={() => setActAll(ids, 'startedOn', asb)}>Set actual start</button>
-        <DateField id="bulk-act-end" label={`Set actual end for ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`} value={aend} onChange={setAend} />
-        <button className="btn sm" id="bulk-act-end-go" disabled={!aend} onClick={() => setActAll(ids, 'doneOn', aend)}>Set actual end</button>
+        <SetDate id="bulk-act-sb" label={`Set actual start for ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`} go="Set actual start" value={asb} onChange={setAsb} onSet={() => setActAll(ids, 'startedOn', asb)} />
+        <SetDate id="bulk-act-end" label={`Set actual end for ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`} go="Set actual end" value={aend} onChange={setAend} onSet={() => setActAll(ids, 'doneOn', aend)} />
         <button className="btn sm" id="bulk-act-clear" onClick={() => clearActAll(ids)}><Ico n="x" />Clear actual dates</button>
       </div> : null}
     </Pop>
     {grps.length ? <Pop id="bulk-gd" label="Target start and end of objectives and features" trigger={<button className="btn sm" id="bulk-gd-btn">Target dates<Ico n="chev-down" /></button>}>
       <div className="bulk-f">
-        <DateField id="bulk-gd-sb" label={`Set target start for ${grps.length}`} value={sb} onChange={setSb} />
-        <button className="btn sm" id="bulk-gd-sb-go" disabled={!sb} onClick={() => setGrpAll(grps, 'startBy', sb)}>Set target start</button>
-        <DateField id="bulk-gd-due" label={`Set target end for ${grps.length}`} value={due} onChange={setDue} />
-        <button className="btn sm" id="bulk-gd-due-go" disabled={!due} onClick={() => setGrpAll(grps, 'due', due)}>Set target end</button>
+        <SetDate id="bulk-gd-sb" label={`Set target start for ${grps.length}`} go="Set target start" value={sb} onChange={setSb} onSet={() => setGrpAll(grps, 'startBy', sb)} />
+        <SetDate id="bulk-gd-due" label={`Set target end for ${grps.length}`} go="Set target end" value={due} onChange={setDue} onSet={() => setGrpAll(grps, 'due', due)} />
         <button className="btn sm" id="bulk-gd-clear" onClick={() => clearGrpAll(grps)}><Ico n="x" />Clear target dates</button>
       </div>
     </Pop> : null}
