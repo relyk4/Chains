@@ -18,7 +18,8 @@ textarea.itp-name{field-sizing:content;height:auto;min-height:0;margin:0 0 0 cal
 @media(hover:hover){textarea.itp-name:hover{border-color:var(--line)}}
 textarea.itp-name:focus{border-color:var(--accent);background:var(--bg)}
 .itp-btns{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.itp-btns .dot,.itp-btns .dia,.itp-btns .xq{margin:0}
+.itp-btns .dot,.itp-btns .xq{margin:0}
+.itp-btns .dia{margin:0 var(--s1)}
 .itp-info>.info{margin-top:0}.itp-info>.info+.info{margin-top:var(--s2)}
 .itp-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5) var(--s6);align-items:start}
 .itp-side{display:flex;flex-direction:column;gap:var(--s4)}
@@ -37,7 +38,8 @@ textarea.itp-name:focus{border-color:var(--accent);background:var(--bg)}
 .itp h4{display:flex;align-items:baseline;gap:var(--s2);margin:var(--s4) 0 var(--s2);font-size:var(--t-md)}
 .itp h4 span{color:var(--mute);font-weight:var(--w-regular)}
 .itp-links>h4:first-child{margin-top:var(--s2)}
-.itp-grid,.itp-cf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--s6)*9)),1fr));gap:0 var(--s5)}
+.itp-grid,.itp-cf{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--s5)}
+@media(min-width:600px){.itp-grid,.itp-cf{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .itp-w,.itp-cf>:is(.btns,.hint){grid-column:1/-1}
 .itp-grid>:is(.field,div)>.field:first-child{margin-top:var(--s4)}
 .itp-grid>.itp-w>.two>.field{margin-top:var(--s4)}
@@ -45,10 +47,14 @@ textarea.itp-name:focus{border-color:var(--accent);background:var(--bg)}
 /* A linked item is a link here, drawn as the panel's button is. */
 .itp a.lnk:not(.inl){text-decoration:none}
 .itp :is(.irow,.dtop) .rown{flex:none;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.itp .dtop .xq{margin:0 var(--s2) 0 0}
+/* The card's title says Dates; the box's own caption still names it for screen readers. */
+.itp-card .dts-c{visibility:hidden}
+.itp-card .icm-watch{justify-content:flex-start}
 .itp-card>h3{margin:0;font-size:var(--t-md)}
 .itp-card .dts,.itp-card .edfs>.field:first-child{margin-top:0}
 .itp-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--s2) var(--s4);margin:0;font-size:var(--t-md)}
-.itp-facts dt{color:var(--mute)}
+.itp-facts dt,.itp-facts .muted{margin:0;color:var(--mute);font-size:inherit}
 .itp-facts dd{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);margin:0;min-width:0;overflow-wrap:anywhere}
 .itp-ms{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);min-width:0}
 .itp-find{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}

@@ -16,26 +16,26 @@ const depth = (s: unknown = history.state) => (s as { item?: number } | null)?.i
 /** What an item's page puts away while it is up: what is selected, open panels, and any page shown in place of the view.
  * One of them set again means the person went somewhere else, so the page gives way (elsewhere). */
 const CLEAR = {
-  sel: null, selRel: null, qe: null, msel: [], drShut: null, calOpen: false, histOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false,
+  sel: null, selRel: null, qe: null, msel: [], drShut: null, drFull: null, calOpen: false, histOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false,
   decisions: false, raid: false, report: false, roadmap: false, portfolio: false, full: false, railOpen: false,
 } satisfies Partial<ViewState>;
 const elsewhere = ({ v } = store.get()) => !!(v.sel || v.selRel || v.calendar || v.poker || v.retro || v.tool || v.pio || v.decisions || v.raid || v.report || v.roadmap || v.portfolio);
 
 /** Where the person was when the page opened: scroll, the view's state above, and what to focus on return. */
-interface Back { y: number; v: Partial<ViewState>; focus: string }
+interface Back { y: number; v: Partial<ViewState>; focus: string; row: string | null }
 let back: Back | null = null, restore = true, then: (() => void) | null = null;
 // going: a step back is under way and lands a moment later. drop: the page under Settings is to be left as it comes back.
 let going = false, drop = false, prevHash = location.hash, prevState: unknown = history.state;
 
-/** Keeps where the person was, then puts it away for the page. */
-function putAway() {
+/** Keeps where the person was, then puts it away for the page of item id. */
+function putAway(id: string) {
   const v = store.get().v, a = document.activeElement;
-  back = { y: scrollY, v: Object.fromEntries((Object.keys(CLEAR) as (keyof typeof CLEAR)[]).filter(k => k !== 'railOpen').map(k => [k, v[k]])), focus: a?.id ? '#' + CSS.escape(a.id) : v.sel ? `#views [data-id="${v.sel}"][tabindex]` : '' };
+  back = { y: scrollY, v: Object.fromEntries((Object.keys(CLEAR) as (keyof typeof CLEAR)[]).filter(k => k !== 'railOpen').map(k => [k, v[k]])), focus: a?.id ?? '', row: v.sel ?? id };
   setView(CLEAR);
 }
 function putBack(b: Back) {
   setView(b.v);
-  requestAnimationFrame(() => { scrollTo(0, b.y); if (b.focus) document.querySelector<HTMLElement>(b.focus)?.focus({ preventScroll: true }) });
+  requestAnimationFrame(() => { scrollTo(0, b.y); (document.getElementById(b.focus) ?? document.querySelector<HTMLElement>(`#views [data-id="${b.row}"][tabindex]`))?.focus({ preventScroll: true }) });
 }
 
 addEventListener('hashchange', () => {
@@ -45,7 +45,7 @@ addEventListener('hashchange', () => {
     // A link to another item followed from this page adds an entry without our count: one more than the one it left.
     if (from && !depth() && depth(prevState)) history.replaceState({ ...(history.state as object | null), item: depth(prevState) + 1 }, '');
     if (drop || back && elsewhere()) { drop = false; prevHash = location.hash; prevState = history.state; leaveItemPage(); return }
-    if (!back) putAway();
+    if (!back) putAway(to.item);
   } else if (!inSet()) {
     drop = false;
     const b = back, r = restore, f = then; back = null; restore = true; then = null;
@@ -71,7 +71,7 @@ export const onItemPage = () => at() !== null;
 export function openItemPage(id: string) {
   const cur = store.get().cur; if (!cur) return;
   const h = itemHash(cur.id, id), here = at(), n = depth(); if (h === location.hash) return;
-  if (!here) putAway();
+  if (!here) putAway(id);
   history.pushState({ item: here && !n ? 0 : n + 1 }, '', h); tell();
 }
 /** Leaves the page. back: put the view's scroll and selection back, as Back does. after: runs once the view is up again.

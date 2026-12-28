@@ -13,11 +13,12 @@ import { go, move } from '../state/items';
 import { actTab, closedSecs, openSec } from '../state/itemPage';
 import { cameFrom, leaveItemPage, useItemRoute } from '../state/itemRoute';
 import { useRaidOn } from '../state/raid';
-import { beginEdit, dtFmt, openPlan, setView, soft, toast } from '../state/store';
+import { beginEdit, dtFmt, openPlan, setView, soft, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Empty, Skeleton } from '../ui/parts';
 import { delAsk, delText } from './commands';
+import { KindMark } from './ContextMenus';
 import { FieldsHost } from './CustomFields';
 import { DatesBox } from './DatesBox';
 import { DateSay, EditOnly } from './edparts';
@@ -62,7 +63,7 @@ function Body({ S, C, it, pid, rev }: { S: Plan; C: Computed; it: PlanItem; pid:
     <div className="content itp">
       <ScenarioBar />
       <Crumbs S={S} C={C} it={it} />
-      <h2 className="itp-h" id="itp-h" ref={h} tabIndex={-1}><KindGlyph C={C} n={it} />
+      <h2 className="itp-h" id="itp-h" ref={h} tabIndex={-1}><Kind C={C} it={it} />
         {edit ? <textarea id="f-name" data-f="name" className="itp-name" aria-label="Name" rows={1} value={it.name} onFocus={beginEdit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
           onChange={e => { const v = unspace(e.target.value.replace(/\n/g, ' ')); soft(S => { const o = itm(S, id); if (o) o.name = v }) }} /> : <span className="itp-name">{it.name}</span>}</h2>
       <Buttons S={S} C={C} it={it} signedIn={signedIn} edit={edit} />
@@ -96,6 +97,11 @@ function Sec({ s, p }: { s: ItemSection; p: PageItem }) {
     <h3><button id={'itp-' + s.id} aria-expanded={open} aria-controls={'itp-b-' + s.id} onClick={() => openSec(s.id, !open)}><Ico n="chev-right" c="cv" />{s.title}</button>{say ? <span className="muted">{say}</span> : null}</h3>
     <div id={'itp-b-' + s.id} hidden={!open}>{!open ? null : s.free ? body : <EditOnly>{body}</EditOnly>}</div>
   </section>;
+}
+
+/** The kind's glyph: its state mark, or the outline's icon for an objective or a feature, which has none. */
+function Kind({ C, it }: { C: Computed; it: PlanItem }) {
+  return it.type === 'obj' || it.type === 'feat' ? <KindMark k={it.type} /> : <KindGlyph C={C} n={it} />;
 }
 
 function Crumbs({ S, C, it }: { S: Plan; C: Computed; it: PlanItem }) {
@@ -133,7 +139,7 @@ function Buttons({ S, C, it, signedIn, edit }: { S: Plan; C: Computed; it: PlanI
     <span className="grow"></span>
     <button className="btn quiet" id="itp-copy" onClick={copyLink}><Ico n="copy" />Copy link</button>
     <button className="btn quiet" id="itp-map" onClick={() => showIn('map', id)}><Ico n="map" />Show on map</button>
-    <button className="btn quiet" id="itp-panel" onClick={() => leaveItemPage(true, () => openItem(id, { full: true, key: true }))}><Ico n="panel" />Open in panel</button>
+    <button className="btn quiet" id="itp-panel" onClick={() => leaveItemPage(true, () => openItem(id, { full: store.get().v.view !== 'backlog', key: true }))}><Ico n="panel" />Open in panel</button>
   </div>;
 }
 /** The item's status: a menu of the ones it can be set to, or plain text for a kind whose status is worked out. */

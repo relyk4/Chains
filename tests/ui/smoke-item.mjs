@@ -1,0 +1,81 @@
+// An item's own page (#754), run at once with the other smokes (header in smoke.mjs): the three ways in, its address,
+// editing on it, the ways back, and what an address that names nothing says.
+import {settle, saved, until} from './lib.mjs';
+import {ok, smoke} from './smoke-page.mjs';
+
+await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, api}) => {
+  const id = w.localStorage.getItem('planner.last'), plan = () => api('plans/' + id);
+  const rowOf = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c), barOf = c => $$('#grid .b').find(b => b.querySelector('.cd').textContent === c);
+  const leave = async sel => {$(sel).click(); await until(() => !$('#itemp'), 'the page to give way'); await settle()};
+  const go = async h => {w.location.hash = h; await settle()};
+  const it = barOf('1.3.2').dataset.id, addr = `#item/${id}/${it}`;
+
+  // From the panel, and back with it open.
+  const on = c => rowOf(c).classList.contains('on');
+  pclick(barOf('1.3.2')); await settle();
+  $('#ed-page').focus(); $('#ed-page').click(); await settle();
+  ok($('#itemp') && !$('#views') && !isOpen() && w.location.hash === addr, 'the panel\'s Open as page opens the item over the main area, at its own address');
+  ok(d.activeElement.id === 'itp-h' && $('#itp-h').tagName === 'H2' && $('#f-name').value === 'Wire validation into pipeline' && $('.itp-crumb [aria-current=page]').textContent === '1.3.2', 'focus goes to its heading, which is the item\'s name');
+  ok($$('#itemp .itp-cols h3').length > 8 && $$('[data-iside]').map(e => e.dataset.iside).join() === 'people,dates,planning', 'its sections and the right column\'s cards are headings under it');
+  w.history.back(); await until(() => $('#views'), 'the map back'); await settle();
+  ok(isOpen() && on('1.3.2') && d.activeElement.id === 'ed-page', 'Back returns to the map with the item selected, its panel open and focus on the button that opened the page');
+
+  // Editing in place is the panel's own editing.
+  $('#ed-page').click(); await settle();
+  typeTo($('#f-name'), 'Wire checks in'); $('#f-name').blur(); await settle();
+  await pick($('#f-status'), 'doing'); await saved();
+  ok($('#itp-st').textContent.includes('In progress'), 'a status picked under Details shows on the button at the top');
+  $('#itp-st').click(); await settle(); $('#itp-st-todo').click(); await saved();
+  ok((await plan()).data.items.find(x => x.id === it).status === 'todo', 'and one picked there is saved');
+  typeTo($('#f-notes'), 'See the runbook'); await saved();
+  $('#itp-check').click(); await settle();
+  ok($('#itp-check').getAttribute('aria-expanded') === 'false' && $('#itp-b-check').hidden && w.localStorage.getItem('planner.itemsec') === '["check"]', 'a section closed is remembered per viewer');
+  $('#itp-check').click(); await settle();
+  await leave('#itp-map');
+  ok(barOf('1.3.2').textContent.includes('Wire checks in') && isOpen() && $('#f-notes').value === 'See the runbook', 'Show on map selects it there, with the name and description typed on the page');
+
+  // Another item from a linked one, then back past both.
+  $('#dr [data-act=close]').click(); await settle();
+  rowOf('1.3.2').dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 9, clientY: 9})); await settle();
+  $('#cm [data-cm=page]').click(); await settle();
+  const up = $$('#itp-b-links .dep a.lnk')[0], upId = up.dataset.go;
+  ok(w.location.hash === addr && up.getAttribute('href') === `#item/${id}/${upId}`, 'the right-click menu\'s Open page opens it, and each linked item is a link to its own page');
+  await go(up.getAttribute('href'));
+  ok(w.location.hash.endsWith(upId) && $('.itp-crumb b').textContent !== '1.3.2', 'a linked item opens as a page');
+  w.history.back(); await until(() => w.location.hash === addr, 'the first page again'); await settle();
+  ok($('#f-name').value === 'Wire checks in', 'Back from it is the item before');
+  await go(`#item/${id}/${upId}`);
+  await leave('#itp-panel');
+  ok(w.location.hash === '' && isOpen() && on(up.textContent.split(' ')[0]), 'Open in panel leaves both pages for the map, with the panel open on the item');
+  $('#dr [data-act=close]').click(); await settle();
+
+  // Each kind has a page, with the sections that apply to it.
+  const secs = () => $$('[data-isec]').map(s => s.dataset.isec).join();
+  const items = (await plan()).data.items, first = t => items.find(x => x.type === t).id, seen = {};
+  for (const t of ['obj', 'feat', 'ms', 'ext']) {await go(`#item/${id}/${first(t)}`); seen[t] = secs()}
+  ok(seen.obj === 'details,notes,check,features,files,decs,raid,activity' && seen.feat === 'details,notes,check,links,tasks,files,decs,raid,activity' && seen.ms === 'details,notes,check,links,files,decs,raid,activity' && seen.ext === seen.ms, 'an objective, a feature, a milestone and an external each have a page, with their own sections');
+  await go(`#item/${id}/${first('feat')}`);
+  {const n = $$('#itp-b-tasks .irow').length; $('#itp-b-tasks [data-act=add-task]').click(); await settle();
+    ok($$('#itp-b-tasks .irow').length === n + 1 && $('#itemp'), 'Add task on a feature\'s page adds it there, without leaving'); press('z', d, {ctrlKey: true}); await settle();
+    ok($$('#itp-b-tasks .irow').length === n, 'and Undo takes it back')}
+
+  // Leaving by the sidebar, and Settings over the page.
+  $('#app-set').click(); await until(() => !$('#itemp') && w.location.hash.startsWith('#settings'), 'Settings'); await settle();
+  w.history.back(); await until(() => $('#itemp'), 'the page under Settings'); await settle();
+  ok(w.location.hash.endsWith(first('feat')), 'Back from Settings is the item\'s page again');
+  $('[data-plan]').click(); await until(() => $('#views'), 'the plan'); await settle();
+  ok(w.location.hash === '' && !isOpen(), 'picking the plan in the sidebar leaves the page for it');
+
+  // Deleting it, and addresses that name nothing.
+  const gone = items.filter(x => x.type === 'task').at(-1).id;
+  $('[data-view=grid]').click(); await settle(); await go(`#item/${id}/${gone}`);
+  $('#itp-more-btn').click(); await settle(); $('#itp-more [data-m=del]').click(); await settle(); $('#del-yes').click(); await until(() => $('#views'), 'the Grid back'); await settle();
+  ok(!$('#gridv').closest('[hidden]') && !$(`#gridv [data-id="${gone}"]`), 'Delete asks, then goes back to the view the page was opened over');
+  await go(`#item/${id}/${gone}`);
+  ok($('#itemp h3')?.textContent === 'This item isn\'t in the plan' && !$('#f-name'), 'an item that isn\'t there says so');
+  await leave('#itp-plan');
+  await go('#item/nothere/x'); await until(() => $('#itp-plan'), 'the message');
+  ok($('#itemp h3').textContent === 'You can\'t open this item', 'so does a plan that can\'t be opened');
+  await leave('#itp-plan');
+  ok($('#ttl').value === 'Sample plan', 'its button goes back to the plan that was open');
+});

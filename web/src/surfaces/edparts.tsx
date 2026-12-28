@@ -1,7 +1,7 @@
 // Small pieces of the editor drawer (editor.js, actions.js, map.js, views.js and core.js helpers it draws with).
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { days, fd, TYPES, tag } from '../model/core';
-import { lateHeld, rkTxt, tasksUnder } from '../model/compute';
+import { lateHeld, linkState, rkTxt, tasksUnder } from '../model/compute';
 import { GRP_WARN, spanTxt } from '../model/grpDates';
 import { actualSay } from '../model/taskDates';
 import type { Computed, GrpDates, Item, Link, Plan, RelStat } from '../model/types';
@@ -42,7 +42,8 @@ export function RowOwner({ it }: { it: Item }) {
 }
 /** An item as a chip (docs/DESIGN.md, Item chip): status shape, ID and name opening it, optional link tag and meta. */
 export function ItemChip({ C, d, all, pre, l, meta }: { C: Computed; d: string; all?: boolean; pre?: ReactNode; l?: Link; meta?: ReactNode }) {
-  return <span className="irow">{pre ?? (all || C.isP(d) ? <KindGlyph C={C} n={C.map[d]!} /> : null)}<ItemLink className="lnk" d={d}>{nameOf(C, d)}</ItemLink>{l ? <Ltag l={l} /> : null}{meta}{all ? <RowOwner it={C.map[d]!} /> : null}</span>;
+  const page = useContext(PagePlan) !== null;
+  return <span className="irow">{pre ?? (all || C.isP(d) ? <KindGlyph C={C} n={C.map[d]!} /> : null)}<ItemLink className="lnk" d={d}>{nameOf(C, d)}</ItemLink>{l ? <Ltag l={l} /> : null}{page && l ? <span className={'dst ' + linkState(C, l).toLowerCase()}>{linkState(C, l)}</span> : null}{meta}{all ? <RowOwner it={C.map[d]!} /> : null}</span>;
 }
 
 const goBtns = (C: Computed, list: string[], cls: string) => list.map((d, i) => [i ? ', ' : '', <ItemLink className={cls} d={d}>{nameOf(C, d)}</ItemLink>]);

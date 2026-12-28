@@ -38,7 +38,8 @@ tests/api/             The API contract suite: black-box HTTP tests against the 
 tests/ui/smoke.mjs     jsdom smoke test of the page against a real server (dev-only, npm): summary, filters, the map, menus
 tests/ui/smoke-more.mjs  Its second half, run alongside: Grid, Gantt, Board, plan list, settings, imports, logs
 tests/ui/smoke-team.mjs  The same with demo sign-in, as several people: People & teams, the Calendar
-tests/ui/smoke-page.mjs  The page smoke.mjs and smoke-more.mjs load, and their pass/fail report
+tests/ui/smoke-item.mjs  An item's own page: ways in and out, its address, its sections
+tests/ui/smoke-page.mjs  The page smoke.mjs, smoke-more.mjs and smoke-item.mjs load, and their pass/fail report
 tests/ui/lib.mjs       Their shared server start, field helpers and condition waits (settle, saved, until)
 tests/tls/             A test CA and key, so the API suite's fake trackers can serve HTTPS
 tests/visual/shoot.ts  Screenshot comparison between two servers (dev-only)
@@ -721,6 +722,14 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   `Map.tsx`, `Grid.tsx`, `Gantt.tsx` (with `Timeline.tsx`, also the map's
   timeline) and `Releases.tsx`. Each renders the ids and classes the styles
   and tests select on.
+- **An item's own page** (decisions 260 and 261; `ItemPage.tsx`, `state/itemRoute.ts`):
+  `#item/<plan>/<item>` (`model/itemAddr.ts`) shows it in place of `<Main />`.
+  `openItemPage()` puts away the view's selection, open panels and shown page,
+  and `leaveItemPage()` or Back puts them back with the scroll and the focus.
+  Setting any of them while the page is up (Find, the sidebar, a notification)
+  leaves it. Its fields are `ItemEditor.tsx`'s own, by name (`taskFields()` and
+  the like), laid out by `ItemDetails.tsx`; its sections are the list in
+  `itemSections.tsx`.
 - **The map's imperative layer**: `Map.tsx` calls `mapStage()` and
   `layoutMap()` (`mapLayout.tsx`), each memoized: `mapStage()` routes the
   links and places their tags, so turning on the critical path or changing a
