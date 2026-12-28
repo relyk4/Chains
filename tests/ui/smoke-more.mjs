@@ -636,10 +636,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: sv.data, base_rev: sv.rev})}); await check(); return x.id};
       const xid = await follow({plan: 'gone-plan', item: 'gone-item'}), row = () => $(`#grid .lr[data-id="${xid}"]`);
       const mapSays = row()?.querySelector('.xbrk')?.textContent === 'Broken link' && !row().textContent.includes('Not delivered') && /: Broken link/.test($(`#grid .xk[data-id="${xid}"]`)?.dataset.tip);
+      // The view is saved with the plan, so on a slow machine the switch to the Grid is itself a save: it isn't counted.
+      const none = puts === 0;
       $('[data-view=grid]').click(); await settle();
       const gridSays = [...$$('#gridv tr')].find(r => r.textContent.includes('Schema registry access granted'))?.querySelector('td[data-k=status] .xbrk')?.textContent === 'Broken link';
-      $('[data-view=map]').click(); await settle(); await follow(null);
-      ok(mapSays && gridSays && !row()?.querySelector('.xbrk') && puts === 0, `an external whose followed item is gone shows Broken link on its map row, marker and Grid status, and the mark goes once it stops following (#621): map ${mapSays}, grid ${gridSays}`)}
+      $('[data-view=map]').click(); await saved(); puts = 0; await follow(null);
+      ok(mapSays && gridSays && !row()?.querySelector('.xbrk') && none && puts === 0, `an external whose followed item is gone shows Broken link on its map row, marker and Grid status, and the mark goes once it stops following (#621): map ${mapSays}, grid ${gridSays}`)}
     const np = await (await fetch(origin + 'api/plans', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({name: 'Alex plan'})})).json();
     await check(); const listed = () => $$('#plans [data-plan]').map(r => r.dataset.plan);
     ok(listed().includes(np.id), 'a plan someone else creates appears in the sidebar');

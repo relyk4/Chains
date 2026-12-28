@@ -245,8 +245,8 @@ Jira. The [README](../README.md) has the short tour.
     message has *Undo*).
   - **Place anything anywhere.** Left to right is time; up and down is yours.
     Drag an entry up or down to put it where you like, on top of a bar or into
-    another lane, and it stays there (*Back in line* in its editor stacks it
-    with the others again). Dragging a roadmap-only entry across changes its
+    another lane, and it stays there, in front of what you drop it on (*Back in
+    line* in its editor stacks it with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
     taller. A release, milestone or external dependency linked to the plan
     moves too: dragging it across (or the arrow keys, or the *Date* in its
