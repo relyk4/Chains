@@ -2,13 +2,13 @@
 // (view state `calendar`, never plan data); picking a plan switches back. Behind a sign-in only. Tabs (#209): Team
 // (#103), Week, Month (#191), Year (#223), Time off (#210), Capacity (#105) and Workload (#411); the last one used is remembered per person in this browser.
 // Time off and Capacity are PMs' and admins' (#429): members get the rest, and the server refuses them those two.
-import type { KeyboardEvent } from 'react';
 import { calendar, calPick, showView } from '../state/ooo';
 import { sprints } from '../state/sprints';
 import { people } from '../state/team';
 import { setView } from '../state/store';
 import { Count } from '../ui/controls';
 import { Ico } from '../ui/Icon';
+import { Tabs } from '../ui/Tabs';
 import { Tip } from '../ui/Tip';
 import { Capacity } from './Capacity';
 import { ToolPage } from './ToolPage';
@@ -24,18 +24,8 @@ const SPRINT_TABS = ALL_TABS.filter(t => t[0] !== 'timeoff');
 
 export function Calendar() {
   const tab = calPick.use().view, manages = sprints.use()?.can_edit, TABS = people.use()?.me.role !== 'member' ? ALL_TABS : manages ? SPRINT_TABS : MEMBER_TABS;
-  // Left and Right move between the tabs, as in the plan's view tabs.
-  const key = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const i = TABS.findIndex(([k]) => k === tab), next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]![0];
-    showView(next);
-    document.getElementById('cal-tab-' + next)?.focus();
-  };
   return <ToolPage id="calendar" className="cal" icon="calendar" title="Calendar" wide>
-      <div className="seg tabs cal-tabs" role="tablist" aria-label="Calendar" onKeyDown={key}>
-        {TABS.map(([k, l]) => <button key={k} role="tab" id={'cal-tab-' + k} aria-controls={'cal-p-' + k} aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => showView(k)}>{l}</button>)}
-      </div>
-      <div role="tabpanel" id={'cal-p-' + tab} aria-labelledby={'cal-tab-' + tab}>{tab === 'cap' ? <Capacity /> : tab === 'work' ? <Workload /> : tab === 'timeoff' ? <TimeOff /> : <Ooo />}</div>
+      <Tabs id="cal" label="Calendar" className="cal-tabs" tabs={TABS} value={tab} onPick={showView}>{tab === 'cap' ? <Capacity /> : tab === 'work' ? <Workload /> : tab === 'timeoff' ? <TimeOff /> : <Ooo />}</Tabs>
   </ToolPage>;
 }
 

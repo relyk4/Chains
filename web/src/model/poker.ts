@@ -1,5 +1,5 @@
 // Scrum poker's decks and what a reveal shows (#157). Pure: the session view draws these.
-import { yearOpt } from '../../../shared/dates';
+import { dayAt, monDay } from '../../../shared/dates';
 
 /** The decks the server offers (decision 96), by id, as their names read in the options. */
 export const DECKS = [{ v: 'fib', label: 'Fibonacci' }, { v: 'modfib', label: 'Modified Fibonacci' }, { v: 'pow2', label: 'Powers of 2' }, { v: 'tshirt', label: 'T-shirt sizes' }] as const;
@@ -78,5 +78,8 @@ export function timerText(s: number) {
   return !m ? `${r} s` : r ? `${m} min ${r} s` : `${m} min`;
 }
 
-/** When an open round reveals (#404), as people read it: "Thu 10 Dec, 14:00". */
-export const revealText = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...yearOpt(sec), hour: 'numeric', minute: '2-digit' });
+/** When an open round reveals (#404), as people read it: "Thu, Dec 10, 2:00 PM". */
+export function revealText(sec: number) {
+  const d = new Date(sec * 1000);
+  return `${d.toLocaleDateString('en-US', { weekday: 'short' })}, ${monDay(dayAt(sec))}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}

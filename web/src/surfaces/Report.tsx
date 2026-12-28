@@ -3,6 +3,7 @@
 // the right column shows the report as a page: the live preview of a new one, or a saved one as it was sent (#356).
 // Print shows only the report (report.css).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { yearDay } from '../../../shared/dates';
 import { norm, pl } from '../model/core';
 import { planCalc } from '../model/compute';
 import { buildReport, decHeads, defaultSince, ragChip, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
@@ -35,7 +36,6 @@ import { PageHeader } from './ToolPage';
 
 interface Version { id: number; ts: number; note: string }
 const RAG_KEYS = Object.keys(RAGS) as Rag[];
-const longDate = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const vName = (v: { note: string; ts: number }) => `${baseName(v.note)}, ${dtFmt(v.ts)}`;
 /** A new report as it is being written (#635): kept for the session, per plan, so leaving the page (a link in the
  * preview, another page) and coming back finds it as it was. rag null: the plan's suggestion; since null: the default. */
@@ -71,11 +71,11 @@ export function Report({ plan }: { plan: string }) {
     </button></li>;
   const saves = <section className="rpt-list" aria-labelledby="rpt-saved-h">
     <SectionHead title="Saved reports" headingId="rpt-saved-h" count={cur.length} />
-    {list === null ? <Skeleton label="Loading the saved reports" /> : cur.length ? <ul className="log-ul" id="rpt-ul">{cur.map(row)}</ul>
+    {list === null ? <Skeleton label="Loading the saved reports" /> : cur.length ? <ul className="stack" id="rpt-ul">{cur.map(row)}</ul>
       : <Empty id="rpt-none" icon="list-checks">{arch.length ? 'No current reports. Archived ones are below.' : (mayChange ? 'None yet. Save one to keep it as it was sent.' : 'No saved reports yet.')}</Empty>}
     {arch.length ? <>
       <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
-      {archOpen ? <ul className="log-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
+      {archOpen ? <ul className="stack" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
   </section>;
   return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
     <PageHeader icon="list-checks" title="Status report" titleId="rpt-h" search={false} bar={<span className="log-pn muted" data-tip={title} data-tipcut="">{title}</span>}
@@ -243,7 +243,7 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     <Sec id={id} title={title} n={rows.length} none={none}><Rows rows={rows} heads={['Id', 'Name', 'Owner', note]} /></Sec>;
   return <article className="rpt-doc" id="rpt-doc" aria-label="Report">
     <header className="rpt-dh">
-      <h3>{d.title}</h3><p className="muted">{`Status report as of ${longDate(d.asof)} · since ${since ? vName(since) : 'no earlier version'}`}</p>
+      <h3>{d.title}</h3><p className="muted">{`Status report as of ${yearDay(d.asof)} · since ${since ? vName(since) : 'no earlier version'}`}</p>
     </header>
     <div className={'rpt-rag rag ' + rag} id="rpt-ragb">
       <p className="rpt-rl"><span className="rpt-dot" aria-hidden="true"></span>{`Overall status: ${RAGS[rag]}`}</p>

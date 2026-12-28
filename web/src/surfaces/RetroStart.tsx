@@ -1,6 +1,7 @@
 // Start a retro (#329, #492): the dialog the lobby's Add board tiles open (#394), preset to the tile's team. Who can
 // see it lists your team (an admin: every team) and Anyone signed in; with the Calendar on, the picked team's sprints.
 import { useEffect, useState, type FormEvent } from 'react';
+import { monDay, today } from '../../../shared/dates';
 import { api } from '../state/api';
 import { deleteTemplate, newRetro, retroTemplates, type Template } from '../state/retro';
 import { sprintTitle, type Sprints } from '../state/sprints';
@@ -8,9 +9,10 @@ import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 
-const defaultName = () => `Retro, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+const defaultName = () => `Retro, ${monDay(today())}`;
 
 /** The dialog, open while `team` is set: a team id, or 'none' for a board anyone signed in can see. */
 export function StartDialog({ team, onClose }: { team: number | 'none' | null; onClose: () => void }) {
@@ -66,9 +68,6 @@ function StartForm({ team0, onClose }: { team0: number | 'none'; onClose: () => 
       options={tpls.map(x => ({ v: x.id, l: x.builtin ? x.name : `${x.name} (${x.team ?? 'Anyone'})` }))} /></label> : null}
     {picked?.can_delete ? <div className="btns"><button type="button" className="btn sm" id="rt-tpl-del"
       onClick={() => { void deleteTemplate(picked).then(ok => { if (ok) { setTpl('default'); setTplN(n => n + 1) } }) }}><Ico n="trash" />{`Delete the template ${picked.name}`}</button></div> : null}
-    <div className="btns"><span className="grow"></span>
-      <button type="button" className="btn" onClick={onClose}>Cancel</button>
-      <button className="btn pri" id="rt-go" type="submit" disabled={busy}><Ico n="plus" />Start retro</button>
-    </div>
+    <FormFoot id="rt-start" okId="rt-go" ok={<><Ico n="plus" />Start retro</>} off={busy} onCancel={onClose} />
   </form></>;
 }

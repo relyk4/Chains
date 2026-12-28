@@ -3,7 +3,7 @@
 // yet; a name opens that person's last 30 days, "Team history" the team's. A blocker's `#` links point into the plan
 // open when it was written; anyone who sees it can raise it as an issue in a plan they can edit.
 import { useEffect, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
-import { dayNum, monDay, weekday } from '../../../shared/dates';
+import { dayNum, monDay, weekday, yearDay } from '../../../shared/dates';
 import { BACK_DAYS } from '../../../shared/standup';
 import { freezeLinks, hasLinks, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
@@ -24,8 +24,8 @@ import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta
 import { Tip } from '../ui/Tip';
 import { LinkText, LinkTextArea } from './LinkText';
 import { ChatButton, ChatPanel } from './Chat';
+import { PlanField, useEditPlan } from './planPick';
 import { ToolPage } from './ToolPage';
-import { when } from './Retro';
 
 /** The sidebar's Standup button, under Retrospectives'. */
 export function StandupButton({ on }: { on: boolean }) {
@@ -166,24 +166,19 @@ function RaiseDialog({ entry, blocker, onClose }: { entry: string; blocker: Bloc
   </DialogShell>;
 }
 function RaiseForm({ entry, blocker, onClose }: { entry: string; blocker: Blocker; onClose: () => void }) {
-  const plans = useStore(s => s.plans).filter(p => p.my_access !== 'view'), cur = useStore(s => s.cur?.id);
-  const first = blocker.plan && plans.some(p => p.id === blocker.plan) ? blocker.plan : cur && plans.some(p => p.id === cur) ? cur : plans[0]?.id ?? '';
-  const [plan, setPlan] = useState(first), [busy, setBusy] = useState(false), pick = plans.some(p => p.id === plan) ? plan : first;
+  const p = useEditPlan(blocker.plan), [busy, setBusy] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !pick) return;
+    if (busy || !p.plan) return;
     setBusy(true);
-    void raiseBlocker(entry, blocker.id, pick, plans.find(p => p.id === pick)?.name ?? 'the plan').then(ok => { setBusy(false); if (ok) onClose() });
+    void raiseBlocker(entry, blocker.id, p.plan, p.name).then(ok => { setBusy(false); if (ok) onClose() });
   };
   return <form onSubmit={submit}>
     <h2 id="su-raise-h">Raise as an issue</h2>
     <p><LinkText text={blocker.text} frozen={blocker.links} /></p>
-    <label className="field">Plan
-      {plans.length ? <Select id="su-raise-plan" value={pick} options={plans.map(p => ({ v: p.id, l: p.name }))} onChange={setPlan} />
-        : <span className="hint">There's no plan you can edit.</span>}
-    </label>
+    <PlanField id="su-raise-plan" pick={p} />
     <div className="btns">
-      <button className="btn pri" id="su-raise-ok" type="submit" disabled={busy || !pick}><Ico n="flag" />Add issue</button>
+      <button className="btn pri" id="su-raise-ok" type="submit" disabled={busy || !p.plan}><Ico n="flag" />Add issue</button>
       <button className="btn" type="button" onClick={onClose}>Cancel</button>
     </div>
   </form>;
@@ -207,7 +202,7 @@ function HistoryList({ who, onClose }: { who: { person: number | null; name: str
   return <>
     <h2 id="su-hist-h">{`${who.name}: last 30 days`}</h2>
     {!list ? <Skeleton label="Loading the history" /> : !list.length ? <p className="hint" id="su-hist-none">No check-ins in the last 30 days.</p>
-      : <div className="su-hist">{days.map(d => <Section key={d} title={when(Date.parse(d + 'T12:00:00Z') / 1000)}>
+      : <div className="su-hist">{days.map(d => <Section key={d} title={yearDay(d)}>
         {list.filter(e => e.day === d).map(e => <EntryCard key={e.id} e={e} />)}
       </Section>)}</div>}
     <div className="btns"><button className="btn" type="button" onClick={onClose}>Close</button></div>

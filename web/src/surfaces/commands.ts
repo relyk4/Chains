@@ -11,6 +11,7 @@ import { addDecision, showDecisions } from '../state/decisions';
 import { showRoadmap } from '../state/roadmap';
 import { showReport } from '../state/report';
 import { showObjectives } from '../state/objectives';
+import { showNews } from '../state/news';
 import { addRaid, showRaid } from '../state/raid';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
@@ -27,7 +28,7 @@ export const findItem = cell<string | null>(null);
 /** The shortcuts sheet open (Find.tsx shows it). */
 export const keysOpen = cell(false);
 
-const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !s.v.portfolio && !inSettings() && !onItemPage() };
+export const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !s.v.portfolio && !inSettings() && !onItemPage() };
 
 export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;
@@ -63,9 +64,9 @@ function focusItem() {
 }
 /** What the item keys act on: the item with focus, before one that was only left selected (#610). */
 export const selItem = () => { const s = store.get(), id = focusItem() ?? s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
-export function editSel() { const id = selItem(); if (id) openItem(id, { full: true, key: true }) }
-export function openSel() {
-  const id = selItem(); if (!id) return;
+export function editSel(id = selItem()) { if (id) openItem(id, { full: true, key: true }) }
+export function openSel(id = selItem()) {
+  if (!id) return;
   openItem(id, { el: document.querySelector(`[data-id="${id}"]`), key: true });
 }
 export function linkSel() {
@@ -128,6 +129,8 @@ interface Cmd { id: string; g: (typeof CMD_GROUPS)[number][0]; words?: string; n
 const hasPlan = () => !!store.get().cur;
 /** The open plan is yours to edit: what only changes it isn't offered to a viewer. */
 const can = () => hasPlan() && canEdit(store.get());
+/** Opens a panel of the open plan, from whatever page is up. */
+const onPlan = (p: Parameters<typeof setView>[0]) => { if (!leaveSettings()) return; goView(store.get().v.view); setView(p) };
 const there = (id: string) => () => !!document.getElementById(id);
 const CAL_PAGES = [['team', 'Team', 'users'], ['week', 'Week', 'calendar'], ['month', 'Month', 'calendar'], ['year', 'Year', 'calendar'], ['timeoff', 'Time off', 'calendar'], ['cap', 'Capacity', 'chart'], ['work', 'Workload', 'chart']] as const;
 /** The Calendar's tabs this person has (Calendar.tsx). */
@@ -174,16 +177,14 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-dashboard', g: 'go', name: 'Go to Dashboard', icon: 'chart', on: there('db-btn'), run: () => { press('db-btn') } },
   ...CAL_PAGES.map(([v, l, icon]): Cmd => ({ id: 'go-cal-' + v, g: 'go', name: `Go to Calendar: ${l}`, icon, on: () => !!document.getElementById('cal-btn') && calPage(v), run: () => { goCalendar(); showView(v) } })),
   { id: 'go-inbox', g: 'go', name: 'Go to Inbox', icon: 'bell', on: there('inbox-btn'), run: () => { press('inbox-btn') } },
-  { id: 'go-hist', g: 'go', name: 'Go to History', words: 'versions change log', icon: 'history', on: () => !!store.get().cur, run: () => { if (leaveSettings()) setView({ histOpen: true }) } },
+  { id: 'go-hist', g: 'go', name: 'Go to History', words: 'versions change log', icon: 'history', on: () => !!store.get().cur, run: () => onPlan({ histOpen: true, sel: null, selRel: null, calOpen: false }) },
+  { id: 'go-news', g: 'go', name: 'Go to What\'s new', icon: 'megaphone', on: () => true, run: () => { if (leaveSettings()) showNews() } },
   { id: 'go-set', g: 'go', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'set-plan', g: 'set', name: 'Plan settings', words: 'status date item ids ticket link address team scoring rules statuses fields step widths task box owner out live sync', icon: 'settings', on: hasPlan,
-    run: () => { if (leaveSettings()) setView({ calendar: false, calOpen: true, sel: null, selRel: null, histOpen: false }) } },
+    run: () => onPlan({ calOpen: true, sel: null, selRel: null, histOpen: false }) },
   ...SECTIONS.map(([k, l, words, on]): Cmd => ({ id: 'set-' + k, g: 'set', name: `Settings: ${l}`, words, icon: 'settings', on, run: () => openSettings(k) })),
   { id: 'undo', g: 'view', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => can() && canUndo(), run: undo },
   { id: 'redo', g: 'view', name: 'Redo', icon: 'redo', key: KEY.redo, on: () => can() && canRedo(), run: redo },
-  { id: 'open', g: 'sel', name: 'Open the selection', icon: 'pencil', key: 'Enter', on: () => !!selItem(), run: openSel },
-  { id: 'edit', g: 'sel', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
-  { id: 'del', g: 'sel', name: 'Delete the selection', icon: 'trash', key: KEY.del, on: () => can() && !!selItem(), run: delSel },
   { id: 'sel-all', g: 'view', name: 'Select all tasks, milestones and external items', icon: 'check', key: KEY.selAll, on: planShown, run: () => { mselAll() } },
   { id: 'lines', g: 'view', name: 'Dependency lines on or off', icon: 'link', key: KEY.lines, on: () => planShown() && store.get().v.view === 'map', run: toggleLines },
   { id: 'tags', g: 'view', name: 'Link tags on or off', icon: 'link', key: KEY.tags, on: () => planShown() && store.get().v.view !== 'rel' && store.get().v.linesOn, run: toggleTags },

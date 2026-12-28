@@ -25,7 +25,7 @@ import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { Empty } from '../ui/parts';
 import { openFind } from './Find';
-import { itemGroups, itemName, STEP_HINT, stepsOf, stepTitle, type At } from './searchItem';
+import { itemGroups, itemName, selRows, STEP_HINT, stepTitle, type At } from './searchItem';
 import { findItem } from './commands';
 import { buildGroups, PAGE, type Ctx, type Opt } from './searchGroups';
 
@@ -121,7 +121,7 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
   const runCmd = (run: () => void) => { const from = findFrom; close(); setTimeout(() => { if (from?.isConnected) from.focus(); run() }) };
   const grow = (k: string) => setMore(m => new Map(m).set(k, (m.get(k) ?? 0) + PAGE));
   const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, q, query, S, cur, remote, remoteErr, more, close, setQ, grow, runCmd,
-    sel: T ? { name: itemName(C, T), steps: stepsOf(C, T, s => to({ id: T.id, step: s, direct: true }), true) } : null };
+    sel: T ? { name: itemName(C, T), rows: selRows(runCmd, C, T, s => to({ id: T.id, step: s, direct: true })) } : null };
   const { groups, planHits } = step && n ? { groups: itemGroups(ctx, C, S, step, to), planHits: [] } : buildGroups(ctx, { ...rec, picks: freshPicks(rec.picks, plans, cur, p => nameIn(S, C, p)) });
   const onMap = () => { if (!planHits.length) return; close(); showHits(q, planHits.map(h => h.id)) };
   const back = () => to(step?.step && !step.direct ? { id: step.id } : null);
@@ -131,7 +131,7 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
     const box = list.current, end = box?.querySelector<HTMLElement>('[data-grow]'); if (!box || !end) return;
     if (end.getBoundingClientRect().top < box.getBoundingClientRect().bottom + NEAR) grow(end.dataset.grow!);
   };
-  return <Cmd label={step && n ? stepTitle(C, n, step.step) : LABEL} groups={groups.map(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => o.key))} start={n && !q ? groups[0]?.rows.find(o => o.on)?.key : undefined} reset={`${step?.id ?? ''}/${step?.step ?? ''}/${q}`} className="qf-cmd"
+  return <Cmd label={step && n ? stepTitle(C, n, step.step) : LABEL} groups={groups.map(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => o.key))} start={step?.step && n && !q ? groups[0]?.rows.find(o => o.on)?.key ?? null : undefined} reset={`${step?.id ?? ''}/${step?.step ?? ''}/${q}`} className="qf-cmd"
     onKeyDown={(e, marked) => {
       const mod = e.ctrlKey || e.metaKey;
       if (e.key === 'Enter' && mod) { e.preventDefault(); onMap() }

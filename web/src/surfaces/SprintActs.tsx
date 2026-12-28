@@ -2,7 +2,7 @@
 // dialogs, for the Backlog's section headers and the Calendar's Capacity tab. The server decides who may (can_edit) and
 // what a sprint's state is; a team whose sprints go by their dates has none of this.
 import { useState } from 'react';
-import { monDay, today } from '../../../shared/dates';
+import { dayAt, monDay, today } from '../../../shared/dates';
 import { pastEnd, stateOf } from '../../../shared/sprintstate';
 import { inSprint } from '../model/burndown';
 import { cell } from '../state/cell';
@@ -13,6 +13,7 @@ import { toast } from '../state/store';
 import { Confirm } from '../ui/Confirm';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
+import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Item as MItem } from '../ui/menus';
 import { Tip } from '../ui/Tip';
@@ -27,7 +28,7 @@ const TRACKER = { jira: 'Jira', gitlab: 'GitLab' } as const;
 const from = (s: Sprint) => s.tracker ? `Its state comes from ${TRACKER[s.tracker]}. Changing it here doesn't change ${TRACKER[s.tracker]}'s sprint.` : '';
 
 const asking = cell<{ kind: 'start' | 'close'; s: Sprint; all: readonly Sprint[] } | { kind: 'complete'; c: Completing; report?: () => void } | null>(null);
-const dayOf = (ts: number) => monDay(new Date(ts * 1000).toLocaleDateString('en-CA'));
+const dayOf = (ts: number) => monDay(dayAt(ts));
 
 /** "Past its end date" on an active sprint nobody has closed, and "Closed" with when, by whom and its planned end. */
 export function StateChips({ s, x }: { s: Sprint; x: SprintCtx }) {
@@ -101,11 +102,10 @@ const close = () => asking.set(null);
 
 function StartDlg({ s }: { s: Sprint }) {
   const [name, setName] = useState(s.name), [goal, setGoal] = useState(s.goal ?? ''), [start, setStart] = useState(s.start), [end, setEnd] = useState(s.end);
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), dirty = name !== s.name || goal !== (s.goal ?? '') || start !== s.start || end !== s.end;
+  const { busy, err, setErr, run } = useBusy(), dirty = name !== s.name || goal !== (s.goal ?? '') || start !== s.start || end !== s.end;
   const go = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
-    setBusy(true); setErr('');
-    change(startSprint(s, { name: name.trim(), goal: goal.trim() || null, start, end }), `${name.trim()} started.`).catch((e: Error) => { setErr(e.message); setBusy(false) });
+    void run(() => change(startSprint(s, { name: name.trim(), goal: goal.trim() || null, start, end }), `${name.trim()} started.`));
   };
   return <DialogShell open onClose={close} className="ooo-dlg" id="sps-dlg" labelledBy="sps-h" dismiss="form" dirty={dirty}>
     <h2 id="sps-h">{`Start ${sprintTitle(s)}`}</h2>
@@ -117,9 +117,7 @@ function StartDlg({ s }: { s: Sprint }) {
       </div>
       <label className="field">Goal<input id="sps-goal" maxLength={200} placeholder="Optional: what the sprint should achieve, in one sentence" value={goal} onChange={e => setGoal(e.target.value)} /></label>
       <p className="hint">It stays active until someone closes it, even past its last day. {from(s)}</p>
-      {err ? <p className="ferr" id="sps-err" role="alert">{err}</p> : null}
-      <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button>
-        <button type="submit" className="btn pri" id="sps-go" disabled={busy}>Start sprint</button></div>
+      <FormFoot id="sps" okId="sps-go" err={err} ok="Start sprint" off={busy} onCancel={close} />
     </form>
   </DialogShell>;
 }

@@ -52,7 +52,7 @@ export function Rules({ S }: { S: Plan }) {
   const rs = S.rules ?? [], [open, setOpen] = useState(false);
   return <>
     <h3>Automation</h3>
-    {rs.length ? <ul className="rules" id="rules-sum">{rs.map(r => <li key={r.id} className={r.off ? 'muted' : undefined}>{sentence(r) + (r.off ? ' (off)' : '')}</li>)}</ul>
+    {rs.length ? <ul className="cards rules" id="rules-sum">{rs.map(r => <li key={r.id} className={r.off ? 'muted' : undefined}>{sentence(r) + (r.off ? ' (off)' : '')}</li>)}</ul>
       : <p className="hint">No rules yet. A rule changes a task when its status or labels change.</p>}
     <div className="btns"><button className="btn" data-act="rules" onClick={() => setOpen(true)}><Ico n="pencil" />{rs.length ? 'Edit rules…' : 'Add rules…'}</button></div>
     <DialogShell open={open} onClose={() => setOpen(false)} className="wide" id="rules-dlg" labelledBy="rules-h" describedBy="rules-p" dismiss="backdrop" live>
@@ -70,7 +70,7 @@ function RulesForm({ S, onClose }: { S: Plan; onClose: () => void }) {
     <h2 id="rules-h">Automation rules</h2>
     <p id="rules-p">Each rule reads "When a task's status becomes Done, then remove the label review". Rules act on a task right after an edit changes it, as part of that edit: one Undo takes both back. A rule's own change never sets off another rule. Changes save as you make them.</p>
     {off ? <p className="hint">Only this plan's managers can change its rules.</p> : null}
-    {rs.length ? <ul className="rules">{rs.map(r => <Row key={r.id} r={r} off={off} locks={locks} />)}</ul> : null}
+    {rs.length ? <ul className="cards rules">{rs.map(r => <Row key={r.id} r={r} off={off} locks={locks} />)}</ul> : null}
     <div className="btns"><button className="btn" data-act="rule-add" disabled={off || rs.length >= MAX_RULES} onClick={add}><Ico n="plus" />Add a rule</button>
       <span className="grow"></span><button className="btn pri" data-act="rules-done" onClick={onClose}>Done</button></div>
   </>;

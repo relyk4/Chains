@@ -14,6 +14,7 @@ import { Confirm } from '../ui/Confirm';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr } from '../ui/fields';
+import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { dayRange } from './Ooo';
 
@@ -53,30 +54,22 @@ export function SprintForm({ sprint, team, all, pis, ours, cadence, today, onClo
   const [goal, setGoal] = useState(sprint?.goal ?? '');
   const [start, setStart] = useState(sug.start), [end, setEnd] = useState(sug.end);
   // nameErr and daysErr: the name's and the dates' refusals, under them (#588).
-  const [err, setErr] = useState(''), [nameErr, setNameErr] = useState(''), [daysErr, setDaysErr] = useState(''), [busy, setBusy] = useState(false), ov = overridesOf(holidayYears.use());
+  const { busy, err, setErr, run } = useBusy(), [nameErr, setNameErr] = useState(''), [daysErr, setDaysErr] = useState(''), ov = overridesOf(holidayYears.use());
   const [first] = useState({ name, label, goal, start, end }), dirty = name !== first.name || label !== first.label || goal !== first.goal || start !== first.start || end !== first.end;
   const wd = start && end && end >= start ? workdays(start, end, holidayDates(start, end, ov)) : null;
-  const run = async (f: () => Promise<unknown>) => {
-    setBusy(true); setErr('');
-    try { await f(); reloadCal(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
   // asking: the sprint's capacity table as just read, while Delete's question is open (#582). Only a sprint in no PI that
   // hasn't started, with no SP entered, no objectives and no task of the open plan in it, goes without a question (#814).
   const [asking, setAsking] = useState<CapTable | null>(null);
   const ties = useTies({ all, pis, ours, today });
   const del = async (s: Sprint) => { const gone = await deleteSprint(s); reloadCal(); onClose(); if (gone) toast(`Sprint "${s.name}" deleted.`) };
-  const ask = async (s: Sprint) => {
-    setBusy(true); setErr('');
-    try { const t = await capOf(s); if (sprintGoes(t, ties(t.sprint))) setAsking(t); else await del(t.sprint) }
-    catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
+  const ask = (s: Sprint) => run(async () => { const t = await capOf(s); if (sprintGoes(t, ties(t.sprint))) setAsking(t); else await del(t.sprint) });
   const save = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
     // Tasks keep their sprint by name, so two of one name would be one sprint to them; a sprint is for working in.
     if (all.some(s => s.id !== sprint?.id && sameName(s.name, name))) { setNameErr(`${name.trim()} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`); return }
     if (wd === 0) { setDaysErr('A sprint needs at least one working day; these dates have none.'); return }
     const f = { name: name.trim(), label: label.trim() || null, goal: goal.trim() || null, start, end };
-    void run(() => (sprint ? editSprint(sprint, f) : addSprint(team, f)));
+    void run(async () => { await (sprint ? editSprint(sprint, f) : addSprint(team, f)); reloadCal(); onClose() });
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg" id="sp-dlg" labelledBy="sp-h" dismiss="form" dirty={dirty}>
     <h2 id="sp-h">{sprint ? `Change ${sprint.name}` : 'Add sprint'}</h2>
@@ -95,13 +88,9 @@ export function SprintForm({ sprint, team, all, pis, ours, cadence, today, onClo
       <p className="hint" id="sp-days" aria-live="polite">{wd !== null ? `${pl(wd, 'working day')}: Monday to Friday, without holidays.` : 'Monday to Friday, without holidays.'} Sprints can't overlap.{sprint || !cadence ? '' : ' This team\'s sprints repeat, so one made here has to go where none of them is.'}</p>
       {sprint ? <p className="hint" id="sp-ren">A new name goes to every task in the team's plans, and to saved filters.</p> : null}
       <FieldErr id="sp-days-err" msg={daysErr} />
-      {err ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
-      <div className="btns">
+      <FormFoot id="sp" err={err} ok={sprint ? 'Save' : 'Add'} off={busy} onCancel={onClose}>
         {sprint ? <button type="button" className="btn danger" id="sp-del" onClick={() => { if (!busy) void ask(sprint) }}><Ico n="trash" />Delete</button> : null}
-        <span className="grow"></span>
-        <button type="button" className="btn" id="sp-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="sp-save" disabled={busy}>{sprint ? 'Save' : 'Add'}</button>
-      </div>
+      </FormFoot>
     </form>
     {asking ? <DelAsk s={asking.sprint} text={sprintGoes(asking, ties(asking.sprint))} run={() => del(asking.sprint)} onClose={() => setAsking(null)} /> : null}
   </DialogShell>;

@@ -2,11 +2,10 @@
 // the federal holidays on their row, booked as Holiday automatically. A click (or Enter) on one opens a small pop-up
 // that says what it uses and offers *Worked this day*, which makes it a working day for that person and puts it back in
 // their bank, or, once worked, *Took this day off after all*. The person, their PM or an admin may; the server checks.
-import * as PO from '@radix-ui/react-popover';
 import { useState } from 'react';
 import { type Bank, type CalPerson, calendar, markWorked } from '../state/ooo';
 import { Ico } from '../ui/Icon';
-import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
+import { DayPop, PopClose } from '../ui/menus';
 import { dayRange } from './Ooo';
 
 /** The bank as pips: federal dates booked, then Holiday on other days, then what's left; and "N left". */
@@ -32,7 +31,7 @@ export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day
  * refuses *Worked this day* until the time off changes, so the pop-up says that instead. */
 export function FedChip({ p, day, name, worked, bank, inside = false }: { p: CalPerson; day: string; name: string; worked: boolean; bank: Bank | undefined; inside?: boolean }) {
   const [open, setOpen] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const popCls = usePopClass('menu hb-pop'), first = p.name.split(' ')[0];
+  const first = p.name.split(' ')[0];
   const fd = bank?.federal.find(h => h.date === day);
   const run = async (on: boolean) => {
     setBusy(true); setErr('');
@@ -47,21 +46,19 @@ export function FedChip({ p, day, name, worked, bank, inside = false }: { p: Cal
   // Banking off (#222): a worked mark stays but the day isn't back in the bank, so it shows greyed.
   const stale = worked && mode === 'off';
   const lbl = `${name}, ${p.name}: ${stale ? 'worked, banking is off' : worked ? 'worked, a working day' : 'booked as Holiday'}`;
-  return <PO.Root open={open} onOpenChange={o => { setOpen(o); setErr('') }}>
-      <PO.Trigger asChild><button className={'hb-c' + (worked ? ' worked' : '') + (stale ? ' off' : '')} data-tip={lbl} aria-label={lbl + '. Details'}>{worked ? <Ico n="check" /> : 'HOL'}</button></PO.Trigger>
-      <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`${name} · ${p.name}`} side="bottom" align="center" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}>
-        <p className="hb-h">{`${name} · ${p.name}`}</p>
-        {worked
-          ? <p className="hb-t">{stale ? `${first} worked this day${fd?.worked?.by ? ` (marked by ${fd.worked.by})` : ''}. Banking is off, so it isn't back in ${first}'s Holiday bank.`
-            : `${first} worked this day${fd?.worked?.by ? ` (marked by ${fd.worked.by})` : ''}, so it's a working day and back in ${first}'s Holiday bank.`}</p>
-          : <p className="hb-t">{`Booked as Holiday automatically (federal).${bank ? ` Uses 1 of ${first}'s ${bank.size} Holiday days.` : ''}`}</p>}
-        {err ? <p className="ferr" role="alert">{err}</p> : null}
-        <div className="btns">
-          {offer ? <button className="btn pri sm" id="hb-act" disabled={busy || early} onClick={() => void run(!worked)}><Ico n={worked ? 'undo' : 'check'} />{worked ? 'Took this day off after all' : 'Worked this day'}</button> : null}
-          <PO.Close asChild><button className="btn sm">Close</button></PO.Close>
-        </div>
-        {why ? <p className="hint hb-t" id="hb-why">{why}</p>
-          : !worked && p.can_edit ? <p className="hint hb-t">{`Worked it? The day goes back into ${first}'s bank to book as Holiday on any other day (${dayRange(day, day)} becomes a working day).`}</p> : null}
-      </PO.Content></PO.Portal>
-  </PO.Root>;
+  return <DayPop open={open} onOpenChange={o => { setOpen(o); setErr('') }} className="menu hb-pop" label={`${name} · ${p.name}`} align="center"
+    trigger={<button className={'hb-c' + (worked ? ' worked' : '') + (stale ? ' off' : '')} data-tip={lbl} aria-label={lbl + '. Details'}>{worked ? <Ico n="check" /> : 'HOL'}</button>}>
+    <p className="hb-h">{`${name} · ${p.name}`}</p>
+    {worked
+      ? <p className="hb-t">{stale ? `${first} worked this day${fd?.worked?.by ? ` (marked by ${fd.worked.by})` : ''}. Banking is off, so it isn't back in ${first}'s Holiday bank.`
+        : `${first} worked this day${fd?.worked?.by ? ` (marked by ${fd.worked.by})` : ''}, so it's a working day and back in ${first}'s Holiday bank.`}</p>
+      : <p className="hb-t">{`Booked as Holiday automatically (federal).${bank ? ` Uses 1 of ${first}'s ${bank.size} Holiday days.` : ''}`}</p>}
+    {err ? <p className="ferr" role="alert">{err}</p> : null}
+    <div className="btns">
+      {offer ? <button className="btn pri sm" id="hb-act" disabled={busy || early} onClick={() => void run(!worked)}><Ico n={worked ? 'undo' : 'check'} />{worked ? 'Took this day off after all' : 'Worked this day'}</button> : null}
+      <PopClose><button className="btn sm">Close</button></PopClose>
+    </div>
+    {why ? <p className="hint hb-t" id="hb-why">{why}</p>
+      : !worked && p.can_edit ? <p className="hint hb-t">{`Worked it? The day goes back into ${first}'s bank to book as Holiday on any other day (${dayRange(day, day)} becomes a working day).`}</p> : null}
+  </DayPop>;
 }

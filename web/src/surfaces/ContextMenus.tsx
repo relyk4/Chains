@@ -4,7 +4,6 @@
 // browser's own menu. The ContextMenu key and Shift+F10 open it on the focused element, a long press on touch.
 // Each entry runs an action the page already has.
 import { KEY } from '../state/shortcuts';
-import * as CM from '@radix-ui/react-context-menu';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addPreview, addSpot, type AddPut } from '../model/addAt';
 import { withTasks } from '../model/convert';
@@ -28,7 +27,7 @@ import type { DayType, Half } from '../../../shared/timeoff';
 import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, restorePlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
-import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow, POP_PAD } from '../ui/menus';
+import { CtxItem as I, CtxMenu, CtxSep as Sep, CtxSub as Sub, CtxWhere } from '../ui/menus';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
 import { statuses } from '../model/statuses';
@@ -138,16 +137,11 @@ export function ContextMenus() {
       document.removeEventListener('touchend', lift, true);
     };
   }, []);
-  return <CM.Root modal={false} onOpenChange={o => { if (!o) setTgt(null) }}>
-    <CM.Trigger asChild><span ref={trig} className="cm-anchor" aria-hidden="true"></span></CM.Trigger>
-    <CM.Portal>
-      <CM.Content id="cm" className="menu" aria-label="Actions" collisionPadding={POP_PAD} loop style={inFlow('context-menu')}
-        // Focus goes back to what was right-clicked when it can hold focus; an action that moved focus keeps it.
-        onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body || a === trig.current) backTo(from.current) }}>
-        {tgt ? <Body t={tgt} /> : null}
-      </CM.Content>
-    </CM.Portal>
-  </CM.Root>;
+  return <CtxMenu trigger={<span ref={trig} className="cm-anchor" aria-hidden="true"></span>} onClose={() => setTgt(null)}
+    // Focus goes back to what was right-clicked when it can hold focus; an action that moved focus keeps it.
+    onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body || a === trig.current) backTo(from.current) }}>
+    {tgt ? <Body t={tgt} /> : null}
+  </CtxMenu>;
 }
 
 function Body({ t }: { t: Tgt }) {
@@ -254,12 +248,8 @@ function AddSub({ id, grid }: { id: string; grid?: { prio: boolean } | undefined
     if (grid) { later(() => nameNext.set(nw)); return }
     later(() => { openItem(nw, { key: true }); reveal(nw); setTimeout(() => { const f = document.querySelector<HTMLInputElement>('#q-name,#f-name'); f?.focus(); f?.select() }) });
   };
-  const dir = (b: boolean) => (e: Event) => { e.preventDefault(); addBelow = b; setBelow(b) };
   return <>
-    <CM.RadioGroup className="seg cm-seg" value={below ? 'below' : 'above'} aria-label="Where">
-      <CM.RadioItem asChild value="above" onSelect={dir(false)}><button data-ins="above"><Ico n="arrow-up" />Above</button></CM.RadioItem>
-      <CM.RadioItem asChild value="below" onSelect={dir(true)}><button data-ins="below"><Ico n="arrow-down" />Below</button></CM.RadioItem>
-    </CM.RadioGroup>
+    <CtxWhere below={below} onPick={b => { addBelow = b; setBelow(b) }} />
     <p className="cm-hd">{`${below ? 'Below' : 'Above'} ${C.lbl[id] || ''} ${n.name}`}</p>
     {spots.map(([t, s]) => <I key={t} data-add={t} disabled={'no' in s} onSelect={'no' in s ? undefined : () => add(t, s.put)} onFocus={() => setHi(t)} onBlur={() => setHi(null)}>
       <KindMark k={t} />{KIND[t]}<span className="msub cm-at">{'no' in s ? s.no : s.ph}</span>
