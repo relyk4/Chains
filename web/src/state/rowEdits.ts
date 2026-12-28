@@ -7,7 +7,7 @@ import { moveSib, parentNow, parentsOf, placeItem, setParent, stepOut } from '..
 import type { Computed, Item, ItemType, Plan } from '../model/types';
 import { cell } from './cell';
 import { move } from './items';
-import { mutate, store, toast } from './store';
+import { mutate, setView, store, toast } from './store';
 
 const now = () => store.get().plan;
 /** The type change waiting for its confirm, and the item whose Name cell the Grid opens next. */
@@ -25,7 +25,8 @@ export function stepRow(id: string, dir: number) {
   const { S, C } = now(), it = C.map[id]; if (!it) return;
   if (C.isP(id) || moveSib(S, C, id, dir)) { move(id, dir); return }
   const to = stepOut(C, id, dir); if (!to) return;
-  mutate((S, C) => { placeItem(S, C, id, to.p, to.ref, to.after); C.map[to.p]!.collapsed = false });
+  // A field lock's message stays when it refuses the move (#421).
+  if (!mutate((S, C) => { placeItem(S, C, id, to.p, to.ref, to.after); C.map[to.p]!.collapsed = false; return true })) return;
   toast(`Moved to ${C.lbl[to.p]} ${C.map[to.p]!.name}.`);
 }
 export function duplicateAll(ids: readonly string[]) {
@@ -37,6 +38,8 @@ export function duplicateAll(ids: readonly string[]) {
   if (made?.length) { const { C } = now(); toast(made.length === 1 ? `Copied as ${C.lbl[made[0]!]} ${C.map[made[0]!]!.name}.` : `${made.length} copies made.`) }
   return made ?? [];
 }
+/** Duplicate for several rows: the copies are selected in place of them, unless a field lock refused. */
+export const copyRows = (ids: readonly string[]) => { const made = duplicateAll(ids); if (made.length) setView({ msel: made }) };
 
 /** What changing each item to a type drops and moves, or why it can't, one after another as run() does it. */
 export function typePlan(S0: Plan, ids: readonly string[], to: ItemType): { id: string; name: string; c: Conv }[] {

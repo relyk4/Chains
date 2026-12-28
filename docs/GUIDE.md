@@ -119,10 +119,23 @@ Jira. The [README](../README.md) has the short tour.
   is its target dates and the fill its actual ones; a fill that runs past the
   outline's end is an overrun (finished, or still going, after its target end).
   Milestones keep *Due*, and externals *Expected* and *Delivered*.
+- **Milestone and external lines**: the Gantt and the map's timeline always
+  draw what each milestone and external dependency is connected to. Lines run
+  from the end of every task a milestone requires up into its diamond, and
+  from an external down to the tasks it holds up: into a task's start when it
+  can't start until the external is delivered, into its end when it can't
+  finish until then. A line in the late colour is a conflict: a task planned
+  to start (or finish) before its external is expected, or to finish after its
+  milestone is due. Point at a line and it says so in words. When the other
+  end has no dates, or a filter or collapsed row hides it, a short line ends in
+  its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
+  drawn here; the map shows them.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
   its bar, or its ends; before it has its own, the bar shows its tasks' span and
-  dragging it sets them), the roadmap (dragging a linked bar asks first) or for
+  dragging it sets them; with the bar focused, ← → move it a day, with Shift a
+  week, and with Alt only its end; tasks, milestones and externals too), the
+  roadmap (dragging a linked bar asks first) or for
   several at once from the selection bar or right-click. Its *Actual* dates are
   worked out from its tasks and can't be typed: it started when its first task
   started, and ended when its last task finished (until then it reads *In
@@ -142,7 +155,9 @@ Jira. The [README](../README.md) has the short tour.
   dates, not from the day it was done, so a task finished late can give a copy
   that is already due; a monthly one keeps its days (a 31st goes to the 28th in
   February and back to the 31st in March; a task from the 29th to the 31st is
-  on the 28th in February and back to the 29th to the 31st in March). The copy
+  on the 28th in February and back to the 29th to the 31st in March). Moving one
+  monthly copy to other days by hand doesn't move the series: the copy after it
+  is back on the series' days. The copy
   depends on the same items as the original; items that depended on the
   original still do. Only marking
   it done in this page makes a copy: one already done in a loaded, imported or
@@ -330,8 +345,8 @@ Jira. The [README](../README.md) has the short tour.
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
   slipped (a later step, target start or target end), what was added or removed,
-  milestones and externals that are late or at risk (the map's Late and At
-  risk flags), and, while those modules are on, open risks and issues (new and
+  milestones and externals that are late, at risk (the map's Late and At
+  risk flags) or held up by late work, and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
   write a summary and *Save report*; the preview on the right follows as you
   type. A report not saved yet stays as you left it while the browser tab is open, so you can leave the page (to
@@ -471,22 +486,29 @@ Rows can be changed too:
   place for something the item holds, it lists what goes and asks first. A
   feature with tasks can become an objective: its tasks go in a feature inside
   it. An item that still holds others can't become a task, milestone or external
-  dependency.
+  dependency. A pull from a tracker leaves an item whose type you changed as it is,
+  and says so.
 - **Duplicate** copies the item and everything in it as new work: not started,
   without actual dates, logged hours or tickets.
 - **Delete** says how many tasks go with it, and Undo brings it all back.
 
 Several cells or rows change at once, each time as one Undo:
 
-- **Selected rows** (Shift+click their numbers): an edit in one of
-  them goes to every selected row that has the field. Name and Ticket stay with
-  their own row. The bar at the bottom also has *Move to*, *Type* and *Duplicate*.
+- **Selected rows** (Shift+click their numbers, or Shift+Space on a cell and then
+  Shift+↑ ↓ for more): an edit in one of them goes to every selected row that has
+  the field and is shown; collapsed or filtered ones stay as they are. Name and
+  Ticket stay with their own row. The bar at the bottom also has *Move to*, *Type*
+  and *Duplicate*.
 - **A block of cells**: Shift+arrows, or Shift+click its far corner. Ctrl+C and
   Ctrl+V (⌘ on a Mac) copy and paste it, also to and from a spreadsheet. Ctrl+D
   fills its top row down, and Delete clears it. On a single cell Ctrl+D takes the
   cell above.
-- A value that doesn't fit its cell is left out, and a message names the cell and
-  says why. *Type* can't be pasted: change it from its list, which says what goes.
+- A message says how many cells were pasted. A value that doesn't fit its cell is
+  left out, and the message names the cell and why. A code such as 1.1.4 means the
+  item it named before the paste.
+- A pasted column of dates is read one way: day first when one of them can only be
+  that (13/02/2030), else month first.
+- *Type* can't be pasted: change it from its list, which says what goes.
 
 ## Story map
 

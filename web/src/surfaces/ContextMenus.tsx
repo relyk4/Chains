@@ -11,7 +11,7 @@ import { withTasks } from '../model/convert';
 import { viewTree } from '../model/gridView';
 import { parentNow, parentsOfAll } from '../model/items';
 import { useGridView } from '../state/gridViews';
-import { askType, duplicateAll, moveUnder, nameNext } from '../state/rowEdits';
+import { askType, copyRows, duplicateAll, moveUnder, nameNext } from '../state/rowEdits';
 import { exportText } from '../model/export';
 import { tasksUnder } from '../model/compute';
 import { KIND, TYPES, XS } from '../model/core';
@@ -81,7 +81,7 @@ function backTo(b: Back | null) {
   if (b.el?.isConnected) { b.el.focus(o); if (document.activeElement === b.el) return }
   if (!box) return;
   const r = b.near.map(id => box.querySelector<HTMLElement>(`[data-id="${id}"][tabindex]`)).find(Boolean);
-  if (r) r.focus(o); else (box.closest<HTMLElement>('[tabindex]') ?? box).focus(o);
+  if (r) r.focus(o); else (box.querySelector<HTMLElement>(':scope > .gt') ?? box.closest<HTMLElement>('[tabindex]') ?? box).focus(o);
 }
 
 /** Long press on touch: how long, and how far the finger may drift. */
@@ -109,7 +109,8 @@ export function ContextMenus() {
     };
     const key = (e: KeyboardEvent) => {
       if (!(e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10')) return;
-      const el = document.activeElement; if (!el || el === document.body) return;
+      let el = document.activeElement; if (!el || el === document.body) return;
+      if (el.matches('.gt')) el = el.querySelector('td.gsel') ?? el;
       const t = resolve(el); if (!t) return;
       e.preventDefault(); e.stopPropagation(); open(el, t, ...at(el));
     };
@@ -272,7 +273,7 @@ function MultiMenu() {
     <I data-cm="owner" onSelect={() => bar('bulk-ow-btn')}><Ico n="user" />Set owner…</I>
     <RelSub ids={ids} />
     <UnderSub ids={ids} /><TypeSub ids={ids} />
-    <I data-cm="dup" onSelect={() => setView({ msel: duplicateAll(ids) })}><Ico n="copy" />Duplicate</I>
+    <I data-cm="dup" onSelect={() => copyRows(ids)}><Ico n="copy" />Duplicate</I>
     <I data-cm="dates" onSelect={() => bar('bulk-dt-btn')}><Ico n="calendar" />Shift dates…</I>
     {grps.length ? <>
       <I data-cm="gd-sb" onSelect={() => bar('bulk-gd-btn')}><Ico n="calendar" />Set start…</I>

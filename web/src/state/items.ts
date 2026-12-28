@@ -36,10 +36,15 @@ export function moveSteps(ids: readonly string[], tgt: number) {
     const [id, p] = [...to][0]!;
     // Typed too early, it snaps to its earliest and says why; dragging (moveTo) refuses instead.
     if (!p.snap) { (C.isP(id) ? moveGate : moveTo)(id, tgt); return }
-    setPins(C, [[id, p]]);
+    if (!setPins(C, [[id, p]])) return;
     toast(`${C.lbl[id]} moved to ${C.isP(id) ? gateTxt(p.at) : 'step ' + p.at}, its earliest: ${C.whyMin(id)}.`); return;
   }
-  const ch = setPins(C, [...to]); if (!ch.length) return;
+  const ch = setPins(C, [...to]); if (!ch) return;
+  if (!ch.length) {
+    const early = [...to.values()].filter(p => p.snap).length;
+    if (early) toast(`Nothing moved: ${early === to.size ? `all ${early} are` : `${early} of ${to.size} ${early === 1 ? 'is' : 'are'}`} already on the earliest step their links allow.`);
+    return;
+  }
   // Counted by where each lands (#592): one pushed past tgt by another moved item changes step without a new pin.
   const got = new Set(ch.map(([id]) => id)), all = [...to].filter(([id, p]) => got.has(id) || C.step[id] !== p.at);
   const sn = all.filter(([, p]) => p.snap).length, mv = all.length - sn;
@@ -51,7 +56,7 @@ export function groupSteps(C: Computed, it: Item): [number, number] | null {
 }
 /** Moves a group's tasks d steps together, as one edit (#565). */
 export function shiftSteps(ids: readonly string[], d: number) {
-  const { S, C } = st(), was = new Map(ids.map(id => [id, C.step[id]])), to = shiftPins(S, C, ids, d), ch = setPins(C, [...to]);
+  const { S, C } = st(), was = new Map(ids.map(id => [id, C.step[id]])), to = shiftPins(S, C, ids, d), ch = setPins(C, [...to]); if (!ch) return;
   const now = st().C, mv = ids.filter(id => now.step[id] !== was.get(id)).length, sn = [...to.values()].filter(p => p.snap).length;
   const way = `1 step ${d < 0 ? 'earlier' : 'later'}`;
   toast(ch.length || mv ? `${mv} of ${ids.length} moved ${way}${sn ? `; ${sn} ${sn === 1 ? 'is' : 'are'} at the earliest step ${sn === 1 ? 'its' : 'their'} links allow` : ''}.` : `None can move ${way}: each is at the earliest step its links allow.`);
@@ -59,12 +64,13 @@ export function shiftSteps(ids: readonly string[], d: number) {
 /** Unpins several items in one edit: each back to the earliest its links allow. */
 export function unpinSteps(ids: readonly string[]) {
   const { S, C } = st(), ch = setPins(C, [...stepPins(S, C, ids, 0)]);
-  if (ch.length) toast(`${ch.length} back to auto.`);
+  if (ch?.length) toast(`${ch.length} back to auto.`);
 }
-/** Stores each changed pin in one mutate(); returns the entries that changed. */
+/** Stores each changed pin in one mutate(); returns the entries that changed, or null when a field lock (#421) refused them,
+ * whose message then stays. */
 function setPins(C: Computed, to: [string, ReturnType<typeof stepPin>][]) {
   const ch = to.filter(([id, p]) => { const n = C.map[id]!; return ((n.type === 'task' ? n.earliest : n.gate) || null) !== p.pin });
-  if (ch.length) mutate(() => { for (const [id, p] of ch) { const n = C.map[id]!; if (n.type === 'task') n.earliest = p.pin; else n.gate = p.pin } });
+  if (ch.length && !mutate(() => { for (const [id, p] of ch) { const n = C.map[id]!; if (n.type === 'task') n.earliest = p.pin; else n.gate = p.pin } return true })) return null;
   return ch;
 }
 /** Pins a release's map triangle to the gate after step tgt; it can't sit before the step its last task lands in. */

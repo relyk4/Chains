@@ -1,10 +1,9 @@
 // The Grid's cell edits (#565): one cell, one value for several rows, or a pasted, filled or cleared block. Each is one
 // mutate(), so one Undo; cells that can't take their value stay as they are, and a toast names them.
 import { statuses } from '../model/statuses';
-import { asKind, cellWrite, tryCells, type Put } from '../model/cells';
+import { asKind, cellWrite, planBlock, putPlan, type No, type Put } from '../model/cells';
 import { gcol } from '../model/gridCols';
 import { cellMode } from '../model/gridEdit';
-import type { Computed, Plan } from '../model/types';
 import { moveGate, moveSteps, moveTo, unpinSteps } from './items';
 import { mutate, store, toast } from './store';
 
@@ -24,31 +23,28 @@ export function setStep(ids: readonly string[], v: string) {
   if (!t) { if (ids.length > 1) unpinSteps(ids); else (C.isP(id) ? moveGate : moveTo)(id, C.minOf(id)); return true }
   moveSteps(ids, Math.min(+t, C.N + 1)); return true;
 }
-const nameList = (no: readonly { id: string; k: string; why: string }[]) => {
+/** The first refused cell and why, and how many more. */
+const nameList = (no: readonly No[]) => {
   const { S, C } = store.get().plan, x = no[0]!;
-  return `${C.lbl[x.id]} ${gcol(S, x.k)?.l}: ${x.why}${no.length > 1 ? ` (and ${no.length - 1} more)` : ''}.`;
+  return `${C.lbl[x.id] ? `${C.lbl[x.id]} ${gcol(S, x.k)?.l ?? ''}: ` : ''}${x.why}${no.length > 1 ? ` (and ${no.length - 1} more)` : ''}.`;
 };
+/** Writes a block of cells in one edit, and says how many took their value and which didn't, with why. word: what was done
+ * to them; more: what else to say (rows left out). A block a field lock refuses changes nothing, and the lock's message stays. */
+export function putBlock(cells: readonly Put[], word: string, more: readonly string[] = []): boolean {
+  const { S, done, no, notes } = planBlock(store.get().plan.S, cells, people());
+  if (S && !mutate((P, C) => { putPlan(P, C, S); return true })) return false;
+  const said = [done ? `${done} ${done === 1 ? 'cell' : 'cells'} ${word}.` : S || no.length ? '' : `Nothing to be ${word} there.`, no.length ? `Not ${word}: ${nameList(no)}` : '', ...done ? notes : [], ...more].filter(Boolean).join(' ');
+  if (said) toast(said);
+  return done > 0;
+}
 /** One value for every row in ids that has the field; from: the row it was given in, whose kind a status is of. */
-export function putMany(ids: readonly string[], from: string, k: string, v: string): boolean {
-  const { S, C } = store.get().plan, no: { id: string; k: string; why: string }[] = [], runs: ((S: Plan, C: Computed) => void)[] = [];
-  const src = C.map[from]!, L = statuses(S); let same = 0;
-  for (const id of ids) {
-    const it = C.map[id]; if (!it || cellMode(it.type, k) !== 'edit') continue;
-    const val = k !== 'status' || it.type === src.type ? v : src.type === 'task' ? asKind(it, L.find(s => s.id === v)?.cat ?? v) : null;
-    if (val === null) continue;
-    const w = cellWrite(S, C, it, k, val, people());
-    if (!w) same++; else if ('no' in w) no.push({ id, k, why: w.no }); else runs.push(w.run);
-  }
-  if (runs.length) mutate((S, C) => { for (const r of runs) r(S, C) });
-  if (no.length) toast(runs.length + same ? `Set for ${runs.length + same}. Not for ${nameList(no)}` : nameList(no));
-  return runs.length + same > 0;
+export function putMany(ids: readonly string[], from: string, k: string, v: string, more: readonly string[]): boolean {
+  const { S, C } = store.get().plan, src = C.map[from]!, L = statuses(S);
+  return putBlock(ids.flatMap(id => {
+    const it = C.map[id]; if (!it || cellMode(it.type, k) !== 'edit') return [];
+    if (k !== 'status' || it.type === src.type) return [{ id, k, v }];
+    return src.type === 'task' ? [{ id, k, v: asKind(it, L.find(s => s.id === v)?.cat ?? v) }] : [];
+  }), 'changed', more);
 }
-/** Pasted or filled cells; word: what was done, for the toast; over: cells past the Grid's edge. */
-export function putBlock(cells: readonly Put[], word: string, over = 0) {
-  const { ok, no } = tryCells(store.get().plan.S, cells, people());
-  if (ok.length) mutate((S, C) => { for (const c of ok) { const w = cellWrite(S, C, C.map[c.id]!, c.k, c.v, people()); if (w && 'run' in w) w.run(S, C) } });
-  const said = [no.length ? `Not ${word} ${nameList(no)}` : '', over ? `${over} past the Grid's edge left out.` : ''].filter(Boolean).join(' ');
-  if (said) toast(ok.length ? `${ok.length} ${ok.length === 1 ? 'cell' : 'cells'} ${word}. ${said}` : said);
-}
-/** Clears cells; names, types, parents and statuses can't be blank, so they stay. */
-export const clearCells = (cells: readonly { id: string; k: string }[]) => putBlock(cells.filter(c => !['name', 'status', 'kind', 'parent'].includes(c.k) && cellMode(store.get().plan.C.map[c.id]!.type, c.k) === 'edit').map(c => ({ ...c, t: '' })), 'cleared');
+/** Clears a block's cells; the ones that can't be blank stay, and are named. */
+export const clearCells = (cells: readonly { id: string; k: string }[]) => putBlock(cells.map(c => ({ ...c, t: '' })), 'cleared');

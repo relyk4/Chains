@@ -44,6 +44,23 @@ export function tlGeometry(S: Plan, C: Computed, rows: Row[], W: number, LW: num
   return { z, T, list, lo0, hi0, open, lo, hi, ppd, span, RH2, H2, ids: list.map(n => n.id), tx: LW + tx, tb, bh, h: open ? (full ? 52 : 54) + (list.length ? bh : 48) : 36 };
 }
 
+/** A task's bar as drawn on day T: s0 to e0, its target dates' outline (null with neither), and segs over it: what's
+ * done, in progress, past its target end or should have started, each from, to and its class. */
+export function taskBar(n: Item, T: number) {
+  const sb = dn(n.startBy), du = dn(n.due), st = dn(n.startedOn), dd = dn(n.doneOn), done = n.status === 'done', started = done || n.status === 'doing' || st !== null;
+  let s0 = sb ?? du, e0 = du ?? sb; if (s0 !== null && s0 > e0!) [s0, e0] = [e0, s0];
+  const a0 = st ?? (done ? dd : n.status === 'doing' ? (s0 ?? T) : null), a1 = done ? (dd ?? a0) : (started ? T : null), segs: [number, number, string][] = [];
+  if (a0 !== null && a1 !== null && a1 >= a0) { const c = done ? 'done' : 'prog'; if (du !== null && a1 > du) { if (du >= a0) segs.push([a0, du, c]); segs.push([Math.max(a0, du + 1), a1, 'over']) } else segs.push([a0, a1, c]) }
+  if (!started && s0 !== null && T > s0) segs.push([s0, T, 'ls']);
+  return { s0, e0, segs };
+}
+/** Where a task's bar runs, a to b (its outline, else what's done of it), and the last day drawn, an overrun's included;
+ * null when it has no bar. */
+export function barSpan(n: Item, T: number): { a: number; b: number; end: number } | null {
+  const { s0, e0, segs } = taskBar(n, T), last = Math.max(...segs.map(s => s[1]));
+  return s0 !== null ? { a: s0, b: e0!, end: Math.max(e0!, last) } : segs.length ? { a: segs[0]![0], b: last, end: last } : null;
+}
+
 export interface TlUnit { u: string; cls: 'up' | 'lo'; n: number; a: number; b: number; now: boolean }
 /** The header's cells, top row ('up') then bottom ('lo'): unit start n, cut to the range as days a to b; now marks the
  * bottom cell holding today. A cell's left is (a - lo) * ppd, the same scale as the bars. */

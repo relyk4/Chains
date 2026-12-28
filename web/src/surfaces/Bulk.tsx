@@ -19,7 +19,7 @@ import { Arm } from './edparts';
 import { asKind, putOwner } from '../model/cells';
 import { usePeopleList } from './ItemEditor';
 import { TYPE_KEYS } from '../model/gridCols';
-import { askType, duplicateAll, moveUnder } from '../state/rowEdits';
+import { askType, copyRows, moveUnder } from '../state/rowEdits';
 import { statuses } from '../model/statuses';
 import { Tip } from '../ui/Tip';
 
@@ -41,6 +41,13 @@ export function mselRange(order: string[], id: string) {
   const C = store.get().plan.C, g = isGrp(C.map[id]!), m = store.get().v.msel;
   const add = order.slice(Math.min(a, b), Math.max(a, b) + 1).filter(x => pickable(x) && isGrp(C.map[x]!) === g && !m.includes(x));
   setView({ msel: [...m, ...(a > b ? add.reverse() : add)] });
+}
+/** Shift+Up and Down in the Grid: `base` and every pickable row from `from` to `to`, of from's kind. Returns what it
+ * selected, so the next key can tell whether it carries on from here. */
+export function mselSpan(order: string[], from: string, to: string, base: readonly string[]): string[] {
+  const C = store.get().plan.C, g = isGrp(C.map[from]!), a = order.indexOf(from), b = order.indexOf(to), ids = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+  const msel = [...new Set([...base, ...(a > b ? ids.reverse() : ids).filter(x => pickable(x) && isGrp(C.map[x]!) === g)])];
+  rangeFrom = from; setView({ msel }); return msel;
 }
 export function mselClear() { rangeFrom = null; if (store.get().v.msel.length) setView({ msel: [] }) }
 /** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. Objectives and features are
@@ -138,7 +145,7 @@ export function BulkBar() {
     <Menu id="bulk-type" label="Change type" trigger={<button className="btn sm" id="bulk-type-btn">Type<Ico n="chev-down" /></button>}>
       {TYPE_KEYS.map(t => <MItem key={t} data-type={t} onSelect={() => askType(ids, t)}>{KIND[t]}</MItem>)}
     </Menu>
-    <button className="btn sm" id="bulk-dup" onClick={() => setView({ msel: duplicateAll(ids) })}><Ico n="copy" />Duplicate</button>
+    <button className="btn sm" id="bulk-dup" onClick={() => copyRows(ids)}><Ico n="copy" />Duplicate</button>
     <Pop id="bulk-dt" label="Dates" trigger={<Tip tip={dated || tasks ? undefined : 'None of them has a target start or end date'} wrap={!dated && !tasks}><button className="btn sm" id="bulk-dt-btn" disabled={!dated && !tasks}>Dates<Ico n="chev-down" /></button></Tip>}>
       {dated ? <div className="bulk-f"><label className="field">Shift target start and end dates by<NumberField id="bulk-dt-in" min={1} value={days} onInput={setDays} /></label>
         <div className="btns"><button className="btn sm" id="bulk-dt-early" onClick={() => sh(-1)}><Ico n="chev-left" />Earlier</button><button className="btn sm" id="bulk-dt-late" onClick={() => sh(1)}>Later<Ico n="chev-right" /></button></div></div> : null}

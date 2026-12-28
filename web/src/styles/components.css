@@ -405,6 +405,7 @@ body:has(#bulk) .toast{bottom:calc(var(--s5) + var(--bulk-h,0px) + var(--s2))}
 /* A broken follow link (#621) on an external's map row, Grid status and Gantt row. */
 .chip.xbrk{display:inline-flex;align-items:center;gap:var(--s1)}
 .chip.xbrk .ico{flex:none;font-size:var(--ico-sm)}
+.chip.xbrk>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .dlg.acc-dlg{width:min(520px,100%)}
 .acc-list,.acc-found{list-style:none;margin:var(--s3) 0;padding:0;display:grid;gap:var(--s2)}
 .acc-list li{display:flex;align-items:center;gap:var(--s2)}

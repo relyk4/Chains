@@ -5,6 +5,7 @@ import { compute } from '../src/model/compute';
 import { convertPlan, duplicate } from '../src/model/convert';
 import { link, mk, norm } from '../src/model/core';
 import { placeItem, stepOut } from '../src/model/items';
+import { syncApply, type SyncRec } from '../src/model/sync';
 import type { Item, ItemType, Plan } from '../src/model/types';
 
 const it = (id: string, type: ItemType, parent: string | null, x: Partial<Item> = {}): Item => ({ ...mk(id, type, parent, id), ...x });
@@ -54,6 +55,25 @@ test('a kind that can\'t hold what\'s inside it is refused, as is one with nowhe
   const S = base([it('x', 'ext', null, { xref: { plan: 'q', item: 'i' } })]), C = compute(S), no = (id: string, to: ItemType) => { const c = convertPlan(S, C, id, to); return 'no' in c ? c.no : '' };
   expect(no('f', 'task')).toContain('2 tasks'); expect(no('o', 'ms')).toContain('2 features'); expect(no('x', 'task')).toContain('another plan');
   const T = norm({ items: [it('o', 'obj', null)] } as unknown as Plan)!, c = convertPlan(T, compute(T), 'o', 'feat'); expect('no' in c && c.no).toContain('Add another objective');
+});
+test('a release is kept: a task\'s from its feature becomes its own, and an item without one stays without', () => {
+  for (const to of ['ms', 'ext', 'feat', 'obj'] as const) { const S = base([], { f: { rel: 'r' } }); conv(S, 'a', to); expect(by(S, 'a').rel).toBe('r'); whole(S) }
+  const T = base([it('m', 'ms', 'f')], { f: { rel: 'r' } }); conv(T, 'm', 'task'); expect([by(T, 'm').rel, compute(T).relOf['m'] || '']).toEqual(['-', '']); whole(T);
+  const U = base([], { f: { rel: 'r' }, a: { rel: '-' } }); conv(U, 'a', 'ms'); expect(by(U, 'a').rel).toBe('');
+});
+test('a copy of an external that follows another plan doesn\'t take that plan\'s date with it', () => {
+  const S = base([it('x', 'ext', null, { due: '2031-07-07', xref: { plan: 'q', item: 'i' } }), it('y', 'ext', null, { due: '2031-07-08' })]);
+  const x = by(S, duplicate(S, compute(S), 'x')), y = by(S, duplicate(S, compute(S), 'y')); expect([x.due, x.xref, y.due]).toEqual(['', undefined, '2031-07-08']);
+});
+test('a pull leaves a ticket the plan has as another type alone, says so, and puts what is new under it where it is', () => {
+  const rec = (key: string, title: string, type: string, x: Partial<SyncRec> = {}): SyncRec => ({ key, title, type, status: '', status_category: 'todo', assignee: 'New', due: '', ...x } as SyncRec);
+  const pull = (S: Plan, ...records: SyncRec[]) => syncApply(S, { label: 'Jira', owns: ['name', 'owner'], records });
+  for (const to of ['ms', 'ext', 'feat', 'obj'] as const) {
+    const S = base([], { a: { key: 'T-1' } }); conv(S, 'a', to); const was = JSON.stringify(S.items), r = pull(S, rec('T-1', 'Renamed', 'Story'));
+    expect(JSON.stringify(S.items)).toBe(was); expect(r.say.join(' ')).toContain('T-1 is in this plan as another type of item');
+  }
+  const S = base([], { f: { key: 'E-1' } }); conv(S, 'f', 'obj'); const n = S.items.length; pull(S, rec('E-1', 'Epic', 'Epic'), rec('T-9', 'Fresh', 'Story', { parent_key: 'E-1' }));
+  const t = S.items.find(i => i.key === 'T-9')!; expect(S.items.length).toBe(n + 1); expect([by(S, t.parent!).type, by(S, t.parent!).parent]).toEqual(['feat', 'f']); whole(S);
 });
 test('a milestone made an external keeps its place in the group', () => {
   const S = base([it('m', 'ms', 'f', { after: 'a' })]); conv(S, 'm', 'ext');

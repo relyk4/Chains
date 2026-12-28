@@ -47,8 +47,10 @@
 .relp-nt{white-space:pre-wrap;margin:0;font-size:var(--t-md)}
 /* grid view */
 .gridv{position:relative;isolation:isolate;border:1px solid var(--hair);border-radius:var(--r-3);overflow:clip;background:var(--bg);outline:none;touch-action:pan-y pinch-zoom}
-/* Keyboard focus on the Grid itself; once a cell is selected its .gsel ring shows where focus is instead. */
-.gridv:focus-visible:not(:has(.gsel)){outline:var(--focus);outline-offset:calc(-1 * var(--focus-w))}
+/* Keyboard focus on the Grid itself; once a cell is selected its .gsel ring shows where focus is instead. The ring is on
+   the box, over its border and just outside it: the cells would cover the table's own. */
+.gt:focus{outline:none}
+.gridv:has(> .gt:focus-visible):not(:has(.gsel)){outline:var(--focus);outline-offset:calc(1px - var(--focus-w))}
 .gt{border-collapse:separate;border-spacing:0;font-size:var(--t-md);min-width:100%}
 /* Every column has a soft line on its right (#176), in the header and every row, as in a spreadsheet; the last one has
    none, since .gridv's border closes the table. */
@@ -119,6 +121,7 @@ html.gridrow,html.gridrow *{cursor:grabbing!important;user-select:none}
 .gt .gnote-a{position:absolute;inset:0;padding:0 var(--s3);line-height:var(--ctl);overflow:hidden;text-overflow:ellipsis}
 .menu.gnote{padding:var(--s1);max-width:calc(100vw - 16px)}
 .gnote textarea{display:block;width:min(var(--note-w),calc(100vw - 32px));max-height:50vh;resize:none;overflow:auto;font:inherit;font-size:var(--t-md);border:0;outline:none;background:transparent;color:inherit;padding:var(--s1) var(--s2)}
+.gt .gaddb{color:inherit;font-weight:inherit}
 .gt .gcar{display:inline-flex;justify-content:center;vertical-align:-.15em;width:18px;color:var(--mute);cursor:pointer}
 .gt .gcd{color:var(--mute);margin-right:var(--s3);font-weight:var(--w-regular);font-variant-numeric:tabular-nums}
 .gt .gcd.idk{display:inline-block;max-width:12em;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
@@ -257,6 +260,8 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .met-doing{fill:var(--doing)}
 .met-blocked{fill:var(--red)}
 .met-done{fill:var(--ok)}
+.met-day{fill:transparent}
+@media(hover:hover){.met-day:hover{fill:var(--ink);fill-opacity:.08}}
 .met-pct{stroke:var(--mute);stroke-dasharray:4 4}
 .met-dot{fill:var(--accent);fill-opacity:.7;stroke:var(--bg)}
 .kn-n{margin-left:auto;font-size:var(--t-sm)}

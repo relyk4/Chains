@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
 import { ownerOf } from '../../shared/ownerout';
-import { ownerOutTips, type OwnerOutData } from '../src/model/ownerout';
+import { ownerOutTips, type OwnerOutData, ownerChoices, readOwner } from '../src/model/ownerout';
 
 const ALEX = { id: 1, name: 'Alex Kim', login: 'alex@corp.example' }, SAM = { id: 2, name: 'Sam Lee', login: 'Alex Kim' };
 const PEOPLE = [ALEX, SAM];
@@ -49,5 +49,22 @@ describe('ownerOutTips', () => {
     expect(ownerOutTips(S(), data({ on: false })).size).toBe(0);
     expect(ownerOutTips({ ...S(), ownerOut: false }, data()).size).toBe(0);
     expect(ownerOutTips(S(), null).size).toBe(0);
+  });
+});
+
+describe('an owner box\'s text (#831)', () => {
+  const ps = [{ id: 1, name: 'Mo Member', login: 'mo' }, { id: 2, name: 'Pat Manager', login: 'pat' }, { id: 3, name: 'Pat Manager', login: 'pat2' }];
+  test('a name links whatever its capitals and spaces, and is kept as the person spells it', () => {
+    for (const t of ['Mo Member', 'mo member', ' MO  member  ']) expect(readOwner(t, ps)).toEqual({ owner: 'Mo Member', id: 1 });
+  });
+  test('other text is kept without the spaces around it', () => {
+    expect(readOwner('  Mo and Pat ', ps)).toEqual({ owner: 'Mo and Pat' });
+    expect(readOwner('   ', ps)).toEqual({ owner: '' });
+  });
+  test('two people with one name are told apart by their sign-in id, and typing the name keeps the one linked', () => {
+    expect(ownerChoices(ps).map(c => c.v)).toEqual(['Mo Member', 'Pat Manager (pat)', 'Pat Manager (pat2)']);
+    expect(readOwner('Pat Manager (pat2)', ps)).toEqual({ owner: 'Pat Manager', id: 3 });
+    expect(readOwner('pat manager', ps, 3).id).toBe(3);
+    expect(readOwner('pat manager', ps).id).toBe(2);
   });
 });

@@ -113,7 +113,7 @@ export const heldSay = (keys: string[], label: string) => keys.length ? `Blocked
 export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matched & SyncNotes {
   const say: string[] = [], mapped = syncFields(P, st, say);
   const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom }, own: ownBlocked(i) ? { said: i.synced?.blocked === 'plan', st: i.st, startedOn: i.startedOn, doneOn: i.doneOn } : null }]));
-  const b = buildImport(syncRows(st, mapped, P.fields ?? [])), x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
+  const b = buildImport(syncRows(st, mapped, P.fields ?? [])), x = impApply(P, b, true), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
   const desc: string[] = [], kept: string[] = [], held: string[] = [];
   /** tb: the tracker itself says Blocked (the import read its status so). */
@@ -155,6 +155,8 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   if (held.length) say.push(`Blocked was set in this plan for ${few(held)} and stays, whatever ${st.label} says, until you change the status here or the issue is done.`);
   const told = [onceSay('desc', desc, st.label), onceSay('kept', kept, st.label)].filter(Boolean);
   say.push(...told);
+  if (x.taken.length) say.push(`${few(x.taken)} ${x.taken.length === 1 ? 'is' : 'are'} in this plan as another type of item, so ${x.taken.length === 1 ? 'it was' : 'they were'} left as ${x.taken.length === 1 ? 'it is' : 'they are'}.`);
+  if (x.homeless.length) say.push(`${few(x.homeless)} ${x.homeless.length === 1 ? 'was' : 'were'} not added: ${x.homeless.length === 1 ? 'its' : 'their'} parent in ${st.label} is one of those, and has no place for ${x.homeless.length === 1 ? 'it' : 'them'} here.`);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
   const lp = b.loop + x.loop; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
   return { ...x, say, holds: say.filter(s => !told.includes(s)), once: { desc, kept } };

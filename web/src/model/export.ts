@@ -2,7 +2,7 @@
 // Pure functions of S and C; golden-tested against the classic code.
 import { days, KIND, LBL, RST, tag, XSL } from './core';
 import { linksText } from './textLinks';
-import { flagT, tasksUnder } from './compute';
+import { flagT, stateSay, tasksUnder } from './compute';
 import { grpFlagT } from './grpDates';
 import type { Computed, Item, Plan } from './types';
 import { cfText } from './fields';
@@ -18,9 +18,11 @@ export const JMARK = '-- Relyk Chains --';
  * order (golden-tested), then every field added since: the roadmap, decisions, risks, statuses, filters, Grid views… */
 const FIRST = ['title', 'tl', 'msCollapsed', 'extCollapsed', 'relCollapsed', 'itemIds', 'ticketUrl', 'stepW', 'taskW', 'taskLabel', 'cal', 'releases', 'prio', 'items'] as const;
 export const exportText = (S: Plan) => JSON.stringify({ ...Object.fromEntries(FIRST.map(k => [k, S[k]])), ...S }, null, 1);
-/** One CSV cell. A value a spreadsheet would run as a formula gets a leading '. A plain negative number stays a number
- * and a "- note" bullet stays as typed; a - before anything else (-2+3+cmd|…) is a formula. */
-export const csvQ = (x: unknown) => { let v = String(x ?? ''); if (/^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
+/** A value a spreadsheet would run as a formula gets a leading '. A plain negative number stays a number and a "- note"
+ * bullet stays as typed; a - before anything else (-2+3+cmd|…) is a formula. */
+export const guard = (v: string) => /^([=+@\t\r]|-(?!\d+(\.\d+)?$|\s+[^\s\d=+@-]))/.test(v) ? "'" + v : v;
+/** One CSV cell, guarded. */
+export const csvQ = (x: unknown) => { const v = guard(String(x ?? '')); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v };
 /** Rows as CSV text, every cell through csvQ. */
 export const csvText = (rows: unknown[][], eol = '\n') => rows.map(r => r.map(csvQ).join(',')).join(eol);
 /** Text without the characters XML 1.0 forbids (most C0 controls, lone surrogates, U+FFFE/U+FFFF), which plan text
@@ -41,7 +43,7 @@ export function csv(S: Plan, C: Computed) {
   for (const x of C.exts) out.push([C.lbl[x.id]!, 'External', x.name, x.owner, rn(x.rel), x.team, XSL[x.status]!, LBL[C.eff[x.id]!]!, 'after ' + C.step[x.id], dl(x), ul(x), x.ref, linksText(x.notes, S, C), ...dcols(x), '', '', labs(x), ...cv(x)]);
   for (const it of tree(C)) {
     const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), isT = it.type === 'task';
-    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : rn(it.rel), '', isT ? stOf(statuses(S), it).name : '', isT ? LBL[C.eff[it.id]!]! : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S, C), ...(isT ? dcols(it) : [it.startBy || '', it.due || '', '', '', grpFlagT(C, C.gd[it.id])]), it.pi || '', it.sprint || '', labs(it), ...cv(it)]);
+    out.push([C.lbl[it.id]!, KIND[it.type], it.name, it.owner, isT ? rn(C.relOf[it.id]!) : rn(it.rel), '', isT ? stOf(statuses(S), it).name : '', isT ? stateSay(C, it) : '', isT ? C.step[it.id]! : ss.length ? Math.min(...ss) + '-' + Math.max(...ss) : '', isT || it.type === 'feat' ? dl(it) : '', isT ? ul(it) : '', it.blocker, linksText(it.notes, S, C), ...(isT ? dcols(it) : [it.startBy || '', it.due || '', '', '', grpFlagT(C, C.gd[it.id])]), it.pi || '', it.sprint || '', labs(it), ...cv(it)]);
   }
   for (const x of C.rel) out.push(['', 'Release', x.r.name, '', x.r.name, x.r.target, RST[x.r.status]!, `${x.done} of ${x.ts.length} done`, x.land || '', x.up.map(d => C.lbl[d]).join('; '), '', '', x.r.notes, '', x.r.due!, '', '', x.od ? `Overdue ${days(x.od)}` : x.rk ? `At risk: ${x.rk} due after release` : '', '', '', '', ...blank]);
   return csvText(out);
@@ -78,7 +80,7 @@ export function jiraCsv(S: Plan, C: Computed) {
     // A description with no notes of its own would start with the marker's "-", which csvQ guards with a ' that Jira
     // keeps as text (#661): a line break first leaves the cell as it is, and it is trimmed away on import.
     const m = more(n), note = linksText(n.notes, S, C).trim();
-    out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : n.type === 'feat' ? rn(n.rel) : '',
+    out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : rn(n.rel),
       ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [note, m.length ? (note ? '' : '\n') + JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id,
       n.type === 'task' ? stOf(L, n).name : '', n.sprint || '', n.pi || '', n.type === 'task' ? n.startedOn || '' : '', n.type === 'task' ? n.doneOn || '' : '', ...fs.map(f => cfText(n, f))]);
   }

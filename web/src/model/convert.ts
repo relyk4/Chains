@@ -79,6 +79,9 @@ export function convertPlan(S: Plan, C: Computed, id: string, to: ItemType): Con
   if (from === 'obj' && to === 'feat' && fs.length) say.push(`Its ${n1(fs.length, 'feature')} ${fs.length === 1 ? 'goes' : 'go'} in ${C.lbl[home!.id]} too, after it`);
   if (!grp(to) && marks.length) say.push(`${marks.map(m => C.lbl[m.id]).join(', ')} ${marks.length === 1 ? 'goes' : 'go'} back to the top section`);
 
+  // A release a task took from its feature is its own as another kind, which takes none; and an item without one that becomes
+  // a task keeps having none, whatever its feature has.
+  const homeRel = home && to === 'task' ? home.rel : '', rel = isT ? (it.rel || C.relOf[id] || '') : to === 'task' && !it.rel && homeRel ? '-' : it.rel;
   const run = (S: Plan, C: Computed) => {
     const was = { rel: it.rel, deps: it.deps, color: it.color, ...(it.pi ? { pi: it.pi } : {}), ...(it.sprint ? { sprint: it.sprint } : {}) };
     // Its row among its group's, for a milestone or external, which keeps its place.
@@ -86,7 +89,7 @@ export function convertPlan(S: Plan, C: Computed, id: string, to: ItemType): Con
     if (to === 'obj') placeItem(S, C, id, null, (obj ?? objs.at(-1))?.id ?? null, true);
     else if (to === 'feat') { const f = up('feat'); placeItem(S, C, id, home!.id, f?.id ?? null, true) }
     else if (to === 'task') { if (home!.id !== it.parent) placeItem(S, C, id, home!.id, null) }
-    it.type = to; it.collapsed = false; it.earliest = null; it.gate = null;
+    it.type = to; it.rel = rel; it.collapsed = false; it.earliest = null; it.gate = null;
     if (isT || to === 'task') { delete it.st; delete it.synced?.blocked }
     it.status = st; if (grp(to)) it.status = 'todo';
     for (const f of drop) { if (typeof it[f] === 'string' && !['pi', 'sprint', 'repeat'].includes(f)) (it as unknown as Record<string, unknown>)[f] = ''; else delete (it as unknown as Record<string, unknown>)[f] }
@@ -120,7 +123,9 @@ export function duplicate(S: Plan, C: Computed, id: string): string {
   for (let i = 0; i < under.length; i++) for (const n of S.items) if (n.parent === under[i]!.id) { under.push(n); ids.set(n.id, nid()) }
   const copies = S.items.filter(n => ids.has(n.id)).map(n => {
     const c: Item = { ...structuredClone(n), id: ids.get(n.id)!, status: statusDef(n.type), startedOn: '', doneOn: '', blocker: '', key: '', ref: '', url: '', earliest: null, gate: null };
-    delete c.st; delete c.synced; delete c.logged; delete c.left; delete c.xref;
+    delete c.st; delete c.synced; delete c.logged; delete c.left;
+    // A followed date is the other plan's, for the people who can open it (shared/xref.ts): the copy, which follows nothing, starts without it.
+    if (c.xref) { c.due = ''; delete c.xref }
     if (n !== it) c.parent = ids.get(n.parent!)!;
     if (c.after) c.after = ids.get(c.after) ?? c.after;
     if (c.check) c.check = c.check.map(x => ({ id: x.id, t: x.t }));

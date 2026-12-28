@@ -20,7 +20,7 @@ import { ago, toast } from '../state/store';
 import { setCapCounted } from '../state/team';
 import { IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { FieldErr, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu } from '../ui/menus';
@@ -54,8 +54,7 @@ export function Capacity() {
   return <section className="cap" aria-label="Capacity">
     <div className="cal-bar" role="toolbar" aria-label="Sprint">
       <IconButton icon="chev-left" className="quiet" id="cap-prev" label="Previous sprint" disabled={i <= 0} onClick={() => go(-1)} />
-      {list.sprints.length ? <Select id="cap-sprint" className="cap-pick" aria-label="Sprint" value={String(s?.id ?? '')} onChange={v => capPick.set(+v)}
-        title={opts.find(o => o.v === String(s?.id ?? ''))?.l} options={opts} /> : <Empty className="cap-none">No sprints yet</Empty>}
+      {list.sprints.length ? <Select id="cap-sprint" className="cap-pick" aria-label="Sprint" value={String(s?.id ?? '')} onChange={v => capPick.set(+v)} options={opts} /> : <Empty className="cap-none">No sprints yet</Empty>}
       <IconButton icon="chev-right" className="quiet" id="cap-next" label="Next sprint" disabled={i < 0 || i >= list.sprints.length - 1} onClick={() => go(1)} />
       <span className="grow"></span>
       {list.can_edit ? <button className="btn pri" id="cap-add" aria-label="Add sprint" onClick={() => setForm({ sprint: null })}><Ico n="plus" /><span className="bl">Add sprint</span></button> : null}
@@ -238,7 +237,7 @@ const autoWhy = (r: CapRow) => `${pl(r.days + r.ooo_days, 'working day')} − ${
 function AutoMark({ s, r, edit, live }: { s: Sprint; r: CapRow; edit: boolean; live: boolean }) {
   if (r.planned_auto) return <Tip tip={`Auto: ${autoWhy(r)}`}><span className="cap-auto" tabIndex={0} aria-label={`Auto: ${autoWhy(r)}`}>Auto</span></Tip>;
   return edit && live && r.in_team && r.planned_sp !== null
-    ? <IconButton icon="undo" className="quiet sm" label={`Reset ${r.name}'s planned SP to auto (${autoWhy(r)})`} tip="Reset to auto" data-act="auto" onClick={() => setSp(s, r, 'planned_sp', null).catch(fail)} />
+    ? <IconButton icon="undo" className="quiet sm" label={`Reset ${r.name}'s planned SP to auto (${autoWhy(r)})`} tip="Reset to auto" data-act="auto" onClick={() => { document.querySelector<HTMLElement>(`#cap-table tr[data-person="${r.person_id}"] input[data-k=planned_sp]`)?.focus(); setSp(s, r, 'planned_sp', null).catch(fail) }} />
     : null;
 }
 
@@ -309,7 +308,7 @@ function SprintForm({ sprint, team, all, pis, ours, last, today, onClose }: { sp
     const left = rest.length ? { start: rest.reduce((m, x) => (x.start < m ? x.start : m), rest[0]!.start), end: rest.reduce((m, x) => (x.end > m ? x.end : m), rest[0]!.end) } : null;
     return { today, pi: pi ? { name: pi.name, left } : null, tasks: plan?.items.filter(i => i.type === 'task' && i.sprint === s.name).length ?? 0, plan: plan?.title ?? '' };
   };
-  const del = (s: Sprint) => run(async () => { await deleteSprint(s); setAsking(null) });
+  const del = (s: Sprint) => run(async () => { await deleteSprint(s); setAsking(null); toast(`Sprint "${s.name}" deleted.`) });
   const ask = async (s: Sprint) => {
     setBusy(true); setErr('');
     try { const t = await api<CapTable>('GET', '/api/capacity?sprint=' + s.id); if (sprintGoes(t, ties(t.sprint))) setAsking(t); else await del(t.sprint) }
@@ -347,7 +346,7 @@ function SprintForm({ sprint, team, all, pis, ours, last, today, onClose }: { sp
         <button type="submit" className="btn pri" id="sp-save" disabled={busy}>{sprint ? 'Save' : 'Add'}</button>
       </div>
     </form>
-    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="sp-del-h" id="sp-del-dlg" className="sm">
+    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="sp-del-h" onOpenAutoFocus={focusCancel} id="sp-del-dlg" className="sm">
       {asking ? <><h2 id="sp-del-h">{`Delete ${asking.sprint.name}?`}</h2>
         <p>{sprintGoes(asking, ties(asking.sprint))}</p>
         {err ? <p className="ferr" id="sp-del-err" role="alert">{err}</p> : null}

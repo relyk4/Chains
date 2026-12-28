@@ -9,7 +9,11 @@ import { editGridView } from '../state/gridViews';
 /** A column as the open view shows it: cw is the view's own width, when it has one. */
 export interface Col extends GCol { cw?: number }
 export interface Sel { id: string; k: string }
+/** A block of cells: its items and columns, in the order shown. */
+export interface Rng { rows: string[]; cols: string[] }
 export const gridEl = () => document.getElementById('gridv');
+/** The table, which holds the Grid's keyboard focus. */
+export const gridTable = () => gridEl()?.querySelector<HTMLElement>('.gt');
 
 /** Moves the selected cell over the shown items and columns; a cell moved to is scrolled into view once drawn. */
 export function useGridMove(items: Item[], cols: Col[], gsel: Sel | null, setGsel: (s: Sel) => void, far: Sel | null, setFar: (s: Sel) => void) {
@@ -26,18 +30,18 @@ export function useGridMove(items: Item[], cols: Col[], gsel: Sel | null, setGse
     if (!s) { if (items[0]) setGsel({ id: items[0].id, k: 'name' }); return }
     const [ri, ci] = at(s); goTo(Math.max(0, Math.min(items.length - 1, ri + dr)), Math.max(0, Math.min(cols.length - 1, ci + dc)));
   };
-  // Tab reads along a row and on to the next; past the last cell (Shift+Tab: before the first) it leaves the Grid.
+  // Tab reads along a row and on to the next; past the last cell (Shift+Tab: before the first) it leaves the Grid. With no
+  // cell selected it goes to the Grid's own buttons: sorting, collapsing and adding (#610).
   const tab = (d: number) => {
-    if (!items.length) return false;
     const s = selR.current;
-    if (!s) { if (d < 0) return false; move(0, 0); return true }
+    if (!items.length || !s) return false;
     let [ri, ci] = at(s) as [number, number]; ci += d;
     if (ci < 0 || ci >= cols.length) { ri += d; ci = d > 0 ? 0 : cols.length - 1 }
     if (ri < 0 || ri >= items.length) return false;
     goTo(ri, ci); return true;
   };
   /** The block of cells from the selected one to far, in the order shown; null for a single cell or a corner no longer shown. */
-  const block = () => {
+  const block = (): Rng | null => {
     if (!gsel || !far) return null;
     const a = items.findIndex(i => i.id === gsel.id), b = items.findIndex(i => i.id === far.id), c = cols.findIndex(x => x.k === gsel.k), d = cols.findIndex(x => x.k === far.k);
     if (a < 0 || b < 0 || c < 0 || d < 0 || a === b && c === d) return null;
