@@ -35,7 +35,7 @@ export function ItemMrs({ pid, k, onCount }: { pid: string; k: string; onCount: 
     {failed ? <ErrorRetry onRetry={retry}>{failed}</ErrorRetry>
       : !mrs ? <Skeleton label="Loading merge requests" />
       : !mrs.length ? <Empty>No merge requests mention this issue.</Empty>
-      : <><ul className="mr-list">{mrs.map(m => <li key={m.url} className="mr-row">
+      : <><ul className="stack mr-list">{mrs.map(m => <li key={m.url} className="mr-row">
         <a className="lnk mr-t" href={m.url} rel="noreferrer noopener" target="_blank"><span className="mr-ref">{m.ref}</span>{' ' + m.title}</a>
         <span className={'chip ' + TONE[m.state]}>{SAY[m.state]}</span></li>)}</ul>
         {got.more ? <p className="hint">{`And ${got.more} more in GitLab.`}</p> : null}</>}

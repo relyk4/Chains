@@ -29,6 +29,21 @@ async function asks(P, id, what, yes = id + '-ok') {
   refuse(); await settle(); fake = was;
   ok(cancel && sent === 1 && P.$('#' + yes) && P.$(`#${id}-err`)?.textContent.includes('Cannot reach the server'), `${what} asks first, starting on Cancel, sends once, and stays open with the reason when it fails (#979)`);
 }
+/** Picks plan `slow` in P's plan list and then `then`, whose items come first: slow's reply lands after them. */
+async function pickTwice(P, who, id, slow, then) {
+  const doc = JSON.stringify(await api(who, 'GET', 'plans/' + slow)); let free; const held = new Promise(r => {free = r});
+  fake = (u, o) => (o?.method ?? 'GET') === 'GET' && String(u) === '/api/plans/' + slow ? held.then(() => new Response(doc, {status: 200})) : undefined;
+  for (const v of [slow, then]) {const at = () => P.$$('.sel-m [role=option]').find(o => o.dataset.v === v); P.$(`#${id}-plan`).click(); await until(at, 'the plans'); at().click(); await until(() => !at(), 'the list closed')}
+  await until(() => P.$(`#${id}-item`), 'the second plan\'s items'); free(); await settle(); fake = null;
+}
+/** The plan picked in P goes, by `lose`: nothing takes its place, its items or button `off` go with it, and the page says why. */
+async function planGoes(P, id, lose, off, what) {
+  await lose(); await P.refresh();
+  const said = () => [...P.d.querySelectorAll('.ferr')].some(e => e.textContent.startsWith('That plan is no longer available'));
+  await until(said, 'the picked plan to go').catch(() => {});
+  ok(said() && (off ? !P.$('#' + id).textContent.trim() && P.$(off).disabled : !P.$('#' + id.replace(/-plan$/, '-item'))), `${what}: a picked plan that goes is never swapped for another, and the page says so (#1002)`);
+}
+const archive = (who, id) => api(who, 'PATCH', 'plans/' + id, {archived: true});
 const cancel = async P => {P.$$('.dlg .btns .btn').findLast(b => b.textContent === 'Cancel').click(); await settle()};
 /** Closing the question gave the focus to something, though what opened it went with the `what`. */
 const kept = async (P, what) => {await settle(); ok(P.d.activeElement !== P.d.body, `${what} leaves the focus on the page, not nowhere (#992)`)};
@@ -169,13 +184,19 @@ try {
   {const back = $('#plans .rli.on[data-plan]').dataset.plan, it = o => ({parent: null, deps: [], ...o});
     const hush = await api(MO, 'POST', 'plans', {name: 'Hush', data: {title: 'Hush', items: [it({id: 'o1', type: 'obj', name: 'O'}), it({id: 'f1', type: 'feat', parent: 'o1', name: 'F'}), it({id: 't1', type: 'task', parent: 'f1', name: 'Theirs', status: 'done', due: '2031-01-15', doneOn: '2031-01-14'})]}});
     await api(MO, 'PUT', `plans/${hush.id}/access`, {restricted: true, grants: []});
-    const fol = await api(MO, 'POST', 'plans', {name: 'Follower', data: {title: 'Follower', items: [it({id: 'x1', type: 'ext', name: 'Their work', status: 'pending', due: '2030-03-04', xref: {plan: hush.id, item: 't1'}})]}});
+    const fol = await api(MO, 'POST', 'plans', {name: 'Follower', data: {title: 'Follower', items: [it({id: 'x1', type: 'ext', name: 'Their work', status: 'pending', due: '2030-03-04', xref: {plan: hush.id, item: 't1'}}), it({id: 'x2', type: 'ext', name: 'Their next work', status: 'pending'}), it({id: 'm1', type: 'ms', name: 'Own work'})]}});
     await A.refresh(); $(`#plans [data-plan="${fol.id}"]`).click(); await until(() => $('#ttl')?.value === 'Follower', 'the plan that follows'); await saved();
     const says = () => $('#grid .xk[data-id=x1]')?.dataset.tip ?? '';
     const mo = says(); await A.as(SAM); await until(() => /Broken link/.test(says()), 'Sam\'s view of the followed item');
     const sam = says(), quiet = !/Updated with/.test($('#toast')?.textContent ?? '');
     await A.as(MO); await until(() => !/Broken link/.test(says()), 'Mo\'s view again');
     ok(/: Delivered/.test(mo) && !/Jan/.test(sam) && says() === mo && quiet, `switching person shows a followed item as that person sees it, date and state, and says nothing changed (${mo} | ${sam} | ${says()})`);
+    // The plan picked first answers last: the items offered are still the second one's (#1002).
+    $('#grid .xk[data-id=x2]').click(); await settle(); $('#qe-full').click(); await until(() => $('#f-xref-plan'), 'the plan to follow');
+    {await pickTwice(A, MO, 'f-xref', hush.id, fol.id);
+      $('#f-xref-item').click(); await settle(); const offered = $$('.sel-m [role=option]').map(o => o.textContent.replace(/^\S+ /, '')).filter(t => /work|Theirs/.test(t)).join();
+      ok(offered === 'Own work', `a slow reply doesn't put the first plan's items under the second when following (#1002): ${offered}`); $('#f-xref-item').click(); await settle();
+      await A.pick($('#f-xref-plan'), hush.id); await until(() => $('#f-xref-item'), 'its items'); await planGoes(A, 'f-xref-plan', () => archive(MO, hush.id), null, 'Following an item')}
     $(`#plans [data-plan="${back}"]`).click(); await until(() => $('#ttl')?.value === 'Sample plan', 'the sample plan again'); await saved();
     for (const x of [fol, hush]) {await api(MO, 'PATCH', 'plans/' + x.id, {archived: true}); await api(MO, 'DELETE', 'plans/' + x.id)}
     await A.refresh()}
@@ -780,6 +801,10 @@ try {
     B.$('#pio-kr-add').click(); await settle(); const kr = B.$$('#pio-krs [data-kr] input');
     // #643: a plan's features, milestones and externals can be linked, not only its tasks
     const lk = await api(PAT, 'POST', 'plans', {name: 'Links', data: {title: 'Links', items: [{id: 'o', type: 'obj', name: 'Goal'}, {id: 'f', type: 'feat', parent: 'o', name: 'Index'}, {id: 't', type: 'task', parent: 'f', name: 'Crawl'}, {id: 'm', type: 'ms', name: 'Beta'}, {id: 'x', type: 'ext', name: 'Vendor'}]}});
+    const lk2 = await api(PAT, 'POST', 'plans', {name: 'More links', data: {title: 'More links', items: [{id: 'z', type: 'ms', name: 'Gamma'}]}}); await B.refresh();
+    {await pickTwice(B, PAT, 'pio', lk.id, lk2.id);
+      await B.pick(B.$('#pio-item'), 'f'); ok(!B.$$('#pio-items [data-item]').length, 'a slow reply doesn\'t put the first plan\'s items under the second in an objective (#1002)')}
+    await planGoes(B, 'pio-plan', () => archive(PAT, lk2.id), null, 'Linking to an objective'); await api(PAT, 'DELETE', 'plans/' + lk2.id);
     await B.refresh(); await B.pick(B.$('#pio-plan'), lk.id); await until(() => B.$('#pio-item'), 'the plan\'s items');
     for (const v of ['f', 'm', 'x', 'o', 't']) await B.pick(B.$('#pio-item'), v);
     ok(B.$$('#pio-items [data-item]').map(x => x.dataset.item + ':' + x.querySelector('.lnk').textContent).join() === 'f:Index,m:Beta,x:Vendor,o:Goal,t:Crawl', 'an objective links a feature, a milestone, an external and an objective of a plan as well as a task');
@@ -1980,7 +2005,14 @@ try {
       drag('Third', P.$('[data-col="improve"]')); await until(() => card('Third') && !grouped('Third'), 'Third out of the group');
       ok(at('Second') === 'improve' && at('Third') === 'improve', 'a card that isn\'t the board\'s first moves to the column it is dropped on, and a grouped one dropped on its column leaves the group')}
     P.$(`[data-card="${cid}"] .rt-cmb`).click(); await settle();
-    P.$(`[data-mktask="${cid}"]`).click(); await settle();
+    const seen = await api(PAT, 'POST', 'plans', {name: 'Only to view', data: {title: 'Only to view', items: []}});
+    await api(PAT, 'PUT', `plans/${seen.id}/access`, {restricted: true, grants: [{person: ids[MO], level: 'view'}]}); await P.refresh();
+    P.$(`[data-mktask="${cid}"]`).click(); await settle(); P.$('#rt-tk-plan').click(); await settle();
+    {const to = P.$$('.sel-m [role=option]').map(o => o.dataset.v); ok((await api(MO, 'GET', 'plans')).some(p => p.id === seen.id && p.my_access === 'view') && to.includes(pl.id) && !to.includes(seen.id), 'a retro task offers only plans you can change (#1002)')}
+    P.$('#rt-tk-plan').click(); await settle();
+    {const may = level => api(PAT, 'PUT', `plans/${seen.id}/access`, {restricted: true, grants: [{person: ids[MO], level}]});
+      await may('edit'); await P.refresh(); await P.pick(P.$('#rt-tk-plan'), seen.id); await planGoes(P, 'rt-tk-plan', () => may('view'), '#rt-tk-ok', 'Making a retro task')}
+    await archive(PAT, seen.id); await api(PAT, 'DELETE', 'plans/' + seen.id);
     await P.pick(P.$('#rt-tk-plan'), pl.id); await live(() => P.$('#rt-tk-feat') && !P.$('#rt-tk-feat').disabled, 'the plan\'s features');
     P.$('#rt-tk-ok').click(); await live(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
     const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
@@ -2089,6 +2121,9 @@ try {
     {const id = (await api(MO, 'GET', 'ideas')).ideas.find(i => i.title === 'Dark mode for reports').id;
       P.$(`[data-more="${id}"]`).click(); await settle(); P.$(`[data-del="${id}"]`).click(); await settle(); await asks(P, 'id-del', 'Delete idea'); await cancel(P);
       const tmp = await api(MO, 'POST', 'ideas', {title: 'Short-lived'}); await live(() => P.$(`[data-more="${tmp.id}"]`), 'the new idea');
+      {const x = await api(MO, 'POST', 'plans', {name: 'Gone soon', data: {title: 'Gone soon', items: [{id: 'o', type: 'obj', name: 'Goal'}, {id: 'f', type: 'feat', parent: 'o', name: 'Index'}]}}); await P.refresh();
+        P.$(`[data-promote="${tmp.id}"]`).click(); await settle(); await P.pick(P.$('#id-pr-plan'), x.id); await until(() => !P.$('#id-pr-ok').disabled, 'its features');
+        await planGoes(P, 'id-pr-plan', () => archive(MO, x.id), '#id-pr-ok', 'Promoting an idea'); await cancel(P); await api(MO, 'DELETE', 'plans/' + x.id)}
       P.$(`[data-more="${tmp.id}"]`).click(); await settle(); P.$(`[data-del="${tmp.id}"]`).click(); await settle(); P.$('#id-del-ok').click(); await until(() => !P.$(`[data-more="${tmp.id}"]`) && !P.$('#id-del-dlg'), 'the idea deleted'); await kept(P, 'Deleting an idea')}
     P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page');
     // #682: the page says what others see and that an admin's backup holds each person's answers; it no longer says anonymous.
@@ -2166,6 +2201,8 @@ try {
       const send = R.w.fetch; R.w.fetch = (u, o) => o?.method === 'PUT' ? Promise.reject(new Error('no network')) : send(u, o);
       R.typeTo(R.$('#ttl'), 'Mine'); R.$('#ttl').blur(); await settle(); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: pl.rev, data: {...pl.data, title: 'Theirs'}});
       R.$('#su-btn').click(); await until(() => R.$('[data-blocker-more]'), 'Sam\'s blocker'); R.$('[data-blocker-more]').click(); await settle(); R.$('[data-raise]').click(); await settle();
+      {const x = await api(MO, 'POST', 'plans', {name: 'Gone soon', data: {title: 'Gone soon', items: []}}); await R.refresh(); await R.pick(R.$('#su-raise-plan'), x.id);
+        await planGoes(R, 'su-raise-plan', () => api(MO, 'PUT', `plans/${x.id}/access`, {restricted: true, grants: []}), '#su-raise-ok', 'Raising a blocker'); await archive(MO, x.id); await api(MO, 'DELETE', 'plans/' + x.id)}
       await R.pick(R.$('#su-raise-plan'), pl.id); R.w.fetch = send; R.$('#su-raise-ok').click(); await until(() => R.$('#cf-load'), 'the conflict'); await until(() => !R.$('#su-raise-ok')?.disabled, 'the answer');
       ok(R.$('#toast')?.textContent.startsWith('That plan has a save conflict here') && !(await api(MO, 'GET', 'plans/' + pl.id)).data.raid?.length, 'a blocker waits for the save conflict to be settled, rather than changing the saved plan under it (#985)');
       R.$('#cf-load').click(); await until(() => !R.$('#cfd'), 'the conflict settled'); await settle();
@@ -2217,10 +2254,10 @@ try {
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge') && V.$('#grid .lr[data-id="f1"]'), 'the viewer\'s map');
     ok(!V.$('#grid .lra') && !V.$('#grid .grip') && V.$('#views[data-ro] #grid .b[data-id="t1"]') && !/Drag to/.test(V.$('#grid .mk').dataset.tip), 'a viewer\'s map has no add buttons, no reorder grips and nothing that says to drag it');
     {const l = V.$('#grid .lnh'); ok(l && V.w.getComputedStyle(l).display !== 'none' && /^1\.1\.1 → 1\.1\.2: Finish to start/.test(l.textContent) && !/nudge/.test(l.textContent), 'a dependency line tells a viewer what it connects, and doesn\'t say to drag it: ' + l?.textContent)}
-    V.$('#srch-box').click(); await until(() => V.$('#qf-q'), 'Search');
-    const find = async q => {V.typeTo(V.$('#qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
+    V.$('#srch-box').click(); await until(() => V.$('#qf .qf-q'), 'Search');
+    const find = async q => {V.typeTo(V.$('#qf .qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
     ok(/Go to Grid/.test(acts) && !/New task|New decision|New risk/.test(acts), 'Search offers a viewer no New commands');
-    key(V.$('#qf-q'), 'Escape'); await settle();
+    key(V.$('#qf .qf-q'), 'Escape'); await settle();
     V.$('[data-view=grid]').click(); await until(() => V.$('#gridv td[data-k=name]'), 'the viewer\'s Grid');
     ok(!V.$('#gridv [data-add]') && !V.$('#gridv [data-gadd]') && /Beta/.test(V.$('#gridv').textContent), 'a viewer\'s Grid has no Add rows or links');
     V.$('#gridv [data-open="t1"]').dispatchEvent(new V.w.MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true})); await until(() => V.$('#f-name'), 'the item\'s editor');
