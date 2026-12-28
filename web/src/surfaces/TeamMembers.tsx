@@ -2,8 +2,7 @@
 // the People tab's bulk Move to team… and Remove from team. Each change is the person's own PATCH (setTeams), so the
 // server's rules, Recent changes and the conflict check stay as they are. A team that follows its sign-in group is
 // read-only here: its people come from the group.
-import { useEffect, useState, type CSSProperties } from 'react';
-import { initials } from '../model/compute';
+import { useEffect, useState } from 'react';
 import { ago, toast } from '../state/store';
 import { editPerson, peopleAll, peoplePage, ROLE_LABEL, roleLeads, setTeams, type People as P, type Person, type Team } from '../state/team';
 import { Count, IconButton } from '../ui/controls';
@@ -14,7 +13,8 @@ import { Ico } from '../ui/Icon';
 import { Check } from '../ui/menus';
 import { RowMenu, Skeleton } from '../ui/parts';
 import { Tip } from '../ui/Tip';
-import { whoColor } from './OooMonth';
+import { Avatar } from '../ui/Avatar';
+import { SearchField } from '../ui/SearchField';
 import { PrivChip, withGrant } from './Privileges';
 
 /** People the picker shows at first; Show more adds as many, up to the server's page limit. */
@@ -22,8 +22,6 @@ const STEP = 25, MAX = 200;
 const nameOf = (p: Person) => p.name || p.login;
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
-/** A person's initials on their Calendar colour. */
-export const Avatar = ({ p }: { p: Person }) => <span className="pt-av" aria-hidden="true" style={{ '--who': whoColor(p.id) } as CSSProperties}>{initials(nameOf(p))}</span>;
 const RoleChip = ({ p }: { p: Person }) => <span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>;
 
 /** You, a PM, would lose your PM access by leaving your team (the server makes you a member). */
@@ -44,7 +42,7 @@ export function Members({ t, data, onAdd, back, onLeft }: { t: Team; data: P; on
     return () => { live = false };
   }, [t, data]);
   const remove = (p: Person) => {
-    setTeams([p], null, me.id).then(f => { if (f.length) toast(f.join('. ')); else if (p.id === me.id) onLeft() }, (e: Error) => toast(e.message));
+    setTeams([p], null, me.id).then(f => { if (f.length) toast(f.join('. ')); else if (p.id === me.id) onLeft() }, (e: Error) => toast.err(e.message));
   };
   return <section className="pt-sec pt-mem" id="pt-members" aria-labelledby="pt-mem-h">
     <div className="pt-mem-top"><h3 className="pt-h" id="pt-mem-h">Members{list ? <Count n={list.length} /> : null}</h3>
@@ -52,11 +50,11 @@ export function Members({ t, data, onAdd, back, onLeft }: { t: Team; data: P; on
     {t.follows ? <p className="hint" id="pt-mem-ro">{`Membership comes from the sign-in group ${t.group ?? ''}.`}</p> : null}
     {err ? <p className="ferr" role="alert">{err}</p> : !list ? <Skeleton label="Loading" /> : !list.length ? <p className="hint" id="pt-mem-none">No one on this team yet.</p>
       : <ul className="pt-list" id="pt-mem-list">{list.map(p => <li key={p.id} className="pt-row" data-member={p.id}>
-        <span className="pt-who"><Avatar p={p} /><span className="pt-nm"><span className="pt-name">{nameOf(p)}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span>
+        <span className="pt-who"><Avatar name={nameOf(p)} who={p.id} size="lg" /><span className="pt-nm"><span className="pt-name">{nameOf(p)}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span>
           <span className="pt-mm-2"><PrivChip p={p} data={data} /><span className="pt-meta">{p.last_seen ? `Seen ${ago(p.last_seen)}` : 'Never signed in'}</span></span></span><RoleChip p={p} /></span>
         <span className="pt-mem-act">{p.can.includes('privs') ? <RowMenu id={'pt-mm-' + p.id} className="pt-mo" label={`Privileges of ${nameOf(p)}`} tip="Privileges">
           <Check id={'pt-mm-sp-' + p.id} checked={roleLeads(p.role, p.team_id, t.id) || !!p.privs?.some(g => g.team_id === t.id)} disabled={roleLeads(p.role, p.team_id, t.id)} tip={roleLeads(p.role, p.team_id, t.id) ? 'Comes with their role' : `Create, edit, delete, start and close ${t.name}'s sprints`}
-            onSelect={() => { editPerson(p, { privs: withGrant(p.privs ?? [], t.id, !p.privs?.some(g => g.team_id === t.id)) }).catch((e: Error) => toast(e.message)) }}>Manage sprints</Check></RowMenu> : null}
+            onSelect={() => { editPerson(p, { privs: withGrant(p.privs ?? [], t.id, !p.privs?.some(g => g.team_id === t.id)) }).catch((e: Error) => toast.err(e.message)) }}>Manage sprints</Check></RowMenu> : null}
         {!t.follows && p.can.includes('team') ? <IconButton icon="x" className="sm quiet" data-rm={p.id} label={`Remove ${nameOf(p)} from ${t.name}`} tip="Remove from team"
           onClick={() => { if (losesPm(p, me)) setAsk(true); else remove(p) }} /> : null}</span>
         {ask && p.id === me.id ? <div className="pt-ask" role="alert"><span className="hint">{`You'll lose PM access to ${t.name}.`}</span><span className="grow"></span>
@@ -97,12 +95,12 @@ export function AddPeople({ t, data, onClose, onPicked }: { t: Team; data: P; on
     <h2 className="pt-pick-h"><IconButton icon="chev-left" className="sm quiet" id="pt-pick-back" label={`Back to ${t.name}`} tip={`Back to ${t.name}`} onClick={onClose} />
       <span id="pt-pick-h">{`Add people to ${t.name}`}</span></h2>
     <p className="hint">{admin ? 'Pick anyone. People on another team move to this one.' : 'You can add people who are on no team yet.'}</p>
-    <label className="srch pt-q pt-pick-q"><Ico n="search" /><input id="pt-pick-q" type="search" placeholder="Search by name or username" aria-label="Search people to add" autoComplete="off" autoFocus
-      value={q} onChange={e => { setQ(e.target.value); setLimit(STEP) }} /></label>
+    <SearchField className="pt-q pt-pick-q" id="pt-pick-q" placeholder="Search by name or username" label="Search people to add" autoFocus
+      value={q} onChange={v => { setQ(v); setLimit(STEP) }} />
     {!got ? <p className="hint">{err || 'Loading…'}</p> : rows.length ? <ul className="pt-list pt-picks" id="pt-pick-list">{rows.map(p => {
       const why = blockedFrom(p, data), on = data.teams.find(x => x.id === p.team_id)?.name;
       return <li key={p.id} className="pt-row" data-pick={p.id}><label className="pt-who pt-pick-row">
-        <Checkbox checked={sel.has(p.id)} disabled={!!why} aria-label={`Add ${nameOf(p)}`} onChange={v => pick(p, v)} /><Avatar p={p} />
+        <Checkbox checked={sel.has(p.id)} disabled={!!why} aria-label={`Add ${nameOf(p)}`} onChange={v => pick(p, v)} /><Avatar name={nameOf(p)} who={p.id} size="lg" />
         <span className="pt-nm"><span className="pt-name">{nameOf(p)}</span><span className="pt-meta">{why || p.login}</span></span></label>
         {on ? <span className="chip pt-on">{on}</span> : <span className="pt-meta pt-none">No team</span>}</li>;
     })}</ul> : <p className="hint" id="pt-pick-none">{q.trim() ? 'Nobody matches.' : 'Nobody to add.'}</p>}

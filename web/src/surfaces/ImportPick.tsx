@@ -9,6 +9,7 @@ import { setTicks, tickState, untickOnly, type PNode, type Ticks } from '../mode
 import { Checkbox, Select, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { rowKeys, useWindow } from '../ui/useWindow';
+import { SearchField } from '../ui/SearchField';
 
 /** An item's row in the list. */
 const ROW = 'tr[data-imk]';
@@ -116,7 +117,7 @@ export function ImportPick({ nodes, T, setT, res, rowDeps, has, need, goes, opts
   const left = (e: FocusEvent<HTMLElement>) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setHeld('') };
   return <>
     <div className="imtb" role="group" aria-label="Rows to import">
-      <span className="srch"><Ico n="search" /><input id="imq" type="search" placeholder="Find by key or name" aria-label="Find rows by key or name" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
+      <SearchField id="imq" placeholder="Find by key or name" label="Find rows by key or name" value={q} onChange={setQ} />
       {types.length > 1 ? <Select id="imtype" aria-label="Type in the file" value={ty} onChange={setTy} options={[{ v: '', l: 'All types' }, ...types.map(t => ({ v: t, l: t }))]} /> : null}
       {nodes.some(n => n.done) ? <button type="button" className="btn" id="imdone" aria-pressed={hideDone} onClick={() => pickDone(!hideDone)}>Hide done</button> : null}
       {res ? <button type="button" className="btn" id="imnew" aria-pressed={onlyNew} onClick={() => pickNew(!onlyNew)}>Only new</button> : null}

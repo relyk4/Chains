@@ -3,7 +3,6 @@
 // renderRailRels and wiring.js's rail and account handlers.
 import { withKey } from '../state/shortcuts';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { initials } from '../model/compute';
 import { blank, live } from '../model/core';
 import { openRel } from '../state/actions';
 import type { PlanMeta } from '../state/api';
@@ -20,6 +19,7 @@ import { Skeleton } from '../ui/parts';
 import { Pop } from '../ui/menus';
 import { Conn, MeHint, NameInput, ThemeSeg } from './shared';
 import { Tip } from '../ui/Tip';
+import { Avatar } from '../ui/Avatar';
 import { leaveSettings, useSettingsRoute } from '../state/route';
 import { usePage, type Page } from '../state/page';
 import { moduleOn, people } from '../state/team';
@@ -155,9 +155,9 @@ function Releases({ page }: { page: Page }) {
 /** The account button: initials and name, or a person icon and "Add your name" (with a nudge dot) while none is set. */
 function Account({ openSettings }: { openSettings: () => void }) {
   const me = useStore(s => s.me), si = useStore(s => s.signin) !== null, theme = useStore(s => s.theme), out = useStore(s => s.signOut), local = useStore(s => s.localVia === 'local'), [open, setOpen] = useState(false), [pwd, setPwd] = useState(false);
-  const n = me.trim(), ini = initials(n), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
+  const n = me.trim(), tip = n ? (si ? `Signed in as ${n}. Change your theme or connection` : `${n}. Change your name, theme or connection`) : 'Add your name and choose a theme';
   return <><Pop id="acct" className="menu acct" label="Your name and theme" open={open} onOpenChange={setOpen}
-    trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true"><span className="avi" id="avi" aria-hidden="true">{ini || <Ico n="user" />}</span><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><span className="vh">{n ? (si ? ', signed in. Change your theme or connection' : '. Change your name, theme or connection') : ' and choose a theme'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
+    trigger={<Tip tip={tip}><button className={'rail-me' + (n ? '' : ' nudge')} id="acct-btn" aria-haspopup="true"><Avatar id="avi" name={n} /><span className="rail-mn" id="me-n">{n || 'Add your name'}</span><span className="vh">{n ? (si ? ', signed in. Change your theme or connection' : '. Change your name, theme or connection') : ' and choose a theme'}</span><Ico n="chev-up" c="cv" /></button></Tip>}>
     <label className="field">Your name<NameInput id="me" placeholder="e.g. Alex Kim" /></label>
     <MeHint id="me-h" />
     <p className="fh" id="thm-l">Theme</p>
