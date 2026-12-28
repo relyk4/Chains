@@ -1,10 +1,10 @@
 // The Dependency map section of an item's page (#754): the plan's map, drawn by its own code (mapLayout.tsx) as when the
 // item is selected, but only its linked rows and with no Work breakdown column. The line pointed at here and its row under
 // Linked tickets light up together (litLink).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { itemRows, MAP_MORE, MAP_ROWS } from '../model/itemMap';
-import { useStore } from '../state/hooks';
+import { useCanEdit, useStore } from '../state/hooks';
 import { edLk, go } from '../state/items';
 import { itemZ, linkOpens, litLink, mapWhole, openSec, setMapWhole } from '../state/itemPage';
 import { leaveItemPage, openItemPage } from '../state/itemRoute';
@@ -15,6 +15,7 @@ import { Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import type { PageItem } from './itemSections';
+import { dragClick, installItemMap } from './mapDrag';
 import { keyW, layoutMap, mapDraw, mapPre, mapRoutes, type Geo, type LinkV } from './mapLayout';
 
 const VIEWS = [{ v: 'near', label: 'Direct links' }, { v: 'whole', label: 'Whole chain' }] as const;
@@ -37,7 +38,9 @@ function useLit() {
   const lit = litLink.use();
   useEffect(() => {
     if (!lit) return;
-    const els = [...document.querySelectorAll(`#itemp :is(${marks(lit)})`)]; for (const e of els) e.classList.add('lit');
+    // A feature's page lists what its tasks are linked to by feature (data-lkf): such a row lights all its lines, a line its row.
+    const all = (q: string) => [...document.querySelectorAll(`#itemp :is(${q})`)], own = all(`${marks(lit)},[data-lkf="${lit}"]`);
+    const els = [...own, ...own.flatMap(e => { const f = e.getAttribute('data-lkf'); return f && f !== lit ? all(`.irow[data-lkey="${f}"]`) : [] })]; for (const e of els) e.classList.add('lit');
     return () => { for (const e of els) e.classList.remove('lit') };
   }, [lit]);
 }
@@ -74,7 +77,7 @@ export function ItemMap({ S, C, it }: PageItem) {
 }
 
 function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; rows: Item[]; steps: number[]; z: number }) {
-  const box = useRef<HTMLDivElement>(null), geo = useRef<Geo | null>(null), [W, setW] = useState(0), sz = useSizes(), oo = useStore(s => s.plan.oo) ?? NO_OUT;
+  const box = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), geo = useRef<Geo | null>(null), [W, setW] = useState(0), edit = useCanEdit(), [nonce, redraw] = useReducer((n: number) => n + 1, 0), sz = useSizes(), oo = useStore(s => s.plan.oo) ?? NO_OUT;
   const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), kw = useMemo(() => keyW(S.taskLabel, C), [S.taskLabel, C]);
   // The map's own stages (Map.tsx), as with the item selected: routing, the costly one, reruns only when its key changes.
   const pre = useMemo(() => {
@@ -83,11 +86,17 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
   }, [S, C, it.id, z, sz, W, kw, oo, rows, steps]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on pre.key: any pre with that key routes the same
   const routes = useMemo(() => mapRoutes(pre), [pre.key]), stage = useMemo(() => mapDraw(pre, routes), [pre, routes]);
-  const lay = useMemo(() => layoutMap(stage, { critOn: false, msel: [], rf, xr, ro: true }, null), [stage, rf, xr]);
+  const lay = useMemo(() => layoutMap(stage, { critOn: false, msel: [], rf, xr, ro: !edit }, null), [stage, rf, xr, edit]);
   useLayoutEffect(() => {
     const b = box.current!, fit = () => setW(b.clientWidth), ro = new ResizeObserver(fit); fit(); ro.observe(b);
     return () => ro.disconnect();
   }, []);
+  // The map's own drags and link drawing (mapDrag.ts); redraw remounts the drawing, dropping a drag's changes to it.
+  useEffect(() => {
+    if (!edit) return;
+    const b = box.current!;
+    return installItemMap({ board: b, grid: () => grid.current!, geo: () => geo.current!, redraw, post: f => { requestAnimationFrame(f) }, item: { hs: { get: () => b.scrollLeft, set: x => { b.scrollLeft = Math.max(0, Math.min(b.scrollWidth - b.clientWidth, x)) } }, z: itemZ.get } });
+  }, [edit]);
   // A zoom keeps the point under the pointer, else the middle, where it was; at first the item itself is brought into view.
   const at = useRef<{ z: number; x: number } | null>(null), cx = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -99,7 +108,7 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
     const b = box.current!;
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault(); cx.current = e.clientX - b.getBoundingClientRect().left;
+      e.preventDefault(); if (e.buttons) return; cx.current = e.clientX - b.getBoundingClientRect().left;
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1); itemZ.set(zClamp(itemZ.get() * 2 ** (-Math.max(-25, Math.min(25, dy)) / 100)));
     };
     const scroll = () => { if (at.current) at.current.x = b.scrollLeft };
@@ -114,12 +123,12 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
   };
   // Dragging the empty chart pans it.
   const pan = useRef<{ x: number; l: number } | null>(null), panned = useRef(false);
-  return <div className="board itm" ref={box} {...litOn}
-    onClick={e => { if (panned.current) { panned.current = false; return } act(e) }}
+  return <div className={edit ? 'board itm move' : 'board itm'} ref={box} {...litOn}
+    onClick={e => { if (dragClick()) return; if (panned.current) { panned.current = false; return } act(e) }}
     onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && act(e)) e.preventDefault() }}
-    onPointerDown={e => { panned.current = false; if (e.button === 0 && e.pointerType !== 'touch' && !(e.target as Element).closest('[data-id],.mhit')) pan.current = { x: e.clientX, l: box.current!.scrollLeft } }}
+    onPointerDown={e => { panned.current = false; if (e.button === 0 && e.pointerType !== 'touch' && !(e.target as Element).closest('[data-id],.mhit,.lkh')) pan.current = { x: e.clientX, l: box.current!.scrollLeft } }}
     onPointerMove={e => { const p = pan.current; if (!p) return; const dx = e.clientX - p.x; if (!panned.current && Math.abs(dx) < 6) return; panned.current = true; e.currentTarget.setPointerCapture(e.pointerId); box.current!.scrollLeft = p.l - dx }}
     onPointerUp={() => { pan.current = null }} onPointerCancel={() => { pan.current = null }}>
-    <div className={lay.cls} style={lay.style}>{lay.body}</div>
+    <div key={nonce} ref={grid} className={lay.cls} style={lay.style}>{lay.body}</div>
   </div>;
 }

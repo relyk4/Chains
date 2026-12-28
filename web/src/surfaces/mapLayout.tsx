@@ -387,9 +387,11 @@ function drawLinks(K: Base, lk: Links, gr: GhostRow[]) {
     const dim = hd ? ' hid' : !SC && F && !(inF(l.id) && inF(m.id)) ? ' dim' : '', cls = `${l.type}${bk ? ' bk' : ''}${sat ? ' sat' : ''}${ov ? ' ovd' : ''}${dim}${r > 0 ? ' cl' : ''}${r > 1 ? ' cl1' : ''}`;
     const tip = `${C.lbl[l.id]} → ${C.lbl[n.id]}: ${TYPES[l.type]}${l.lag ? `, lag ${lagTxt(l)}` : ''}, ${linkState(C, l)}${ov ? `, ${C.lbl[l.id]} is overdue` : ''}`, li = lines.length;
     if (only) {
-      E.push(<path key={li} className={`e ${cls}`} data-lkey={`${l.id}>${n.id}`} data-lkm={`${l.id}>${m.id}`} d={pa} markerEnd={`url(#m${bk ? 'bk' : sat ? 'ok' : ov ? 'ovd' : l.type}${r > 0 ? 'c' : ''})`} />);
+      // On a feature's page: the row that stands for this line, by feature at both ends.
+      const up = (i: Item) => i.type === 'task' ? i.parent : i.id, lkf = C.map[v.sel ?? '']?.type === 'feat' ? `${up(C.map[l.id]!)}>${up(n)}` : undefined;
+      E.push(<path key={li} className={`e ${cls}`} data-lkey={`${l.id}>${n.id}`} data-lkm={`${l.id}>${m.id}`} data-lkf={lkf} d={pa} markerEnd={`url(#m${bk ? 'bk' : sat ? 'ok' : ov ? 'ovd' : l.type}${r > 0 ? 'c' : ''})`} />);
       // Its wide, clear twin takes the pointer and the focus.
-      if (!hd) NH.push(<path key={li} className="mhit" data-lkey={`${l.id}>${n.id}`} data-lkm={`${l.id}>${m.id}`} data-li={li} d={pa} role="button" tabIndex={0} data-tip={sayLink(C, n, l)} aria-label={`${sayLink(C, n, l)} Show the link`} />);
+      if (!hd) NH.push(<path key={li} className="mhit" data-lkey={`${l.id}>${n.id}`} data-lkm={`${l.id}>${m.id}`} data-lkf={lkf} data-li={li} d={pa} role="button" tabIndex={0} data-tip={sayLink(C, n, l)} aria-label={`${sayLink(C, n, l)} Show the link`} />);
       lines.push({ l, n, draw: draw!, R: R!, tg: null, th: null, i: li }); continue;
     }
     if (m.type === 'feat' ? tasksUnder(C, m).some(t => C.critE.has(l.id + '>' + t.id)) : C.critE.has(l.id + '>' + m.id)) uc.push({ li, dim, pa: pa! });

@@ -29,7 +29,12 @@ interface MapCtx {
   redraw: () => void;
   /** Runs fn after the next render's layout. */
   post: (fn: () => void) => void;
+  /** An item's own map (#754), which scrolls and zooms by itself: its rows stay where they are, and a link drawn on it
+   * opens no editor. */
+  item?: { hs: Scroller; z: () => number };
 }
+/** The map's sideways scroll. */
+interface Scroller { get: () => number; set: (x: number) => void }
 const st = () => store.get().plan, vw = () => store.get().v;
 const q = <T extends Element = HTMLElement>(c: ParentNode, s: string) => c.querySelector<T>(s);
 
@@ -69,25 +74,32 @@ function lkHide() { if (lkHov) { lkHov.els.forEach(h => h.remove()); lkHov = nul
 function tgHide() { if (tgHov) { tgHov.el.remove(); tgHov = null } }
 
 /** What every gesture installer shares: the map context, its board, and on() bound to installMap's AbortController. */
-interface K { x: MapCtx; board: HTMLElement; on: <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o?: AddEventListenerOptions) => void; geo: () => Geo; grid: () => HTMLElement; hdrBottom: () => number }
+interface K { x: MapCtx; board: HTMLElement; on: <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o?: AddEventListenerOptions) => void; geo: () => Geo; grid: () => HTMLElement; /** Where the window scrolls while a drag is near it: under the map's header row, and its end or the window's. An item's
+   * own map scrolls only at the window's edges: it is a few rows high, so its own would push the first and last away. */
+  hdrBottom: () => number; bot: () => number; hs: Scroller; z: () => number }
+function kit(x: MapCtx, ac: AbortController): K {
+  const { board, grid, geo } = x, on = <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o: AddEventListenerOptions = {}) => t.addEventListener(type, f as EventListener, { ...o, signal: ac.signal });
+  return { x, board, on, geo, grid, hdrBottom: () => (x.item ? q(document.body, '.appbar') : q(grid(), '.hdr'))?.getBoundingClientRect().bottom ?? 0,
+    bot: () => x.item ? innerHeight : Math.min(board.getBoundingClientRect().bottom, innerHeight), hs: x.item?.hs ?? { get: () => hsGet('map'), set: v => hsSet('map', v) }, z: x.item?.z ?? (() => vw().mapZ) };
+}
 
 // ---------------------------------------------------------------- bar and marker drags (#48)
 function barDrags(kx: K) {
-  const { x, board, on, geo, grid, hdrBottom } = kx;
+  const { x, board, on, geo, grid, hdrBottom, hs } = kx;
   on(board, 'pointerdown', (e: PointerEvent) => {
     if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const t0 = e.target as Element;
     const rk = t0.closest<HTMLElement>('.rmk');
-    if (rk) { const { C } = st(), r = e.button === 0 && C.rel.find(x => x.r.id === rk.dataset.rmk); if (r && r.land) drag = { id: r.r.id, rel: true, el: rk, gt: true, l0: parseFloat(rk.style.left) || 0, t0: 0, x0: e.clientX, y0: e.clientY, sx: hsGet('map'), sy: scrollY, on: false, from: r.at, min: r.land, pid: e.pointerId, tgt: r.at, raf: 0 }; return }
+    if (rk) { const { C } = st(), r = e.button === 0 && C.rel.find(x => x.r.id === rk.dataset.rmk); if (r && r.land) drag = { id: r.r.id, rel: true, el: rk, gt: true, l0: parseFloat(rk.style.left) || 0, t0: 0, x0: e.clientX, y0: e.clientY, sx: hs.get(), sy: scrollY, on: false, from: r.at, min: r.land, pid: e.pointerId, tgt: r.at, raf: 0 }; return }
     const b = t0.closest<HTMLElement>('.b,.mk,.xk'); if (!b || e.button !== 0) return; const { C } = st(), t = C.map[b.dataset.id!]; if (!t) return;
-    drag = { id: t.id, el: b, gt: t.type !== 'task', l0: parseFloat(b.style.left) || 0, t0: parseFloat(b.style.top) || 0, x0: e.clientX, y0: e.clientY, sx: hsGet('map'), sy: scrollY, on: false, from: C.step[t.id]!, min: C.minOf(t.id), pid: e.pointerId, tgt: C.step[t.id]!, raf: 0 };
+    drag = { id: t.id, el: b, gt: t.type !== 'task', l0: parseFloat(b.style.left) || 0, t0: parseFloat(b.style.top) || 0, x0: e.clientX, y0: e.clientY, sx: hs.get(), sy: scrollY, on: false, from: C.step[t.id]!, min: C.minOf(t.id), pid: e.pointerId, tgt: C.step[t.id]!, raf: 0 };
   });
   function dragStart(d: BarBase): BarLive {
     try { d.el.setPointerCapture(d.pid) } catch { /* the pointer is gone */ }
     const g = grid(), G = geo(); d.el.classList.add('drag'); g.classList.add('dragging'); g.style.width = (parseFloat(g.style.width) + G.CW) + 'px';
     const ch = q(g, '.chart')!, gh = document.createElement('div'); gh.className = 'ghost'; gh.appendChild(document.createElement('span')); ch.appendChild(gh);
     const a: BarLive = { ...d, on: true, cx: d.x0, cy: d.y0, gh, row: null }; drag = a;
-    const { S, C } = st(), v = vw(), it = !d.rel ? C.map[d.id] : undefined, rows = it && rowsVisible(S, C, { prio: v.prioRows }), i = rows ? rows.findIndex(r => r.id === d.id) : -1;
+    const { S, C } = st(), v = vw(), it = !d.rel && !x.item ? C.map[d.id] : undefined, rows = it && rowsVisible(S, C, { prio: v.prioRows }), i = rows ? rows.findIndex(r => r.id === d.id) : -1;
     if (!it || !rows || i < 0 || v.prioRows && it.type !== 'task') return a;
     const row = { i, lo: -i * G.RH, hi: (rows.length - 1 - i) * G.RH, x: rowPad(v.prioRows ? 0 : lvlOf(C, it), G.W, v.mapZ), pr: v.prioRows, ...slotsFor(S, C, it, rows, G.RH, v.prioRows, lv => rowPad(lv, G.W, v.mapZ)) };
     const rdl = (p: HTMLElement, label: boolean) => { const l = document.createElement('div'); l.className = 'rdl'; l.hidden = true; if (label) l.appendChild(document.createElement('span')); p.appendChild(l); return l };
@@ -96,12 +108,12 @@ function barDrags(kx: K) {
   }
   function dragAt() {
     const d = drag; if (!d || !d.on) return; d.raf = 0;
-    const G = geo(), r = board.getBoundingClientRect(), sx = hsGet('map'), sy = scrollY, top = hdrBottom(), bot = Math.min(r.bottom, innerHeight), { C } = st();
-    if (d.cx > r.right - 48) hsSet('map', sx + 16); else if (d.cx < r.left + G.LW + 48) hsSet('map', sx - 16);
+    const G = geo(), r = board.getBoundingClientRect(), sx = hs.get(), sy = scrollY, top = hdrBottom(), bot = Math.min(r.bottom, innerHeight), { C } = st();
+    if (d.cx > r.right - 48) hs.set(sx + 16); else if (d.cx < r.left + G.LW + 48) hs.set(sx - 16);
     if (d.row && r.height) { if (d.cy > bot - 36) scrollBy(0, 14); else if (d.cy < top + 36) scrollBy(0, -14) }
-    const dx = d.cx - d.x0 + (hsGet('map') - d.sx), vs = G.vs, last = vs[vs.length - 1] || 0, E = G.ex; let c = 0, tgt: number;
+    const dx = d.cx - d.x0 + (hs.get() - d.sx), vs = G.vs, last = vs[vs.length - 1] || 0, E = G.ex; let c = 0, tgt: number;
     if (d.gt) { const k0 = vs.filter(s => s <= d.from).length, xx = E[k0]! + dx; for (let i = 1; i <= vs.length + 1; i++) if (Math.abs(E[i]! - xx) < Math.abs(E[c]! - xx)) c = i; if (d.rel && c > vs.length) c = vs.length; tgt = c === k0 ? d.from : c === 0 ? (vs[0] || 1) - 1 : c <= vs.length ? vs[c - 1]! : last + 1 }
-    else { const p = G.pt[d.id], xx = (p ? (p.l + p.r) / 2 : E[Math.max(0, vs.indexOf(d.from))]!) + dx; for (let i = 1; i <= vs.length; i++) if (E[i]! <= xx) c = i; tgt = c < vs.length ? vs[c]! : Math.min(G.N + 1, last + 1) }
+    else { const p = G.pt[d.id], xx = (p ? (p.l + p.r) / 2 : E[Math.max(0, vs.indexOf(d.from))]!) + dx; for (let i = 1; i <= vs.length; i++) if (E[i]! <= xx) c = i; tgt = x.item && xx < E[0]! ? Math.max(1, vs[0]! - 1) : c < vs.length ? vs[c]! : Math.min(G.N + 1, last + 1) }
     d.tgt = tgt;
     const R = d.row, dy = R ? Math.max(R.lo, Math.min(R.hi, d.cy - d.y0 + (scrollY - d.sy))) : 0, s = R && Math.abs(dy) > G.RH / 2 ? rowSlotAt(R, (R.i + .5) * G.RH + dy, G.RH) || false : null;
     if (R) R.tgt = s;
@@ -116,7 +128,7 @@ function barDrags(kx: K) {
       lw.hidden = s === null; lc.hidden = !s; lw.className = 'rdl' + (s ? '' : ' bad'); lw.style.cssText = `top:${s ? s.y : (R.i + .5) * G.RH + dy}px;left:${(s ? s.x : undefined) ?? R.x}px`; if (s) lc.style.cssText = `top:${s.y}px;left:0`;
       lw.firstChild!.textContent = bad || moved ? stx + (rw ? ' · ' + rw : '') : rw || 'No change';
     }
-    if (hsGet('map') !== sx || scrollY !== sy) d.raf = requestAnimationFrame(dragAt);
+    if (hs.get() !== sx || scrollY !== sy) d.raf = requestAnimationFrame(dragAt);
   }
   function dragEnd(cancel: boolean, esc?: boolean) {
     const d = drag; if (!d) return; drag = null; if (!d.on) return;
@@ -186,7 +198,7 @@ function rowReorder(kx: K) {
 
 // ---------------------------------------------------------------- drawing links, hovers
 function linkDraw(kx: K) {
-  const { board, on, geo, grid, hdrBottom } = kx;
+  const { x, board, on, geo, grid, hdrBottom, bot, hs, z: zNow } = kx;
   function lkShow(id: string) {
     const p = geo().pt[id], ch = q(grid(), '.chart'); if (!p || !ch) { lkHide(); return }
     if (lkHov && lkHov.id === id && lkHov.els[0]!.isConnected) return;
@@ -211,7 +223,7 @@ function linkDraw(kx: K) {
   on(window, 'pointermove', (e: PointerEvent) => {
     if (!ld) return;
     const ch = q(grid(), '.chart'); if (!ch || !ld.el.isConnected) { lkEnd(true); return }
-    const z = vw().mapZ;
+    const z = zNow();
     if (!ld.on) {
       if (Math.abs(e.clientX - ld.x0) + Math.abs(e.clientY - ld.y0) < 5) return; ld.on = true;
       grid().classList.add('linking'); ld.el.classList.add('on');
@@ -224,9 +236,9 @@ function linkDraw(kx: K) {
       ch.append(svg, edge, lab); ld.svg = svg; ld.edge = edge; ld.lab = lab;
     }
     e.preventDefault();
-    const b = board.getBoundingClientRect(), sx = hsGet('map'), top = hdrBottom();
-    if (e.clientX > b.right - 48) hsSet('map', sx + 16); else if (e.clientX < b.left + geo().LW + 48) hsSet('map', sx - 16);
-    if (e.clientY > Math.min(b.bottom, innerHeight) - 40) scrollBy(0, 16); else if (e.clientY < top + 40) scrollBy(0, -16);
+    const b = board.getBoundingClientRect(), sx = hs.get(), top = hdrBottom();
+    if (e.clientX > b.right - 48) hs.set(sx + 16); else if (e.clientX < b.left + geo().LW + 48) hs.set(sx - 16);
+    if (e.clientY > bot() - 40) scrollBy(0, 16); else if (e.clientY < top + 40) scrollBy(0, -16);
     const r = ch.getBoundingClientRect(), xx = e.clientX - r.left, y = e.clientY - r.top, hit = lkHit(xx, y); ld.hit = hit;
     const ex = hit ? hit.x : xx, ey = hit ? hit.y : y, ds = ld.side === 'S' ? -1 : 1, de = hit ? (hit.side === 'S' ? -1 : 1) : 0, k = Math.max(28 * z, Math.abs(ex - ld.sx) / 3), cls = hit ? (hit.why ? 'bad' : hit.type) : 'idle';
     ld.svg!.setAttribute('class', 'lkd ' + cls);
@@ -248,9 +260,13 @@ function linkDraw(kx: K) {
     if (!h || !C.map[h.id]) { toast(`To link ${a}, drop the arrow on a task, milestone or external item.`); return }
     const bb = C.lbl[h.id];
     if (h.why) { toast(`Can't link ${a} to ${bb}: ${h.why.msg}.`); return }
-    edLk.add(h.id + '>' + l.id); mutate((_, C) => { C.map[h.id]!.deps.push(link(l.id, h.type)) }); setView({ sel: h.id, selRel: null, calOpen: false, drShut: null });
+    // Refused (a field lock): what mutate() said stays.
+    if (!mutate((_, C) => C.map[h.id]!.deps.push(link(l.id, h.type)))) return;
+    const now = `${bb} now depends on ${a}: ${h.type}, ${TYPES[h.type]!.toLowerCase()}.`;
+    if (x.item) { toast(`${now} Click its line to change the type or lag.`); return }
+    edLk.add(h.id + '>' + l.id); setView({ sel: h.id, selRel: null, calOpen: false, drShut: null });
     requestAnimationFrame(() => { const c = document.getElementById('dep-' + l.id); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); document.getElementById('lt-' + l.id)?.focus({ preventScroll: true }) } });
-    toast(`${bb} now depends on ${a}: ${h.type}, ${TYPES[h.type]!.toLowerCase()}. Change the type or lag in the editor.`);
+    toast(`${now} Change the type or lag in the editor.`);
   }
   on(window, 'pointerup', () => lkEnd(false));
   on(window, 'pointercancel', () => lkEnd(true));
@@ -463,8 +479,7 @@ export function addLine(prev: string | null, next: string | null, lv: number, tx
 }
 export function installMap(x: MapCtx): () => void {
   geoNow = x.geo;
-  const { board } = x, ac = new AbortController(), on = <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o: AddEventListenerOptions = {}) => t.addEventListener(type, f as EventListener, { ...o, signal: ac.signal });
-  const grid = x.grid, kx: K = { x, board, on, geo: x.geo, grid, hdrBottom: () => q(grid(), '.hdr')!.getBoundingClientRect().bottom };
+  const ac = new AbortController(), kx = kit(x, ac), { board, on } = kx;
   const dragEnd = barDrags(kx), rowMvEnd = rowReorder(kx), lkEnd = linkDraw(kx), lnEnd = lineNudge(kx);
   panning(kx);
   const { lbEnd, stEnd, tzEnd } = sizing(kx);
@@ -513,6 +528,18 @@ export function installMap(x: MapCtx): () => void {
   });
   return () => { geoNow = null; ac.abort(); lkHide(); tgHide(); drag = rowMv = ld = lnd = pan = lb = stD = tz = null };
 }
+/** Dragging bars and markers to a step and drawing links, for an item's own map (#754). Clicks, zoom and panning are its
+ * own; a click that only ends a drag is told apart by dragClick(). */
+export function installItemMap(x: MapCtx): () => void {
+  const ac = new AbortController(), kx = kit(x, ac), dragEnd = barDrags(kx), lkEnd = linkDraw(kx);
+  kx.on(document, 'keydown', (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !(ld || drag)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (ld) lkEnd(true); else dragEnd(true, true);
+  }, { capture: true });
+  return () => { ac.abort(); lkHide(); tgHide(); drag = ld = null };
+}
+/** Was the click under way only the end of a drag? */
+export const dragClick = () => { const n = noClick; noClick = false; return n };
 const toggle = (id: string) => editView((S, C) => { const k = (TOGK as Partial<Record<string, (typeof TOGK)[keyof typeof TOGK]>>)[id]; if (k) S[k] = !S[k]; else C.map[id]!.collapsed = !C.map[id]!.collapsed });
 
 // ------------------------------------------------------------------ zoom keeping the point under the pointer

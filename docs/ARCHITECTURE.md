@@ -759,7 +759,9 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   runs the map's own stages, `mapPre()`, `mapRoutes()`, `mapDraw()` and
   `layoutMap()`, with `MapOnly`: the rows and steps from `itemRows()`
   (`model/itemMap.ts`), no label column, link tags or saved nudges, and a wide
-  clear path over each line for the pointer and the keyboard. Without
+  clear path over each line for the pointer and the keyboard.
+  `installItemMap()` (`mapDrag.ts`) gives it the map's bar drags and link
+  drawing, on its own scroll and zoom. Without
   `MapOnly` nothing in the layout differs.
 - **The map's imperative layer**: `Map.tsx` calls `mapStage()` and
   `layoutMap()` (`mapLayout.tsx`), each memoized: `mapStage()` routes the

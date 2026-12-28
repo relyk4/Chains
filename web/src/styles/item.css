@@ -81,3 +81,5 @@ span.itp-name[data-v]{display:grid;margin-left:calc(-1*var(--s2))}
 .itm .e.lit{stroke-width:6;opacity:1}
 .itp :is(.dep,.irow).lit{border-color:var(--accent);background:var(--accent-soft)}
 .itp .irow.flash{animation:fl var(--dur-flash)}
+/* A drop spot's words stay over the names beside the markers. */
+.itm .ghost{z-index:7}
