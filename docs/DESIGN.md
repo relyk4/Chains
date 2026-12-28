@@ -15,6 +15,7 @@ into `dist/app.css`. To see every component in light and dark, open
 | `shell.css` | rail, app bar, Settings, toolbar, summary line |
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
 | `calendar.css` | the Calendar: its sidebar button, header and tabs, the month grid, Month and Year views, time off, the PI plan |
+| `chat.css` | the chat panel beside a meeting |
 | `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart; Retrospectives' board, which reuses poker's lobby and bar |
 | `responsive.css` | breakpoints, last so they win |
 | `palette.ts` | the feature palette `PAL` (stored on items) |
@@ -82,13 +83,15 @@ them.
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
 | Velocity | `--vel-w` the most width of a chart's summary line and empty state (the chart fills its panel), `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
 | Health check | `--hc-round` the most width of a round's name in the trend's table before it wraps, so the pinned Round column keeps the round's ⋯ in view | #815 |
-| Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover | the High-level roadmap's sheet (#571) |
+| Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover, `--rm-halo` the halo that keeps a name legible over arrows and lines | the High-level roadmap's sheet (#571) |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
 | Scrum poker | `--pk-card-w` / `--pk-card-h` a card of a phone's deck, `--pk-pick-w` / `--pk-pick-h` / `--pk-pick-t` a card of the deck to pick from on a wider page and its figure, `--pk-seat-w` / `--pk-seat-h` the card in a person's row (#795), `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-count` / `--pk-count-t` the 3, 2, 1 countdown's disc and its figure (#819), `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
 | Retrospectives | `--rt-col-w` / `--rt-col-max` a column's least and most width (columns share the board's width between them, then scroll; #368), `--rt-hole` / `--rt-hole-w` a hole's ring and its line, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1; picked per column in its menu (#368). A column's count is `Count` with `tone="inv"`: the accent pulled toward `--ink` as the ground, the column's ground as the text | #359, #368 |
+| Meeting chat | `--chat-w` the panel's width, `--chat-in-h` the most its box grows before it scrolls | #863 |
+| Emoji | `--font-emoji` the device's emoji font, `--emoji-lg` a message of only emoji, `--emo-w` the picker's width, `--emo-h` its list's height | what people type (decision 244), never an icon |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
@@ -698,17 +701,25 @@ since a board may hold thousands. Dragging lifts the card (`.lift`,
 `--accent-line` border, as a retro column does. Under 900px each cell names its
 column above its cards.
 
-### Backlog `.bkv` (`lists.css`, #377)
-The Backlog view: a bar (`.bk-bar`: the quick-add field and button, the task and
-SP count), then a section per sprint (`.bk-sec`, `--kn-cell` like a Board cell)
-headed by its name, a `Count` and its SP against the team's available SP
-(`.bk-cap`, `--late` and bold when over). Rows (`.bk-row`) sit on `--raised`:
-the bulk checkbox and a grip, the rank (`#n`, muted), the ID and name as a
-button that opens the task, then the SP `NumberField`, owner field and sprint
-`Select` (free text without a Calendar). A dragged row fades, the section it
-would land in takes `--accent-soft` with an `--accent-line` border, and an
-`--accent` bar (`.bk-mark`) shows where. Under 900px the name takes its own line
-above the fields.
+### Backlog `.bkv` (`lists.css`, #377, #742)
+The Backlog view: a toolbar (the quick-add field, the task and SP count, More),
+then a framed section per sprint (`.bk-sec`). Its header (`.bk-sh`, on `--pane`)
+has two lines on the left: the fold button and name, a *Current* chip and the
+count; then the dates, goal and owner avatars (`.bk-avs`). On the right are three
+pills (`.bk-pill`, to do, in progress and done SP, in the status colours), the SP
+against the team's available SP (`.bk-cap`, `--late` and bold when over) and the ⋯
+menu. Rows (`.bk-row`) are two lines with hairlines between: the grip, checkbox
+and status shape on the first line, the ID and name as a button, then the release
+and feature chips, the owner's avatar and the points pill; under them the Status
+and Sprint pickers (`.bk-pk`, quiet until hovered) and the target end. A done
+row's name is struck through. The foot (`.bk-ft`) has *Create task* and the sums.
+Quick filters (`.bk-qf`, #744) are `button.chip.bk-qc` with `aria-pressed`; a
+pressed one takes the accent, as the toolbar's pressed buttons do.
+In a list narrower than 720px (a container query) the row wraps: the whole name
+first, then the pickers, then the chips. The item editor docks beside the list
+(`.bk-split`: `.bk-col` and `.bk-dock`, #743): the drawer's own `.panel` with
+`.docked`, framed like a section and kept under the toolbar while the list
+scrolls. Its width is `--bkw` (`planner.bkw`), from 400px to half the window.
 
 ### Text with links `LinkTextArea` / `.lt` (#353)
 `LinkTextArea` and `LinkText` in `surfaces/LinkText.tsx`. Typing `#` or `[[` at
@@ -719,7 +730,7 @@ decision or RAID entry (`.lt-ty`), in `--mute` before the name; the active one
 takes `--accent-soft` and `--sel-bar` like Quick find's. The textarea is the
 `combobox`, with `aria-activedescendant` on the active option. ↑/↓ move, Enter
 or Tab insert `[[item:<id>]]`, Esc, a space or backspacing past the trigger
-close it; Enter after a bare `#` stays a new line unless the list was moved through, and keys inside an IME composition are left alone. Away from the field, text with links (`aria-hidden`: the textarea under it is what a screen reader reads) shows as `.lt-view`, drawn as
+close it; Enter after a bare `#` stays a new line unless the list was moved through, and keys inside an IME composition are left alone. Away from the field, text with links shows as `.lt-view` (its chips are the Tab stops after the field; inside a `<label>` the textarea takes an `aria-label`), drawn as
 the textarea is, each link a `.chip.lt-chip` button that opens what it names,
 or a muted chip on `--pane` naming what is gone (*item gone*); a click on its text goes back to typing.
 
@@ -756,7 +767,7 @@ and a disabled box.
 `.ilock` bar: a state chip, one muted line, then the token field and Unlock
 (one `.ilock-f` group that wraps as a unit), or
 Lock. Each tracker is an `.icard`, ruled off above rather than boxed, whose head row is its name, state chip (Off,
-Not saved yet, Read only, Can write) and a switch (`input.tgl` with
+Not saved yet, No token yet, Nothing allowed yet, Read only, Can write) and a switch (`input.tgl` with
 `role="switch"`). Off, the card is only that row. On, its fields sit two to a
 row in `.icard-f`, each cell a field and at most one short hint; `.ifw` spans
 both columns, and phones get one column. The section is
@@ -794,6 +805,21 @@ the session's *Show how long the round has run* option on; the owner has no use 
 Under the people sits the legend of poker's keys (`.pk-keys`, #837): the *Poker* group of the shortcut sheet drawn with
 the sheet's own key caps (`KeyCaps`), so the two can't disagree, as one quiet row that wraps. R shows only for someone
 who may reveal; the legend is not drawn with single-key shortcuts off, nor on a touch screen.
+
+### Meeting chat `.chat` (`chat.css`, #863)
+`<ChatButton module room>` goes in the meeting's bar and `<ChatPanel>` last in its page. The panel is a `.panel.open`
+under the bar on the right (`--chat-w`), flat against the page, which ends at its edge; under 900px it is a sheet over
+the meeting. Up to 1280px a poker round's story list steps aside for it. One panel on the right at a time: a task's
+panel (`#dr`) closes it, and the other way round. In the log (`.chat-log`, role `log`) several messages in a row from
+one person share one name line (`.chat-by`); a message's buttons (`.chat-acts`) show on its corner while it is pointed
+at or focused, and the arrow keys move between messages. They are the six quick reactions, the whole picker and Delete.
+Reactions sit under the message as `.chat-r` chips, yours marked as a pressed button is. A message of one to three
+emoji is `.chat-t.big`.
+
+**Emoji picker** (`EmojiPicker.tsx`, `.menu.emo`): a search over eight columns of emoji in groups (`.emo-h`, `.emo-g`),
+the ones picked last first, and the name of the one you are on below (`.emo-n`). Focus stays in the search; the arrows
+move, Enter picks, Escape closes. The `:name` suggestions are a `.menu.chat-sug` over the box. Emoji are text people
+type, in `--font-emoji`; the app's own buttons keep to the sprite's icons.
 
 ### Calendar month `.om` (`calendar.css`, #191)
 
@@ -861,7 +887,7 @@ view, zoom-in, zoom-out, info, maximize, minimize, x, check, chev-down, chev-up,
 grip, map, grid, gantt, flag, calendar, link, copy, sun, moon, monitor, server,
 alert, menu, panel, tree, rank, lock, unlock, trash, pencil, rename, folder-open, status, unfold,
 fold, clock, unlink, reset, swap, arrow-up, arrow-down, cards, list-checks, coffee, help, eye,
-skip, external, scale. Add a new one as a
+skip, external, scale, message, chat, send, smile. Add a new one as a
 `<symbol>` in the same style. Icons replace text stand-ins (×, ▾, ✓, ←); status
 glyphs below are data marks, not icons.
 

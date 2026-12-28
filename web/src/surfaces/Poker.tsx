@@ -8,13 +8,14 @@ import { DECKS, progressText, revealText, spText, timerText } from '../model/pok
 import { copyInvite, endSession, leaveSession, loadDecks, moveStories, pickStory, pokerDecks, pokerList, pokerSession, removeStories, setOptions, setWatching, showPoker, type Options, type Session, type Story } from '../state/poker';
 import { toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
 import { AddStories, type AddTab } from './PokerAdd';
+import { ChatButton, ChatPanel } from './Chat';
 import { DecksDialog } from './PokerDecks';
 import { Lobby } from './PokerLobby';
 import { Round } from './PokerRound';
@@ -44,19 +45,22 @@ async function remove(ids: string[]) {
   if (ok) toast(ids.length === 1 ? 'Story removed.' : `${plural(ids.length)} removed.`);
   return ok;
 }
-/** A description typed into the session (not a plan task's notes): removing the story loses it (#646). */
-const typedDesc = (x: Story) => x.plan === null && !!x.desc.trim();
+/** Removing the story loses work: a description typed into the session (#646) or an estimate (#816), neither of them
+ * kept on a plan task. */
+const loses = (x: Story) => x.plan === null && (!!x.desc.trim() || x.sp !== null);
+const losesSay = (x: Story) => !x.desc.trim() ? `Its estimate, ${spText(x.sp!)} SP, was made in this session and goes with it.`
+  : x.sp === null ? 'Its description was typed in this session and goes with it.' : `Its description and its estimate, ${spText(x.sp)} SP, are only in this session and go with it.`;
 
 function SessionView({ s, at }: { s: Session; at: number }) {
   const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false), [clearing, setClearing] = useState(false), [decks, setDecks] = useState(false);
   const me = s.people.find(p => p.me), estimated = s.stories.filter(x => x.sp !== null).map(x => x.id);
   const end = () => { void endSession().then(() => setEnding(false)) };
-  // removing: stories to remove that hold a typed description, while their question is open (#646); then: what to do once
+  // removing: stories to remove that hold a typed description, or an estimate, while their question is open (#646); then: what to do once
   // they're gone. Stories without one (a title, a plan task, a Jira key) are quick to add again, so they go at once.
   const [removing, setRemoving] = useState<{ ids: string[]; then?: () => void } | null>(null);
-  const typed = removing ? s.stories.filter(x => removing.ids.includes(x.id) && typedDesc(x)) : [];
+  const typed = removing ? s.stories.filter(x => removing.ids.includes(x.id) && loses(x)) : [];
   const askRemove = (ids: string[], then?: () => void) => {
-    if (s.stories.some(x => ids.includes(x.id) && typedDesc(x))) setRemoving({ ids, then });
+    if (s.stories.some(x => ids.includes(x.id) && loses(x))) setRemoving({ ids, then });
     else void remove(ids).then(ok => { if (ok) then?.() });
   };
   return <>
@@ -71,6 +75,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       </div>
       <SearchBox />
       <button className="btn pk-inv" id="pk-invite" aria-label="Copy invite link" onClick={() => copyInvite(s.id)}><Ico n="link" /><span>Copy invite link</span></button>
+      <ChatButton module="poker" room={`poker:${s.id}`} />
       <OptionsPop o={s.options} deckName={s.deck_name} onDecks={() => setDecks(true)} />
       <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<Tip tip="Session: add stories, end or clear the session"><button className="btn pk-sess" id="pk-session" aria-label="Session"><span className="pk-wide-only">Session</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button></Tip>}>
         <Item id="pk-m-plan" onSelect={() => setAdd('plan')}><Ico n="map" />Add from plan…</Item>
@@ -90,21 +95,22 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       <Stories s={s} onAdd={setAdd} picking={picking} setPicking={setPicking} onRemove={askRemove} />
       <Round s={s} at={at} onAdd={() => setAdd('plan')} />
     </div>
+    <ChatPanel />
     <AddStories tab={add} onTab={setAdd} s={s} />
     <DecksDialog open={decks} onClose={() => setDecks(false)} />
-    <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="pk-clr-h" className="sm">
+    <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="pk-clr-h" onOpenAutoFocus={focusCancel} className="sm">
       <h2 id="pk-clr-h">{`Remove ${plural(estimated.length)} with points?`}</h2>
       <p>They leave this session's list. Points saved to plan tasks stay on the tasks.</p>
       <div className="btns"><button className="btn danger" id="pk-clr-ok" onClick={() => { void remove(estimated).then(() => setClearing(false)) }}><Ico n="trash" />Remove</button><button className="btn" onClick={() => setClearing(false)}>Cancel</button></div>
     </DialogShell>
-    <DialogShell open={!!removing} onClose={() => setRemoving(null)} dismiss="backdrop" labelledBy="pk-rm-h" id="pk-rm-dlg" className="sm">
+    <DialogShell open={!!removing} onClose={() => setRemoving(null)} dismiss="backdrop" labelledBy="pk-rm-h" onOpenAutoFocus={focusCancel} id="pk-rm-dlg" className="sm">
       {removing ? <><h2 id="pk-rm-h">{removing.ids.length === 1 ? `Remove ${typed[0]?.title ?? 'the story'}?` : `Remove ${plural(removing.ids.length)}?`}</h2>
-        <p>{(removing.ids.length === 1 ? 'Its description was typed in this session and goes with it.'
-          : `${typed.length === 1 ? `The description typed for ${typed[0]!.title} goes` : `The descriptions typed for ${typed.length} of them go`} with them.`) + ' This can\'t be undone.'}</p>
+        <p>{(removing.ids.length === 1 ? typed[0] && losesSay(typed[0])
+          : `${typed.length === 1 ? typed[0]!.title : `${typed.length} of them`} ${typed.length === 1 ? 'has' : 'have'} a description or an estimate that is only in this session and goes too.`) + ' This can\'t be undone.'}</p>
         <div className="btns"><button className="btn danger" id="pk-rm-ok" onClick={() => { void remove(removing.ids).then(ok => { if (ok) { setRemoving(null); removing.then?.() } }) }}><Ico n="trash" />Remove</button>
           <button className="btn" onClick={() => setRemoving(null)}>Cancel</button></div></> : null}
     </DialogShell>
-    <DialogShell open={ending} onClose={() => setEnding(false)} dismiss="backdrop" labelledBy="pk-end-h" className="sm">
+    <DialogShell open={ending} onClose={() => setEnding(false)} dismiss="backdrop" labelledBy="pk-end-h" onOpenAutoFocus={focusCancel} className="sm">
       <h2 id="pk-end-h">End {s.name}?</h2>
       <p>It closes for everyone and moves to the archive. Saved points stay on their tasks.</p>
       <div className="btns"><button className="btn danger" id="pk-end-ok" onClick={end}><Ico n="x" />End session</button><button className="btn" onClick={() => setEnding(false)}>Cancel</button></div>

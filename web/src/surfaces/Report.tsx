@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { norm } from '../model/core';
 import { planCalc } from '../model/compute';
-import { buildReport, defaultSince, ragChip, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
+import { buildReport, decHeads, defaultSince, ragChip, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
 import type { Computed, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
@@ -15,7 +15,7 @@ import { go } from '../state/items';
 import { usePlanModCan } from '../state/planModules';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
-import { K, SS } from '../state/prefs';
+import { K, person, SS } from '../state/prefs';
 import { CheckRow, Count, Segmented } from '../ui/controls';
 import { calendar } from '../state/ooo';
 import { currentSprint, sprints } from '../state/sprints';
@@ -42,7 +42,7 @@ interface DraftState { rag: Rag | null; summary: string; burn: boolean; rm: bool
 const NO_DRAFT: DraftState = { rag: null, summary: '', burn: false, rm: false, since: null };
 function readDraft(plan: string): DraftState {
   try {
-    const o = JSON.parse(SS.get(K.rptDraft(plan)) || '{}') as Record<string, unknown>;
+    const o = JSON.parse(SS.get(K.rptDraft(person.get(), plan)) || '{}') as Record<string, unknown>;
     return { rag: RAG_KEYS.includes(o.rag as Rag) ? o.rag as Rag : null, summary: typeof o.summary === 'string' ? o.summary : '', burn: o.burn === true, rm: o.rm === true,
       since: Number.isInteger(o.since) ? o.since as number : null };
   } catch { return NO_DRAFT }
@@ -102,7 +102,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const edit = useCanEdit();
   const { S, C } = usePlan(), raidOn = useRaidOn(), decOn = useDecOn();
   const [draft, setDraft] = useState(() => readDraft(plan)), pick = draft.since;
-  const keep = (p: Partial<DraftState>) => { const n = { ...draft, ...p }; setDraft(n); SS.set(K.rptDraft(plan), JSON.stringify(n)) };
+  const keep = (p: Partial<DraftState>) => { const n = { ...draft, ...p }; setDraft(n); SS.set(K.rptDraft(person.get(), plan), JSON.stringify(n)) };
   const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [bad, setBad] = useState<number[]>([]);
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
   const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
@@ -148,7 +148,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
       const sum = summary.trim();
       const m = await saveReport(plan, { rag, summary: sum, since_vid: since, data: { report: data, since: sinceMeta, links: freezeLinks(sum, S, C) } });
       toast('Report saved.');
-      SS.del(K.rptDraft(plan));
+      SS.del(K.rptDraft(person.get(), plan));
       onSaved(m);
     } catch (e) { toast('Couldn\'t save the report: ' + (e as Error).message) } finally { setBusy(false) }
   };
@@ -168,7 +168,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
         {rm ? <CheckRow cls="ckf" id="rpt-rm" checked={withRm} onChange={on => keep({ rm: on })}
           inner={<span>High-level roadmap<span className="hint">The plan's roadmap for stakeholders, read only.</span></span>} /> : null}
         <label className="field">Summary
-          <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={s => keep({ summary: s })} /></label>
+          <LinkTextArea id="rpt-sum" aria-label="Summary" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={s => keep({ summary: s })} /></label>
         {mayChange ? <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
           <span className="hint">Saved, it stays as it is now, even after the plan changes.</span></div>
           : <p className="hint" id="rpt-ro">Only PMs and admins save reports. You can print this one.</p>}
@@ -222,9 +222,9 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
   </>;
 }
 
-function Rows({ rows, note }: { rows: ReportRow[]; note: string }) {
+function Rows({ rows, heads }: { rows: ReportRow[]; heads: string[] }) {
   const { C } = usePlan();
-  return <table className="rpt-tbl"><thead><tr><th scope="col">Id</th><th scope="col">Name</th><th scope="col">Owner</th><th scope="col">{note}</th></tr></thead>
+  return <table className="rpt-tbl"><thead><tr>{heads.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{rows.map(x => <tr key={x.type + x.id}>
       <td className="rpt-lbl">{(x.type === 'obj' || x.type === 'feat') && C.map[x.id] ? <button type="button" className="lnk inl" data-go={x.id} onClick={() => go(x.id)}>{x.label}</button> : x.label}</td><td className="rpt-nm">{x.name}</td><td className="rpt-own">{x.owner}</td><td className="rpt-note">{x.note}</td></tr>)}</tbody></table>;
 }
@@ -239,7 +239,7 @@ function Sec({ id, title, n, none, children }: { id: string; title: string; n?: 
 function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag; summary: string; since: Frozen['since']; links?: Frozen['links'] }) {
   const p = d.progress, sum = summary.trim();
   const S = (id: string, title: string, rows: ReportRow[], note: string, none: string) =>
-    <Sec id={id} title={title} n={rows.length} none={none}><Rows rows={rows} note={note} /></Sec>;
+    <Sec id={id} title={title} n={rows.length} none={none}><Rows rows={rows} heads={['Id', 'Name', 'Owner', note]} /></Sec>;
   return <article className="rpt-doc" id="rpt-doc" aria-label="Report">
     <header className="rpt-dh">
       <h3>{d.title}</h3><p className="muted">{`Status report as of ${longDate(d.asof)} · since ${since ? vName(since) : 'no earlier version'}`}</p>
@@ -255,15 +255,15 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     </Sec>
     {S('finished', 'Finished', d.finished, 'Finished', 'Nothing finished since.')}
     {S('slipped', 'Slipped', d.slipped, 'What moved', 'Nothing moved later.')}
-    {S('ms', 'Late and at-risk milestones', d.milestones, 'Why', 'No milestone is late or at risk.')}
-    {S('ext', 'Late and at-risk externals', d.externals, 'Why', 'No external is late or at risk.')}
+    {S('ms', 'Late, at-risk and held-up milestones', d.milestones, 'Why', 'No milestone is late, at risk or held up by late work.')}
+    {S('ext', 'Late, at-risk and held-up externals', d.externals, 'Why', 'No external is late, at risk or held up by late work.')}
     {d.groups ? S('grp', 'Late and at-risk objectives and features', d.groups, 'Why', 'No objective or feature is late or at risk.') : null}
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}
     {d.roadmap ? <Sec id="roadmap" title="High-level roadmap"><RoadmapChart v={d.roadmap} /></Sec> : null}
     {d.burn ? <Sec id="burn" title={`Sprint burndown: ${d.burn.sprint}`}><BurnView b={d.burn} mode="down" plan={d.title} /></Sec> : null}
     {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open} none="No open entries.">
-      <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} note="Note" /></Sec> : null}
-    {d.decisions ? S('dec', 'Decisions made', d.decisions, 'Decision', 'No decisions made since.') : null}
+      <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} heads={['Type', 'Risk or issue', 'Owner', 'Due']} /></Sec> : null}
+    {d.decisions ? <Sec id="dec" title="Decisions made" n={d.decisions.length} none="No decisions made since."><Rows rows={d.decisions} heads={decHeads(d.decisions)} /></Sec> : null}
   </article>;
 }

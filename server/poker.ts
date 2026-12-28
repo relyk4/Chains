@@ -11,6 +11,7 @@
 // their final points in the poker_archive table, the last ARCHIVE_MAX only, to look back at read-only. It is read once at start.
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
+import { endRoom } from "./chat";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { lockedChange, normLocks } from "../shared/locks";
 import { signinOn } from "./config";
@@ -20,7 +21,7 @@ import { needLevel, needPlan, needFields } from "./planaccess";
 import { err, type Reply } from "./routes";
 import { DECKS_SCHEMA, routeDecks, teamDeck, type Custom } from "./pokerDecks";
 import { spArg } from "./sprints";
-import { GONE, LINK_RE } from "../shared/links";
+import { linkWords } from "./linktext";
 import { COUNTDOWN_S, FIB, nextStory as nextOf, STORY_DESC_MAX } from "../shared/poker";
 
 /** The decks: their value cards in order, smallest first; every deck adds not sure. */
@@ -124,8 +125,11 @@ export function loadPokerArchive(con: Database) {
 export const clock = { now };
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
+/** The session is over: it goes, and its chat (#863) with it. */
+function drop(s: Session) { sessions.delete(s.id); endRoom(`poker:${s.id}`) }
+
 function close(con: Database, s: Session, t: number) {
-  sessions.delete(s.id);
+  drop(s);
   archive.unshift({ id: s.id, name: s.name, created: s.created, ended: t, stories: s.stories });
   archive.length = Math.min(archive.length, ARCHIVE_MAX);
   con.transaction(() => {
@@ -137,7 +141,7 @@ function close(con: Database, s: Session, t: number) {
 
 /** Drop sessions nobody has been in for IDLE_S, keeping the ones with stories in the archive. Runs on every poker
  * request, which is the only way to see them. */
-function sweep(con: Database, t: number) {
+function sweep(con: Database, t: number, changed?: () => void) {
   // An open round's session waits for its reveal time before the idle clock starts.
   for (const s of sessions.values()) {
     // An open round that's due reveals (and auto-points) first, so nobody has to open it, and the lobby never shows
@@ -148,10 +152,12 @@ function sweep(con: Database, t: number) {
       s.seen = t;
       s.rev++;
       keep(con, s);
+      changed?.();
     }
     if (t - Math.max(s.seen, s.opts.reveal_at ?? 0) <= IDLE_S) continue;
-    if (s.stories.length) close(con, s, s.seen); else sessions.delete(s.id);
+    if (s.stories.length) close(con, s, s.seen); else drop(s);
     keep(con, s);
+    changed?.();
   }
 }
 
@@ -292,24 +298,10 @@ const listJson = (t: number) => {
   };
 };
 
-/** A task's Notes as its story's description (#809): each `[[…]]` link as the words the page shows for it (an item's
- * key and name, a decision's or RAID entry's type and title), since a round has no plan to look a link up in. */
-function notesText(notes: unknown, data: unknown, byId: Map<unknown, Dict>): string {
-  if (typeof notes !== "string") return "";
-  const entry = (list: unknown, id: string) => (Array.isArray(list) ? list : []).filter(isDict).find(x => x.id === id);
-  return notes.replace(LINK_RE, (_, kind: "item" | "dec" | "raid", id: string) => {
-    if (kind === "item") {
-      const it = byId.get(id);
-      if (!it) return `(${GONE.item})`;
-      const key = txt(it.type === "ext" ? it.ref : it.key, 40).trim(), name = txt(it.name, 200) || "Untitled";
-      return key ? `${key} ${name}` : name;
-    }
-    const e = entry(get(data, kind === "dec" ? "decisions" : "raid", []), id);
-    if (!e) return `(${GONE[kind]})`;
-    const type = kind === "dec" ? "Decision" : txt(e.type, 20).replace(/^./, c => c.toUpperCase());
-    return `${type}: ${txt(e.title, 200) || (kind === "dec" ? "Untitled decision" : "Untitled")}`;
-  });
-}
+/** A task's Notes as its story's description (#809): each `[[…]]` link as the words the page shows for it, since a round
+ * has no plan to look a link up in. */
+const notesText = (notes: unknown, data: unknown, byId: Map<unknown, Dict>) =>
+  typeof notes === "string" ? linkWords(notes, data, id => byId.get(id)) : "";
 
 /** A stored plan read once, for the stories copied from it. */
 interface PlanItems { name: string; data: unknown; byId: Map<unknown, Dict> }
@@ -459,6 +451,13 @@ function optionsArg(con: Database, me: Person, b: Dict, o: Options, custom: Cust
   return { o: n, custom };
 }
 
+/** The live session `id`, or the answer for one that isn't there: the session's own routes and its chat (#863) ask here.
+ * changed: called when a session was due to reveal or end, and did. */
+export function openSession(con: Database, id: string, changed?: () => void): Session | Reply {
+  sweep(con, clock.now(), changed);
+  return sessions.get(id) ?? err(404, "Session not found");
+}
+
 /** /api/poker…: null for other paths. The caller has checked the module is on. */
 export function routePoker(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (p[0] !== "poker") return null;
@@ -481,8 +480,8 @@ export function routePoker(method: string, p: string[], q: Map<string, string>, 
     const a = archive.find(x => x.id === p[2]);
     return a ? [{ ...a, stories: storiesFor(con, me, a.stories) }, 200] : err(404, "Session not found");
   }
-  const s = sessions.get(p[1] ?? "");
-  if (!s) return err(404, "Session not found");
+  const s = openSession(con, p[1] ?? "");
+  if (Array.isArray(s)) return s;
   const rev = s.rev, open = s.opts.reveal_at !== null;
   const out = sessionAct(method, p, q, b, con, me, user, s, t);
   if (open || s.opts.reveal_at !== null) { if (s.rev !== rev || !sessions.has(s.id)) keep(con, s) }
@@ -509,7 +508,7 @@ function sessionAct(method: string, p: string[], q: Map<string, string>, b: Dict
   if (act === "end" && method === "POST") {
     // An empty session has nothing to look back at: it isn't archived.
     if (s.stories.length) close(con, s, t);
-    else sessions.delete(s.id);
+    else drop(s);
     return [{ ended: s.id }, 200];
   }
   touch(s, me, t);

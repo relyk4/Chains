@@ -9,23 +9,28 @@ import { K, LS } from './prefs';
 import { setView, store } from './store';
 
 export const LBMIN = 120, LBNARROW = 240, TLMIN = 103, DRMIN = 440, GNMIN = 160;
+const BKMIN = 400;
 const STMIN = 60, TLAUTO = 380, GNDEF = 320, GNNARROW = 220;
 // Geometry the stylesheet and the scripts both use is defined here once and written onto <html> as custom properties
-// for the CSS: --dr-min a side panel's least width, --gn-def the Grid's default Name column, --tla-h the timeline's
+// for the CSS: --dr-min a side panel's least width, --bk-min the Backlog's docked one's, --gn-def the Grid's default Name column, --tla-h the timeline's
 // header height (.tla).
 export const TLA_H = 42;
-{ const r = document.documentElement.style; r.setProperty('--dr-min', DRMIN + 'px'); r.setProperty('--gn-def', GNDEF + 'px'); r.setProperty('--tla-h', TLA_H + 'px') }
+{ const r = document.documentElement.style; r.setProperty('--dr-min', DRMIN + 'px'); r.setProperty('--bk-min', BKMIN + 'px'); r.setProperty('--gn-def', GNDEF + 'px'); r.setProperty('--tla-h', TLA_H + 'px') }
 /** The Grid Name cell's left padding at tree level lvl (its Add row sits a little deeper). */
 export const gridPad = (lvl: number, add?: boolean) => (add ? 12 : 8) + lvl * 20;
 /** The Gantt's label column, narrower when its pane (W) is. */
 export const ganttLW = (W: number) => W < 700 ? 190 : 320;
-export type PanelKey = 'drw' | 'hpw';
+/** drw: the drawer, hpw: History, bkw: the item panel docked in the Backlog (#743). */
+export type PanelKey = 'drw' | 'hpw' | 'bkw';
+/** Each panel's least width, and the most, as a share of the window: the Backlog's leaves its list room beside it. */
+const PMIN: Record<PanelKey, number> = { drw: DRMIN, hpw: DRMIN, bkw: BKMIN }, PMAX: Record<PanelKey, number> = { drw: .7, hpw: .7, bkw: .5 };
+export const drMin = (k: PanelKey) => PMIN[k];
 export interface Sizes { gnW: number | null; lbW: number | null; stDef: number | null; tlH: number | null; stLive: { k: number; w: number } | null; pnW: Record<PanelKey, number | null> }
 
 const num = (k: string) => { const v = parseFloat(LS.get(k) || ''); return Number.isFinite(v) ? v : null };
 const load = (): Sizes => {
-  const gn = num('planner.gnw'), lb = num('planner.lbw'), st = num('planner.stepw'), tl = num('planner.tlh'), pw = (k: PanelKey) => { const v = num('planner.' + k); return v === null ? null : Math.max(DRMIN, Math.round(v)) };
-  return { gnW: gn === null ? null : Math.max(GNMIN, Math.round(gn)), lbW: lb === null ? null : Math.max(LBMIN, lb), stDef: st === null ? null : stClamp(st), tlH: tl === null ? null : Math.max(TLMIN, Math.round(tl)), stLive: null, pnW: { drw: pw('drw'), hpw: pw('hpw') } };
+  const gn = num('planner.gnw'), lb = num('planner.lbw'), st = num('planner.stepw'), tl = num('planner.tlh'), pw = (k: PanelKey) => { const v = num('planner.' + k); return v === null ? null : Math.max(PMIN[k], Math.round(v)) };
+  return { gnW: gn === null ? null : Math.max(GNMIN, Math.round(gn)), lbW: lb === null ? null : Math.max(LBMIN, lb), stDef: st === null ? null : stClamp(st), tlH: tl === null ? null : Math.max(TLMIN, Math.round(tl)), stLive: null, pnW: { drw: pw('drw'), hpw: pw('hpw'), bkw: pw('bkw') } };
 };
 export const stClamp = (v: number) => Math.max(STMIN, Math.round(v));
 
@@ -59,20 +64,20 @@ export const tlMax = () => Math.max(TLMIN, Math.floor((innerHeight - (parseFloat
 const tlClamp = (v: number) => Math.min(tlMax(), Math.max(TLMIN, Math.round(v)));
 export const tlBody = () => sz.tlH === null ? Math.min(TLAUTO, tlMax()) : tlClamp(sz.tlH);
 export function setTlH(h: number | null) { const v = h === null ? null : tlClamp(h); LS.set('planner.tlh', v === null ? '' : String(v)); put({ tlH: v }) }
-// Side panels: app.css keeps the width between DRMIN and 70% of the window; drMax/drNow work out the same numbers.
-export const drMax = () => Math.max(DRMIN, Math.floor(innerWidth * .7));
-export const drNow = (k: PanelKey) => Math.round(Math.min(innerWidth, Math.max(DRMIN, Math.min(sz.pnW[k] ?? DRMIN, innerWidth * .7))));
+// Side panels: app.css keeps the width between the panel's least (PMIN) and its share of the window (PMAX); drMax/drNow work out the same numbers.
+export const drMax = (k: PanelKey) => Math.max(PMIN[k], Math.floor(innerWidth * PMAX[k]));
+export const drNow = (k: PanelKey) => Math.round(Math.min(innerWidth, Math.max(PMIN[k], Math.min(sz.pnW[k] ?? PMIN[k], innerWidth * PMAX[k]))));
 function drApply(k: PanelKey) { const r = document.documentElement.style, v = sz.pnW[k]; if (v === null) r.removeProperty('--' + k); else r.setProperty('--' + k, v + 'px') }
 /** Panel width k to w (null: the default), within the limits unless exact (a cancelled drag restores as it was). */
 export function setPanelW(k: PanelKey, w: number | null, exact?: boolean) {
-  const v = w === null || exact ? w : Math.min(drMax(), Math.max(DRMIN, Math.round(w)));
+  const v = w === null || exact ? w : Math.min(drMax(k), Math.max(PMIN[k], Math.round(w)));
   put({ pnW: { ...sz.pnW, [k]: v } }); drApply(k); LS.set('planner.' + k, v === null ? '' : String(v));
 }
-drApply('drw'); drApply('hpw');
+drApply('drw'); drApply('hpw'); drApply('bkw');
 
 /** Settings > Reset sizes and zoom: every size back to its default, live, and the keys cleared. */
 export function resetSizes() {
   for (const k of K.sizes) LS.set(k, '');
-  put({ gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { drw: null, hpw: null } }); drApply('drw'); drApply('hpw');
+  put({ gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { drw: null, hpw: null, bkw: null } }); drApply('drw'); drApply('hpw'); drApply('bkw');
   setView({ mapZ: 1 });
 }
