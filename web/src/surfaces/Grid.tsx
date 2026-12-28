@@ -32,6 +32,7 @@ import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
 import { blockText, cellVal, DATES, depsText, fld, parseBlock, toText, type Put } from '../model/cells';
 import { alsoSay, clearCells, putBlock, putCell, putMany, setStep } from '../state/cells';
+import { SuggestInput } from '../ui/pick';
 import { usePeopleList } from './ItemEditor';
 import { DEF_ST, statuses, stOf, type PStatus } from '../model/statuses';
 import { hrs, isTime, rollup, timeOf } from '../model/time';
@@ -249,7 +250,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   // A date cell's text refused on Enter or Tab: marked until the next key.
   const [bad, setBad] = useState(false);
   // The Owner cell offers the people the item editor's Owner box does.
-  const people = usePeopleList('gcell');
+  const people = usePeopleList();
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
@@ -315,7 +316,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
       if (v === null || why) { if (why) toast(why); fin.current = true; done(null) } else commit(null, v);
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
-  if (k === 'owner') return <><input {...p} type="text" value={val} list={people.list} autoComplete="off" onChange={e => setVal(e.target.value)} />{people.el}</>;
+  if (k === 'owner') return <SuggestInput {...p} value={val} options={people.opts} onText={setVal} onPick={(v, key) => commit(key ? [1, 0] : null, v)} />;
   return <input {...p} type="text" value={val} onChange={e => { typed.current = true; setVal(e.target.value) }} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritised' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }
 

@@ -360,12 +360,12 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-add input{--fh:var(--ctl-sm);flex:1;min-width:0}
 .bk-n{margin-left:auto;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 /* Quick filters (#744): the shared filter as a search box and chips; a pressed chip is on. */
-.bk-qf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.bk-qf input{--fh:var(--ctl-sm);flex:0 1 16em;min-width:10em}
-.bk-qc{display:inline-flex;align-items:center;gap:var(--s1);max-width:14em;min-height:var(--ctl-xs);border-color:var(--hair);border-radius:var(--r-full);cursor:pointer}
-.bk-qc:hover{border-color:var(--accent)}
-.bk-qc[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.bk-qc .ico{margin:0;color:inherit}
+.pick-qf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.pick-qf input{--fh:var(--ctl-sm);flex:0 1 16em;min-width:10em}
+.pick-qc{display:inline-flex;align-items:center;gap:var(--s1);max-width:14em;min-height:var(--ctl-xs);border-color:var(--hair);border-radius:var(--r-full);cursor:pointer}
+.pick-qc:hover{border-color:var(--accent)}
+.pick-qc[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.pick-qc .ico{margin:0;color:inherit}
 .bk-clr{min-height:0;height:var(--ctl-xs);padding:0 var(--s2)}
 .bk-sec{border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg);overflow:clip;transition:border-color var(--dur),box-shadow var(--dur)}
 .bk-sec.over{border-color:var(--accent-line);box-shadow:0 0 0 1px var(--accent-line)}
@@ -452,13 +452,17 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 .bk-av .ico{width:var(--s4);height:var(--s4)}
 .bk-empty.empty-state{padding:var(--s3) var(--s4);font-size:var(--t-sm)}
 .bk-now{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
-/* The row pickers' pop-ups. */
-.bk-q{--fh:var(--ctl-sm);width:100%;margin-bottom:var(--s2)}
-.bk-opts{display:flex;flex-direction:column;gap:1px;max-height:calc(var(--ctl-sm) * 8);overflow:auto}
-.bk-opt{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;font-size:var(--t-md);text-align:left;cursor:pointer}
-.bk-opt:is(:hover,:focus-visible){background:var(--hover)}
-.bk-opt:focus-visible{outline:var(--focus);outline-offset:-2px}
-.bk-opt .bk-on{margin-left:auto;color:var(--accent)}
+/* Lists to pick from (ui/pick.tsx): a popover's box and list, and the suggestions under a text box. */
+.sug{display:contents}
+.sug-m{min-width:var(--radix-popover-trigger-width);overflow:auto}
+.sug-m>[cmdk-list]{max-height:calc(var(--ctl-sm) * 8)}
+.pick-note{margin-left:auto;padding-left:var(--s4);color:var(--mute);font-size:var(--t-sm)}
+.pick-q{--fh:var(--ctl-sm);width:100%;margin-bottom:var(--s2)}
+.pick [cmdk-list]{display:flex;flex-direction:column;gap:1px;max-height:calc(var(--ctl-sm) * 8);overflow:auto}
+.pick-o{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border-radius:var(--r-2);font-size:var(--t-md);cursor:pointer}
+.pick-o:hover{background:var(--hover)}
+.pick-o[aria-selected=true]{background:var(--accent-soft);box-shadow:var(--sel-bar)}
+.pick-o .pick-on{margin-left:auto;color:var(--accent)}
 .bk-sizes{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s1);padding:0 var(--s2)}
 .bk-sizes .btn[aria-pressed=true]{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .bk-ptrow{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2);padding:0 var(--s2) var(--s1)}

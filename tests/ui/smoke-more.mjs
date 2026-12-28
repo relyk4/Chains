@@ -602,7 +602,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(r().querySelector('.bk-pts').textContent === '3', 'the Backlog picks story points from the row');
     $('#undo').click(); await settle();
     r().querySelector('.bk-own').click(); await settle();
-    {const o = $$('.bk-owbox [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
+    {const o = $$('.pick [role=option]').find(b => b.getAttribute('aria-selected') === 'false' && b.textContent !== 'Unassigned'), who = o.childNodes[1].textContent;
     o.click(); await settle();
     ok(r().querySelector('.bk-own-n').textContent === who, 'the Backlog picks an owner from the row\'s list')}
     $('#undo').click(); await settle();

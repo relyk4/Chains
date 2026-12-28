@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useStore } from '../state/hooks';
 import { beginEdit } from '../state/store';
 import { CheckRow, Count, IconButton } from '../ui/controls';
+import { SuggestInput } from '../ui/pick';
 import { Ico } from '../ui/Icon';
 import { Empty } from '../ui/parts';
 import { Arm } from './edparts';
@@ -110,10 +111,9 @@ export function LogText({ label, hint, area, value, onType, id, data, placeholde
 export function LogOwner({ label, hint, value, onType, id, data, placeholder, max }: {
   label: string; hint: string; value: string; onType: (v: string) => void; id: string; data: Record<`data-${string}`, string>; placeholder: string; max: number;
 }) {
-  const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
+  const ps = useStore(s => s.ownerOut?.people);
   return <div className="log-fld">
-    <label className="field">{label}<input id={id} value={value} list={list} placeholder={placeholder} maxLength={max} autoComplete="off" aria-describedby={id + '-hint'} onFocus={beginEdit} onChange={e => onType(e.target.value)} {...data} /></label>
-    {list ? <datalist id={list}>{ps!.map(p => <option key={p.id} value={p.name}>{p.login}</option>)}</datalist> : null}
+    <label className="field">{label}<SuggestInput id={id} value={value} options={ps?.map(p => ({ v: p.name, note: p.login })) ?? []} placeholder={placeholder} maxLength={max} aria-describedby={id + '-hint'} onFocus={beginEdit} onText={onType} {...data} /></label>
     <LogHint id={id + '-hint'}>{hint}</LogHint>
     <AtMax id={id} value={value} max={max} />
   </div>;

@@ -1,6 +1,6 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
-import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, live, okUrl, pl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
@@ -10,6 +10,7 @@ import { MAX_SP } from '../../../shared/plan';
 import { featsOf, held, heldBy, heldUp, linkState, planTeams, prioPut, prioWhy, rkTxt, sayLink, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, parentsOf, placeMark, setParent } from '../model/items';
 import { setLink } from '../model/tlPick';
+import { SuggestInput } from '../ui/pick';
 import { linkChoices } from '../model/choices';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -120,26 +121,22 @@ export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'typ
 function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
   const teams = planTeams(useStore(s => s.plan.S).items.filter(n => n.id !== it.id));
   const trim = () => { const t = it.team.trim(); if (t !== it.team) soft(S => { const o = itm(S, it.id); if (o) o.team = t }) };
-  return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
-    {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
+  return <label className="field">Team<SuggestInput id="f-team" data-f="team" value={it.team} options={teams.map(t => ({ v: t.name }))} placeholder={placeholder} onFocus={beginEdit} onBlur={trim}
+    onText={v => { const t = unspace(v); soft(S => { const o = itm(S, it.id); if (o) o.team = t }) }} /></label>;
 }
-/** The people an owner box offers (#200), those from People & teams the user may see, when the owner-out flags are on:
- * `list` for the box's `list` attribute (none without people) and the datalist to render beside it. */
-export function usePeopleList(id: string) {
-  const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
-  return { ps, list, el: list ? <datalist id={list}>{ownerChoices(ps!).map(({ p, v }) => <option key={p.id} value={v}>{p.login}</option>)}</datalist> : null };
+/** The people an owner box offers (#200): those from People & teams the user may see, when the owner-out flags are on. */
+export function usePeopleList() {
+  const ps = useStore(s => s.ownerOut?.people);
+  return { ps, opts: useMemo(() => ownerChoices(ps ?? []).map(({ p, v }) => ({ v, note: p.login })), [ps]) };
 }
 /** The owner field (#200): text, with the people from People & teams to pick from when the owner-out flags are on.
  * Typing or picking a person's name links the item to them (ownerId); other text unlinks it. The box keeps the text as
  * typed while you are in it, the plan the name it means. */
-export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
+export function OwnerF({ it, id, ...rest }: { it: Item; id: string; placeholder?: string; disabled?: boolean }) {
+  const { ps, opts } = usePeopleList(), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
   const shown = typed !== null && sameText(typed, it.owner) ? typed : it.owner;
   const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps, was.current) }) };
-  return <>
-    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
-    {el}
-  </>;
+  return <SuggestInput id={id} data-f="owner" value={shown} options={opts} onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onText={onChange} {...rest} />;
 }
 /** The PI or sprint field (#336): a pick from the plan team's Calendar when there is one, else free text. onPick: what a
  * pick, or text once it's typed, does instead of setting the field (the Backlog's panel moves the row, #743). */
