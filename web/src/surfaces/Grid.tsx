@@ -1,12 +1,12 @@
 // The Grid view (grid.js): the plan as a spreadsheet. Arrow keys and Tab move the selected cell (Tab leaves the Grid
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { checkTxt, clampLag, dn, fd, KIND, lagTxt, link, okd, unspace, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { scoreOf } from '../model/score';
 import { FOLLOWED_KEYS } from '../../../shared/xref';
-import { downOf, heldUp, idk, isBlocked, lateHeld, linkBase, lvlOf, prioPut } from '../model/compute';
+import { downOf, heldUp, idk, isBlocked, lateHeld, linkBase, lvlOf, prioPut, prioWhy } from '../model/compute';
 import type { Computed, Item, ItemType, Link, LinkType, Plan, Row } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
@@ -36,7 +36,7 @@ import { hrs, isTime, rollup, timeOf } from '../model/time';
 import { CWMAX, CWMIN, DEFAULT_ID, gcol } from '../model/gridCols';
 import { CF, cfOfKey, cfParse, setCustom } from '../model/fields';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
-import { editGridView, gridViewNow, useGridView } from '../state/gridViews';
+import { clearGridFilters, editGridView, gridViewNow, useGridView } from '../state/gridViews';
 import { addRow, moveGate, moveSteps, moveTo, unpinSteps } from '../state/items';
 import { pinOf } from '../model/items';
 import { calNames, psNames, psOpts } from '../state/planCal';
@@ -274,8 +274,8 @@ function setCell(id: string, k: string, v: string) {
   }
   // Priority (#73): n puts the task nth and shifts the rest down; blank takes it off the list.
   if (k === 'prio') {
-    const s = String(v).trim(), n = Math.floor(+s);
-    if (s && !(n > 0)) { toast('Priority is a whole number from 1 (first), or blank for not prioritized.'); return false }
+    const s = String(v).trim(), n = +s, why = prioWhy(s);
+    if (why) { toast(why); return false }
     if ((s ? String(n) : '') === String(C.rank[id] || '')) return true;
     mutate((S, C) => prioPut(S, C, id, s ? n - 1 : null)); return true;
   }
@@ -292,6 +292,7 @@ function setCell(id: string, k: string, v: string) {
   return true;
 }
 
+/** initial: the key typed on the cell, which starts the edit: a text's or date's first character, a list's typeahead. */
 interface Ed extends Sel { initial?: string }
 
 /** The open cell editor: its own value until it commits. */
@@ -319,6 +320,12 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   // Once, as the editor opens: later keystrokes change ed.initial's meaning, not where the caret starts.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // A list opened by typing jumps to that letter, as typing in the open list does. Space would pick, so it only opens.
+  useEffect(() => {
+    if (!sel || !ed.initial?.trim()) return;
+    const t = setTimeout(() => { const o = document.activeElement; if (o?.getAttribute('role') === 'option') o.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: ed.initial, bubbles: true })) });
+    return () => clearTimeout(t);
+  }, [sel, ed.initial]);
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Enter') { e.preventDefault(); commit([1, 0]) }
     else if (e.key === 'Tab') { e.preventDefault(); commit([0, e.shiftKey ? -1 : 1]) }
@@ -346,7 +353,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   const outside = grp ? GRP_ORDER : undefined;
   // A task's or external's dates keep their order and follow its status (#612).
   const rule = DATES[k] ? (v: string) => itemDateWhy(it, k as DateKey, v, today()) : undefined;
-  if (col.d) return <DateField {...p} {...grp} outside={outside} check={rule} onRefuse={toast} aria-invalid={bad || undefined} value={val} onCommit={v => commit(null, v)} clearable={false}
+  if (col.d) return <DateField {...p} {...grp} outside={outside} check={rule} onRefuse={toast} aria-invalid={bad || undefined} value={val} typed={ed.initial} onCommit={v => commit(null, v)} clearable={false}
     onKeyDown={e => {
       if (e.key === 'Enter' || e.key === 'Tab') {
         const t = e.currentTarget.value, v = readDate(t, false, grp?.min, grp?.max), why = v === null ? dateWhy(t, grp?.min, grp?.max, outside) : v && rule ? rule(v) : '';
@@ -357,8 +364,9 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     }}
     onBlur={e => {
       if (e.currentTarget.parentElement!.contains(e.relatedTarget)) return;
-      const v = readDate(e.currentTarget.value, false, grp?.min, grp?.max);
-      if (v === null || (v && rule?.(v))) { fin.current = true; done(null) } else commit(null, v);
+      // Said here too: a cell opened by typing one character has had no change event to say it (#594).
+      const t = e.currentTarget.value, v = readDate(t, false, grp?.min, grp?.max), why = v === null ? dateWhy(t, grp?.min, grp?.max, outside) : v && rule ? rule(v) : '';
+      if (v === null || why) { if (why) toast(why); fin.current = true; done(null) } else commit(null, v);
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
   if (k === 'owner') return <><input {...p} type="text" value={val} list={people.list} autoComplete="off" onChange={e => setVal(e.target.value)} />{people.el}</>;
@@ -469,7 +477,7 @@ function Rows({ args, rows, hot }: { args: RowArgs; rows: GRow[]; hot: Hot }) {
 }
 
 export function Grid() {
-  const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel), ro = !useCanEdit();
+  const P = usePlan(), { C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel), ro = !useCanEdit();
   const [picked, setGsel] = useState<Sel | null>(null), [ed, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
   // A view may still list a custom field the plan has since removed: its column is skipped.
   const { V } = useGridView(), cmpOn = !!compared.use();
@@ -503,7 +511,7 @@ export function Grid() {
     const it = addRow(type, parent);
     // A view's filters or grouping may hide the new row: say so, with a way to show it.
     const P = store.get().plan, gv = gridViewNow(), shown = viewRows(P.S, P.C, gv, gv.id === DEFAULT_ID ? P.C.fs : null, shut, calNames.get()).rows.some(r => 'id' in r && r.id === it.id);
-    if (!shown) { toast(`Added ${P.C.lbl[it.id] || it.name}, hidden by this view's filters`, { label: 'Show', run: () => { setShut(new Set()); editGridView(v => { v.filt = {} }) } }); return }
+    if (!shown) { toast(`Added ${P.C.lbl[it.id] || it.name}, hidden by this view's filters`, { label: 'Show', run: () => { setShut(new Set()); clearGridFilters() } }); return }
     const s = { id: it.id, k: 'name' }; setGsel(s); setEd(s);
   };
   const head = useHeaderDrag();
@@ -549,7 +557,7 @@ export function Grid() {
     // One Esc does one thing: leaving the cell keeps the rows and the item selected.
     else if (k === 'Escape') { if (gsel) { e.preventDefault(); setGsel(null) } }
     else if ((k === 'Delete' || k === 'Backspace') && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) && !['name', 'status', 'rel'].includes(gsel.k)) { e.preventDefault(); setCell(gsel.id, gsel.k, '') } }
-    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { const col = cols.find(c => c.k === gsel.k); if (col && !col.d && !['status', 'rel'].includes(gsel.k) && cfOfKey(S, gsel.k)?.type !== 'select' && cellEditable(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k) } }
+    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k === ' ' && cols.find(c => c.k === gsel.k)?.d ? undefined : k) } }
   };
 
   const args = useMemo(() => ({ S: P.S, C: P.C, cols, flat, shut, msel, gwrap, ro }), [P, cols, flat, shut, msel, gwrap, ro]);

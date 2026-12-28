@@ -80,6 +80,8 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt td.editing{padding:var(--s1) var(--s2);overflow:visible}
 /* A cell editor is the compact field, already focused, filling its cell. */
 .gt td :is(input,.sel){min-width:120px}
+/* A whole typed date (YYYY-MM-DD) shows beside the calendar button (#594); there's no clear button to leave room for. */
+.gt td.editing .datef>input{width:0;min-width:calc(11ch + 2*var(--s2) + var(--db));padding-right:calc(var(--s2) + var(--db))}
 /* Notes (#184): a marker counts the lines the cell hides; Wrap in the header shows each note in full. Its editor is a
    text area in a pop-up under the cell. */
 .gt .gnl{display:flex;align-items:baseline;gap:var(--s2)}
