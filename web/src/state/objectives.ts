@@ -31,6 +31,8 @@ export interface PiSection {
 export interface ObjectiveFields { title?: string; stretch?: boolean; planned_bv?: number; actual_bv?: number | null; items?: { plan: string; item: string }[]; key_results?: KeyResult[] }
 
 export const piSection = cell<PiSection | null>(null);
+/** Why the set watched can't be shown, when it never loaded; '' otherwise. */
+export const piErr = cell('');
 
 /** The Objectives page's team and period (#357); null: your team (an admin's first), the period today falls in. */
 export const objPick = cell<{ team: number | null; period: string | null }>({ team: null, period: null });
@@ -55,11 +57,12 @@ async function poll(): Promise<void> {
     const n = ++asked, cur = piSection.get();
     try {
       const r = await api<PiSection | { rev: number; unchanged: true }>('GET', `/api/objectives?${q(k)}${same(cur, k) ? `&rev=${cur!.rev}&viewer=${encodeURIComponent(cur!.viewer)}` : ''}`);
-      if (n === asked && watched === k && !('unchanged' in r)) piSection.set(r);
+      if (n === asked && watched === k) { piErr.set(''); if (!('unchanged' in r)) piSection.set(r) }
       failing = false;
     } catch (e) {
-      // Once per outage, not every second.
-      if (!failing && !(e instanceof ApiError && e.status === 0)) toast('Couldn\'t load the objectives: ' + (e as Error).message);
+      // With no set on screen the page itself says so; over one, a message once per outage, not every second.
+      if (!same(piSection.get(), k)) { if (n === asked && watched === k) piErr.set((e as Error).message) }
+      else if (!failing && !(e instanceof ApiError && e.status === 0)) toast('Couldn\'t load the objectives: ' + (e as Error).message);
       failing = true;
     }
   }
@@ -70,17 +73,19 @@ let viewer = '';
 people.subscribe(() => {
   const me = people.get()?.me, k = me ? `${me.id}:${me.role}:${me.team_id ?? ''}` : '';
   if (k === viewer) return;
-  viewer = k; piSection.set(null);
+  viewer = k; piSection.set(null); piErr.set('');
   if (watched !== null) void poll();
 });
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watched !== null) void poll() });
+
+export function retryObjectives() { piErr.set(''); void poll() }
 
 /** Show team `team`'s set for `period` and keep it live; the returned function stops. */
 export function watchObjectives(team: number, period: string): () => void {
   const k = { team, period };
   watched = k;
   if (!same(piSection.get(), k)) piSection.set(null);
-  void poll();
+  retryObjectives();
   return () => { if (watched === k) { watched = null; clearTimeout(timer) } };
 }
 

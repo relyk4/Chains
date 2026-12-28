@@ -1,11 +1,12 @@
-// Search (#242), outside the plan store: Find on map's matches (never saved, never in Undo), this browser's recent
-// picks and searches, and the server's answer for other plans and people.
+// Search (#242), outside the plan store: Find on map's matches (never saved, never in Undo), your recent
+// picks and searches in this browser, and the server's answer for other plans and people.
 import { api } from './api';
 import { drawable, type Recent } from '../model/search';
 import { cell } from './cell';
 import { gridViewNow } from './gridViews';
+import { whenView } from './itemRoute';
 import { expandTo, reveal } from './items';
-import { K, LS } from './prefs';
+import { K, LS, person } from './prefs';
 import { store } from './store';
 
 /** Find on map: the matching items of plan, in outline order, and the one stepped to. */
@@ -17,7 +18,7 @@ export function showHits(q: string, ids: string[]) {
   const plan = store.get().cur?.id; if (!plan || !ids.length) return;
   expandTo(ids);
   hits.set({ plan, q, ids, at: 0 });
-  requestAnimationFrame(() => reveal(ids[0]!));
+  whenView(() => reveal(ids[0]!));
 }
 /** The matches the view showing draws (Filter, Dated items only), collapsed rows aside. */
 const canDraw = () => { const { plan: { S, C }, v } = store.get(); return drawable(S, C, v.view, v.prioRows, gridViewNow()) };
@@ -31,7 +32,7 @@ export function stepHit(d: number) {
     if (!ok.has(id)) continue;
     expandTo([id]);
     if (at !== h.at) hits.set({ ...h, at });
-    requestAnimationFrame(() => reveal(id));
+    whenView(() => reveal(id));
     return;
   }
 }
@@ -50,9 +51,10 @@ store.subscribe(() => {
 
 const MAX_RECENT = 8;
 interface Stored { picks: Recent[]; qs: string[] }
-const load = (): Stored => { try { const v = JSON.parse(LS.get(K.recent) || '{}') as Partial<Stored>; return { picks: Array.isArray(v.picks) ? v.picks : [], qs: Array.isArray(v.qs) ? v.qs.filter(x => typeof x === 'string') : [] } } catch { return { picks: [], qs: [] } } };
+const load = (): Stored => { try { const v = JSON.parse(LS.get(K.recent(person.get())) || '{}') as Partial<Stored>; return { picks: Array.isArray(v.picks) ? v.picks : [], qs: Array.isArray(v.qs) ? v.qs.filter(x => typeof x === 'string') : [] } } catch { return { picks: [], qs: [] } } };
 export const recent = cell<Stored>(load());
-function keep(s: Stored) { LS.set(K.recent, JSON.stringify(s)); recent.set(s) }
+person.subscribe(() => recent.set(load()));
+function keep(s: Stored) { LS.set(K.recent(person.get()), JSON.stringify(s)); recent.set(s) }
 export function rememberPick(r: Recent, q: string) {
   const s = recent.get(), t = q.trim();
   keep({ picks: [r, ...s.picks.filter(x => !(x.kind === r.kind && x.id === r.id && x.plan === r.plan))].slice(0, MAX_RECENT),

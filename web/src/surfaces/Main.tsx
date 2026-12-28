@@ -51,8 +51,15 @@ import { BaselineBar } from './Baseline';
 /** The app bar's start, shared with the Calendar's: the demo sign-in warning and, on phones, the sidebar button. */
 export function AppBarStart() {
   const demo = useStore(s => s.demo) !== null, open = useStore(s => s.v.railOpen);
+  // The sticky app bar's height (--ab), on every page: what sticks under it, and how far from the top the page keeps
+  // what gets the focus (scroll-padding). It is 0 in full screen, and the demo warning in it can wrap.
+  useLayoutEffect(() => {
+    const bar = document.querySelector<HTMLElement>('.appbar'), set = () => document.documentElement.style.setProperty('--ab', (bar?.offsetHeight ?? 0) + 'px');
+    set(); if (!bar) return;
+    const ro = new ResizeObserver(set); ro.observe(bar); return () => ro.disconnect();
+  }, []);
   return <>
-    {/* In the sticky header so it stays in view; stickTops counts it in --ab. */}
+    {/* In the sticky header so it stays in view; it counts in --ab. */}
     {demo ? <p className="demo-bar" id="demo-bar" role="note"><Ico n="alert" />Demo sign-in: anyone can act as anyone. Don't use with real data.</p> : null}
     <IconButton icon="menu" id="rail-tg" label="Show plans" aria-expanded={open} aria-controls="rail" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
   </>;
@@ -74,7 +81,8 @@ function WatchPlan() {
   const w = watching.use();
   return w ? <Check id="watch-plan" checked={w.whole} onSelect={() => void setWatch(!w.whole)}>Watch this plan</Check> : null;
 }
-function AppBar() {
+/** onItem: over an item's page (#754), which has no map to export. */
+export function AppBar({ onItem }: { onItem?: boolean }) {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
   const manage = useStore(canManage), ppl = people.use(), del = mayDelete(cur, ppl?.me), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
@@ -109,7 +117,7 @@ function AppBar() {
       <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>
       <Item data-m="csv" aria-label="Download CSV" onSelect={() => dl('.csv', csv(S, C), 'text/csv')}><Ico n="download" />CSV</Item>
       <Item data-m="jira" aria-label="Download for Jira (CSV)" onSelect={() => dl('-jira.csv', jiraCsv(S, C), 'text/csv')}><Ico n="download" />For Jira (CSV)</Item>
-      {view === 'map' ? <>
+      {view === 'map' && !onItem ? <>
         <p className="fh" aria-hidden="true">Export map</p>
         <Item data-m="png" aria-label="Export map as image (PNG)" onSelect={() => void exportPng(false)}><Ico n="download" />Image (PNG)</Item>
         <Item data-m="pngl" aria-label="Export map as image in the light theme (PNG)" onSelect={() => void exportPng(true)}><Ico n="sun" />Image, light theme (PNG)</Item>
@@ -159,7 +167,7 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
 
 // ------------------------------------------------------------------ toolbar
 const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['story', 'storymap', 'Story map'], ['metrics', 'chart', 'Metrics']];
-const VNAME = Object.fromEntries(TABS.map(([v, , l]) => [v, l])) as Record<View, string>;
+export const VNAME = Object.fromEntries(TABS.map(([v, , l]) => [v, l])) as Record<View, string>;
 const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics', story: 'story' } as const;
 const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv', story: 'smv' };
 /** The views that fit the tab row (and the row's least width, set on it): every tab is measured in a hidden copy of the row (`.tabs-m`), then the ones past
@@ -332,7 +340,7 @@ function whoSum(S: Plan, C: Computed, flt: Flt, who: Who | null, teams: readonly
   return p.length ? ': ' + p.join(', ') : '';
 }
 export function Main() {
-  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = liveFlt(S, useStore(s => s.v.flt)), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = liveFlt(S, useStore(s => s.v.flt)), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams, edit = useCanEdit();
   const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />
@@ -345,8 +353,8 @@ export function Main() {
       <ScenarioBar />
       <BaselineBar />
       {view === 'grid' ? <GridViewBar /> : null}
-      {/* The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
-      <div id="views" tabIndex={-1}>
+      {/* data-ro: a plan you can only view, so nothing looks draggable (map.css, #631). The view panels. Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
+      <div id="views" tabIndex={-1} data-ro={edit ? undefined : ''}>
         <MapView hidden={view !== 'map'} />
         <Grid />
         <Gantt />
