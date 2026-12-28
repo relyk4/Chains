@@ -1,7 +1,7 @@
 // The dependency map view: #board > #grid (map.js renderBoard, drawn by layoutMap), its interactions (mapDrag.ts),
 // sideways scrolling, zoom anchoring, and redrawing when the board's width or the window's height changes.
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsFit, hsGet, hsSet, useHScroll } from '../state/hscroll';
 import { tlBody, useSizes } from '../state/sizes';
 import { setView, store } from '../state/store';
@@ -23,17 +23,18 @@ export function MapView({ hidden }: { hidden: boolean }) {
   // Where things were at the last draw, for keeping the timeline's scroll and the zoom's anchor point.
   const last = useRef<{ z: number; tsl: number | null; tst: number; chartTop: number; chartLeft: number; LW: number; hdr: number } | null>(null);
   const taskLabel = S.taskLabel, kw = useMemo(() => hidden ? 0 : keyW(taskLabel, C), [hidden, C, taskLabel]);
+  const ro = !useCanEdit();
   // Redrawn only when what it reads changed; nonce is a redraw() call (the window's height moved the timeline's limit).
   // Routing and tag placement (the costly part) don't rerun for critOn or msel, which only restyle.
-  const pre = useMemo(() => hidden ? null : mapPre(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, who }, sz, W || 960, kw, P.oo),
+  const pre = useMemo(() => hidden ? null : mapPre(P.S, P.C, { sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, who, ro }, sz, W || 960, kw, P.oo),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nonce isn't read: redraw() asks for a new layout
-    [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, who, sz, W, kw, nonce]);
+    [hidden, P, sel, selRel, focus, flt, prioRows, linesOn, tagsOn, mapZ, who, ro, sz, W, kw, nonce]);
   // Routes are kept while what they read (pre.key) is the same, as it mostly is after a selection (#325).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on pre.key: any pre with that key routes the same
   const routes = useMemo(() => pre && mapRoutes(pre), [pre?.key]);
   const stage = useMemo(() => pre && routes && mapDraw(pre, routes), [pre, routes]);
   // The baseline comparison (#335) and RAID flags are layers on top of the stage: they never rerun routing.
-  const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf, xr }, cmp), [stage, critOn, msel, rf, xr, cmp]);
+  const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), lay = useMemo(() => stage && layoutMap(stage, { critOn, msel, rf, xr, ro }, cmp), [stage, critOn, msel, rf, xr, ro, cmp]);
 
   useHScroll('map');
   // The first width comes from the board once it is laid out, before paint; the ResizeObserver below keeps it current.

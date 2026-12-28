@@ -78,12 +78,12 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
   const rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs), kw = useMemo(() => keyW(S.taskLabel, C), [S.taskLabel, C]);
   // The map's own stages (Map.tsx), as with the item selected: routing, the costly one, reruns only when its key changes.
   const pre = useMemo(() => {
-    const v: LinkV = { sel: it.id, selRel: null, focus: null, flt: { hide: [], compact: false }, prioRows: true, linesOn: false, tagsOn: false, mapZ: z };
-    return mapPre(S, { ...C, fs: null, hr: null }, v, sz, W || 700, kw, oo, { rows, steps, move: edit });
-  }, [S, C, it.id, z, sz, W, kw, oo, rows, steps, edit]);
+    const v: LinkV = { sel: it.id, selRel: null, focus: null, flt: { hide: [], compact: false }, prioRows: true, linesOn: false, tagsOn: false, mapZ: z, ro: true };
+    return mapPre(S, { ...C, fs: null, hr: null }, v, sz, W || 700, kw, oo, { rows, steps });
+  }, [S, C, it.id, z, sz, W, kw, oo, rows, steps]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on pre.key: any pre with that key routes the same
   const routes = useMemo(() => mapRoutes(pre), [pre.key]), stage = useMemo(() => mapDraw(pre, routes), [pre, routes]);
-  const lay = useMemo(() => layoutMap(stage, { critOn: false, msel: [], rf, xr }, null), [stage, rf, xr]);
+  const lay = useMemo(() => layoutMap(stage, { critOn: false, msel: [], rf, xr, ro: !edit }, null), [stage, rf, xr, edit]);
   useLayoutEffect(() => {
     const b = box.current!, fit = () => setW(b.clientWidth), ro = new ResizeObserver(fit); fit(); ro.observe(b);
     return () => ro.disconnect();
