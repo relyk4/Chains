@@ -13,7 +13,7 @@ import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
 import { setFlt, setHide } from '../state/store';
 import { FST, fltN, liveFlt, taskState } from '../model/compute';
 import { WhoFilter } from './WhoFilter';
-import { deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
+import { clearGridFilters, deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
@@ -86,7 +86,7 @@ function StatusFilter() {
     {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => setHide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<span className="fl1">Owner out</span>} /> : null}
     <WhoFilter C={C} flt={flt} />
-    <p className="fn">In Default this is the filter the map, Gantt and Releases use too.</p>
+    <p className="fn">Except the text box at the top, everything above also filters the map, Gantt and Releases.</p>
   </>;
 }
 
@@ -96,16 +96,16 @@ function Filter({ V }: { V: GridView }) {
   const has = (k: ArrK, x: string) => { const on: readonly string[] = f[k] ?? []; return on.includes(x) };
   const list = (k: ArrK) => <><p className="fh">{F_NAMES[k]}</p>{opts[k].map(([x, l]) => <CheckRow key={x || '-'} cls="fo" data-gvf={`${k}:${x}`} checked={has(k, x)} onChange={on => tog(f, k, x, on)} inner={<span className="fl1">{l}</span>} />)}</>;
   return <Pop id="gvf" className="menu fl gvf" label="Filter this view" trigger={<Tip tip="Filter the rows of this view"><button className="btn quiet" id="gvf-btn" aria-haspopup="true" aria-pressed={n > 0}><Ico n="filter" /><span className="tbl">Filter</span>{n ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
-    <label className="field gvf-q">Name, key or notes contain<input id="gvf-text" type="search" value={f.text || ''} maxLength={200} onChange={e => setF('text', e.target.value)} /></label>
+    <label className="field gvf-q">Name, ticket or notes contain<input id="gvf-text" type="search" value={f.text || ''} maxLength={200} onChange={e => setF('text', e.target.value)} /></label>
     {/* In Default the toolbar's filter is the one Status and Owner list (decision 107). */}
     {def ? null : <QueryFilter id="gvf-q" value={f.q ?? ''} onChange={q => setF('q', q.trim() ? q : undefined)} />}
     {def ? <StatusFilter /> : list('status')}{def || !S.statuses ? null : list('st')}{list('type')}
-    <p className="fh">Due</p>
+    <p className="fh">Target end</p>
     {DUES.map(([k, l]) => <CheckRow key={k} cls="fo" data-gvf={'due:' + k} checked={f.due === k} onChange={on => setF('due', on ? k : undefined)} inner={<span className="fl1">{l}</span>} />)}
     {f.due === 'range' ? <div className="gvf-dates"><DateField id="gvf-from" label="From" value={f.from || ''} max={f.to || undefined} onChange={d => setF('from', d || undefined)} /><DateField id="gvf-to" label="To" value={f.to || ''} min={f.from || undefined} onChange={d => setF('to', d || undefined)} /></div> : null}
     {list('flags')}{def ? null : list('owner')}{list('rel')}{list('pi')}{list('sprint')}{def ? null : list('label')}{list('under')}
-    <p className="fn">Filters combine: a row shows only when it matches every one. They change this Grid view only, not the map, Gantt or Releases.</p>
-    <div className="fq"><button className="btn sm" id="gvf-clear" disabled={!n} onClick={() => editGridView(v => { v.filt = {} })}>Clear filters</button></div>
+    <p className="fn">Filters combine: a row shows only when it matches every one. {def ? 'Type and everything below it change the Grid only.' : 'They change this Grid view only, not the map, Gantt or Releases.'}</p>
+    <div className="fq"><button className="btn sm" id="gvf-clear" disabled={!n} onClick={clearGridFilters}>Clear filters</button></div>
   </Pop>;
 }
 
@@ -159,7 +159,7 @@ function GridViewChips({ V }: { V: GridView }) {
   const chip = (id: string, label: ReactNode, rm: () => void) => <button key={id} className="chip gvchip" data-gvchip={id} aria-label={`Remove filter ${id}`} onClick={rm}>{label}<Ico n="x" /></button>;
   const chips: ReactNode[] = [];
   for (const k of ['status', 'st', 'type', 'owner', 'rel', 'pi', 'sprint', 'label', 'under', 'flags'] as ArrK[]) if (f[k]) chips.push(chip(k, `${F_NAMES[k]}: ${f[k].map(x => name(k, x)).join(', ')}`, () => setF(k, undefined)));
-  if (f.due) chips.push(chip('due', f.due === 'range' ? `Due ${f.from || '…'} to ${f.to || '…'}` : DUES.find(d => d[0] === f.due)![1], () => editGridView(v => { delete v.filt.due; delete v.filt.from; delete v.filt.to })));
+  if (f.due) chips.push(chip('due', `Target end: ${f.due === 'range' ? `${f.from || '…'} to ${f.to || '…'}` : DUES.find(d => d[0] === f.due)![1]}`, () => editGridView(v => { delete v.filt.due; delete v.filt.from; delete v.filt.to })));
   if (f.text) chips.push(chip('text', `Contains “${f.text}”`, () => setF('text', undefined)));
   if (f.q) chips.push(chip('q', `Query: ${f.q}`, () => setF('q', undefined)));
   return <div className="gvchips" id="gvchips" role="group" aria-label="Filters on this Grid view">{chips}<button className="lnk bare accent" id="gvchips-clear" onClick={() => editGridView(v => { v.filt = {} })}>Clear all</button></div>;

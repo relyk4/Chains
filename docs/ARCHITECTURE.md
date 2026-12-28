@@ -1075,6 +1075,10 @@ shape the golden tests pin against the classic model, which has no such dates.
 - **Gantt** (`Gantt.tsx` → `Timeline.tsx`): dates only; drag or
   resize bars to change `startBy`/`due`. Opening it centres today.
   Timelines clamp to ±10 years around the status date.
+  Milestone and external connection lines (#564): `tlLines()`
+  (`model/tlLines.ts`, pure, memoized with `tlLayout` on the plan) gives paths,
+  labels for ends that aren't drawn, conflicts and tooltips;
+  `TimelineLines.tsx` draws them first in `.tlp`, so bars cover them.
 - **Releases** (`Releases.tsx`): the list, or a release page when `relPage` is
   set. *Edit release* opens the drawer (`selRel`); *Show on map* switches to
   the map with it selected. The rail lists them too (`Rail.tsx`).
