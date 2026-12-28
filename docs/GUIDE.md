@@ -502,7 +502,7 @@ Rows can be changed too:
 - **Change type**: the *Type* column or the ⋯ menu. When the new type has no
   place for something the item holds, it lists what goes and asks first. A
   feature with tasks can become an objective: its tasks go in a feature inside
-  it. An item that still holds others can't become a task, milestone or external
+  it, which takes its ticket too. An item that still holds others can't become a task, milestone or external
   dependency. A pull from a tracker leaves an item whose type you changed as it is,
   and says so.
 - **Duplicate** copies the item and everything in it as new work: not started,
