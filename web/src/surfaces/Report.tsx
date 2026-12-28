@@ -18,7 +18,8 @@ import { dtFmt, flush, toast } from '../state/store';
 import { K, SS } from '../state/prefs';
 import { CheckRow, Count, Segmented } from '../ui/controls';
 import { calendar } from '../state/ooo';
-import { currentSprint, sprints } from '../state/sprints';
+import { currentSprint } from '../../../shared/sprintstate';
+import { sprints } from '../state/sprints';
 import { BurnView, useBurn } from './Burndown';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
@@ -111,7 +112,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const suggested = useMemo(() => planRag(C), [C]), rag = draft.rag ?? suggested, summary = draft.summary, withBurn = draft.burn, withRm = draft.rm;
   const [busy, setBusy] = useState(false);
   // The server's today, as the Calendar uses: none without a sign-in, and then no sprints either.
-  const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) ?? null : null), [sl, day]);
+  const sl = sprints.use(), day = calendar.use()?.today ?? '', sprint = useMemo(() => (sl?.sprints.length && day ? currentSprint(sl.sprints, day) : null), [sl, day]);
   const burn = useBurn(withBurn ? sprint : null, day, 'sp');
   useEffect(() => {
     let live = true;

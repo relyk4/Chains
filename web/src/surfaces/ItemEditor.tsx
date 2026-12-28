@@ -1,7 +1,7 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okUrl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
+import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, live, okUrl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
@@ -9,6 +9,7 @@ import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
 import { downOf, featsOf, held, heldBy, heldUp, linkBase, linkState, planTeams, prioPut, prioWhy, rkTxt, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, parentsOf, placeMark, setParent } from '../model/items';
+import { setLink } from '../model/tlPick';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useCanEdit, useStore } from '../state/hooks';
@@ -161,7 +162,7 @@ function DepCard({ C, n, l, bump }: { C: Computed; n: Item; l: Link; bump: () =>
   return <div className={`dep ${l.type}${bk ? ' bk' : ''}`} id={'dep-' + id}>
     <div className="dtop"><KindGlyph C={C} n={C.map[id]!} /><button className="lnk" data-go={id} onClick={() => go(id)}>{nameOf(C, id)}</button><i className={`tp ${l.type}${bk ? ' bk' : ''}`}>{l.type + lagTxt(l)}</i><span className={'dst ' + s.toLowerCase()}>{s}</span>
       <Tip tip="Type, lag, status and note"><button className="btn icon sm dlk" id={'dlo-' + id} data-lko={id} aria-expanded={on} aria-controls={'dlk-' + id} aria-label={`Edit the link to ${name}`} onClick={e => { const k = n.id + '>' + id; if (!edLk.delete(k)) edLk.add(k); e.currentTarget.focus(); bump() }}><Ico n="chev-down" c="cv" /></button></Tip>
-      <IconButton icon="x" className="sm danger" data-rmdep={id} label={`Remove link to ${name}`} tip="Remove link" onClick={() => mutate(S => { const o = itm(S, n.id); if (o) o.deps = o.deps.filter(x => x.id !== id) })} /></div>
+      <IconButton icon="x" className="sm danger" data-rmdep={id} label={`Remove link to ${name}`} tip="Remove link" onClick={() => mutate(S => setLink(S, n.id, id, null))} /></div>
     {!on && l.note ? <p className="dnote">{l.note}</p> : null}
     <div className="dbody" id={'dlk-' + id} hidden={!on}>
       <div className="drow"><label>Type<Select id={'lt-' + id} data-lk={id} data-lf="type" value={l.type} onChange={v => setL('type', v)} options={Object.entries(TYPES).map(([k, v]) => ({ v: k, l: `${k}: ${v}` }))} /></label>
@@ -180,7 +181,7 @@ function PickList({ C, it, q }: { C: Computed; it: Item; q: string }) {
   return <>{list.map(t => {
     const loop = down.has(t.id);
     return <CheckRow key={t.id} cls={`pk${loop ? ' off' : ''}`} data-dep={t.id} checked={it.deps.some(l => l.id === t.id)} disabled={loop}
-      onChange={on => { mutate(S => { const o = itm(S, it.id)!; o.deps = on ? [...o.deps, link(t.id)] : o.deps.filter(x => x.id !== t.id) }) }}
+      onChange={on => { mutate(S => setLink(S, it.id, t.id, on ? 'FS' : null)) }}
       inner={<><span className="cd">{C.lbl[t.id]}</span><span className="nm">{t.name}</span>{loop ? <em>would create a loop</em> : null}</>} />;
   })}</>;
 }

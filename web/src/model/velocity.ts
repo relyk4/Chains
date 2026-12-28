@@ -1,8 +1,9 @@
 // Velocity (#107): what the Capacity tab's velocity section shows, from each sprint's totals as the server sends them
 // (planned, available after OOO per #106, completed, and how many people have completed SP entered). Pure, so the
 // numbers are tested without a page.
+import { activeSprint, hasEnded, stateOf, type Stated } from '../../../shared/sprintstate';
 
-interface SprintTotals { name: string; start: string; end: string; totals: { planned_sp: number; available_sp: number; completed_sp: number; completed_n: number } }
+interface SprintTotals extends Stated { name: string; totals: { planned_sp: number; available_sp: number; completed_sp: number; completed_n: number } }
 
 /** Sprints the chart shows at most; the average looks at the last AVG_OF. */
 const CHART_SPRINTS = 8;
@@ -32,9 +33,9 @@ export const entered = (s: SprintTotals) => s.totals.completed_n > 0;
 /** Velocity over `sprints` (in date order) as of `today` (YYYY-MM-DD). A sprint counts once it has ended and someone's
  * completed SP is in. */
 export function velocity<S extends SprintTotals>(sprints: readonly S[], today: string): Velocity<S> {
-  const ended = sprints.filter(s => s.end < today), last = ended.filter(entered).slice(-AVG_OF);
+  const ended = sprints.filter(s => hasEnded(s, today)), last = ended.filter(entered).slice(-AVG_OF);
   const done = last.reduce((n, s) => n + s.totals.completed_sp, 0), avail = last.reduce((n, s) => n + s.totals.available_sp, 0);
-  const upcoming = sprints.find(s => s.start > today), current = sprints.find(s => s.start <= today && s.end >= today);
+  const upcoming = sprints.find(s => stateOf(s, today) === 'planned'), current = activeSprint(sprints, today);
   return {
     shown: ended.slice(-CHART_SPRINTS),
     average: last.length ? round1(done / last.length) : null,

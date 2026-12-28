@@ -8,6 +8,44 @@ import type { Item, ItemType } from './types';
 /** A change log row as the server sends it; old and new are the History texts ("In progress", "5", "Sprint 4"). */
 export interface LogRow { id: number; ts: number; item_id: string; item_type: string; item_name: string; field: string; old: string; new: string }
 
+/** The History line of a sprint renamed on the Calendar (#746): one for the plan, old name to new, as every item followed. */
+export const RENAMED = 'Sprint renamed';
+/** What a sprint's name back at `since` (epoch seconds) is now, by the renames in `rows` (newest first) since. */
+export function sprintNow(rows: readonly LogRow[], since: number): (name: string) => string {
+  const now = new Map<string, string>();
+  for (const r of together(rows)) {
+    if (r[0]!.ts < since) break;
+    if (r[0]!.field === RENAMED) renamed(now, r);
+  }
+  return n => now.get(n) ?? n;
+}
+/** The rows one by one, but sprints renamed in one save together: two may have swapped names. */
+function together(rows: readonly LogRow[]): LogRow[][] {
+  const out: LogRow[][] = [];
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (last && r.field === RENAMED && last[0]!.field === RENAMED && last[0]!.ts === r.ts) last.push(r); else out.push([r]);
+  }
+  return out;
+}
+/** Goes back past one save's renames: before it each sprint had r.old, and r.new was no name of it. */
+function renamed(now: Map<string, string>, rs: LogRow[]) {
+  const to = rs.map(r => now.get(r.new) ?? r.new);
+  for (const r of rs) now.delete(r.new);
+  rs.forEach((r, i) => now.set(r.old, to[i]!));
+}
+/** The rows with every sprint under its name now, and the base's items from before them all. */
+function followed(rows: readonly LogRow[], base: readonly Item[]): { rows: readonly LogRow[]; base: readonly Item[] } {
+  if (!rows.some(r => r.field === RENAMED)) return { rows, base };
+  const now = new Map<string, string>(), is = (n: string) => now.get(n) ?? n, out: LogRow[] = [];
+  for (const rs of together(rows)) {
+    const r = rs[0]!;
+    if (r.field === RENAMED) renamed(now, rs);
+    else out.push(r.field === 'Sprint' ? { ...r, old: is(r.old), new: is(r.new) } : r);
+  }
+  return { rows: out, base: base.map(n => (n.sprint && now.has(n.sprint) ? { ...n, sprint: is(n.sprint) } : n)) };
+}
+
 /** What an item was at one moment. */
 export interface ItemState { id: string; type: ItemType; name: string; status: string; sp?: number; sprint: string; team: string }
 
@@ -50,9 +88,10 @@ function atDeletion(rows: readonly LogRow[], base: readonly Item[]): Map<string,
 }
 
 /** The items' states at each moment in `at` (epoch seconds, oldest first), from `items` now and the change log `rows`
- * (newest first, as the server lists them, reaching back to at least at[0]). base: a version's items from before
- * at[0], for deleted items the log says little about. */
-export function statesAt(items: readonly Item[], rows: readonly LogRow[], at: readonly number[], base: readonly Item[] = []): Map<string, ItemState>[] {
+ * (newest first, as the server lists them, reaching back to at least at[0]). was: a version's items from before
+ * at[0], for deleted items the log says little about. A sprint renamed since goes by its name now throughout. */
+export function statesAt(items: readonly Item[], log: readonly LogRow[], at: readonly number[], was: readonly Item[] = []): Map<string, ItemState>[] {
+  const { rows, base } = followed(log, was);
   const cur = new Map(items.map(n => [n.id, of(n)])), gone = atDeletion(rows, base);
   const out: Map<string, ItemState>[] = new Array<Map<string, ItemState>>(at.length);
   let r = 0;
