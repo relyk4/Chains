@@ -1,0 +1,108 @@
+// Drawing only the rows in or near the window (decision 286), on TanStack Virtual, for a long list that scrolls with the
+// page: the Grid. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
+// scrolled to: the caller's pins, the row last focused and the ones Tab goes to from it.
+import { useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
+import type { ShownRows } from '../state/shownRows';
+import { WHOLE } from './useWindow';
+
+/** Rows drawn above and below the ones in the window, so a scroll shows rows at once. */
+const OVER = 12;
+
+/** The list; the same object while its rows are the same. */
+export interface RowList {
+  ids: readonly string[];
+  /** What row i looks like: rows of a kind are taken as equally tall until they are drawn. */
+  kind: (i: number) => string;
+  /** Whether row i holds something Tab stops at. */
+  stop: (i: number) => boolean;
+}
+/** A row to draw, by its place in the list, or the height in px of a run of rows left out; k is that run's React key. */
+export type RowPart = { row: number } | { gap: number; k: string };
+
+/** The rows in range with OVER more on each side, and the pinned ones (-1: none), in order. */
+export function withPins({ startIndex, endIndex, count }: Pick<Range, 'startIndex' | 'endIndex' | 'count'>, pins: readonly number[]): number[] {
+  const s = new Set(pins.filter(i => i >= 0 && i < count));
+  for (let i = Math.max(0, startIndex - OVER), to = Math.min(count - 1, endIndex + OVER); i <= to; i++) s.add(i);
+  return [...s].sort((a, b) => a - b);
+}
+/** The rows where Tab goes next from row f (-1: the focus is outside the list), each way, and the list's first and last. */
+export function tabStops(n: number, stop: (i: number) => boolean, f: number): number[] {
+  const from = (i: number, d: 1 | -1) => { while (i >= 0 && i < n && !stop(i)) i += d; return i < n ? i : -1 };
+  return [from(0, 1), from(n - 1, -1), ...f < 0 ? [] : [from(f - 1, -1), from(f + 1, 1)]];
+}
+
+/**
+ * What to draw of a list whose rows are children of `box`, each with `data-index` and `ref={measure}` while `on`.
+ * look: what changes every row's height (compact rows, whole notes). pins: ids of rows to keep drawn. guess: a row's height by kind,
+ * for the first draw.
+ */
+export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess }: { look?: string; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
+  const n = list.ids.length, [print, setPrint] = useState(false), on = n > WHOLE && !print;
+  const [margin, setMargin] = useState(0), [tall, setTall] = useState<Record<string, number>>({});
+  const [focus, setFocus] = useState<string>(), [want, setWant] = useState<string>();
+  const [first] = useState(() => ({ width: innerWidth, height: innerHeight }));
+  const at = useMemo(() => new Map(list.ids.map((id, i) => [id, i])), [list]);
+  const f = focus === undefined ? -1 : at.get(focus) ?? -1;
+  const keep = on ? [...[...pins, focus, want].map(id => id === undefined ? -1 : at.get(id) ?? -1), ...tabStops(n, list.stop, f)] : [];
+  const key = useCallback((i: number) => look + ' ' + list.ids[i]!, [list, look]);
+  const size = (i: number) => tall[look + list.kind(i)] ?? guess(list.kind(i));
+  const v = useWindowVirtualizer<HTMLElement, string>({
+    count: on ? n : 0, enabled: on, getItemKey: key, estimateSize: size, scrollMargin: margin, initialRect: first,
+    rangeExtractor: r => withPins(r, keep),
+  });
+  useLayoutEffect(() => {
+    const el = box.current; if (!on || !el) return;
+    const top = () => setMargin(Math.round(el.getBoundingClientRect().top + scrollY));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- where the list starts needs it laid out
+    top();
+    // Something above the list growing or going moves it, and makes the page taller or shorter.
+    const ro = new ResizeObserver(top); ro.observe(document.body); return () => ro.disconnect();
+  }, [box, on]);
+  // How tall the kinds of row just drawn are, before paint.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const el = box.current; if (!on || !el) return;
+    const add: Record<string, number> = {};
+    for (const r of el.children) {
+      const { index } = (r as HTMLElement).dataset; if (index === undefined) continue;
+      const k = look + list.kind(+index), h = (r as HTMLElement).offsetHeight; if (h && !(k in tall) && !(k in add)) add[k] = h;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measuring needs the laid-out rows
+    if (Object.keys(add).length) setTall({ ...tall, ...add });
+  });
+  // A kind's height just learned goes for its rows not drawn yet.
+  useLayoutEffect(() => { v.measure({ keepMeasured: true }) }, [v, tall]);
+  useEffect(() => {
+    const el = box.current; if (!on || !el) return;
+    const into = (e: FocusEvent) => { const i = (e.target as Element).closest<HTMLElement>('[data-index]')?.dataset.index; setFocus(i === undefined ? undefined : list.ids[+i]) };
+    // Kept once the focus goes elsewhere: into a menu or popover of the row's, which would close with it.
+    el.addEventListener('focusin', into);
+    return () => { el.removeEventListener('focusin', into) };
+  }, [box, on, list]);
+  // Paper has every row.
+  useEffect(() => {
+    const go = () => flushSync(() => setPrint(true)), done = () => setPrint(false);
+    addEventListener('beforeprint', go); addEventListener('afterprint', done);
+    return () => { removeEventListener('beforeprint', go); removeEventListener('afterprint', done) };
+  }, []);
+
+  const parts: RowPart[] = [];
+  if (!on) for (let i = 0; i < n; i++) parts.push({ row: i });
+  else {
+    let end = margin;
+    for (const x of v.getVirtualItems()) { if (x.start > end) parts.push({ gap: x.start - end, k: 'gap ' + x.key }); parts.push({ row: x.index }); end = x.end }
+    const rest = margin + v.getTotalSize() - end; if (rest > 0) parts.push({ gap: rest, k: 'gap end' });
+  }
+  const shown = useMemo((): ShownRows => ({
+    ids: list.ids,
+    draw: id => { if (on) flushSync(() => setWant(id)) },
+    place: id => {
+      const i = at.get(id), el = box.current; if (i === undefined || !el) return null;
+      if (!on) return el.children[i]?.getBoundingClientRect() ?? null;
+      const m = v.measurementsCache[i], top = el.getBoundingClientRect().top - margin; return m ? { top: top + m.start, bottom: top + m.end } : null;
+    },
+  }), [list, at, on, box, v, margin]);
+  return { on, parts, measure: on ? v.measureElement : undefined, shown };
+}
