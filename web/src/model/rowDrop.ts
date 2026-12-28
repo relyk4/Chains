@@ -10,7 +10,7 @@ export interface Slot { y: number; p?: string | null; ref?: string | null; after
 /** Drop spots by height, and spans that snap to their nearer edge; lv and cg: the dragged item's level and group (#175). */
 export interface Slots { by: Map<number, Slot>; spans: [number, number, Slot?][]; lv?: number; cg?: string | null }
 export const rowUnder = (C: Computed, n: Row, a: Row) => { for (let p = C.map[(n as Item).parent!]; p; p = C.map[p.parent!]) if (p === a) return true; return false };
-export const rowNo = (it: Item) => "Can't drop here. " + (it.type === 'task' ? 'Tasks go inside a feature' : it.type === 'feat' ? 'Features go inside an objective' : it.type === 'obj' ? 'Objectives go between objectives' : `Drop it between tasks, features or objectives, or in the ${it.type === 'ms' ? 'Milestones' : 'External dependencies'} section`);
+export const rowNo = (it: Item) => "Can't drop here. " + (it.type === 'task' ? 'Tasks go inside a feature' : it.type === 'feat' ? 'Features go inside an objective' : it.type === 'obj' ? 'Objectives go between objectives' : `Drop it between tasks, features or objectives, or in the ${it.type === 'ms' ? 'Milestones' : 'External items'} section`);
 function rowSlots(S: Plan, C: Computed, it: Item, rows: Row[], RH: number): Slots {
   const T = it.type, pk = it.parent || null, by = new Map<number, Slot>(), spans: Slots['spans'] = [];
   const at = S.items.filter(n => (n.parent || null) === pk && n.type === T && n !== it).map(n => n.id), now = S.items.filter(n => (n.parent || null) === pk && n.type === T).indexOf(it);
@@ -28,7 +28,7 @@ function rowSlots(S: Plan, C: Computed, it: Item, rows: Row[], RH: number): Slot
 const markLv = (C: Computed, g: string | null) => g === null || g === ROOT ? 0 : C.map[g]?.type === 'obj' ? 1 : 2;
 /** Where index k of group g's rows puts milestone or external it: "between 1.2.1 and 1.2.2", "first in 1.2", "after 3". */
 const markPh = (C: Computed, it: Item, g: string | null, k: number) =>
-  spotPh(C, markRows(C, it.id, g), k, g === ROOT, g === null ? (it.type === 'ms' ? 'Milestones' : 'External dependencies') : C.lbl[g]!);
+  spotPh(C, markRows(C, it.id, g), k, g === ROOT, g === null ? (it.type === 'ms' ? 'Milestones' : 'External items') : C.lbl[g]!);
 /** Milestones and externals (#175): at each edge of a row, a spot in the row's group, and in an objective or feature
  * right under its row (its end when it's collapsed). Rows of the other kind's top section offer none. */
 function markSlots(S: Plan, C: Computed, it: Item, rows: Row[], RH: number, pad: (lv: number) => number): Slots {

@@ -60,7 +60,7 @@ async function open(base, html, errors) {
     w.sessionStorage.setItem('planner.intadmin', 'smoke-admin-token');
     w.localStorage.setItem('planner.theme', 'dark');
     // A click opens quick edit by default; the older checks expect the drawer, so they run with Settings > Map > Clicking an item opens
-    // set to Full panel. The quick edit checks switch it back.
+    // set to Side panel. The quick edit checks switch it back.
     w.localStorage.setItem('planner.clickopens', 'panel');
     w.addEventListener('error', e => errors.push(e.message));
     w.onunhandledrejection = e => errors.push(String(e.reason && e.reason.stack || e.reason));

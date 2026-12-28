@@ -14,10 +14,10 @@ const ITEM_FIELDS: [string, string][] = [
   ["startBy", DATE_LABELS.startBy], ["due", DATE_LABELS.due], ["startedOn", DATE_LABELS.startedOn],
   ["doneOn", DATE_LABELS.doneOn], ["blocker", "External blocker"], ["rel", "Release"],
   ["earliest", "Pinned step"], ["gate", "Pinned gate"], ["target", "Target"], ["ref", "Their ticket"],
-  ["color", "Color"], ["sp", "Story points"], ["check", "Checklist"], ["est", "Estimate (hours)"], ["logged", "Logged (hours)"], ["left", "Remaining (hours)"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["labels", "Labels"], ["notes", "Notes"],
+  ["color", "Colour"], ["sp", "Story points"], ["check", "Checklist"], ["est", "Estimate (hours)"], ["logged", "Logged (hours)"], ["left", "Remaining (hours)"], ["pi", "PI"], ["sprint", "Sprint"], ["repeat", "Repeats"], ["labels", "Labels"], ["notes", "Notes"],
 ];
 /** Milestones' and externals' dates keep their own words (#562). */
-const TYPE_LABEL: Record<string, Record<string, string>> = { ms: { due: "Due" }, ext: { due: "Expected", doneOn: "Delivered" } };
+const TYPE_LABEL: Record<string, Record<string, string>> = { ms: { due: "Due" }, ext: { due: "Due", doneOn: "Delivered" } };
 const REL_FIELDS: [string, string][] = [["name", "Name"], ["target", "Target"], ["status", "Status"],
   ["due", "Due"], ["gate", "Pinned gate"], ["notes", "Notes"]];
 export const STATUS: Record<string, string> = {
@@ -360,18 +360,18 @@ const pos = (d: Dict) => (truthy(get(d, "nudge")) ? ", adjusted" : ", automatic"
 
 // The roadmap isn't checked by checkPlan() (the page's norm() makes it whole): only entries with a text id count.
 const arr = (v: unknown): JsonVal[] => (Array.isArray(v) ? v.filter(x => isDict(x) && typeof x.id === "string") : []);
-const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Color"], ["fill", "Background"], ["h", "Height"]];
-const RM_FIELDS: [string, string][] = [["label", "Label"], ["short", "Short name"], ["lane", "Lane"], ["start", "Start"], ["end", "End"], ["links", "Linked to"], ["color", "Color"],
+const RM_LANE_FIELDS: [string, string][] = [["name", "Name"], ["color", "Colour"], ["fill", "Background"], ["h", "Height"]];
+const RM_FIELDS: [string, string][] = [["label", "Label"], ["short", "Short name"], ["lane", "Lane"], ["start", "Start"], ["end", "End"], ["links", "Linked to"], ["color", "Colour"],
   ["rag", "Status"], ["team", "Team"], ["ref", "Their ticket"], ["xs", "Their status"], ["dec", "Decision"], ["from", "Needed from"], ["done", "Done"],
-  ["y", "Place"], ["h", "Size"], ["shape", "Shape"], ["fill", "Fill"], ["lp", "Name position"], ["ink", "Name color"], ["dates", "Dates shown"], ["dash", "Line style"], ["ends", "Arrowheads"]];
+  ["y", "Place"], ["h", "Size"], ["shape", "Shape"], ["fill", "Fill"], ["lp", "Name position"], ["ink", "Name colour"], ["dates", "Dates shown"], ["dash", "Line style"], ["ends", "Arrowheads"]];
 const RM_WORDS: Record<string, string> = { red: "Red", amber: "Amber", green: "Green", open: "Open", decided: "Decided", };
-const RM_KIND: Record<string, string> = { bar: "Bar", rel: "Release", ms: "Milestone", ext: "External dependency", dec: "Decision", sym: "Symbol", text: "Text", line: "Line" };
+const RM_KIND: Record<string, string> = { bar: "Bar", rel: "Release", ms: "Milestone", ext: "External item", dec: "Decision", sym: "Symbol", text: "Text", line: "Line" };
 /** How an entry looks (#554), in words, by field. */
 const RM_LOOK: Record<string, Record<string, string>> = {
   shape: { arrow: "Arrow", rect: "Box", round: "Rounded", diamond: "Diamond", circle: "Circle", square: "Square", tri: "Triangle", "tri-down": "Triangle down", star: "Star", "arrow-up": "Arrow up", "arrow-down": "Arrow down" },
   fill: { hatch: "Hatched", outline: "Outline", fade: "Fade" }, lp: { in: "In", above: "Above", below: "Below", right: "Beside", none: "Hidden" },
   dash: { dashed: "Dashed", dotted: "Dotted" }, ends: { end: "At the end", both: "Both ends" }, route: { straight: "Straight", down: "Down and across" } };
-const RM_ARROW_FIELDS: [string, string][] = [["to", "To"], ["color", "Color"], ["dash", "Line style"], ["route", "Route"], ["leg", "Place"]];
+const RM_ARROW_FIELDS: [string, string][] = [["to", "To"], ["color", "Colour"], ["dash", "Line style"], ["route", "Route"], ["leg", "Place"]];
 
 /** The High-level roadmap (#397): its lanes and entries as entries of their own (item_type `roadmap lane`, `roadmap`),
  * and its overall status as a plan line (its scale, range and folds are view state, rmView: no lines). A link shows the plan names it points to. */

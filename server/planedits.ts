@@ -136,7 +136,7 @@ function addItem(S: Plan, e: Dict, td: string): string {
   S.items.push(it);
   if (e.after !== undefined) place(S, it, parent?.id ?? null, e.after);
   setItem(S, it, isDict(e.set) ? e.set : {}, td);
-  if (!it.name) it.name = `New ${type === "obj" ? "objective" : type === "feat" ? "feature" : type === "ms" ? "milestone" : type === "ext" ? "external dependency" : "task"}`;
+  if (!it.name) it.name = `New ${type === "obj" ? "objective" : type === "feat" ? "feature" : type === "ms" ? "milestone" : type === "ext" ? "external item" : "task"}`;
   return id;
 }
 

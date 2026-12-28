@@ -140,7 +140,7 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
     <div className="cap-hd">
       <div className="cap-ttl">
         <h3 id="cap-ttl">{sprintLabel(s)}</h3>
-        <p className="cap-sum" id="cap-sum">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.totals.not_counted ? ` · ${t.totals.not_counted} not counted` : ''}{t.ended ? s.closed === null ? ' · Ended' : ' · Closed' : ''}</p>
+        <p className="cap-sum" id="cap-sum" data-tip="SP: story points">Planned {t.totals.planned_sp} SP · Available {t.totals.available_sp} SP{t.totals.flagged ? <> · <span className="cap-flagged">{pl(t.totals.flagged, 'person', 'people')} flagged</span></> : null}{t.totals.not_counted ? ` · ${t.totals.not_counted} not counted` : ''}{t.ended ? s.closed === null ? ' · Ended' : ' · Closed' : ''}</p>
         {s.goal ? <p className="cap-goal" id="cap-goal"><Ico n="flag" /><span>{`Goal: ${s.goal}`}</span></p> : null}
       </div>
       {edit && !t.ended ? <Tip tip={rate == null ? 'No completed SP in recent sprints to suggest from' : 'Suggest planned SP from recent velocity, each person\'s days and capacity'} wrap={rate == null}>

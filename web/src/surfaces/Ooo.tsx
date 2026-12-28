@@ -29,14 +29,14 @@ import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
 import { OooMonth, whoColor } from './OooMonth';
 import { OooYear } from './OooYear';
 import { OooWeek, useWeekDays } from './OooWeek';
-import { dayName, daysFrom, daysLabel, hours, NO_WORK, TypeLegend, TypeSegs, TYPE_NAME, usesText } from './oooTypes';
+import { dayName, daysFrom, daysLabel, hours, NO_WORK, TypeLegend, TypeSegs, TYPE_NAME, TYPE_TIP, usesText } from './oooTypes';
 import { planOf } from '../model/plan';
 import { planPick, showPlan } from '../state/plan';
 import { sprints } from '../state/sprints';
 import { PiDialog, PlanNav, PlanView, ZoomPick } from './Plan';
 
 /** "Dec 1" or "Dec 1 to Dec 5". */
-export const dayRange = (a: string, b: string) => (a === b ? monDay(a) : dayPair(a, b).join(' to '));
+export const dayRange = (a: string, b: string) => (a === b ? monDay(a) : dayPair(a, b).join(' – '));
 /** YYYY-MM moved by k months. */
 export const addMonth = (m: string, k: number) => { const [y, n] = m.split('-').map(Number); return new Date(Date.UTC(y!, n! - 1 + k, 1)).toISOString().slice(0, 7) };
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
@@ -259,7 +259,7 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
   </tr>;
 }
 
-const TYPE_CHOICES = DAY_TYPES.map(t => ({ v: t, label: TYPE_NAME[t] }));
+const TYPE_CHOICES = DAY_TYPES.map(t => ({ v: t, label: TYPE_NAME[t], tip: TYPE_TIP[t] }));
 // Half-day PTO (#202): '' is the whole day.
 const HALF_CHOICES: { v: Half | ''; label: string }[] = [{ v: '', label: 'Full day' }, { v: 'am', label: 'Morning' }, { v: 'pm', label: 'Afternoon' }];
 // Quarter hours for OOO's from and to (#207): from 12:00 AM to 11:45 PM.

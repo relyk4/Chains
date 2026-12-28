@@ -69,13 +69,13 @@ export function convertPlan(S: Plan, C: Computed, id: string, to: ItemType): Con
   if (it.earliest || it.gate) lost.push('Its pinned step');
   cut('team', to !== 'task' && to !== 'ext', `Team ${it.team}`);
   cut('target', to !== 'ms', `Target note "${it.target}"`);
-  cut('color', to !== 'feat' && !heir, 'Its color');
+  cut('color', to !== 'feat' && !heir, 'Its colour');
   if (it.rel === '-' && to !== 'task') lost.push('Its No release setting');
 
   const say: string[] = [];
   if (home && home.id !== it.parent) say.push(`It goes in ${C.lbl[home.id]} ${home.name}`);
   if (to === 'obj') say.push(obj ? `It goes after ${C.lbl[obj.id]} ${obj.name}` : 'It goes after the last objective');
-  if (heir) say.push(`Its ${n1(ts.length, 'task')} ${ts.length === 1 ? 'goes' : 'go'} in a new feature inside it with the same name, release, links, PI, sprint and color`);
+  if (heir) say.push(`Its ${n1(ts.length, 'task')} ${ts.length === 1 ? 'goes' : 'go'} in a new feature inside it with the same name, release, links, PI, sprint and colour`);
   if (heir && it.key.trim()) say.push(`The new feature takes its ticket ${it.key.trim()} too, with a copy of its owner, dates, notes and custom fields`);
   if (from === 'obj' && to === 'feat' && fs.length) say.push(`Its ${n1(fs.length, 'feature')} ${fs.length === 1 ? 'goes' : 'go'} in ${C.lbl[home!.id]} too, after it`);
   if (!grp(to) && marks.length) say.push(`${marks.map(m => C.lbl[m.id]).join(', ')} ${marks.length === 1 ? 'goes' : 'go'} back to the top section`);

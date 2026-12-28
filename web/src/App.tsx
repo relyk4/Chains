@@ -182,7 +182,7 @@ export function App() {
     <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
     <TimelinePick />
-    <PanelEdge pw="drw" controls="dr" label="Editor width" />
+    <PanelEdge pw="drw" controls="dr" label="Side panel width" />
     {/* History and its width handle share one landmark while open (the handle must stay the panel's next sibling). */}
     <div role={histOpen ? 'complementary' : undefined} aria-label={histOpen ? 'History' : undefined}>
       <History />

@@ -2,6 +2,7 @@
 // with their counts and words. The summary bar shows them; the AI's plan_problems and plan_progress (#718) give the
 // same answers. Pure.
 import { extProgress, lateHeld, msProgress, taskCounts } from './compute';
+import { pl } from './core';
 import { isLate } from './grpDates';
 import type { Computed } from './types';
 
@@ -37,7 +38,7 @@ export function planSummary(C: Computed): Summary {
     ['late', 'a-late', nl, 'late', `late${no ? ` · ${no} overdue` : ''}${lh ? ` · ${lh} held up` : ''}`, 'Late or overdue items and the ones held up by overdue work', nl + lh],
     ['risk', 'a-risk', nr, 'at risk', 'at risk', 'Items at risk of missing their date', nr],
     ['warn', 'a-red', nw, '', s(nw, 'link conflict', 'link conflicts'), 'Tasks whose status breaks a link: started or finished before what they wait on', nw],
-    ['bklink', 'a-red', bl, '', 'blocked ' + s(bl, 'link', 'links'), `${bl} of ${all.length} links are marked blocked`, bl],
+    ['bklink', 'a-red', bl, '', 'blocked ' + s(bl, 'link', 'links'), `${bl} of ${pl(all.length, 'link')} marked blocked`, bl],
     ['ext', 'a-late', xbad ? xo.length : 0, '', `${s(xo.length, 'external item', 'external items')} not delivered`, 'External items not yet delivered, some overdue or at risk, and the work that waits on them', xbad ? xo.length : 0],
   ];
   return { c, n, nd, pct, mr, xd, probs };

@@ -168,7 +168,7 @@ const Card = memo(function Card({ id, col, lbl, name, owner, sp, labels, ck, od,
   delete drag.label;
   return <button type="button" {...drag} ref={setActivator} className={'kn-card' + (on ? ' on' : '')} data-ro={ro ? '' : undefined} data-id={id} data-col={col} style={fc ? { borderLeftColor: fc } : undefined}
     aria-roledescription="card" onClick={cardClick} onKeyDownCapture={e => { if (cardKey(e)) e.stopPropagation() }}>
-    <span className="kn-top"><span className="kn-key">{lbl}</span>{ck ? <span className="chip kn-sp" data-tip="Checklist steps done">{ck}</span> : null}{sp !== undefined ? <span className="chip kn-sp">{`${sp} SP`}</span> : null}</span>
+    <span className="kn-top"><span className="kn-key">{lbl}</span>{ck ? <span className="chip kn-sp" data-tip="Checklist steps done">{ck}</span> : null}{sp !== undefined ? <span className="chip kn-sp" data-tip="Story points">{`${sp} SP`}</span> : null}</span>
     <span className="kn-name">{name || 'Untitled'}</span>
     <LabelChips ls={labels} />
     <span className="kn-meta">

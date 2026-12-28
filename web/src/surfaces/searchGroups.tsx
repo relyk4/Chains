@@ -3,6 +3,7 @@
 import { planLabels } from '../model/labels';
 import type { ReactNode } from 'react';
 import { FILTER_KEYS, isEmpty, itemOnly, tooLong, TOO_LONG, typeOf, type Query } from '../../../shared/search';
+import { dayPair } from '../../../shared/dates';
 import { GLYPH } from '../model/core';
 import { hitSnippet, rankHits, type PlanHit } from '../model/search';
 import type { Plan } from '../model/types';
@@ -119,9 +120,9 @@ function sprintGroup(ctx: Ctx, only: boolean): Group | null {
   if (!list || only || ctx.query.f.plan || !ws.length) return null;
   const has = (s: string) => ws.every(w => s.toLowerCase().includes(w));
   const rows: Opt[] = [
-    ...list.pis.filter(p => has(p.name)).map((p): Opt => ({ key: 'pi' + p.id, icon: ico('calendar'), name: p.name, sub: 'PI', st: p.start && p.end ? `${p.start} – ${p.end}` : '', label: `PI ${p.name}`,
+    ...list.pis.filter(p => has(p.name)).map((p): Opt => ({ key: 'pi' + p.id, icon: ico('calendar'), name: p.name, sub: 'PI', st: p.start && p.end ? dayPair(p.start, p.end).join(' – ') : '', label: `PI ${p.name}`,
       run: () => { rememberPick({ kind: 'pi', id: String(p.id), name: p.name, sub: 'PI' }, ctx.q); leave(ctx.close, () => openSprint('pi', p.id)) } })),
-    ...list.sprints.filter(s => has(s.name)).map((s): Opt => ({ key: 'sp' + s.id, icon: ico('calendar'), name: s.name, sub: 'Sprint', st: `${s.start} – ${s.end}`, label: `Sprint ${s.name}`,
+    ...list.sprints.filter(s => has(s.name)).map((s): Opt => ({ key: 'sp' + s.id, icon: ico('calendar'), name: s.name, sub: 'Sprint', st: dayPair(s.start, s.end).join(' – '), label: `Sprint ${s.name}`,
       run: () => { rememberPick({ kind: 'sprint', id: String(s.id), name: s.name, sub: 'Sprint' }, ctx.q); leave(ctx.close, () => openSprint('sprint', s.id)) } })),
   ];
   return rows.length ? capped('sp', 'Sprints and PIs', rows, ctx) : null;

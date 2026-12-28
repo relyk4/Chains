@@ -39,7 +39,7 @@ function says(p: RmPlaced, moves: boolean) {
   return `${name}${subText(e) ? ', ' + subText(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.sets ? '. Follows the plan; moving it changes its date there' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
 }
 
-const NOW = 'Time now';
+const NOW = 'Status date';
 
 export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: {
   v: RmShownAll; pick?: (id: string) => void; laneTools?: (l: RmLaneShown, i: number) => ReactNode; corner?: ReactNode; cap?: ReactNode; edit?: boolean;

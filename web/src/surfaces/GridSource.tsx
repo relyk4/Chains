@@ -2,7 +2,7 @@
 // editor changes it, so the cell itself stays worked out. Every change shows in the Grid behind while this stays open.
 import { useRef, type ReactNode } from 'react';
 import * as PO from '@radix-ui/react-popover';
-import { spWhy, XS } from '../model/core';
+import { pl, spWhy, XS } from '../model/core';
 import { MAX_SP } from '../../../shared/plan';
 import { heldBy, isBlocked, tasksUnder } from '../model/compute';
 import { cfText, cfParse, cfWhy, setCustom } from '../model/fields';
@@ -58,7 +58,7 @@ function NumSrc({ C, it, ts, k }: P & { ts: Item[] }) {
   return <>
     <div className="gsp-l">{ts.map(t => { const v = isTime(k) ? t[k] : t.sp, l = k === 'left' ? leftOf(t) : undefined;
       return <Src key={t.id} C={C} it={t}><NumberField data-src={t.id} aria-label={`${word} of ${nameOf(C, t.id)}`} min={0} max={sp ? MAX_SP : MAX_HRS} check={x => isTime(k) ? hrsWhy(k, x) : spWhy(x)} onRefuse={toast} step={0.5} value={v === undefined ? '' : String(v)} placeholder={l === undefined ? 'None' : String(l)} onCommit={x => putCell(t.id, k, x)} /></Src> })}</div>
-    <p className="gsp-t" role="status">{sp ? `Total ${spSum(C, it) ?? 0} story points` : sumTxt(rollup(C, it)) || 'No hours yet'}</p>
+    <p className="gsp-t" role="status">{sp ? `Total ${pl(spSum(C, it) ?? 0, 'story point')}` : sumTxt(rollup(C, it)) || 'No hours yet'}</p>
   </>;
 }
 function StepSrc({ C, it, ts }: P & { ts: Item[] }) {

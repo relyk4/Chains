@@ -51,7 +51,7 @@ describe('typed dates a task or external refuses (#612)', () => {
     expect(itemDateWhy(task({ status: 'doing' }), 'doneOn', '2026-12-15', today)).toBe('Only a done task has an actual end: set its status to Done first.');
     expect(itemDateWhy(task({ status: 'doing' }), 'startedOn', '2028-06-01', today)).toBe("An actual date can't be after today (2026-12-17).");
     expect(itemDateWhy(task({ status: 'done', startedOn: '2026-12-01' }), 'doneOn', '2026-12-25', today)).toBe("An actual date can't be after today (2026-12-17).");
-    expect(itemDateWhy(ext({ status: 'atrisk' }), 'doneOn', '2027-01-05', today)).toBe('Only a delivered external has a delivered date: set its status to Delivered first.');
+    expect(itemDateWhy(ext({ status: 'atrisk' }), 'doneOn', '2027-01-05', today)).toBe('Only a delivered external item has a delivered date: set its status to Delivered first.');
     expect(itemDateWhy(ext({ status: 'delivered' }), 'doneOn', '2026-12-05', today)).toBe('');
   });
   test('clearing a date, and other kinds of item, are left alone', () => {

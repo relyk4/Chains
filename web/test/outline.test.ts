@@ -13,5 +13,5 @@ test('every item is listed once with what it is, milestones and externals first'
   expect(list.map(i => i.id).slice(-3)).toEqual(['o', 'f', 't']);
   expect(list.map(i => i.id).slice(0, 3).sort()).toEqual(['m', 'mf', 'x']);
   expect(list.map(i => outlineLabel(C, i)).slice(-3)).toEqual(['1 Goal · Objective', '1.1 Checkout · Feature', '1.1.1 Build']);
-  expect(outlineLabel(C, C.map.x!)).toEndWith('Vendor · External dependency');
+  expect(outlineLabel(C, C.map.x!)).toEndWith('Vendor · External item');
 });

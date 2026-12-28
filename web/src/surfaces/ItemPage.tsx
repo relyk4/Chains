@@ -143,7 +143,7 @@ function Buttons({ S, C, it, signedIn, edit }: { S: Plan; C: Computed; it: PlanI
     <span className="grow"></span>
     <button className="btn quiet" id="itp-copy" onClick={copyLink}><Ico n="copy" />Copy link</button>
     <button className="btn quiet" id="itp-map" onClick={() => showIn('map', id)}><Ico n="map" />Show on map</button>
-    <button className="btn quiet" id="itp-panel" onClick={() => leaveItemPage(true, () => openItem(id, { full: store.get().v.view !== 'backlog', key: true }))}><Ico n="panel" />Open in panel</button>
+    <button className="btn quiet" id="itp-panel" onClick={() => leaveItemPage(true, () => openItem(id, { full: store.get().v.view !== 'backlog', key: true }))}><Ico n="panel" />Open in side panel</button>
   </div>;
 }
 /** The item's status: a menu of the ones it can be set to, or plain text for a kind whose status is worked out. */
@@ -174,8 +174,8 @@ function Dates({ S, C, it, changes }: { S: Plan; C: Computed; it: PlanItem; chan
   const mark = it.type === 'ms' || it.type === 'ext', l = Array.isArray(changes) ? changes : [], made = l.find(c => c.field === 'Created');
   const say = (c: Change) => dtFmt(c.ts) + (c.user ? ' by ' + c.user : '');
   return <Side id="dates" title="Dates">
-    <EditOnly>{!mark ? <DatesBox C={C} it={it} /> : it.xref ? <p>{it.due ? `Expected ${fd(dn(it.due)!)}` : 'No expected date'}</p>
-      : <>{partsOf(S, C, it).due(it.type === 'ms' ? 'Due date' : 'Expected date')}<DateSay C={C} it={it} /></>}</EditOnly>
+    <EditOnly>{!mark ? <DatesBox C={C} it={it} /> : it.xref ? <p>{it.due ? `Due ${fd(dn(it.due)!)}` : 'No due date'}</p>
+      : <>{partsOf(S, C, it).due(it.type === 'ms' ? 'Due date' : 'Due date')}<DateSay C={C} it={it} /></>}</EditOnly>
     {l.length ? <dl className="itp-facts">{made ? <Fact name="Created">{say(made)}</Fact> : null}<Fact name="Updated">{say(l[0]!)}</Fact></dl> : null}
   </Side>;
 }

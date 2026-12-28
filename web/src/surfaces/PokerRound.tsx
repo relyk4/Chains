@@ -63,7 +63,7 @@ export function Round({ s, at, onAdd }: { s: Session; at: number; onAdd: () => v
 }
 
 /** The Poker group of the shortcut sheet, so the legend and the sheet can't disagree. */
-const POKER_KEYS = SHEET.find(([g]) => g === 'Poker')![1];
+const POKER_KEYS = SHEET.find(([g]) => g === 'Scrum poker')![1];
 
 /** Poker's keys, always in view under the round (#837). R only for someone who may reveal; nothing where the keys
  * don't work: with single-key shortcuts off here, or on a touch screen there (poker.css). */

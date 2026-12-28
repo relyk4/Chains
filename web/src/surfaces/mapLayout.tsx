@@ -3,7 +3,7 @@
 // layoutMap() returns the #grid content and the geometry (geo) the drags and hovers read. Pure apart from what it's
 // given; the component measures.
 import type { CSSProperties, ReactNode } from 'react';
-import { checkTxt, days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
+import { checkTxt, days, dn, fd, LBL, lagTxt, nzSig, pl, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
 import { extProgress, featsOf, focusSet, held, heldSay, heldUp, idk, inTop, itemState, lateHeld, linkState, lvlOf, msProgress, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder, stateSay, whyHidden } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import { PtGrid } from '../model/ptgrid';
@@ -92,7 +92,7 @@ const linkHint = (h: HidLinks[number] | undefined, tog: string) => {
   if (!h) return null; const n = h.out.size + h.in.size;
   const ends = (m: Map<string, string>) => { const s = [...new Set(m.values())]; return s.length > 5 ? `${s.slice(0, 5).join(', ')} and ${s.length - 5} more` : s.join(', ') };
   const part = (m: Map<string, string>, w: string) => m.size ? `${m.size} ${w} ${ends(m)}` : '';
-  const tip = `${n} dependency ${n === 1 ? 'link' : 'links'} hidden while collapsed: ${[part(h.out, 'out to'), part(h.in, 'in from')].filter(Boolean).join('; ')}. Click to expand`;
+  const tip = `${n} ${n === 1 ? 'link' : 'links'} hidden while collapsed: ${[part(h.out, 'out to'), part(h.in, 'in from')].filter(Boolean).join('; ')}. Click to expand`;
   return <button className="lhc" data-tog={tog} data-tip={tip} aria-label={tip}><Ico n="link" />{String(n)}</button>;
 };
 
@@ -171,10 +171,10 @@ function rowBits({ C, v, zf, sel, F, LW0, bx, step, rx, SC, cy }: Ctx) {
     return <div key={key} data-tip={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}${mv}`} aria-label={`${C.lbl[m.id]} ${m.name}: ${LBL[ef]}, gate after step ${g}${m.gate ? ' (pinned)' : ''}${dirTip(m.id)}${preTip(m.id)}${mv}`} role="img" className={`mk ${cls}`} data-id={m.id} style={{ left: bx(g) - 7.5 * zf, top: cy(i) - 7.5 * zf }}></div>;
   };
   /** A milestone's, external's, objective's or feature's date after its marker or span; late and dim default to its own date flag and the focus. */
-  const dueTag = (n: Item, i: number, x: number, late = !!C.df[n.id]?.od, dim = !!F && !F.has(n.id)) => { const dl = n.type === 'ext' && n.status === 'delivered' ? (n.doneOn ? 'Delivered ' + fd(dn(n.doneOn)!) : '') : n.due ? (n.type === 'ext' ? 'Expected ' : n.type === 'ms' ? 'Due ' : 'Target end ') + fd(dn(n.due)!) : ''; return dl ? <span key={'xd' + n.id} className={`xd${late ? ' late' : ''}${dim ? ' dim' : ''}`} style={{ left: x, top: cy(i) - 9 * zf }}>{dl}</span> : null };
+  const dueTag = (n: Item, i: number, x: number, late = !!C.df[n.id]?.od, dim = !!F && !F.has(n.id)) => { const dl = n.type === 'ext' && n.status === 'delivered' ? (n.doneOn ? 'Delivered ' + fd(dn(n.doneOn)!) : '') : n.due ? (n.type === 'ext' || n.type === 'ms' ? 'Due ' : 'Target end ') + fd(dn(n.due)!) : ''; return dl ? <span key={'xd' + n.id} className={`xd${late ? ' late' : ''}${dim ? ' dim' : ''}`} style={{ left: x, top: cy(i) - 9 * zf }}>{dl}</span> : null };
   const xMark = (x: Item, i: number, bar: boolean, key: string) => {
     ptM(x.id, i); const g = step(x.id), ef = C.eff[x.id]!, f = C.df[x.id] || {}, dm = F && !F.has(x.id) ? ' dim' : '', brk = brokenOf(x.id), cls = [ef, brk ? 'brk' : '', lateHeld(C, x.id) ? 'lchain' : '', f.od ? 'late' : '', v.critOn && C.crit.has(x.id) ? 'crit' : '', sel === x.id ? 'on' : '', v.msel.includes(x.id) ? 'msel' : '', cdir(x.id)].join(' ');
-    const tip = `${C.lbl[x.id]} ${x.name}${x.team ? ' (' + x.team + ')' : ''}: ${brk ? 'Broken link' : LBL[ef]}${x.due ? ', expected ' + fd(dn(x.due)!) : ''}${dirTip(x.id)}${preTip(x.id)}`;
+    const tip = `${C.lbl[x.id]} ${x.name}${x.team ? ' (' + x.team + ')' : ''}: ${brk ? 'Broken link' : LBL[ef]}${x.due ? ', due ' + fd(dn(x.due)!) : ''}${dirTip(x.id)}${preTip(x.id)}`;
     return [bar && g > 0 ? <div key={key + 'b'} data-tip={tip} role="img" aria-label={tip} className={`xb ${ef}${dm}`} data-id={x.id} style={{ left: 0, width: Math.max(0, bx(g) - 12 * zf), top: cy(i) - 4 * zf }}></div> : null,
       <div key={key} data-tip={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}${mv}`} aria-label={`${tip}${x.gate ? `, pinned to ${gateTxt(g)}` : ''}${mv}`} role="img" className={`xk ${cls}${dm}`} data-id={x.id} style={{ left: bx(g) - 7 * zf, top: cy(i) - 7 * zf }}></div>];
   };
@@ -192,12 +192,12 @@ function mapRows(K: Ctx, hid: HidLinks) {
     if (row.type === 'exth') {
       // The heading counts the plan's every external item, as the plan summary does (#595); the section lists its own.
       BG.push(<div key={'bg' + row.id} className="rbg exth" style={{ top: y, height: RH }}></div>); const xs = C.exts.filter(x => PM || inTop(x)), xp = extProgress(C);
-      L.push(<SecRow key={row.id} tog="__ext" cls="exth" open={!S.extCollapsed} name="External dependencies" meta={`${xp.done} of ${xp.all} delivered`} style={padSt(RH)} extra={linkHint(hid[i], '__ext')} />);
+      L.push(<SecRow key={row.id} tog="__ext" cls="exth" open={!S.extCollapsed} name="External items" meta={`${xp.done} of ${xp.all} delivered`} style={padSt(RH)} extra={linkHint(hid[i], '__ext')} />);
       if (S.extCollapsed) xs.filter(x => !FV || FV.has(x.id)).forEach(x => B.push(xMark(x, i, false, 'x' + x.id))); return;
     }
     if (row.type === 'nph') {
       BG.push(<div key={'bg' + row.id} className="rbg nph" style={{ top: y, height: RH }}></div>); const n = C.order.filter(t => !C.rank[t.id]).length;
-      L.push(<div key={row.id} data-tip={'Tasks with no priority yet, in outline order' + (v.ro ? '' : '. Drag a task here to take it off the priority list')} className="lr nph" style={padSt(RH)}><span className="nm">Not prioritized</span><span className="ow">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span></div>); return;
+      L.push(<div key={row.id} data-tip={'Tasks with no priority yet, in outline order' + (v.ro ? '' : '. Drag a task here to take it off the priority list')} className="lr nph" style={padSt(RH)}><span className="nm">Not prioritised</span><span className="ow">{`${n} ${n === 1 ? 'task' : 'tasks'}`}</span></div>); return;
     }
     BG.push(<div key={'bg' + row.id} className={`rbg ${row.type}`} style={{ top: y, height: RH }}></div>);
     if (row.type === 'msh') {
@@ -228,7 +228,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       const df = C.df[it.id] || {}, cls = [ef, lateHeld(C, it.id) ? 'lchain' : '', chn, C.warn[it.id] ? 'warn' : '', df.ls ? 'lstart' : '', df.od ? 'over' : df.rk ? 'risk' : '', v.critOn && C.crit.has(it.id) ? 'crit' : '', rxP.has(it.id) ? 'rpre' : '', rdn(it.id), cdir(it.id), on, dim].join(' ');
       const st: CSSProperties = { left: bL(s), top: y + 7 * zf, width: TW || bx(s) - bx(s - 1) - 2 * P, height: h, lineHeight: `${h - 3}px` }; if (fc) (st as Record<string, string | number>)['--fc'] = `inset 0 4px 0 ${fc}`;
       const say = stateSay(C, it) + heldSay(C, it);
-      const spT = (it.sp === undefined ? '' : `, ${it.sp} story points`) + (it.check?.length ? `, checklist ${checkTxt(it)}` : '') + (it.repeat ? ', repeats' : '');
+      const spT = (it.sp === undefined ? '' : `, ${pl(it.sp, 'story point')}`) + (it.check?.length ? `, checklist ${checkTxt(it)}` : '') + (it.repeat ? ', repeats' : '');
       B.push(<div key={it.id} data-tip={`${cd} ${it.name}: ${say}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} role="img" aria-label={`${cd} ${it.name}: ${say}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} className={`b ${cls}`} data-id={it.id} style={st}>
         {it.sp !== undefined ? <span className="bsp">{it.sp}</span> : null}
         {S.taskLabel === 'key' ? <span className="cd">{tkKey(it) || cd}</span> : <><span className="cd">{cd}</span>{it.name}</>}
@@ -455,7 +455,7 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
     const x0 = LW + X0, TW2 = 18 * zf, TG = Math.max(6 * zf, 24 - TW2), gs = [...rgs].sort((a, b) => a[0] - b[0]).map(([k, xs]) => { const w = xs.length * TW2 + (xs.length - 1) * TG; return { xs, gx: x0 + k, l: x0 + k - w / 2, w } });
     const nm = (x: RelStat) => x.r.name || 'Untitled release', st = (x: RelStat) => x.r.status === 'released' ? 'Released' : x.od ? `Overdue ${x.od}d` : x.rk ? 'At risk' : x.due != null ? 'Due ' + fd(x.due) : RST[x.r.status]!;
     const why = (x: RelStat) => [x.after!.length ? `${x.after!.map(t => C.lbl[t.id]).join(', ')} due after the release date` : '', x.xlate!.length ? `waits on ${x.xlate!.map(d => C.lbl[d]).join(', ')}, expected after it` : ''].filter(Boolean).join('; ');
-    const tip = (x: RelStat) => `${nm(x)}: ${RST[x.r.status]}${x.due != null ? `, due ${fd(x.due)}` : ''}${x.od ? `. Overdue by ${days(x.od)}` : ''}${x.rk ? `. At risk: ${why(x)}` : ''}. ${x.done} of ${x.ts.length} tasks done. ${relLeft(x).map(p => p.t).join(', ') || 'Nothing left to do'}. Last task lands in step ${x.land}${x.at > x.land ? `; pinned to ${gateTxt(x.at)}` : ''}. Click to show what it still needs on the map, drag to move it`;
+    const tip = (x: RelStat) => `${nm(x)}: ${RST[x.r.status]}${x.due != null ? `, due ${fd(x.due)}` : ''}${x.od ? `. Overdue by ${days(x.od)}` : ''}${x.rk ? `. At risk: ${why(x)}` : ''}. ${x.done} of ${pl(x.ts.length, 'task')} done. ${relLeft(x).map(p => p.t).join(', ') || 'Nothing left to do'}. Last task lands in step ${x.land}${x.at > x.land ? `; pinned to ${gateTxt(x.at)}` : ''}. Click to show what it still needs on the map, drag to move it`;
     const dimR = (x: RelStat) => selRel ? x.r.id !== selRel : !!F && ![...x.ids].some(id => F.has(id));
     const rgc = (x: RelStat) => `rgl ${x.r.status}${x.od ? ' late' : ''}${selRel === x.r.id ? ' on' : ''}${dimR(x) ? ' dim' : ''}`;
     const ty = rcol ? (RRH - 1 - 15 * zf) / 2 : 5 * zf, M: ReactNode[] = [];

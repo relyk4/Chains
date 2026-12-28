@@ -1,6 +1,6 @@
 // The Releases view (views.js renderRelv): the list of releases, or one release's page (v.relPage).
 import type { MouseEvent } from 'react';
-import { dn, fd, RST } from '../model/core';
+import { dn, fd, pl, RST } from '../model/core';
 import type { Computed, RelStat } from '../model/types';
 import { addRel, openRel } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
@@ -17,7 +17,7 @@ import { tl } from './Timeline';
 import { FeatDue, ReleaseForecast } from './ReleaseForecast';
 
 const RelFlag = ({ x }: { x: RelStat }) => <LateFlag od={x.od} rk={x.rk} tips={{ rk: 'Work due after the release date' }} />;
-const when = (x: RelStat) => `${x.r.target || 'No target set'}${x.due != null ? ` · due ${fd(x.due)}` : ''}`;
+const when = (x: RelStat) => `${x.r.target || 'No target text'}${x.due != null ? ` · due ${fd(x.due)}` : ''}`;
 const pctOf = (x: RelStat) => x.ts.length ? Math.round(x.done / x.ts.length * 100) : 0;
 /** A release's status as a chip on the shared tones: planned neutral, in progress, released done. */
 const TONE: Record<string, string> = { planned: '', active: ' doing', released: ' ok' };
@@ -31,12 +31,12 @@ function List({ C }: { C: Computed }) {
       <div className="rl">
         <div className="rl-hd" aria-hidden="true"><span>Release</span><span>Progress</span><span className="num">Done</span><span className="num">Lands after step</span><span className="num">Blocked</span><span className="num">From outside</span><span className="num">Due</span></div>
         {C.rel.map(x => <button key={x.r.id} className="rr" data-rel={x.r.id}>
-          <span className="rn"><span className="rn-t"><b data-tip={x.r.name || 'Untitled release'} data-tipcut="">{x.r.name || 'Untitled release'}</b><RelStatus s={x.r.status} /><RelFlag x={x} /></span><span>{x.r.target || 'No target set'}</span></span>
+          <span className="rn"><span className="rn-t"><b data-tip={x.r.name || 'Untitled release'} data-tipcut="">{x.r.name || 'Untitled release'}</b><RelStatus s={x.r.status} /><RelFlag x={x} /></span><span>{x.r.target || 'No target text'}</span></span>
           <Meter className="rr-m" tone="ok" value={x.done} max={x.ts.length} label={`${pctOf(x)}% of tasks done`} data-tip={`${pctOf(x)}% of tasks done`} />
           <span className="rf num"><b>{x.done}</b>{` of ${x.ts.length}`}<span className="vh"> done</span></span>
           <span className="rf num">{x.land ? <><span className="vh">Lands after step </span><b>{x.land}</b></> : 'No tasks'}</span>
           <span className={'rf num' + (x.blk ? ' red' : '')}><b>{x.blk}</b><span className="vh"> blocked</span></span>
-          <span className="rf num"><b>{x.up.length}</b><span className="vh"> needed from outside</span>{x.xt.length ? <span className="rf-s">{`${x.xt.length} external`}</span> : null}</span>
+          <span className="rf num"><b>{x.up.length}</b><span className="vh"> needed from outside</span>{x.xt.length ? <span className="rf-s">{pl(x.xt.length, 'external item')}</span> : null}</span>
           <span className="rf num">{x.due != null ? <><span className="vh">Due </span>{fd(x.due)}</> : <span className="vh">No due date</span>}</span>
         </button>)}
       </div>
@@ -52,7 +52,7 @@ function Page({ C, x }: { C: Computed; x: RelStat }) {
   return <div className="relp"><button className="btn quiet" data-act="rel-back"><Ico n="chev-left" />All releases</button>
     <div className="relp-h"><h2>{r.name || 'Untitled release'}</h2><RelStatus s={r.status} /><RelFlag x={x} /><span className="grow"></span><span className="relp-a"><button className="btn" data-act="rel-map" disabled={!x.ts.length}><Ico n="map" />Show on map</button><button className="btn pri" data-act="rel-edit"><Ico n="pencil" />Edit release</button></span></div>
     <p className="muted">{when(x)}</p>
-    <div className="kpis relp-k">{k(`${x.done}/${x.ts.length}`, 'tasks done')}{k(pct + '%', 'complete')}{x.land ? k('Step ' + x.land, 'last task lands') : null}{k(x.blk, 'blocked or held up', x.blk ? 'bad' : '')}{k(x.up.length, 'needed from outside')}{x.xt.length ? k(x.xt.length, 'external, not delivered') : null}</div>
+    <div className="kpis relp-k">{k(`${x.done}/${x.ts.length}`, 'tasks done')}{k(pct + '%', 'complete')}{x.land ? k('Step ' + x.land, 'last task lands') : null}{k(x.blk, 'blocked or held up', x.blk ? 'bad' : '')}{k(x.up.length, 'needed from outside')}{x.xt.length ? k(x.xt.length, x.xt.length === 1 ? 'external item not delivered' : 'external items not delivered') : null}</div>
     <Meter className="relp-m" tone="ok" value={x.done} max={x.ts.length} label={`${pct}% of tasks done`} data-tip={`${pct}% of tasks done`} /><RelSay C={C} x={x} />
     <ReleaseForecast C={C} x={x} />
     <h3>Tasks <span>{x.ts.length}</span></h3>
@@ -60,7 +60,7 @@ function Page({ C, x }: { C: Computed; x: RelStat }) {
       {x.ts.map(t => <tr key={t.id}><td className="gcd">{C.lbl[t.id]}</td><td><button data-tip={t.name} className="lnk" data-go={t.id}>{t.name}</button></td><td>{t.owner}</td><td><StatusCell C={C} it={t} /></td><td>{C.step[t.id]}</td><td>{t.due ? fd(dn(t.due)!) : ''}</td><td><Flags C={C} it={t} /></td></tr>)}
     </tbody></table></div> : <p className="muted">No tasks yet. Assign a feature or task to this release from its editor.</p>}
     <div className="relp-g"><section><h3>Features <span>{x.feats.length}</span></h3><div className="ilist">{x.feats.length ? x.feats.map(d => <ItemChip key={d} C={C} d={d} pre={<FeatDot C={C} f={C.map[d]!} />} meta={<FeatDue C={C} x={x} d={d} />} />) : <p className="muted">Assign a feature from its editor.</p>}</div></section>
-      <section><h3>Needed from outside <span>{x.up.length}</span></h3>{chips(x.up, 'This release depends only on its own work.')}{x.xt.length ? <><h3>Waiting on external teams <span>{x.xt.length}</span></h3>{chips(x.xt, '')}</> : null}</section>
+      <section><h3>Needed from outside <span>{x.up.length}</span></h3>{chips(x.up, 'This release depends only on its own work.')}{x.xt.length ? <><h3>External items <span>{x.xt.length}</span></h3>{chips(x.xt, '')}</> : null}</section>
       <section><h3>Notes</h3>{r.notes.trim() ? <div className="relp-nt"><MdText text={r.notes} /></div> : <p className="muted">No notes. Add scope or release criteria with Edit release.</p>}</section></div>
   </div>;
 }

@@ -3,7 +3,7 @@
 // the right column shows the report as a page: the live preview of a new one, or a saved one as it was sent (#356).
 // Print shows only the report (report.css).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { norm } from '../model/core';
+import { norm, pl } from '../model/core';
 import { planCalc } from '../model/compute';
 import { buildReport, decHeads, defaultSince, ragChip, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
 import type { Computed, Plan } from '../model/types';
@@ -252,12 +252,12 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     <Sec id="progress" title="Overall progress">
       <div className="rpt-prog"><strong className="rpt-pct">{`${p.pct}%`}</strong>
         <Meter className="rpt-bar" tone="ok" value={p.pct} max={100} label={`${p.pct}% of tasks done`} /></div>
-      <p id="rpt-prog">{`${p.pct}% done: ${p.done} of ${p.tasks} tasks done, ${p.doing} in progress, ${p.blocked} blocked, ${p.todo} not started. ${p.msDone} of ${p.ms} milestones reached, ${p.extDone} of ${p.ext} externals delivered.`}</p>
+      <p id="rpt-prog">{`${p.pct}% done: ${p.done} of ${pl(p.tasks, 'task')} done, ${p.doing} in progress, ${p.blocked} blocked, ${p.todo} not started. ${p.msDone} of ${pl(p.ms, 'milestone')} reached, ${p.extDone} of ${pl(p.ext, 'external item')} delivered.`}</p>
     </Sec>
     {S('finished', 'Finished', d.finished, 'Finished', 'Nothing finished since.')}
     {S('slipped', 'Slipped', d.slipped, 'What moved', 'Nothing moved later.')}
     {S('ms', 'Late, at-risk and held-up milestones', d.milestones, 'Why', 'No milestone is late, at risk or held up by late work.')}
-    {S('ext', 'Late, at-risk and held-up externals', d.externals, 'Why', 'No external is late, at risk or held up by late work.')}
+    {S('ext', 'Late, at-risk and held-up external items', d.externals, 'Why', 'No external item is late, at risk or held up by late work.')}
     {d.groups ? S('grp', 'Late and at-risk objectives and features', d.groups, 'Why', 'No objective or feature is late or at risk.') : null}
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}

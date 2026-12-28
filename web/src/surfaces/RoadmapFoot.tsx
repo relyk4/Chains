@@ -25,14 +25,14 @@ function Dot({ rag }: { rag: 'green' | 'amber' | 'red' }) {
 
 function Legend({ v }: { v: RmShownAll }) {
   const lg = useMemo(() => legendOf(v), [v]), items: [string, ReactNode, string][] = [];
-  const NAMES = { rel: 'Release', ms: 'Milestone', ext: 'External dependency' } as const;
+  const NAMES = { rel: 'Release', ms: 'Milestone', ext: 'External item' } as const;
   for (const k of lg.kinds) items.push([k, <Sym shape={symDefault(k)} cls={'k-' + k} />, NAMES[k]]);
   if (lg.open) items.push(['dec', <Sym shape="star" cls="k-dec open" />, 'Decision needed']);
   if (lg.met) items.push(['met', <Sym shape="diamond" cls="reached" />, 'Done']);
   if (lg.late) items.push(['late', <Sym shape="diamond" cls="late" />, 'Late']);
   if (lg.rag) items.push(['g', <Dot rag="green" />, 'On track'], ['a', <Dot rag="amber" />, 'At risk'], ['r', <Dot rag="red" />, 'Late or blocked']);
   if (lg.pct) items.push(['pct', <svg className="rm-lgs rm-lgp" width={2 * SW} height={SW + 4} aria-hidden="true"><rect className="rm-lgb" y={3} width={2 * SW} height={SW - 2} /><rect className="rm-pgt" y={SW - 3} width={2 * SW} height={4} /><rect className="rm-pgd" y={SW - 3} width={SW} height={4} /></svg>, 'Work done']);
-  if (lg.now) items.push(['now', <svg className="rm-lgs rm-now" width={SW + 4} height={SW + 4} aria-hidden="true"><line x1={SW / 2 + 2} x2={SW / 2 + 2} y1={0} y2={SW + 4} /></svg>, 'Time now']);
+  if (lg.now) items.push(['now', <svg className="rm-lgs rm-now" width={SW + 4} height={SW + 4} aria-hidden="true"><line x1={SW / 2 + 2} x2={SW / 2 + 2} y1={0} y2={SW + 4} /></svg>, 'Status date']);
   if (!items.length) return null;
   return <ul className="rm-leg" aria-label="Legend">{items.map(([k, sw, name]) => <li key={k} data-rm-lg={k}>{sw}{name}</li>)}</ul>;
 }

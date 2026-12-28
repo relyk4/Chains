@@ -112,7 +112,7 @@ function barDrags(kx: K) {
     d.gh.firstChild!.textContent = stx;
     if (R) {
       const [lw, lc] = R.ln, sp = s && !s.same && (s.ph ?? ('at' in s && s.at !== undefined ? (s.at === null ? 'off the priority list' : `priority ${s.at + 1}`) : s.ref ? `${s.after ? 'after' : 'before'} ${C.lbl[s.ref]}` : `into ${C.lbl[s.p!]}`));
-      const rw = s === false ? (R.pr ? "Can't drop here. Drop it between tasks, or under Not prioritized" : rowNo(C.map[d.id]!)) : sp && !(bad || moved) ? s.txt || (s.ref ? 'Move to ' + sp : 'Move ' + sp) : sp;
+      const rw = s === false ? (R.pr ? "Can't drop here. Drop it between tasks, or under Not prioritised" : rowNo(C.map[d.id]!)) : sp && !(bad || moved) ? s.txt || (s.ref ? 'Move to ' + sp : 'Move ' + sp) : sp;
       lw.hidden = s === null; lc.hidden = !s; lw.className = 'rdl' + (s ? '' : ' bad'); lw.style.cssText = `top:${s ? s.y : (R.i + .5) * G.RH + dy}px;left:${(s ? s.x : undefined) ?? R.x}px`; if (s) lc.style.cssText = `top:${s.y}px;left:0`;
       lw.firstChild!.textContent = bad || moved ? stx + (rw ? ' · ' + rw : '') : rw || 'No change';
     }
@@ -164,7 +164,7 @@ function rowReorder(kx: K) {
     const lb = m.lab.getBoundingClientRect(), y = m.cy - lb.top, dy = Math.max(m.lo, Math.min(m.hi, y - m.ly0)); m.blk.forEach(el => el.style.transform = `translateY(${dy}px)`);
     const s = rowSlotAt(m, y, RH(), Math.round((m.cx - lb.left - m.p0) / m.ls));
     m.tgt = s; m.ln.className = 'rdl' + (s ? '' : ' bad'); m.ln.style.cssText = `top:${s ? s.y : y}px;left:${s?.x ?? m.x}px`;
-    m.ln.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : m.pr ? "Can't drop here. Drop it between tasks, or under Not prioritized" : rowNo(C.map[m.id]!);
+    m.ln.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : m.pr ? "Can't drop here. Drop it between tasks, or under Not prioritised" : rowNo(C.map[m.id]!);
     if (vv && scrollY !== sy) m.raf = requestAnimationFrame(rowMvAt);
   }
   function rowMvEnd(cancel: boolean, esc?: boolean) {

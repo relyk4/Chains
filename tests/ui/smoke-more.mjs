@@ -169,7 +169,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         const dbl = async el => {el.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle()}, opt = async v => {$$('.sel-m [role=option]').find(o => o.dataset.v === v).click(); await settle()}, undo1 = async () => {$('#undo').click(); await settle()};
         const id = cell('1.2.1', 'name').dataset.id, to = cell('1.1', 'name').dataset.id, from = cell('1.2', 'name').dataset.id, order = codes().join();
         const panel = async () => {pclick(at(id).parentNode.querySelector('td.rn[data-open]')); await settle(); const v = $('#dr #f-parent')?.value; $('#dr [data-act=close]').click(); await settle(); return v};
-        ok($$('#gridv tr.addr td.nmc').slice(-3).map(t => t.dataset.add).join() === 'obj,ms,ext', 'the Grid ends with rows that add an objective, a milestone and an external dependency (#565)');
+        ok($$('#gridv tr.addr td.nmc').slice(-3).map(t => t.dataset.add).join() === 'obj,ms,ext', 'the Grid ends with rows that add an objective, a milestone and an external item (#565)');
         await dbl(of(id, 'parent')); await opt(to); ok(of(id, 'parent').textContent.startsWith('1.1 ') && at(id).querySelector('.gcd').textContent.startsWith('1.1.') && await panel() === to, 'picking a Parent moves the row there, and its editor says the same'); await undo1();
         press('Escape', $('#gridv')); await settle(); at(id).click(); await settle(); press('ArrowUp', $('#gridv'), {altKey: true}); await settle(); ok(await panel() === to && codes().indexOf(id) === order.split(',').indexOf(id), 'Alt+Up on a feature\'s first task takes it last into the feature before'); await undo1();
         press('Escape', $('#gridv')); await settle(); at(id).click(); await settle(); press('ArrowDown', $('#gridv'), {altKey: true}); await settle(); ok(codes().indexOf(id) === order.split(',').indexOf(id) + 1 && of(id, 'name').classList.contains('gsel'), 'Alt+Down moves it past the task below, and it stays selected'); await undo1();
@@ -625,7 +625,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#f-name').focus(); d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     ok(!$('#dr.open') && d.activeElement === rowOf(id).querySelector('.bk-name'), 'Esc closes it and focus goes back to the row');
     rowOf(id).querySelector('.bk-name').click(); await settle(); $('#bk-full').click(); await settle();
-    ok($('#dr.open') && !$('.bk-dock #dr'), 'Full editor opens the drawer');
+    ok($('#dr.open') && !$('.bk-dock #dr'), 'Open in side panel opens the drawer');
     $('#dr [data-act=close]').click(); await settle();
     $('[data-view=grid]').click(); await settle();
     ok($(`#gridv td[data-id="${id}"][data-k=status]`).textContent.includes(st === 'doing' ? 'In progress' : 'Not started'), 'the Grid shows the status set in the panel');
@@ -1199,7 +1199,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // #256: G sequences, the command palette, and nothing firing while typing in a field
     const tab = v => $('#tab-' + v).getAttribute('aria-selected') === 'true';
     back.focus(); key('?', {shiftKey: true}); await settle();
-    ok(['General', 'Go to', 'Items', 'Map', 'Grid', 'Calendar', 'Poker'].every(g => $$('#qf-keys .qf-kh').some(h => h.textContent === g)), 'the shortcuts sheet lists its groups, Poker included');
+    ok(['General', 'Go to', 'Items', 'Map', 'Grid', 'Calendar', 'Scrum poker'].every(g => $$('#qf-keys .qf-kh').some(h => h.textContent === g)), 'the shortcuts sheet lists its groups, Scrum poker included');
     ok($$('#qf-keys dt').some(t => t.textContent === 'Page Down / Page Up'), 'the shortcuts sheet names Page Down / Page Up');
     const kt = [...$$('#qf-keys dt'), $('#srch-box')].map(t => t.textContent).join('|');
     ok($$('#qf-keys dt').some(t => t.textContent === 'Ctrl + K') && $('#srch-box kbd').textContent === 'Ctrl+K' && !/⌘|Cmd|Ctrl\//.test(kt), 'off a Mac, shortcut labels say Ctrl, never Ctrl/⌘ or Cmd');
@@ -1287,7 +1287,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const breakdown = rowIds(), links0 = links(), lefts0 = ['a', 'b', 'c'].map(left).join();
     ok(!$('#rows-sw').hidden && $('#rows-sw [data-rows=tree]').getAttribute('aria-pressed') === 'true', 'the Rows switch shows on the map, on Breakdown');
     $('#rows-sw [data-rows=prio]').click(); await settle();
-    ok(rowIds() === 'nph,a,b,c' && await vwDis('#exp') && await vwDis('#col'), 'Priority rows: no objective or feature rows, every task under Not prioritized in outline order; Expand all and Collapse features are off');
+    ok(rowIds() === 'nph,a,b,c' && await vwDis('#exp') && await vwDis('#col'), 'Priority rows: no objective or feature rows, every task under Not prioritised in outline order; Expand all and Collapse features are off');
     const rank = async (id, v) => {$(`#grid .lr[data-id="${id}"]`).click(); await settle(); commit($('#f-prio'), v); await settle()};
     await rank('a', '1'); await rank('c', '2'); await rank('b', '3');
     ok(rowIds() === 'a,c,b,nph' && $$('#grid .labels .prk').map(e => e.textContent).join() === '1 ·,2 ·,3 ·' && $('#grid .lr[data-id=c] .fpl b')?.textContent === '1.1' && $('#grid .lr[data-id=c] .fpl span')?.textContent === 'Feat', 'ranked 1, 3, 2 the rows run 1, 3, 2 with their rank and feature pill');
@@ -1307,15 +1307,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(rowIds() === 'a,c,b,nph', 'the map keeps Priority rows after switching views');
     $('#rows-sw [data-rows=tree]').click(); await settle();
     {$('#grid .lr[data-id=f]').click(); await settle(); if (!isOpen()) {$('#grid .lr[data-id=f]').click(); await settle()}
-      ok($('#f-colbtn').getAttribute('aria-label') === 'Color: #0588f0', 'a feature\'s colour button shows its colour, an earlier palette\'s shown as today\'s');
+      ok($('#f-colbtn').getAttribute('aria-label') === 'Colour: #0588f0', 'a feature\'s colour button shows its colour, an earlier palette\'s shown as today\'s');
       $('#f-colbtn').click(); await settle();
       ok($$('#f-colors [data-col]').length === 11 && $('#f-colors [data-col="#0588f0"]').getAttribute('aria-pressed') === 'true', 'the colour popover lists the palette and No color, the current one pressed');
       $('#f-colors [data-col="#3e9b4f"]').click(); await settle();
-      ok(!$('#f-colors') && $('#f-colbtn').getAttribute('aria-label') === 'Color: #3e9b4f', 'clicking a swatch sets the colour and closes the popover');
+      ok(!$('#f-colors') && $('#f-colbtn').getAttribute('aria-label') === 'Colour: #3e9b4f', 'clicking a swatch sets the colour and closes the popover');
       $('#f-colbtn').click(); await settle(); typeTo($('#f-color'), '#12345'); await settle();
-      ok($('#f-colbtn').getAttribute('aria-label') === 'Color: #3e9b4f', 'a half-typed hex colour is not taken');
+      ok($('#f-colbtn').getAttribute('aria-label') === 'Colour: #3e9b4f', 'a half-typed hex colour is not taken');
       typeTo($('#f-color'), '#AB34CD'); await settle();
-      ok($('#f-colbtn').getAttribute('aria-label') === 'Color: #ab34cd', 'a full hex colour typed in the popover is taken');
+      ok($('#f-colbtn').getAttribute('aria-label') === 'Colour: #ab34cd', 'a full hex colour typed in the popover is taken');
       press('Escape', $('#f-color')); await settle(); $('#dr [data-act=close]').click(); await settle()}
     ok(rowIds() === breakdown && !await vwDis('#exp') && Object.keys(w.localStorage).some(k => k.startsWith('planner.rows.') && w.localStorage.getItem(k) === 'tree'), 'back on Breakdown the rows are as before, and the choice is remembered for this plan')}
 

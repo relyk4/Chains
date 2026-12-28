@@ -768,7 +768,7 @@ export const MAX_PLAN = 40000, SLOW_PLAN = 10000;
 /** What the dialog says about making a plan of n items, before it tries: stop when it must not go ahead. null for a
  * plan of ordinary size. */
 export function impSize(n: number): { stop: boolean; say: string } | null {
-  const num = (v: number) => v.toLocaleString('en'), how = 'untick rows you do not need (Hide done, a type, or Find and then Unselect shown)';
+  const num = (v: number) => v.toLocaleString('en'), how = 'uncheck rows you do not need (Hide done, a type, or Find and then Unselect shown)';
   if (n > MAX_PLAN) return { stop: true, say: `This would make a plan of ${num(n)} items, and a plan cannot open with more than ${num(MAX_PLAN)}. To import, ${how} until fewer are selected.` };
   if (n > SLOW_PLAN) return { stop: false, say: `This will make a plan of ${num(n)} items. A plan that large is slow to open and to work in. To bring in less, ${how}.` };
   return null;

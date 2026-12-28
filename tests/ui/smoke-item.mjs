@@ -46,7 +46,7 @@ await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, ap
   ok($('#f-name').value === 'Wire checks in', 'Back from it is the item before');
   await go(`#item/${id}/${upId}`);
   await leave('#itp-panel');
-  ok(w.location.hash === '' && isOpen() && on(up.textContent.split(' ')[0]), 'Open in panel leaves both pages for the map, with the panel open on the item');
+  ok(w.location.hash === '' && isOpen() && on(up.textContent.split(' ')[0]), 'Open in side panel leaves both pages for the map, with the panel open on the item');
   $('#dr [data-act=close]').click(); await settle();
 
   // Each kind has a page, with the sections that apply to it.

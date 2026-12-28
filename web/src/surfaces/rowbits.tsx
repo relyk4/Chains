@@ -1,6 +1,6 @@
 // Row pieces shared by the map, Grid, Gantt and release page (map.js row helpers, core.js tkHtml and tipA).
 import type { ReactNode } from 'react';
-import { days, GLYPH, KIND, tkKey, tkUrl } from '../model/core';
+import { days, GLYPH, KIND, pl, tkKey, tkUrl } from '../model/core';
 import { held, heldSay, heldUp, itemState, lateHeld, stateSay, tasksUnder } from '../model/compute';
 import { grpFlagT, grpLate, grpRisk } from '../model/grpDates';
 import type { Computed, Item, Plan } from '../model/types';
@@ -29,7 +29,7 @@ export const featRisk = (C: Computed, f: Item) => !featLate(C, f) && (grpRisk(C.
 export function rowLbl(C: Computed, n: Item, broken = false) {
   const ts = n.type === 'obj' || n.type === 'feat' ? tasksUnder(C, n) : null, f = C.df[n.id] || {};
   const gf = grpFlagT(C, C.gd[n.id]);
-  return `${KIND[n.type]} ${C.lbl[n.id]} ${n.name || 'Untitled'}: ${ts ? `${ts.filter(t => t.status === 'done').length} of ${ts.length} tasks done` : broken ? 'Broken link' : stateSay(C, n)}${f.od ? `, overdue ${days(f.od)}` : f.ls ? `, late start ${days(f.ls)}` : ''}${f.rk && !f.od ? ', at risk' : ''}${gf ? ', ' + gf.split(':')[0]!.toLowerCase() : ''}${ts ? '' : held(C, n.id) ? ', held up by blocked work' : heldSay(C, n)}`;
+  return `${KIND[n.type]} ${C.lbl[n.id]} ${n.name || 'Untitled'}: ${ts ? `${ts.filter(t => t.status === 'done').length} of ${pl(ts.length, 'task')} done` : broken ? 'Broken link' : stateSay(C, n)}${f.od ? `, overdue ${days(f.od)}` : f.ls ? `, late start ${days(f.ls)}` : ''}${f.rk && !f.od ? ', at risk' : ''}${gf ? ', ' + gf.split(':')[0]!.toLowerCase() : ''}${ts ? '' : held(C, n.id) ? ', held up by blocked work' : heldSay(C, n)}`;
 }
 
 /** The status glyph of a task (dot), milestone (diamond) or external (square); nothing for objectives and features.

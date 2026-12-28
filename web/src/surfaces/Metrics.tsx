@@ -7,6 +7,7 @@ import { dayNum, dayPair, isoDay, labelRoom, monDay, today } from '../../../shar
 import { stateOf } from '../../../shared/sprintstate';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
+import { pl } from '../model/core';
 import { ownKey, planTeams } from '../model/compute';
 import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, perWeek, throughput, type FlowCounts, type FlowTask, type FlowWeek } from '../model/flow';
 import type { Item } from '../model/types';
@@ -65,7 +66,7 @@ function Body() {
       {teams.length ? <label className="kn-f"><span>Team</span><Select id="met-team" aria-label="Team" value={team} onChange={setTeam}
         options={[{ v: ALL, l: 'All teams' }, ...teams.map(t => ({ v: t.key, l: t.name })), { v: NONE, l: 'No team' }]} /></label> : null}
       <span className="grow"></span>
-      <span className="hint" id="met-span">{dayPair(start, end).join(' to ')}</span>
+      <span className="hint" id="met-span">{dayPair(start, end).join(' – ')}</span>
     </Toolbar>
     {!m ? <Skeleton label="Loading the plan's history" /> : <>
       <Card id="cfd" title="Cumulative flow" note="Tasks in each status at the end of each day."><Cfd days={m.days} cfd={m.cfd} /></Card>
@@ -157,11 +158,11 @@ function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; s
   const lines = [...new Map(ps.map(p => [p.v, ps.filter(q => q.v === p.v).map(q => q.p).join('/') + '%'])).entries()];
   const a = localStart(start), b = localStart(isoDay(dayNum(end)! + 1)), x = (ts: number) => LEFT + (w - LEFT - RIGHT) * (ts - a) / (b - a);
   return <figure className="vel-fig" ref={fig}>
-    <p className="vel-sum" id="met-ct-sum">{ps.map(p => `${p.p}% within ${p.v} days`).join(' · ') + ` (${pts.length} ${pts.length === 1 ? 'task' : 'tasks'})`}</p>
+    <p className="vel-sum" id="met-ct-sum">{ps.map(p => `${p.p}% within ${pl(p.v, 'day')}`).join(' · ') + ` (${pts.length} ${pts.length === 1 ? 'task' : 'tasks'})`}</p>
     <svg className="vel-svg" id="met-ct-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="group" aria-label={`${time === 'cycle' ? 'Cycle' : 'Lead'} time in days per finished task`}>
       <Axis w={w} ticks={ticks} y={y} labels={[{ x: LEFT, t: monDay(start), anchor: 'start' }, { x: w - RIGHT, t: monDay(end), anchor: 'end' }]} />
       {lines.map(([v, l]) => <g key={v}><line className="met-pct" x1={LEFT} x2={w - RIGHT} y1={y(v)} y2={y(v)} /><text className="vel-ax" x={w - RIGHT} y={y(v) - 3} textAnchor="end">{l}</text></g>)}
-      <g {...marks.group}>{pts.map((p, i) => <circle key={p.t.id} className="met-dot" cx={x(p.t.done)} cy={y(p.d)} r="4" data-id={p.t.id} {...marks.mark(i, `${p.t.name}: ${p.d} days, done ${monDay(localDay(p.t.done))}`)} />)}</g>
+      <g {...marks.group}>{pts.map((p, i) => <circle key={p.t.id} className="met-dot" cx={x(p.t.done)} cy={y(p.d)} r="4" data-id={p.t.id} {...marks.mark(i, `${p.t.name}: ${pl(p.d, 'day')}, done ${monDay(localDay(p.t.done))}`)} />)}</g>
     </svg>
   </figure>;
 }

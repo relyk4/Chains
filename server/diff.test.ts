@@ -28,7 +28,7 @@ describe("diff", () => {
     ]);
   });
 
-  test("dates read Target/Actual start and end; a milestone's Due and an external's Expected and Delivered keep their words (#562)", () => {
+  test("dates read Target/Actual start and end; a milestone's and an external item's Due and Delivered keep their words (#562)", () => {
     const xs = [{ id: "m1", type: "ms", name: "M", deps: [] }, { id: "x1", type: "ext", name: "X", deps: [] }];
     const b = plan({}, xs.map(x => ({ ...x }))), it = (id: string) => (b.items as Dict[]).find(i => i.id === id)!;
     Object.assign(it("t1"), { startBy: "2030-01-01", due: "2030-01-05", startedOn: "2030-01-02", doneOn: "2030-01-04" });
@@ -38,7 +38,7 @@ describe("diff", () => {
     expect(rows(plan({}, xs), b).map(r => [r[0], r[1]])).toEqual([
       ["o1", "Target end"],
       ["t1", "Target start"], ["t1", "Target end"], ["t1", "Actual start"], ["t1", "Actual end"],
-      ["m1", "Due"], ["x1", "Expected"], ["x1", "Delivered"],
+      ["m1", "Due"], ["x1", "Due"], ["x1", "Delivered"],
     ]);
   });
 
@@ -147,7 +147,7 @@ describe("diff", () => {
   test("dict and list values read as sorted JSON, and long text is clipped in code points", () => {
     const b = plan();
     (b.items as Dict[])[1]!.color = { b: [1, 2.5], a: "é" };
-    expect(rows(plan(), b)).toEqual([["t1", "Color", "", '{"a": "\\u00e9", "b": [1, 2.5]}']]);
+    expect(rows(plan(), b)).toEqual([["t1", "Colour", "", '{"a": "\\u00e9", "b": [1, 2.5]}']]);
     expect(clip("😀".repeat(700))).toBe("😀".repeat(599) + "…");
     expect(clip(null)).toBe("");
   });

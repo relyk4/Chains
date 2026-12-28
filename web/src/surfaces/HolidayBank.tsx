@@ -48,7 +48,7 @@ export function FedChip({ p, day, name, worked, bank, inside = false }: { p: Cal
   const stale = worked && mode === 'off';
   const lbl = `${name}, ${p.name}: ${stale ? 'worked, banking is off' : worked ? 'worked, a working day' : 'booked as Holiday'}`;
   return <PO.Root open={open} onOpenChange={o => { setOpen(o); setErr('') }}>
-      <PO.Trigger asChild><button className={'hb-c' + (worked ? ' worked' : '') + (stale ? ' off' : '')} aria-label={lbl + '. Details'}>{worked ? <Ico n="check" /> : 'HOL'}</button></PO.Trigger>
+      <PO.Trigger asChild><button className={'hb-c' + (worked ? ' worked' : '') + (stale ? ' off' : '')} data-tip={lbl} aria-label={lbl + '. Details'}>{worked ? <Ico n="check" /> : 'HOL'}</button></PO.Trigger>
       <PO.Portal><PO.Content className={popCls} role="dialog" aria-label={`${name} · ${p.name}`} side="bottom" align="center" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('popover')}>
         <p className="hb-h">{`${name} · ${p.name}`}</p>
         {worked

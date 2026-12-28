@@ -170,7 +170,7 @@ function PlanDatesDialog() {
   const due = ask ? dueDates(S, C, ask.id, ask.ch) : null, r = ask && !due ? barDates(S, C, ask.id, ask.ch) : null;
   const ns = (r?.edits ?? []).flatMap(x => { const n = C.map[x.id]; return n ? [{ x, n }] : [] });
   const kinds = new Set(ns.map(({ n }) => n.type)), word = kinds.size > 1 ? 'item' : kinds.has('obj') ? 'objective' : 'feature';
-  const what = due ? `the ${due.rel ? 'release' : C.map[due.id]?.type === 'ext' ? 'external dependency' : 'milestone'}'s due date` : ns.length === 1 ? `the ${word}'s dates` : `the dates of ${ns.length} ${word}s`;
+  const what = due ? `the ${due.rel ? 'release' : C.map[due.id]?.type === 'ext' ? 'external item' : 'milestone'}'s due date` : ns.length === 1 ? `the ${word}'s dates` : `the dates of ${ns.length} ${word}s`;
   return <DialogShell open={!!due || !!r} onClose={() => rmDates.set(null)} ovId="rm-gd-dlg" labelledBy="rm-gd-h" dismiss="backdrop"
     onOpenAutoFocus={e => { e.preventDefault(); no.current?.focus() }}>
     <h2 id="rm-gd-h">{`Change ${what}?`}</h2>

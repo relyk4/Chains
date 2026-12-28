@@ -29,7 +29,7 @@ export function useRowDrag(rows: Row[] | null, prio: boolean) {
       d.tgt = s;
       const edge = s ? s.y > 0 ? d.trs[Math.min(d.trs.length, s.y) - 1]!.getBoundingClientRect().bottom : d.trs[0]!.getBoundingClientRect().top : d.y;
       d.ln.className = 'rdl' + (s ? '' : ' bad'); d.ln.style.cssText = `top:${edge - G.top - g.clientTop}px;left:${x0 - G.left + (s?.x ?? gridPad(0))}px`;
-      d.ln.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : d.pr ? "Can't drop here. Drop it between tasks, or under Not prioritized" : rowNo(C.map[d.id]!);
+      d.ln.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : d.pr ? "Can't drop here. Drop it between tasks, or under Not prioritised" : rowNo(C.map[d.id]!);
       if (v && scrollY !== sy) d.raf = requestAnimationFrame(at);
     };
     const move = (e: PointerEvent) => {

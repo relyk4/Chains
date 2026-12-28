@@ -895,7 +895,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(qe() && $('#qe #q-name'), 'quick edit closed while collapsed opens expanded next time');
     pc($('#tal')); await settle();
     pc(barOf('2.1.3')); await settle(); $('#qe-full').click(); await settle();
-    ok(!qe() && isOpen() && $('#f-name').value === n0 && d.activeElement === $('#f-name'), 'Open in panel swaps quick edit for the drawer on the same item');
+    ok(!qe() && isOpen() && $('#f-name').value === n0 && d.activeElement === $('#f-name'), 'Open in side panel swaps quick edit for the drawer on the same item');
     $('#dr [data-act=close]').click(); await settle(); $('#hist-btn').click(); await settle(); pc(barOf('2.1.3')); await settle();
     ok(qe() && $('#hist-btn').getAttribute('aria-pressed') === 'true', 'quick edit leaves History open');
     $('#qe-full').click(); await settle();
@@ -935,10 +935,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#app-set').click(); await settle();
     ok($('#ap-click [data-click=quick]').getAttribute('aria-pressed') === 'true', 'Settings > Map shows Clicking an item opens: Quick edit');
     $('#ap-click [data-click=panel]').click(); await settle();
-    ok(w.localStorage.getItem('planner.clickopens') === 'panel' && $('#ap-click [data-click=panel]').getAttribute('aria-pressed') === 'true', 'Clicking an item opens: Full panel is kept in this browser');
+    ok(w.localStorage.getItem('planner.clickopens') === 'panel' && $('#ap-click [data-click=panel]').getAttribute('aria-pressed') === 'true', 'Clicking an item opens: Side panel is kept in this browser');
     $('#ap-x').click(); await settle();
     pc(barOf('2.1.3')); await settle();
-    ok(!qe() && isOpen(), 'with Full panel, a click opens the drawer');
+    ok(!qe() && isOpen(), 'with Side panel, a click opens the drawer');
     $('#dr [data-act=close]').click(); await settle()}
 
   // multi-select: Shift+click picks items for the bulk bar; each bulk action is one Undo step; Esc clears
@@ -1022,7 +1022,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle();
     ok(barOf('2.1.3').classList.contains('blocked') === blk0, 'and one Undo takes it back');
     cm(barOf('2.1.3')); await settle(); await pick('#cm [data-cm=panel]'); await settle();
-    ok(isOpen() && $('#dr .panel-hd h2').textContent.endsWith(' 2.1.3'), 'Open in panel opens the drawer');
+    ok(isOpen() && $('#dr .panel-hd h2').textContent.endsWith(' 2.1.3'), 'Open in side panel opens the drawer');
     $('#dr [data-act=close]').click(); await settle();
     let P0 = await pdata();
     cm(barOf('2.1.3')); await settle(); await pick('#cm [data-cm=after]'); await settle();

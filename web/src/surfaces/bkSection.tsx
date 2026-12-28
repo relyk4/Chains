@@ -78,7 +78,7 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
       {plain ? <CreateSprint cal={cal} id="bk-sp-new2" /> : <Pills s={s} />}
       {s.cap !== null
         ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
-        : <span className="bk-cap">{`${s.sp} SP`}</span>}
+        : <span className="bk-cap" data-tip="SP: story points">{`${s.sp} SP`}</span>}
       {!sprint ? null : sprint.state === 'active' ? <CompleteActive s={sprint} x={ctx} report={report} /> : <StateButton s={sprint} x={ctx} />}
       <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <><CompleteItems s={sprint} x={ctx} report={report} /><ReopenItem s={sprint} x={ctx} /><SprintItems s={sprint} canEdit={ctx.canEdit} /></> : null}</SectionMenu>
     </div>

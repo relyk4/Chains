@@ -57,7 +57,7 @@ export function parentsOf(C: Computed, t: ItemType, ms = t === 'ms'): { id: stri
   if (t === 'obj') return [];
   if (t === 'feat') return objs.map(o => ({ id: o.id, lvl: 0, name: nm(o) }));
   if (t === 'task') return objs.flatMap(fs).map(f => ({ id: f.id, lvl: 0, name: nm(f) }));
-  return [{ id: '', lvl: 0, name: `${ms ? 'Milestones' : 'External dependencies'} section (top)` }, { id: ROOT, lvl: 0, name: 'Between objectives' }, ...objs.flatMap(o => [{ id: o.id, lvl: 0, name: nm(o) }, ...fs(o).map(f => ({ id: f.id, lvl: 1, name: nm(f) }))])];
+  return [{ id: '', lvl: 0, name: `${ms ? 'Milestones' : 'External items'} section (top)` }, { id: ROOT, lvl: 0, name: 'Between objectives' }, ...objs.flatMap(o => [{ id: o.id, lvl: 0, name: nm(o) }, ...fs(o).map(f => ({ id: f.id, lvl: 1, name: nm(f) }))])];
 }
 /** The parents every one of these items can go in: none when their kinds differ, other than milestones and externals. */
 export function parentsOfAll(C: Computed, ids: readonly string[]) {
