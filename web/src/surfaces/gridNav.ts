@@ -5,6 +5,7 @@ import type { Item } from '../model/types';
 import type { GCol } from '../model/gridCols';
 import { hsReveal } from '../state/hscroll';
 import { editGridView } from '../state/gridViews';
+import { press } from '../ui/press';
 
 /** A column as the open view shows it: cw is the view's own width, when it has one. */
 export interface Col extends GCol { cw?: number }
@@ -65,18 +66,15 @@ export const sortBy = (k: string, add: boolean) => editGridView(v => {
 
 /** Dragging a column header onto another moves the column there (Name stays first); a press without a drag sorts.
  * dragged(): whether a drag just ended (and forgets it), so the click that follows it isn't a sort. */
-export function useHeaderDrag() {
-  const hd = useRef<{ k: string; x0: number; on: boolean; th: HTMLElement } | null>(null), moved = useRef(false);
-  // Captured only once it's a drag: capturing on press would send the click to the header cell, not its sort button.
-  // A drag released off a sort button gets no click, so the flag would swallow the next real one: every press starts clean.
-  const onPointerDown = (e: RPointerEvent) => { moved.current = false; const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || tg.closest('.gcw,[data-gwrap]')) return; hd.current = { k: th.dataset.col!, x0: e.clientX, on: false, th } };
-  const onPointerMove = (e: RPointerEvent) => { const h = hd.current; if (!h) return; if (!h.on && Math.abs(e.clientX - h.x0) > 6) { h.on = true; h.th.setPointerCapture?.(e.pointerId); document.documentElement.classList.add('gcdrag') } };
-  const onPointerUp = (e: RPointerEvent) => {
-    const h = hd.current; hd.current = null; if (!h?.on) return; document.documentElement.classList.remove('gcdrag'); moved.current = true;
-    const to = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#gridv th')?.dataset.col; if (!to || to === h.k) return;
-    editGridView(v => { const i = v.cols.findIndex(c => c.k === h.k), j = v.cols.findIndex(c => c.k === to); if (i < 1 || j < 1) return; v.cols.splice(j, 0, ...v.cols.splice(i, 1)) });
-  };
-  const onPointerCancel = () => { hd.current = null; document.documentElement.classList.remove('gcdrag') };
-  const dragged = () => { const m = moved.current; moved.current = false; return m };
-  return { dragged, props: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } };
+export function headerDown(e: RPointerEvent) {
+  const tg = e.target as HTMLElement, th = tg.closest<HTMLElement>('th[data-col]'); if (!th || e.button !== 0 || tg.closest('.gcw,[data-gwrap]')) return;
+  const k = th.dataset.col!, root = document.documentElement.classList;
+  press(e, {
+    el: th, axis: 'x', start: () => root.add('gcdrag'), move: () => {},
+    end: (ok, at) => {
+      root.remove('gcdrag'); if (!ok) return;
+      const to = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('#gridv th')?.dataset.col; if (!to || to === k) return;
+      editGridView(v => { const i = v.cols.findIndex(c => c.k === k), j = v.cols.findIndex(c => c.k === to); if (i < 1 || j < 1) return; v.cols.splice(j, 0, ...v.cols.splice(i, 1)) });
+    },
+  });
 }

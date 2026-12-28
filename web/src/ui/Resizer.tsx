@@ -16,18 +16,21 @@ interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'onKeyDown' | 'onPo
   now: number; min: number; max: number;
   /** Pixels per arrow key, and with Shift. */
   steps?: readonly [number, number];
-  sizing: () => Sizing;
+  /** el: the handle. */
+  sizing: (el: HTMLElement) => Sizing;
   onStep: (n: number) => void;
   onReset: () => void;
 }
 
 const KEYS = { x: ['ArrowLeft', 'ArrowRight'], y: ['ArrowUp', 'ArrowDown'] } as const;
 
-export function Resizer({ ref, label, axis = 'x', grow = 1, now, min, max, steps = [10, 50], sizing, onStep, onReset, className = '', ...rest }: Props) {
+type Grip = Pick<Props, 'axis' | 'grow' | 'sizing' | 'onReset'>;
+
+function useGrip({ axis = 'x', grow = 1, sizing, onReset }: Grip) {
   const [taps] = useState(twice), off = useRef<(() => void) | null>(null);
   // Its panel can close mid-drag, from a key.
   useEffect(() => () => off.current?.(), []);
-  const down = (e: PointerEvent<HTMLDivElement>) => {
+  return (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (e.button !== 0) return;
     e.preventDefault();
@@ -36,11 +39,15 @@ export function Resizer({ ref, label, axis = 'x', grow = 1, now, min, max, steps
     let s: Sizing;
     off.current = press(e, {
       mute: true, axis,
-      start: () => { taps.clear(); s = sizing(); root.add(cls); el.classList.add('on') },
+      start: () => { taps.clear(); s = sizing(el); root.add(cls); el.classList.add('on') },
       move: at => s.to(s.from + grow * (axis === 'x' ? at.dx : at.dy)),
       end: ok => { root.remove(cls); el.classList.remove('on'); s.end?.(ok) },
     });
   };
+}
+
+export function Resizer({ ref, label, axis = 'x', grow = 1, now, min, max, steps = [10, 50], sizing, onStep, onReset, className = '', ...rest }: Props) {
+  const down = useGrip({ axis, grow, sizing, onReset });
   const key = (e: KeyboardEvent) => {
     const i = (KEYS[axis] as readonly string[]).indexOf(e.key);
     if (i >= 0) onStep(now + (i ? grow : -grow) * steps[e.shiftKey ? 1 : 0]);
@@ -50,4 +57,10 @@ export function Resizer({ ref, label, axis = 'x', grow = 1, now, min, max, steps
   };
   return <div {...rest} ref={ref} className={`sep sep-${axis === 'x' ? 'v' : 'h'} ${className}`} role="separator" tabIndex={0} aria-orientation={axis === 'x' ? 'vertical' : 'horizontal'}
     aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={now} onPointerDown={down} onKeyDown={key} />;
+}
+
+/** More of a handle that is elsewhere: for the pointer only, as the handle has the keys and says the size. */
+export function ResizerTwin({ axis, grow, sizing, onReset, ...rest }: Grip & HTMLAttributes<HTMLDivElement>) {
+  // Chrome gives a finger's press to the nearest thing that takes clicks, so without onClick a button beside it wins.
+  return <div {...rest} aria-hidden="true" onClick={e => e.stopPropagation()} onPointerDown={useGrip({ axis, grow, sizing, onReset })} />;
 }

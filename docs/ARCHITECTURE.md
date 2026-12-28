@@ -1100,7 +1100,7 @@ shape the golden tests pin against the classic model, which has no such dates.
   Moving the selected cell and the column headers' drag and sort live in
   `gridNav.ts`; the Add rows' new item is `addRow()` in `state/items.ts`.
   Name column width (#91, `gnW`; `null` = 320px): `--gnw` on `#gridv`, set
-  from `state/sizes.ts`; drag `.gnw` in `th.nmc` (`gnEnd`), Left/Right,
+  from `state/sizes.ts`; drag `.gnw` in `th.nmc` (a `<Resizer>`, as every column's edge is), Left/Right,
   double-click reset;
   `gnWidth()` clamps to 160px … 70% of the Grid's width. Longer names end in "…".
   PI and Sprint (#336) are columns, filters (`GVFilt.pi`/`sprint`) and

@@ -71,7 +71,6 @@
    edge (.gnw) drags to resize it. */
 .gt .nmc{z-index:2;width:var(--gnw,var(--gn-def));min-width:var(--gnw,var(--gn-def));max-width:var(--gnw,var(--gn-def))}
 .gnw{right:-7px}
-html.gndrag,html.gndrag *{cursor:col-resize!important;user-select:none}
 .gt th.nmc{z-index:4}
 .gt tr.obj td{background:var(--pane);font-weight:var(--w-medium)}
 .gt tr.feat td{background:color-mix(in srgb,var(--pane) 45%,var(--bg));font-weight:var(--w-medium)}

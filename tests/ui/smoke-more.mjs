@@ -51,6 +51,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await dblPress();
     ok(gw() === 320 && !saved() && isOpen(), 'double-clicking the edge resets it to 320px and keeps the editor open');
     $('#dr [data-act=close]').click(); await settle()}
+  // Another column's edge (#1046): Esc and a cancelled pointer put its width back; let go, it stays; two presses reset it
+  {const th = () => $('#gridv th[data-col=due]'), wide = () => th().style.width, edge = () => th().querySelector('.gcw.sep'), was = wide();
+    const drag = async (stop, el = edge()) => {fire(el, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); const on = wide(); if (stop === 'esc') d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); else if (stop) fire(w, stop, 300, 5); if (stop !== 'pointerup') await settle(); const then = wide(); fire(w, 'pointerup', 300, 5); await settle(); return on === '200px' && then === was && wide() === was};
+    ok(await drag('pointercancel') && await drag('esc'), 'a column resize that is cancelled, or stopped with Esc, puts the width back');
+    const twin = th().nextElementSibling.querySelector('.gcw.nx');
+    fire(twin, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); fire(w, 'pointerup', 300, 5); await settle();
+    ok(wide() === '200px' && edge().getAttribute('aria-valuenow') === '200', 'a column resized from the half of its edge in the next header keeps its new width');
+    for (let i = 0; i < 2; i++) {fire(edge(), 'pointerdown', 100, 5); fire(w, 'pointerup', 100, 5)} await settle();
+    ok(wide() === was, 'pressing a column\'s edge twice puts its own width back')}
   // A column drag released off the headers gets no click; the next sort click must still sort.
   {const th = $('#gridv th[data-col=prio]'); d.elementFromPoint = () => d.body;
     fire(th, 'pointerdown', 100, 5); fire(th, 'pointermove', 140, 5); fire(th, 'pointerup', 140, 5); await settle(); delete d.elementFromPoint;
