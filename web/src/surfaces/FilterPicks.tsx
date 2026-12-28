@@ -27,10 +27,10 @@ export function ReleasePicks({ S, C, flt }: P & { S: Plan }) {
       onChange={v => putFlt({ ...flt, rels: flip(flt.rels, id, v) })} inner={inner(l, n(id))} />)}</>;
 }
 
-/** The features that have tasks, in outline order. */
+/** The features that have tasks, in outline order; picked ones left with none stay, at 0, so they can be unticked. */
 export function FeaturePicks({ C, flt }: P) {
   const n = new Map<string, number>(); C.order.forEach(t => { if (t.parent) n.set(t.parent, (n.get(t.parent) || 0) + 1) });
   return <><p className="fh">Feature</p>
-    {C.feats.filter(f => n.has(f.id)).map(f => <CheckRow key={f.id} cls="fo" data-ffe={f.id} checked={!!flt.feats?.includes(f.id)}
-      onChange={v => putFlt({ ...flt, feats: flip(flt.feats, f.id, v) })} inner={inner(`${C.lbl[f.id]} ${f.name || 'Untitled'}`, n.get(f.id)!)} />)}</>;
+    {C.feats.filter(f => n.has(f.id) || flt.feats?.includes(f.id)).map(f => <CheckRow key={f.id} cls="fo" data-ffe={f.id} checked={!!flt.feats?.includes(f.id)}
+      onChange={v => putFlt({ ...flt, feats: flip(flt.feats, f.id, v) })} inner={inner(`${C.lbl[f.id]} ${f.name || 'Untitled'}`, n.get(f.id) ?? 0)} />)}</>;
 }

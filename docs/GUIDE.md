@@ -561,8 +561,9 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   Down in the list move the panel along; changing Sprint there moves the row. A
   feature chip opens its feature the same way. Drag the panel's left edge to
   resize it, press Esc or ✕ to close it, and *Full editor* (or Ctrl/Cmd+click
-  on a row) to open the side panel over the page. In a window narrower than
-  900px a click opens that side panel instead.
+  on a row) to open the side panel over the page. Where the page
+  beside the sidebar is narrower than 900px, a click opens that side panel
+  instead.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
   release, dates, delete).
 - **Quick filters** above the list narrow it in one click: a search box (words
@@ -629,7 +630,15 @@ points (SP) per person: planned, days off, available and completed.
   iteration with no title is named by its dates (`2026-11-02 to
   2026-11-13`). A strip above the table says when it last synced; the PM
   has *Sync now*, and a value typed by hand stays until the PM uses the
-  tracker's. GitLab iterations need Premium or Ultimate: on GitLab Free the
+  tracker's. A sprint you made by hand for the same dates becomes the
+  tracker's sprint; a weekend at the end makes no difference, so yours to
+  Friday matches the tracker's to Sunday or to the Monday after, unless
+  another of the tracker's has exactly your dates. It keeps its name and last
+  day until you use the tracker's. A tracker sprint that only overlaps one of
+  yours, such as a one-week iteration inside your two-week sprint, is another
+  sprint: it is left out and listed under *Not imported* with its dates and
+  the sprint it overlaps, and yours is not touched. To take it, give your
+  sprint the dates listed or delete it, then *Sync now*. GitLab iterations need Premium or Ultimate: on GitLab Free the
   strip says there are none, and nothing else happens. A team's own sprint
   cadence makes no sprints while either is set, and a team takes one or the
   other, not both. Once a team takes its sprints from GitLab, a GitLab-linked

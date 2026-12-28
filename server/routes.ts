@@ -37,9 +37,10 @@ import { exportTeamData, routeTeamRestore } from "./teamdata";
 import { hadStarter, personById, planTeamArg, routePeople } from "./people";
 import { accessArg, accessJson, canChangeAccess, copiedAccess, needFields, needLevel, ownerArg, planLevel } from "./planaccess";
 import { xrefFollow, xrefStrip } from "./xref";
+import { eq } from "../shared/eq";
 import { LOCK_KEYS, normLocks } from "../shared/locks";
 import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, text, viewMerge, viewStrip, type PlanRow } from "./plans";
-import { dumps, eq, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
+import { dumps, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
 export type Reply = [body: unknown, status: number];
 

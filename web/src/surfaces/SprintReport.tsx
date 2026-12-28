@@ -66,9 +66,9 @@ export function SprintReportView({ sprint, later, today }: { sprint: Sprint; lat
 function Part({ id, title, rows, none }: { id: string; title: string; rows: SprintRow[]; none: string }) {
   return <>
     <h4 className="vel-h4" id={`sprep-${id}-h`}>{`${title} · ${rows.length}`}</h4>
-    {rows.length ? <div className="cap-scroll"><table className="cap-t sprep-t" id={'sprep-' + id} aria-labelledby={`sprep-${id}-h`}>
+    {rows.length ? <div className="cap-scroll"><table className="cap-t sprep-t cal-stack" id={'sprep-' + id} aria-labelledby={`sprep-${id}-h`}>
       <thead><tr><th scope="col" className="cap-who">Item</th><th scope="col">SP</th><th scope="col">Note</th></tr></thead>
-      <tbody>{rows.map(x => <tr key={x.id} data-id={x.id}><th scope="row" className="cap-who">{x.name}</th><td>{x.sp || '–'}</td><td>{x.note}</td></tr>)}</tbody>
+      <tbody>{rows.map(x => <tr key={x.id} data-id={x.id}><th scope="row" className="cap-who">{x.name}</th><td data-l="SP">{x.sp || '–'}</td><td data-l="Note">{x.note}</td></tr>)}</tbody>
     </table></div> : <Empty>{none}</Empty>}
   </>;
 }

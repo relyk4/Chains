@@ -26,6 +26,9 @@ export const K = {
   gcol: (id: string) => 'planner.gcol.' + id,
   /** Per plan: the time of the last live sync pull this browser applied. */
   syncseen: (id: string) => 'planner.syncseen.' + id,
+  /** Per plan (#666): what the last live sync pulls had to say, kept on show in Live sync; JSON {int, scope,
+   * holds, desc, kept} (model/sync.ts SyncKept). */
+  syncsay: (id: string) => 'planner.syncsay.' + id,
   /** Per plan (#187): my private Grid views (JSON) and the id of the Grid view I last used. */
   gviews: (id: string) => 'planner.gviews.' + id, gview: (id: string) => 'planner.gview.' + id,
   /** Per plan (#746): the team's sprint names by id (JSON), as this browser last saw them. */
