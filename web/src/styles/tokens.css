@@ -136,7 +136,7 @@
  --imp-h:440px;--imp-ind:20px;--imp-paste-h:140px;
  /* The logs (Decision log #330, Risks & issues #328, one layout #355; the Status report's list too): the list's width, a
     text box's least height, the details panel's most width, a list filter's least width, and the empty state's icon and column. */
- --log-list:320px;--log-text-h:96px;--log-pane:1040px;--rm-kc:280px;--rm-kday:96px;--rm-tips:420px;--log-filt:140px;--log-wash:96px;
+ --log-list:320px;--log-text-h:96px;--log-pane:1040px;--rm-kc:280px;--rm-kday:96px;--rm-tips:420px;--rm-halo:5px;--log-filt:140px;--log-wash:96px;
  /* A RAID entry's type (#355): the row edge and chip border (--raid-*, step 11, 3:1 or more on the page), the chip's and
     pressed choice's text (-ink, 4.5:1 or more on -soft and the page: step 12 in light where step 11 falls short) and
     ground (-soft, step 3). Risk amber, Issue plum, Assumption teal, Dependency blue: none is --late's brown-orange or
@@ -154,6 +154,10 @@
  --kn-cell:light-dark(var(--slate-3),var(--slate-2));--kn-col-w:240px;--kn-col-shut:44px;--kn-stripe:3px;--kn-card-h:80px;
  --rt-lobby:1120px;--rt-w:240px;--rt-pv-h:44px;--rt-pv-min:4px;--rt-col-w:260px;--rt-col-max:440px;--rt-hole-w:2px;--rt-hole:var(--red);--rt-stripe:3px;--rt-timer-t:28px;
  --rt-tone-1:var(--pal-6);--rt-tone-2:var(--pal-5);--rt-tone-3:var(--pal-1);--rt-tone-4:var(--pal-3);--rt-tone-5:var(--pal-9);--rt-tone-6:var(--pal-8);
+ /* Meeting chat (#863): the panel's width, and the most its box grows before it scrolls. */
+ --chat-w:340px;--chat-in-h:132px;
+ /* Emoji (#863), drawn by the device: its font, a message of only emoji, the picker's width and its list's height. */
+ --font-emoji:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",var(--font);--emoji-lg:32px;--emo-w:304px;--emo-h:280px;
  /* Item comments (#376): the thread's height before it scrolls. */
  --icm-h:360px;
  /* Scrum poker (#157): a card of a phone's deck, a card of the deck to pick from on a wider page with its figure and
