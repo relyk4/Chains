@@ -25,10 +25,10 @@ import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
 import { commitSp, FlagActs, NOT_COUNTED_TIP, spWhy } from './Capacity';
 import { daysOff, Row, showToday, type Form } from './Ooo';
+import type { Marked } from './oooDrag';
 import { PiSummary } from './PiObjectives';
 import { whoColor } from './OooMonth';
 
-type Drag = { person: number; a: string; b: string } | null;
 type APlan = Plan<Sprint, Pi>;
 
 /** "Jan 4 – Mar 26, 2027". */
@@ -63,7 +63,7 @@ export function ZoomPick({ value, onPick }: { value: 'pi' | 'sprint' | 'month'; 
 
 /** The plan: the summary strip, then the bands, the time-off grid and the capacity rows in one table. */
 export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId }: {
-  data: CalData; list: Sprints; plan: APlan; weekends: boolean; drag: Drag; setDrag: (d: Drag) => void; open: (f: Form) => void; meId: number;
+  data: CalData; list: Sprints; plan: APlan; weekends: boolean; drag: Marked; setDrag: (d: Marked) => void; open: (f: Form) => void; meId: number;
 }) {
   const capAll = planCap.use(), ps = people.use(), ov = overridesOf(holidayYears.use());
   const key = plan.zoom === 'pi' ? 'pi:' + plan.pi!.id : 'sprint:' + plan.sprints[0]!.id, cap = capAll?.key === key ? capAll : null;

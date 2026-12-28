@@ -17,7 +17,7 @@ import { CheckRow } from '../ui/controls';
 import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { Ico } from '../ui/Icon';
 import { addMonth, dayRange, type Form } from './Ooo';
-import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
+import { dayAtCells, oooDrag, pressBlock, pressDays, withDrag, type Marked } from './oooDrag';
 import { daysLabel, TYPE_NAME, TypeSegs } from './oooTypes';
 
 /** A person's colour, the same wherever the Calendar shows them: a --who-N token by id. */
@@ -74,11 +74,10 @@ export function openMonth(meId: number, person: number, day: string) {
   calPick.set({ ...calPick.get(), month: day.slice(0, 7), week: '', view: 'month' });
 }
 
-type Drag = { person: number; a: string; b: string } | null;
 interface Seg { o: OooEntry; s: number; e: number; lane: number }
 
 export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
-  data: CalData; month: string; meId: number; adder: number | null; drag: Drag; setDrag: (d: Drag) => void; open: (f: Form) => void;
+  data: CalData; month: string; meId: number; adder: number | null; drag: Marked; setDrag: (d: Marked) => void; open: (f: Form) => void;
 }) {
   const panel = usePanel(meId), { hidden, show } = panel;
   useEffect(() => {
@@ -138,11 +137,10 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
     const cls = ['om-day', !inMonth && 'out', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', d >= da && d <= db && 'drag'].filter(Boolean).join(' ');
     const out = outOn(d), fh = name && fed.has(d) ? fedCount(data, seen, d) : null;
     const lbl = `${DOW[weekday(n)]}, ${monDay(d)}${d === data.today ? ', today' : ''}${name ? ', ' + name : ''}${out.length ? `, ${out.length} out` : ''}${adder !== null ? '. Enter adds time off' : ''}`;
-    // Mouse only, as in the Team view: on touch the page scrolls, and Add time off is the way in.
-    const down = (e: RPointerEvent) => { if (adder !== null && e.button === 0 && e.pointerType === 'mouse') { e.preventDefault(); setDrag({ person: adder, a: d, b: d }) } };
+    const down = (e: RPointerEvent) => { if (adder !== null) pressDays(e, adder, d, monthDayAt, setDrag, open) };
     return <Fragment key={d}>
       <div className={cls} data-date={d} style={{ gridColumn: col }} role="button" tabIndex={0} aria-label={lbl}
-        onPointerDown={down} onPointerOver={() => { if (drag && drag.person === adder) setDrag({ ...drag, b: d }) }}
+        onPointerDown={down}
         onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && adder !== null && e.target === e.currentTarget) { e.preventDefault(); open({ person: adder, start: d, end: d, entry: null }) } }}>
         <span className="om-dn">{first ? bareDay(d) : +d.slice(8)}</span>
         {name ? <span className="om-hn">{name}</span> : null}

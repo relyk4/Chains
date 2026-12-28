@@ -217,8 +217,15 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
 
 ## Drag and drop
 
-Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166); the map and the Calendar keep
-their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list items.
+Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166). Shapes and edges (time off in
+the Calendar, a panel's width) aren't list items: their drags go through `press()` in `src/ui/press.ts` (decision 288).
+
+- Call `press(e, { start, move, end })` from a `pointerdown`. It owns the start distance, the pointer, one `move` a frame,
+  Esc, a cancelled pointer, a window that loses focus, a second finger, and swallowing the click that follows. `end(ok)`
+  runs once per drag that began: save when `ok`, else put everything back. It returns a way to call the drag off.
+- To scroll by an edge, call `edgeScroll()` in `move` and return what it says, so it goes on while the pointer rests there.
+- A resize edge is `<Resizer>` (`src/ui/Resizer.tsx`): dragging, arrow keys, a double press to reset, and its size for a
+  screen reader. It takes the size now and what to do with a new one.
 
 - `SortableList` (ids, `axis`, `onMove(id, toIndex)`) orders one list; `SortableGroups` (`groups` as container id to
   item ids, `onMove(id, toContainer, toIndex)`, `groupName`) moves items within and between containers, each one a

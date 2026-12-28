@@ -372,9 +372,13 @@ try {
   // adding by dragging
   const fri = days[days.indexOf(mon) + 4], thu = days[days.indexOf(mon) + 3], cell = x => A.row(ids[MO]).querySelector(`td[data-date="${x}"]`);
   // React applies the drag's start in a microtask, as a browser's next pointer event would come after it.
-  A.ptr(cell(thu), 'pointerdown'); await settle(); A.ptr(cell(thu), 'pointerout', {relatedTarget: cell(fri)}); A.ptr(cell(fri), 'pointerover', {relatedTarget: cell(thu)}); await settle();
+  const xAt = day => ({clientX: 100 + days.indexOf(day) * 30 + 15, clientY: 30});
+  A.ptr(cell(thu), 'pointerdown', xAt(thu)); await settle(); A.ptr(cell(fri), 'pointermove', xAt(fri)); await settle(); esc(A); await settle();
+  A.ptr(cell(fri), 'pointerup', xAt(fri)); await settle();
+  ok(!cell(fri).classList.contains('drag') && !$('#ooo-dlg'), 'Esc while marking days takes the marks away, and letting go opens nothing (#1023)');
+  A.ptr(cell(thu), 'pointerdown', xAt(thu)); await settle(); A.ptr(cell(fri), 'pointermove', xAt(fri)); await settle();
   ok(cell(fri).classList.contains('drag') && cell(thu).classList.contains('drag'), 'dragging across my row marks the days');
-  A.ptr(cell(fri), 'pointerup'); await settle();
+  A.ptr(cell(fri), 'pointerup', xAt(fri)); await settle();
   ok($('#ooo-start')?.value === boxTxt(thu) && $('#ooo-end')?.value === boxTxt(fri), 'letting go opens the form with those days');
   A.typeTo($('#ooo-note'), 'Training'); $('#ooo-save').click(); await settle();
   ok(A.block(ids[MO], 'Training'), 'and saving adds them');
@@ -457,9 +461,9 @@ try {
     ok($('#ooo-month .om-dows span').textContent === 'Mon', 'with the admin\'s week-start option, Month\'s weeks start on Monday (#530)');
     await api('ada@demo.example', 'PATCH', 'modules/calendar', {options: {week_monday: false}}); await A.refresh();
     await until(() => new Date($('#ooo-month .om-day').dataset.date + 'T00:00:00Z').getUTCDay() === 0, 'Sunday-first weeks again');
-    A.ptr(box(at(11)), 'pointerdown'); await settle(); A.ptr(box(at(12)), 'pointerover'); await settle();
+    A.ptr(box(at(11)), 'pointerdown', pt(at(11))); await settle(); A.ptr(box(at(12)), 'pointermove', pt(at(12))); await settle();
     ok(box(at(11)).classList.contains('drag') && box(at(12)).classList.contains('drag'), 'dragging across days marks them');
-    A.ptr(box(at(12)), 'pointerup'); await settle();
+    A.ptr(box(at(12)), 'pointerup', pt(at(12))); await settle();
     ok($('#ooo-start')?.value === boxTxt(at(11)) && $('#ooo-end')?.value === boxTxt(at(12)), 'letting go opens Add with those days');
     A.typeTo($('#ooo-note'), 'Workshop'); $('#ooo-save').click(); await settle();
     ok(bar('Mo · Workshop'), 'and saving adds a bar');
@@ -551,6 +555,16 @@ try {
     ok(e?.days[0].from === '10:00' && e.days[0].to === '12:00', 'and saving keeps those hours');
     const blk = () => $(`#ooo-week .wk-b[data-ooo="${e.id}"]`);
     ok(blk()?.textContent.startsWith('Mo10a–12p') && $(`#wk-people [data-person="${ids[MO]}"] .om-pd`)?.textContent.includes('2h'), 'its block sits at its hours, and the people panel counts it: ' + blk()?.textContent);
+    // Esc, and the system taking the pointer (#1023), leave the block and the form alone.
+    for (const [how, stop] of [['Esc', () => esc(A)], ['a cancelled pointer', () => wptr('pointercancel', {})], ['a window that loses focus', () => A.w.dispatchEvent(new A.w.Event('blur'))]]) {
+      A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
+      const lifted = blk().classList.contains('dragging'); stop(); await settle();
+      const back = blk().textContent.startsWith('Mo10a–12p') && !blk().classList.contains('dragging');
+      wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle();
+      ok(lifted && back && (await st()).rev === e.rev, `${how} puts a dragged block back, and letting go saves nothing`);
+      A.ptr(col(wed), 'pointerdown', {clientX: cx(), clientY: y(14)}); wptr('pointermove', {clientX: cx(), clientY: y(16)}); await settle();
+      const marked = !!$('#ooo-week .wk-add'); stop(); wptr('pointerup', {clientX: cx(), clientY: y(16)}); await settle();
+      ok(marked && !$('#ooo-week .wk-add') && !$('#ooo-dlg'), `and ${how} while marking hours opens no form`)}
     A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
     wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle();
     e = await st();

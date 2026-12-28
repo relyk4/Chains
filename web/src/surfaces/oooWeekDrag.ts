@@ -5,6 +5,7 @@ import { longSpan, minTime, type DaySpec } from '../../../shared/timeoff';
 import { monDay } from '../../../shared/dates';
 import { editOoo, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { toast } from '../state/store';
+import { edgeScroll, press } from '../ui/press';
 import type { Form } from './Ooo';
 
 const STEP = 15;
@@ -15,9 +16,14 @@ export interface Block { o: OooEntry; d: DaySpec; a: number; b: number; col: num
 /** While a block is dragged: its new day and times. */
 export interface Move { id: number; day: string; a: number; b: number }
 
-const minAt = (e: { clientY: number }, el: HTMLElement) => {
-  const r = el.getBoundingClientRect(), m = (e.clientY - r.top) / r.height * 24 * 60;
+const minAt = (y: number, el: HTMLElement) => {
+  const r = el.getBoundingClientRect(), m = (y - r.top) / r.height * 24 * 60;
   return Math.max(0, Math.min(24 * 60, Math.floor(m / STEP) * STEP));
+};
+/** Scrolls the hours while the pointer is held at the top or bottom of those shown. */
+const scrollHours = (y: number, dy: number, el: HTMLElement) => {
+  const box = el.closest<HTMLElement>('.wk-scroll'), r = box?.getBoundingClientRect();
+  return !!box && !!r && edgeScroll(y, dy, r.top, r.bottom, { at: () => box.scrollTop, to: n => { box.scrollTop = n } });
 };
 const dayAt = (x: number) => {
   for (const c of document.querySelectorAll<HTMLElement>('#ooo-week .wk-col[data-date]')) { const r = c.getBoundingClientRect(); if (x >= r.left && x < r.right) return c.dataset.date! }
@@ -32,16 +38,21 @@ export function useWeekDrag(data: CalData, meId: number, adder: number | null, o
   const downAdd = (d: string) => (e: RPointerEvent<HTMLDivElement>) => {
     if (adder === null || e.button !== 0 || e.pointerType !== 'mouse' || e.target !== e.currentTarget) return;
     e.preventDefault();
-    const el = e.currentTarget, a = minAt(e, el);
-    setAdd({ day: d, a, b: a + STEP });
-    const move = (ev: PointerEvent) => { const m = minAt(ev, el); setAdd({ day: d, a: Math.min(a, m), b: Math.max(a + STEP, m === a ? a + STEP : Math.max(a, m) + (m > a ? 0 : STEP)) }) };
-    const up = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
-      const m = minAt(ev, el), x = Math.min(a, m), y = m > a ? m : a === m ? a + 60 : a + STEP;
-      setAdd(null);
-      open({ person: adder, start: d, end: d, entry: null, days: [{ day: d, type: 'ooo', from: minTime(x), to: minTime(Math.min(24 * 60, y)) }] });
-    };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    const el = e.currentTarget, a = minAt(e.clientY, el);
+    press(e, {
+      slop: 0,
+      move: ({ y, dy }) => {
+        const more = scrollHours(y, dy, el), m = minAt(y, el);
+        setAdd({ day: d, a: Math.min(a, m), b: Math.max(a + STEP, m === a ? a + STEP : Math.max(a, m) + (m > a ? 0 : STEP)) });
+        return more;
+      },
+      end: (ok, { y }) => {
+        setAdd(null);
+        if (!ok) return;
+        const m = minAt(y, el), from = Math.min(a, m), to = m > a ? m : a === m ? a + 60 : a + STEP;
+        open({ person: adder, start: d, end: d, entry: null, days: [{ day: d, type: 'ooo', from: minTime(from), to: minTime(Math.min(24 * 60, to)) }] });
+      },
+    });
   };
 
   // Drag a block to move it (a one-day entry may change day), or its bottom edge to change the end.
@@ -49,30 +60,25 @@ export function useWeekDrag(data: CalData, meId: number, adder: number | null, o
     if (!p.can_edit || e.button !== 0 || e.pointerType === 'touch') return;
     e.stopPropagation();
     if (bl.o.source) return; // synced (#358): read only
-    const end = !!(e.target as Element).closest('[data-edge=end]'), colEl = (e.currentTarget.closest('.wk-col') as HTMLElement), y0 = minAt(e, colEl);
-    const one = bl.o.start === bl.o.end, x0 = e.clientX, yy0 = e.clientY;
-    let moved = false, cur: Move = { id: bl.o.id, day: bl.d.day, a: bl.a, b: bl.b };
-    const move = (ev: PointerEvent) => {
-      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - yy0) < 6) return;
-      moved = true;
-      const k = minAt(ev, colEl) - y0, len = bl.b - bl.a;
-      if (end) cur = { ...cur, b: Math.max(bl.a + STEP, Math.min(24 * 60, bl.b + k)) };
-      else {
-        const a = Math.max(0, Math.min(24 * 60 - len, bl.a + k));
-        cur = { ...cur, a, b: a + len, day: (one && dayAt(ev.clientX)) || bl.d.day };
-      }
-      setMv(cur);
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up, true);
-      if (!moved) return;
-      const eat = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault() };
-      window.addEventListener('click', eat, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', eat, true));
-      if (cur.day === bl.d.day && cur.a === bl.a && cur.b === bl.b) { setMv(null); return }
-      void saveMove(data.ooo.find(o => o.id === bl.o.id) ?? bl.o, bl, cur, p.id === meId ? 'your' : `${p.name}'s`).finally(() => setMv(null));
-    };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up, true);
+    const end = !!(e.target as Element).closest('[data-edge=end]'), colEl = (e.currentTarget.closest('.wk-col') as HTMLElement), y0 = minAt(e.clientY, colEl);
+    const one = bl.o.start === bl.o.end;
+    let cur: Move = { id: bl.o.id, day: bl.d.day, a: bl.a, b: bl.b };
+    press(e, {
+      move: ({ x, y, dy }) => {
+        const more = scrollHours(y, dy, colEl), k = minAt(y, colEl) - y0, len = bl.b - bl.a;
+        if (end) cur = { ...cur, b: Math.max(bl.a + STEP, Math.min(24 * 60, bl.b + k)) };
+        else {
+          const a = Math.max(0, Math.min(24 * 60 - len, bl.a + k));
+          cur = { ...cur, a, b: a + len, day: (one && dayAt(x)) || bl.d.day };
+        }
+        setMv(cur);
+        return more;
+      },
+      end: ok => {
+        if (!ok || (cur.day === bl.d.day && cur.a === bl.a && cur.b === bl.b)) { setMv(null); return }
+        void saveMove(data.ooo.find(o => o.id === bl.o.id) ?? bl.o, bl, cur, p.id === meId ? 'your' : `${p.name}'s`).finally(() => setMv(null));
+      },
+    });
   };
 
   return { add, mv, downAdd, downBlock };

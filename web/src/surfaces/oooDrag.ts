@@ -1,5 +1,5 @@
 // Moving and resizing an OOO block with the mouse or a pen (#189), shared by every OOO view. A press on a block that
-// moves more than DRAG_PX is a drag: the middle moves the block by whole days, keeping its length; a handle moves its
+// moves a little is a drag (ui/press.ts): the middle moves the block by whole days, keeping its length; a handle moves its
 // first or last day, never below one day. The view says which day is under the pointer (dayAt) and whether it is past
 // the visible days (edge), so a pause there turns the month. While dragging, `oooDrag` holds the preview the views draw
 // and the hint they show; letting go saves through editOoo (the server checks permission, overlaps, the floating
@@ -12,7 +12,8 @@ import { cell } from '../state/cell';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar, calPick, editOoo, showCal, workedBy, type OooEntry } from '../state/ooo';
 import { toast } from '../state/store';
-import { addMonth, dayRange } from './Ooo';
+import { press } from '../ui/press';
+import { addMonth, dayRange, type Form } from './Ooo';
 import { NO_WORK } from './oooTypes';
 
 /** The preview while a block is dragged: the entry at its new days (`o`, drawn even in a month it wasn't loaded
@@ -33,7 +34,7 @@ type Edge = 'move' | 'start' | 'end';
 /** The day under a point, and -1 / 1 when the point is before the first or after the last visible day. */
 type DayAt = (x: number, y: number) => { day: string; past: -1 | 0 | 1 } | null;
 
-const DRAG_PX = 6, TURN_MS = 700;
+const TURN_MS = 700;
 
 /** Where a drag of `o` from day `from` to day `to` puts it. */
 function placed(o: OooEntry, edge: Edge, from: string, to: string): [string, string] {
@@ -72,56 +73,46 @@ export function pressBlock(e: RPointerEvent, o: OooEntry, whose: string, dayAt: 
   // A synced entry (#358) changes only in its own calendar: a click opens it, read only.
   if (o.source) return;
   const edge = (e.target as Element).closest<HTMLElement>('[data-edge]')?.dataset.edge as Edge | undefined ?? 'move';
-  const x0 = e.clientX, y0 = e.clientY, origin = dayAt(x0, y0)?.day ?? o.start;
-  let moved = false, turnT: ReturnType<typeof setTimeout> | undefined, turning = 0;
+  const origin = dayAt(e.clientX, e.clientY)?.day ?? o.start;
+  let turnT: ReturnType<typeof setTimeout> | undefined, turning = 0;
   const show = (start: string, end: string) => {
     const n = workdays(start, end, holOver(o.person_id, start, end));
     // As in the dialog (#840, #881), an entry needs a working day: one without shows nowhere and blocks later bookings.
     const bad = clash(o, start, end) || (n ? '' : NO_WORK);
     oooDrag.set({ id: o.id, start, end, days: movedDays(o, start, end), bad: !!bad, hint: bad || `${dayRange(start, end)} · ${pl(n, 'working day')}`, o });
   };
-  const stop = () => {
-    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up, true);
-    window.removeEventListener('pointercancel', cancel, true); window.removeEventListener('blur', cancel);
-    window.removeEventListener('keydown', key, true); clearTimeout(turnT);
-  };
-  // The click that follows a drag (or a cancelled one, let go over the block) isn't a click on the block.
-  const eatClick = () => {
-    const eat = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault() };
-    window.addEventListener('click', eat, { capture: true, once: true });
-    const drop = () => { window.removeEventListener('pointerup', drop, true); setTimeout(() => window.removeEventListener('click', eat, true)) };
-    return drop;
-  };
-  const move = (ev: PointerEvent) => {
-    if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_PX) return;
-    moved = true;
-    const at = dayAt(ev.clientX, ev.clientY);
-    if (at) show(...placed(o, edge, origin, at.day));
-    // Past the visible days: after a pause, the previous or next month (the preview keeps its days).
-    const past = at?.past ?? 0;
-    if (past !== turning) { clearTimeout(turnT); turning = past; if (past) turnT = setTimeout(turn, TURN_MS) }
-  };
   const turn = () => { showCal({ month: addMonth(calPick.get().month, turning) }); turning = 0 };
-  // Esc, a cancelled pointer or the window losing focus put the block back; no later pointerup saves.
-  const cancel = () => { stop(); oooDrag.set(null) };
-  const key = (ev: KeyboardEvent) => {
-    if (ev.key !== 'Escape') return;
-    ev.preventDefault(); ev.stopPropagation(); cancel();
-    // The button is still down after Esc: its release must not open the block.
-    if (moved) window.addEventListener('pointerup', eatClick(), true);
-  };
-  const up = () => {
-    stop();
-    const pv = oooDrag.get();
-    if (!moved) return;
-    eatClick()();
-    if (!pv || (pv.start === o.start && pv.end === o.end)) { oooDrag.set(null); return }
-    if (pv.bad) { oooDrag.set(null); toast(`${pv.hint}, so it stays where it was.`); return }
-    void save(o, pv.start, pv.end, whose);
-  };
-  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up, true);
-  window.addEventListener('pointercancel', cancel, true); window.addEventListener('blur', cancel);
-  window.addEventListener('keydown', key, true);
+  press(e, {
+    move: ({ x, y }) => {
+      const at = dayAt(x, y);
+      if (at) show(...placed(o, edge, origin, at.day));
+      // Past the visible days: after a pause, the previous or next month (the preview keeps its days).
+      const past = at?.past ?? 0;
+      if (past !== turning) { clearTimeout(turnT); turning = past; if (past) turnT = setTimeout(turn, TURN_MS) }
+    },
+    end: ok => {
+      clearTimeout(turnT);
+      const pv = oooDrag.get();
+      if (!ok || !pv || (pv.start === o.start && pv.end === o.end)) { oooDrag.set(null); return }
+      if (pv.bad) { oooDrag.set(null); toast(`${pv.hint}, so it stays where it was.`); return }
+      void save(o, pv.start, pv.end, whose);
+    },
+  });
+}
+
+/** The days being marked for a new entry, from where the press began to the pointer. */
+export type Marked = { person: number; a: string; b: string } | null;
+/** Press handler for a free day: marks from `day` to the day under the pointer, and lets go into the form for them. Mouse
+ * only: on a touch screen the calendar scrolls, and Add time off is the way in. */
+export function pressDays(e: RPointerEvent, person: number, day: string, dayAt: DayAt, mark: (m: Marked) => void, open: (f: Form) => void): void {
+  if (e.button !== 0 || e.pointerType !== 'mouse') return;
+  e.preventDefault();
+  let b = day;
+  press(e, {
+    slop: 0,
+    move: ({ x, y, dx, dy }) => { if (dx || dy) b = dayAt(x, y)?.day ?? b; mark({ person, a: day, b }) },
+    end: ok => { mark(null); if (ok) open({ person, start: day < b ? day : b, end: day < b ? b : day, entry: null }) },
+  });
 }
 
 /** Save the new days; on success offer Undo. A 409 (someone changed it first) has its own toast and no Undo; another
