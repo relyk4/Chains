@@ -575,6 +575,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const k = $('#ganttv .tk[data-id]'), id = k.dataset.id; k.focus(); k.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
     ok(k.tabIndex === 0 && isOpen() && $('#dr .panel-hd h2').textContent.length && $$('#ganttv .tsum[tabindex="0"], #ganttv .tmk[tabindex="0"]').length > 1, `Enter on a focused Gantt bar opens it (${id})`);
     $('#dr [data-act=close]').click(); await settle()}
+  // milestone and external lines (#564), drawn with nothing selected and before the bars, so those cover them
+  {const row = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c).dataset.id, line = (m, t) => $(`#ganttv .tlln[data-m="${row(m)}"][data-task="${row(t)}"]`);
+    ok(line('M2', '1.1.1') && line('M2', '1.1.3') && line('X3', '1.3.2')?.classList.contains('late') && !line('X1', '1.2.2').classList.contains('late'), 'the Gantt draws each milestone\'s and external\'s lines, a conflict in the late colour');
+    ok($$('#ganttv .tllh').some(l => l.dataset.tip.startsWith('Conflict: 1.3.2 is planned to start ')) && $('#ganttv .tlls').compareDocumentPosition($('#ganttv .tk')) & 4, 'a line\'s tooltip says why it conflicts, and bars are drawn over the lines')}
   // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
   {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
     const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
