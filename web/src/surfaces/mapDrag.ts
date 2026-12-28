@@ -19,7 +19,7 @@ import { mselToggle } from './Bulk';
 import { zoomTo } from '../state/actions';
 import type { Geo, GeoLine } from './mapLayout';
 import { rowPad } from './mapLayout';
-import { edgeScroll, pageY, press, held, twice, type At, type Scroller } from '../ui/press';
+import { edgeScroll, held, letGo, pageY, press, twice, type At, type Scroller } from '../ui/press';
 
 interface MapCtx {
   board: HTMLElement;
@@ -45,8 +45,6 @@ interface RowM extends Slots { i: number; lo: number; hi: number; x: number; pr:
 /** A Work breakdown row drag. For a milestone (#175) the pointer's x picks the level: p0 is level 0's indent, ls one level. */
 interface RowMv extends Slots { blk: HTMLElement[]; lo: number; hi: number; ly0: number; pr: boolean; p0: number; ls: number; x: number; ln: HTMLElement; tgt: Slot | null }
 let spaceOn = false;
-/** The drag under way, for the cleanup when the map goes. */
-let off = () => {};
 
 // ------------------------------------------------------------------ link handles, hovers
 type Hit = { id: string; side: string; type: LinkType; x: number; y: number; h: number; why: { tag: string; msg: string } | null };
@@ -77,7 +75,7 @@ function barDrags(kx: K) {
   });
   function dragBar(e: PointerEvent, d: BarDrag) {
     let a: BarLive;
-    off = press(e, { el: d.el, start: () => { a = dragStart(d) }, move: at => dragAt(d, a, at), end: ok => dragEnd(d, a, ok) });
+    press(e, { el: d.el, start: () => { a = dragStart(d) }, move: at => dragAt(d, a, at), end: ok => dragEnd(d, a, ok) });
   }
   function dragStart(d: BarDrag): BarLive {
     const g = grid(), G = geo(); d.el.classList.add('drag'); g.classList.add('dragging'); g.style.width = (parseFloat(g.style.width) + G.CW) + 'px';
@@ -128,7 +126,7 @@ function rowReorder(kx: K) {
     const t = e.target as Element; if (e.button !== 0 || !t.isConnected) return;
     const el = t.closest<HTMLElement>('.labels>.lr[data-id]'), { C } = st(); if (!el || !C.map[el.dataset.id!] || vw().prioRows && C.map[el.dataset.id!]!.type !== 'task') return;
     const id = el.dataset.id!, lab = el.parentNode as HTMLElement; let m: RowMv | null;
-    off = press(e, { el, axis: 'y', start: () => { m = rowMvStart(id, lab, e.clientY); return !!m }, move: at => rowMvAt(id, lab, m!, at), end: ok => rowMvEnd(id, m!, ok) });
+    press(e, { el, axis: 'y', start: () => { m = rowMvStart(id, lab, e.clientY); return !!m }, move: at => rowMvAt(id, lab, m!, at), end: ok => rowMvEnd(id, m!, ok) });
   });
   function rowMvStart(id: string, lab: HTMLElement, y0: number): RowMv | null {
     const { S, C } = st(), v = vw(), G = geo(), it = C.map[id]!, rows = rowsVisible(S, C, { prio: v.prioRows }), i = rows.findIndex(r => r.id === id), els = [...lab.children].filter(c => c.classList.contains('lr')) as HTMLElement[];
@@ -192,7 +190,7 @@ function linkDraw(kx: K) {
       ch.append(svg, edge, lab); return true;
     };
     const move = (p: At) => {
-      const ch = q(grid(), '.chart'); if (!ch || !h.isConnected) { off(); return false }
+      const ch = q(grid(), '.chart'); if (!ch || !h.isConnected) { letGo(); return false }
       const z = zNow(), b = board.getBoundingClientRect(), sideways = edgeScroll(p.x, p.dx, b.left + geo().LW, b.right, hs), down = edgeScroll(p.y, p.dy, hdrBottom(), bot(), pageY);
       const r = ch.getBoundingClientRect(), xx = p.x - r.left, y = p.y - r.top; hit = lkHit(id, s, xx, y);
       const ex = hit ? hit.x : xx, ey = hit ? hit.y : y, ds = s === 'S' ? -1 : 1, de = hit ? (hit.side === 'S' ? -1 : 1) : 0, k = Math.max(28 * z, Math.abs(ex - sx) / 3), cls = hit ? (hit.why ? 'bad' : hit.type) : 'idle';
@@ -207,7 +205,7 @@ function linkDraw(kx: K) {
       return sideways || down;
     };
     const end = (ok: boolean) => { g.classList.remove('linking'); for (const el of [h, svg, edge, lab]) el.remove(); if (ok) lkEnd(id, hit) };
-    off = press(e, { el: h, start, move, end });
+    press(e, { el: h, start, move, end });
   }
   function lkEnd(id: string, h: Hit | null) {
     const { C } = st(); if (!C.map[id]) return;
@@ -264,7 +262,7 @@ function lineNudge(kx: K) {
     e.preventDefault(); lkHide();
     const k = h.dataset.k!, v = 'xab'.includes(k), n0 = g.l.nudge ?? {}; let nz: Nudge | null = null;
     if (tap.hit(e, g.n.id + '>' + g.l.id + ':' + k)) { if ((n0 as Record<string, number>)[k]) mutate(() => lnSet(g.l, { ...n0, [k]: 0 }, g.R.lim)); return }
-    off = press(e, {
+    press(e, {
       el: h, axis: v ? 'x' : 'y',
       start: () => { tap.clear(); h.classList.add('on'); grid().classList.add(v ? 'lnx' : 'lny') },
       move: at => {
@@ -289,7 +287,7 @@ function panning(kx: K) {
     if (!spaceOn && t.closest('[data-id],.lk,.lkh,.lnh,[data-tdrag],[data-tog],.hdr,.labels,.tl')) return;
     if (spaceOn) { e.stopPropagation(); e.preventDefault() }
     const sl = hsGet('map'), top = scrollY;
-    off = press(e, { el: board, start: () => { board.classList.add('panning'); lkHide() }, move: at => { hsSet('map', sl - at.dx); scrollTo(scrollX, top - at.dy) }, end: () => board.classList.remove('panning') });
+    press(e, { el: board, start: () => { board.classList.add('panning'); lkHide() }, move: at => { hsSet('map', sl - at.dx); scrollTo(scrollX, top - at.dy) }, end: () => board.classList.remove('panning') });
   }, { capture: true });
   const spacePan = (o: boolean) => { if (spaceOn !== o) { spaceOn = o; board.classList.toggle('spacepan', o) } };
   on(document, 'keydown', (e: KeyboardEvent) => {
@@ -316,7 +314,7 @@ function sizing(kx: K) {
   /** A press on edge el, whose drag marks <html> with cls. */
   const size = (e: PointerEvent, el: Element, axis: 'x' | 'y', cls: string, tap: ReturnType<typeof twice>, sizing: () => { to: (at: At) => void; end: (ok: boolean) => void }) => {
     let s: ReturnType<typeof sizing>;
-    off = press(e, { el, axis, mute: true, start: () => { tap.clear(); root.add(cls); s = sizing() }, move: at => s.to(at), end: ok => { root.remove(cls); s.end(ok) } });
+    press(e, { el, axis, mute: true, start: () => { tap.clear(); root.add(cls); s = sizing() }, move: at => s.to(at), end: ok => { root.remove(cls); s.end(ok) } });
   };
   on(board, 'pointerdown', (e: PointerEvent) => {
     const t = e.target as Element, lbw = t.closest('.lbw'), stw = t.closest<HTMLElement>('.stw'), rz = t.closest('.tlrz');
@@ -428,14 +426,14 @@ export function installMap(x: MapCtx): () => void {
     if (el.dataset.lk) { go(el.dataset.lk, el.dataset.from); requestAnimationFrame(() => document.getElementById('lt-' + el.dataset.from)?.focus()); return }
     openItem(el.dataset.id!, { full: e.shiftKey, el, key: true });
   });
-  return () => { geoNow = null; off(); ac.abort(); lkHide(); tgHide() };
+  return () => { geoNow = null; letGo(); ac.abort(); lkHide(); tgHide() };
 }
 /** Dragging bars and markers to a step and drawing links, for an item's own map (#754). Clicks, zoom and panning are its
  * own. */
 export function installItemMap(x: MapCtx): () => void {
   const ac = new AbortController(), kx = kit(x, ac);
   barDrags(kx); linkDraw(kx);
-  return () => { off(); ac.abort(); lkHide(); tgHide() };
+  return () => { letGo(); ac.abort(); lkHide(); tgHide() };
 }
 const toggle = (id: string) => editView((S, C) => { const k = (TOGK as Partial<Record<string, (typeof TOGK)[keyof typeof TOGK]>>)[id]; if (k) S[k] = !S[k]; else C.map[id]!.collapsed = !C.map[id]!.collapsed });
 

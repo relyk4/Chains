@@ -1,6 +1,6 @@
 // The one resize handle: drag it, press its arrow keys (Shift for the other step), or press it twice, or Delete, to go
 // back to the usual size. It is a focusable separator that says its size; its place and look are .sep and the caller's class.
-import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
+import { useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
 import { press, twice } from './press';
 
 /** One drag of the handle: the size it starts from, each size on the way, and its end; not ok puts the size back. */
@@ -27,9 +27,7 @@ const KEYS = { x: ['ArrowLeft', 'ArrowRight'], y: ['ArrowUp', 'ArrowDown'] } as 
 type Grip = Pick<Props, 'axis' | 'grow' | 'sizing' | 'onReset'>;
 
 function useGrip({ axis = 'x', grow = 1, sizing, onReset }: Grip) {
-  const [taps] = useState(twice), off = useRef<(() => void) | null>(null);
-  // Its panel can close mid-drag, from a key.
-  useEffect(() => () => off.current?.(), []);
+  const [taps] = useState(twice);
   return (e: PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (e.button !== 0) return;
@@ -37,7 +35,7 @@ function useGrip({ axis = 'x', grow = 1, sizing, onReset }: Grip) {
     if (taps.hit(e)) onReset();
     const el = e.currentTarget, root = document.documentElement.classList, cls = axis === 'x' ? 'sizing-x' : 'sizing-y';
     let s: Sizing;
-    off.current = press(e, {
+    press(e, {
       mute: true, axis,
       start: () => { taps.clear(); s = sizing(el); root.add(cls); el.classList.add('on') },
       move: at => s.to(s.from + grow * (axis === 'x' ? at.dx : at.dy)),

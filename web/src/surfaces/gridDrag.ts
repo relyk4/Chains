@@ -1,6 +1,6 @@
 // Dragging a Grid row by its number (#565): it lands where the same drag on the map's labels would (model/rowDrop.ts),
 // with the drop line and its words drawn over the rows. The plan changes once, on release.
-import { useEffect, useRef, type PointerEvent as RPointerEvent } from 'react';
+import type { PointerEvent as RPointerEvent } from 'react';
 import { rowNo, rowPut, rowSlotAt, slotsFor, slotTxt, type Slot, type Slots } from '../model/rowDrop';
 import type { Row } from '../model/types';
 import { shownRows } from '../state/shownRows';
@@ -10,9 +10,7 @@ import { edgeScroll, pageY, press, type At } from '../ui/press';
 
 /** Returns the pointerdown for the rows' numbers. rows: the rows drawn in outline or priority order, or null when the view
  * sorts or groups them another way. */
-export function useRowDrag(rows: Row[] | null, prio: boolean) {
-  const off = useRef<(() => void) | null>(null);
-  useEffect(() => () => off.current?.(), []);
+export function rowDown(rows: Row[] | null, prio: boolean) {
   return (e: RPointerEvent) => {
     const t = e.target as Element, td = t.closest<HTMLElement>('td.rn[data-open]'); if (!rows || !td || e.button !== 0) return;
     // On touch only the grip drags, so a swipe that starts on a number still scrolls.
@@ -42,6 +40,6 @@ export function useRowDrag(rows: Row[] | null, prio: boolean) {
       ln.remove(); g.querySelector('tr.rmv')?.classList.remove('rmv'); root.remove('gridrow');
       if (ok && tgt && !tgt.same && store.get().plan.C.map[id]) mutate(rowPut(id, tgt));
     };
-    off.current = press(e, { axis: 'y', start, move, end });
+    press(e, { axis: 'y', start, move, end });
   };
 }

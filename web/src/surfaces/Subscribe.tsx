@@ -2,30 +2,23 @@
 // Outlook or another calendar app adds as an internet calendar. The address carries a secret token, so it works
 // without a sign-in. The server keeps only the token's hash, so the address shows once, when it is made; Regenerate
 // makes a new one and turns the old one off, and Turn off stops the feed.
-import { useEffect, useState } from 'react';
 import { stampDay } from '../../../shared/dates';
 import { dropFeed, getFeed, newFeed, type Feed } from '../state/ooo';
+import { useLoad } from '../state/useLoad';
 import { CopyField } from './CopyField';
 import { DialogShell } from '../ui/Dialog';
+import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
-import { Skeleton } from '../ui/parts';
+import { LoadState } from '../ui/parts';
 
 export function SubscribeDialog({ onClose }: { onClose: () => void }) {
-  const [feed, setFeed] = useState<Feed | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    getFeed().then(f => { if (live) setFeed(f) }).catch((e: Error) => { if (live) setErr(e.message) });
-    return () => { live = false };
-  }, []);
-  const run = async (f: () => Promise<Feed>) => {
-    setBusy(true); setErr('');
-    try { setFeed(await f()) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
+  const got = useLoad('', getFeed), feed = got.data, { busy, err, run: send } = useBusy();
+  const run = (f: () => Promise<Feed>) => send(async () => got.put(await f()));
   const url = feed?.path ? location.origin + feed.path : '';
   return <DialogShell open onClose={onClose} className="feed-dlg" id="feed-dlg" labelledBy="feed-h" dismiss="form" dirty={false}>
     <h2 id="feed-h">Subscribe to the calendar</h2>
     <p>Add your team's time off and holidays to Outlook or another calendar app. In Outlook: <b>Add calendar</b> &gt; <b>Subscribe from web</b>, then paste the address. It updates on its own, read only.</p>
-    {!feed && !err ? <Skeleton label="Loading" /> : null}
+    <LoadState of={got} what="your feed address" />
     {feed && url ? <CopyField key={url} id="feed-url" btnId="feed-copy" label="Your feed address" what="address" value={url}>
       <p className="hint" id="feed-once">Copy it now; for safety it won't be shown again. Regenerate to get a new one. Anyone with this address can see your team's time off.</p>
     </CopyField> : null}

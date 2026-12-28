@@ -40,7 +40,7 @@ import { groupSteps, prioMove } from '../state/items';
 import { parentsOf } from '../model/items';
 import { askType, nameNext, stepRow } from '../state/rowEdits';
 import { Resizer, ResizerTwin } from '../ui/Resizer';
-import { useRowDrag } from './gridDrag';
+import { rowDown } from './gridDrag';
 import { SourcePop } from './GridSource';
 import { cfOfKey } from '../model/fields';
 import { flagChips, rowLook, widest } from '../model/gridText';
@@ -506,7 +506,7 @@ export function Grid() {
     const s = { id: it.id, k: 'name' }; setGsel(s); setEd(s);
   };
   // Rows drag where they stand in the outline or the priority list (#565); sorted or grouped another way, they don't.
-  const dragRows = !ro && vr && vr.mode !== 'flat' ? vr.rows as Row[] : null, rowDown = useRowDrag(dragRows, vr?.mode === 'prio');
+  const dragRows = !ro && vr && vr.mode !== 'flat' ? vr.rows as Row[] : null, rowDrag = rowDown(dragRows, vr?.mode === 'prio');
   const nameId = nameNext.use();
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a row just added elsewhere (its menu) opens its Name here
   useEffect(() => { if (nameId && on) { nameNext.set(null); const s = { id: nameId, k: 'name' }; setGsel(s); setEd(s) } }, [nameId, on]);
@@ -573,7 +573,7 @@ export function Grid() {
   const args = useMemo(() => ({ S: P.S, C: P.C, cols, flat, shut, msel, gwrap, ro, drag: !!dragRows }), [P, cols, flat, shut, msel, gwrap, ro, dragRows]);
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onCopy={onCopy} onPaste={onPaste}
-      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDown(e) }} onDragStart={e => e.preventDefault()}
+      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag(e) }} onDragStart={e => e.preventDefault()}
       onFocusCapture={() => { going.current = false }} onBlurCapture={e => { going.current = !!e.relatedTarget }}>
     {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-rowcount={rows.length + 1} aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} onPointerDown={headerDown}>{gridHead(cols, V.sort, nw, W, gwrap)}<Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} pins={[gsel?.id, corner?.id, ed?.id, qe ?? undefined]} look={(V.dense ? 'dense' : '') + (gwrap ? 'wrap' : '')} /></table> : null}
     <Hsb />
