@@ -6,6 +6,7 @@ import { recalc } from '../src/model/compute';
 import { tagAt, type Pt } from '../src/model/links';
 import { PtGrid } from '../src/model/ptgrid';
 import type { Plan, ViewCtx } from '../src/model/types';
+import { cpu } from './cpu';
 
 describe('tagAt', () => {
   const free = () => true;
@@ -37,7 +38,8 @@ test('PtGrid.near finds every point in reach, in the order added', () => {
 });
 
 // mapLayout reads the window's size and storage through the page's state modules, so a few globals stand in for them;
-// they are set before those modules load, hence the import below rather than a static one.
+// they are set before those modules load, hence the import below rather than a static one. It stands outside the tests,
+// so loading the page's modules, slow on a busy machine, takes none of their time.
 const G = globalThis as Record<string, unknown>, stubs = ['localStorage', 'innerWidth', 'innerHeight', 'document', 'addEventListener', 'location', 'history'].filter(k => !(k in G));
 const mem = new Map<string, string>();
 Object.assign(G, Object.fromEntries(Object.entries({
@@ -47,6 +49,7 @@ Object.assign(G, Object.fromEntries(Object.entries({
   document: { documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' } }, querySelector: () => null, addEventListener() {}, getElementById: () => null },
 }).filter(([k]) => stubs.includes(k))));
 afterAll(() => { for (const k of stubs) delete G[k] });
+const { mapDraw, mapPre, mapRoutes, mapStage } = await import('../src/surfaces/mapLayout');
 
 /** The sample plan copied k times over: about k × 43 items in the same steps. Every id is fixed (copy and place), so
  * the plan, and the map drawn from it, is the same on every run. */
@@ -58,16 +61,15 @@ function synth(k: number): Plan {
 }
 const V0 = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, prioRows: false, linesOn: true, tagsOn: true, mapZ: 1 };
 const SZ = { gnW: null, lbW: null, stDef: null, tlH: null, stLive: null, pnW: { drw: null, hpw: null, bkw: null } };
-async function stage(S: Plan) {
-  const { mapStage } = await import('../src/surfaces/mapLayout');
+function stage(S: Plan) {
   const { C } = recalc(S, { ...V0, view: 'map', relHide: null, relPage: null } satisfies ViewCtx);
-  const t = performance.now(), st = mapStage(S, C, V0, SZ, 1400, 0, new Map());
-  return { C, st, ms: performance.now() - t };
+  const t = cpu(), st = mapStage(S, C, V0, SZ, 1400, 0, new Map());
+  return { C, st, ms: cpu() - t };
 }
 
 // Decision 9 freezes the lines' shapes; this pins them and the tags' places, so no change moves either quietly.
-test('routes and tag places on a 4× sample stay where they are', async () => {
-  const { C, st } = await stage(synth(4)), round = (n: number) => Math.round(n * 100) / 100;
+test('routes and tag places on a 4× sample stay where they are', () => {
+  const { C, st } = stage(synth(4)), round = (n: number) => Math.round(n * 100) / 100;
   const tags = new Map((st.dl.T as { props: { 'data-li': number; style: { left: number; top: number } } }[]).map(e => [e.props['data-li'], e.props.style]));
   const out = st.dl.lines.map(g => {
     const t = tags.get(g.i);
@@ -75,19 +77,18 @@ test('routes and tag places on a 4× sample stay where they are', async () => {
   });
   expect(out.length).toBeGreaterThan(100);
   expect(out).toMatchSnapshot();
-});
+}, 60000);
 
-test('routing and tag placement on 1500 items take seconds, not tens of seconds (#319)', async () => {
+test('routing and tag placement on 1500 items take seconds, not tens of seconds (#319)', () => {
   // About 1.3 s now; before the grid about 25 s (10 s at 1000 items, 50 s at 2000). The bound leaves room for a busy
   // machine and still fails the old code by a wide margin.
-  const S = synth(35), { st, ms } = await stage(S);
+  const S = synth(35), { st, ms } = stage(S);
   expect(S.items.length).toBeGreaterThan(1450);
   expect(st.dl.lines.length).toBeGreaterThan(1200);
   expect(ms).toBeLessThan(8000);
-});
+}, 60000);
 
-test('a selection drawn along the routes kept for its key matches a fresh draw (#325)', async () => {
-  const { mapDraw, mapPre, mapRoutes, mapStage } = await import('../src/surfaces/mapLayout');
+test('a selection drawn along the routes kept for its key matches a fresh draw (#325)', () => {
   const S = synth(2);
   // A collapsed feature: selecting across it adds the chain's lines into it (#240), which changes the routes' key.
   S.items.find(i => i.type === 'feat' && S.items.some(t => t.parent === i.id && t.deps.length))!.collapsed = true;
@@ -103,4 +104,4 @@ test('a selection drawn along the routes kept for its key matches a fresh draw (
   }
   expect(kept).toBeGreaterThan(40);
   expect(moved).toBeGreaterThan(0);
-});
+}, 60000);

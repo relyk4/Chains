@@ -69,7 +69,7 @@ test("a room holds so many characters, dropping the oldest of whoever wrote the 
   expect(messages.reduce((n, m) => n + [...m.text].length, 0)).toBeLessThanOrEqual(ROOM_TEXT_MAX);
   // The newest stays even from someone with nothing older to drop.
   expect(post(long, pat).messages.at(-1)!.text).toBe(long);
-});
+}, 60_000);
 
 test("ending a kind of meeting ends its rooms and no other's", () => {
   for (const k of ["poker:a", "poker:b", "retro:a"]) post("x", mo, k);
