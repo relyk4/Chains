@@ -12,7 +12,7 @@ import { openSettings, useSettingsRoute } from './state/route';
 import { usePage, type Page } from './state/page';
 import { setFull } from './state/actions';
 import { Calendar } from './surfaces/Calendar';
-import { Toasts } from './surfaces/Toasts';
+import { Toasts } from './ui/Toasts';
 import { Poker } from './surfaces/Poker';
 import { Decisions } from './surfaces/Decisions';
 import { Roadmap } from './surfaces/Roadmap';

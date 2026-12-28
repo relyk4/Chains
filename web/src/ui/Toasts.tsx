@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom';
 import { TOASTS_MAX, type ToastMsg } from '../model/toastStack';
 import { useStore } from '../state/hooks';
 import { newestToast, TOAST_ACT_MS, TOAST_MS, toastShut } from '../state/store';
-import { IconButton } from '../ui/controls';
+import { IconButton } from './controls';
 
 /** Each message's time left when it stepped out for an Esc (below), so it doesn't start over. */
 const left = new WeakMap<ToastMsg, number>();
