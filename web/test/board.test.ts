@@ -97,4 +97,15 @@ describe('boardPlace', () => {
     expect(P.prio).toEqual(['b']);
     expect(ids(boardTasks(recalc(P, V).C, ALL)).slice(0, 2)).toEqual(['b', 'a']);
   });
+  test('a drop under the last card is last there, whether the cards above are ranked, unranked or both (#841)', () => {
+    const doing = (prio: string[]) => {
+      const P = structuredClone(S); P.prio = prio; for (const x of ['b', 'c']) P.items.find(i => i.id === x)!.status = 'doing';
+      const C = recalc(P, V).C, cell = ids(boardTasks(C, ALL).filter(t => t.status === 'doing' && t.id !== 'a'));
+      boardPlace(P, C, DEF_ST, cell, 'a', 'doing', cell.length);
+      return [cell, ids(boardTasks(recalc(P, V).C, ALL).filter(t => t.status === 'doing'))];
+    };
+    expect(doing([])).toEqual([['b', 'c'], ['b', 'c', 'a']]);
+    expect(doing(['c'])).toEqual([['c', 'b'], ['c', 'b', 'a']]);
+    expect(doing(['c', 'd', 'b'])).toEqual([['c', 'b'], ['c', 'b', 'a']]);
+  });
 });
