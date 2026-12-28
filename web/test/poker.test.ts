@@ -60,9 +60,9 @@ describe('poker card keys (#261)', () => {
     expect(BIG.map(c => cardKey(c, BIG))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '', '', '?']);
   });
   test('a key votes the card it shows; an unused key, C among them since the coffee card went (#822), votes nothing', () => {
-    expect(['1', '0', '?', 'c', 'C', 'x'].map(k => keyCard(k, BIG))).toEqual(['0', '34', '?', null, null, null]);
-    expect(keyCard('9', FIB)).toBe('21');
-    expect(keyCard('0', FIB)).toBeNull();
+    expect(['1', '0', '?', 'c', 'C', 'x'].map(k => keyCard(x => x === k, BIG))).toEqual(['0', '34', '?', null, null, null]);
+    expect(keyCard(x => x === '9', FIB)).toBe('21');
+    expect(keyCard(x => x === '0', FIB)).toBeNull();
   });
   test('? in the middle of a deck does not shift the number keys', () => {
     const d = ['1', '?', '2', '3'];

@@ -1260,9 +1260,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($$('#qf-keys dt').some(t => t.textContent === 'Page Down / Page Up'), 'the shortcuts sheet names Page Down / Page Up');
     const kt = [...$$('#qf-keys dt'), $('#srch-box')].map(t => t.textContent).join('|');
     ok($$('#qf-keys dt').some(t => t.textContent === 'Ctrl + K') && $('#srch-box kbd').textContent === 'Ctrl+K' && !/⌘|Cmd|Ctrl\//.test(kt), 'off a Mac, shortcut labels say Ctrl, never Ctrl/⌘ or Cmd');
-    key('Escape'); await settle();
-    back.focus(); key('g'); key('g'); await settle();
+    // #996: the sheet's search, by words, a group's name or a key
+    {const rows = () => $$('#qf-keys dt').length, all = rows(), find = async q => {setv($('#qf-kq'), q); await settle(); return rows()};
+      ok(d.activeElement === $('#qf-kq') && await find('fill down') === 1 && await find('scrum poker') > 3 && await find('zzq') === 0 && /No shortcut matches/.test($('#qf-keys').textContent) && await find('ctrl+z') === 2 && await find('ctrl z') === 2 && await find('') === all, 'the shortcuts sheet has a search box, with focus as it opens')}
+    {const q = $('#qf-kq'); key('?', {shiftKey: true}, q); await settle(); const kept = !!ks(); $('#qf-kg').focus(); key('?', {shiftKey: true}); await settle();
+      ok(kept && !ks(), '? in the sheet\'s search box is typed, and elsewhere in the sheet closes it')}
+    {const was = $('[role=tab][id^=tab-][aria-selected=true]').id; back.focus(); key('g'); key('g', {repeat: true}); key('g', {repeat: true}); await settle();
+      ok($('[role=tab][id^=tab-][aria-selected=true]').id === was, `a held G goes nowhere (${was})`)}
+    key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');
+    back.focus(); key('п', {code: 'KeyG'}); key('ь', {code: 'KeyM'}); await settle(); const ru = tab('map');
+    back.focus(); key('п', {code: 'KeyG'}); key('п', {code: 'KeyG'}); await settle();
+    ok(ru && tab('grid'), 'on a Russian layout the same keys work (#996)');
     $('#ttl').focus(); key('g'); key('m'); key('?', {shiftKey: true}); await settle();
     ok(tab('grid') && !ks(), 'keys typed in a field do nothing');
     back.focus(); key('k', {ctrlKey: true}); await settle();
