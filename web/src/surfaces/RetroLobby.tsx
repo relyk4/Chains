@@ -5,6 +5,7 @@
 // name, sprint, date, cards, who's here, a preview of its columns in their colours, and Join or Open, Share, Clone and
 // a menu with Open, Archive and Delete for its facilitator or an admin.
 import { useState } from 'react';
+import { stampDay } from '../../../shared/dates';
 import { K, LS } from '../state/prefs';
 import { archiveRetro, cloneRetro, copyRetroLink, deleteRetro, openRetro, retroErr, retroList, retryRetros, type Summary } from '../state/retro';
 import { people } from '../state/team';
@@ -13,7 +14,6 @@ import { IconButton, Segmented, CheckRow } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Item, Sep } from '../ui/menus';
 import { Empty, ErrorRetry, Meta, RowMenu, SectionHead, Skeleton } from '../ui/parts';
-import { when } from './Retro';
 import { toneOf } from './RetroBoard';
 import { StartDialog } from './RetroStart';
 import { PageHeader } from './ToolPage';
@@ -85,7 +85,7 @@ export function Lobby() {
 /** A board: its facts, a bar per column (height by its cards, in its colour), and what you can do with it. */
 function Widget({ x, onDelete }: { x: Summary; onDelete: (x: Summary) => void }) {
   const done = x.finished !== null, here = x.here ?? 0, most = Math.max(1, ...x.columns.map(c => c.cards));
-  const date = x.archived ? `Archived ${when(x.archived)}` : done ? `Finished ${when(x.finished!)}` : `Started ${when(x.created)}`;
+  const date = x.archived ? `Archived ${stampDay(x.archived)}` : done ? `Finished ${stampDay(x.finished!)}` : `Started ${stampDay(x.created)}`;
   return <li className={'rt-w' + (x.archived ? ' arch' : '')} data-board={x.id}>
     <div className="rt-wh">
       <h4 className="rt-wn">{x.name}</h4>
