@@ -4,15 +4,14 @@
 // in the editor, #200, else their exact name or sign-in id: shared/ownerout.ts ownerOf). Only plans the asker may view count (per-plan access, #375); archived
 // plans don't. Read only: it changes nothing.
 import type { Database } from "bun:sqlite";
-import { today } from "../shared/dates";
 import { canSee, type Person } from "./access";
 import { ownerOf } from "../shared/ownerout";
 import { loads, type Dict } from "./compat";
-import { CFG } from "./config";
 import { planLevel } from "./planaccess";
 import type { PlanRow } from "./plans";
 import { err, type Reply } from "./routes";
-import { sprintTable, sprintTitle, teamArg, type SprintRow } from "./sprints";
+import { sprintTable, sprintTitle, teamArg, teamSprints } from "./sprints";
+import { ended } from "./sprintstate";
 
 /** How many sprints from the running one the view covers. */
 export const WORKLOAD_SPRINTS = 6;
@@ -50,7 +49,7 @@ export function routeWorkload(method: string, p: string[], q: Map<string, string
   if (Array.isArray(team)) return team;
   if (team === null) return [{ team_id: null, sprints: [], people: [], unassigned: [], plans: 0 }, 200];
   if (team !== me.team_id && !canSee(me, { team_id: team })) return err(403, "You can only see your own team's workload");
-  const sprints = con.query('SELECT * FROM sprints WHERE team_id=? AND "end">=? ORDER BY start LIMIT ?').all(team, today(CFG.timezone), WORKLOAD_SPRINTS) as SprintRow[];
+  const sprints = teamSprints(con, team).filter(s => !ended(con, s)).slice(0, WORKLOAD_SPRINTS);
   const col = new Map(sprints.map((s, i) => [s.name, i]));
   const people = new Map<number, { person_id: number; name: string; in_team: boolean; sprints: Cell[] }>();
   const row = (id: number, name: string, inTeam: boolean) => {

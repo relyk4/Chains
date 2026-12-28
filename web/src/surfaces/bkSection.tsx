@@ -1,6 +1,6 @@
 // A Backlog section (#742): a sprint, or the Backlog for tasks in none. Its header has the sprint's dates, goal and people,
 // its points by status and against the team's available SP, and its menu; its foot adds a task to it and sums it up.
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { dayPair } from '../../../shared/dates';
 import { UNPLANNED, type BkSection } from '../model/backlog';
 import { planOwners } from '../model/compute';
@@ -20,6 +20,8 @@ import { addTask } from './bkAdd';
 import { secName } from './bkMove';
 import { Avatars } from './bkPickers';
 import { Row } from './bkRow';
+import { CreateSprint, SprintItems } from './bkSprint';
+import { ReopenItem, StateButton, StateChips } from './SprintActs';
 import { goCalendar } from './commands';
 
 /** The sections folded shut, by sprint; for this visit. */
@@ -50,6 +52,7 @@ export function Section({ s, secs, S, C, cal, edit, open, owners }: SecP) {
 
 function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; name: string; hid: string; cal: CalNames | null; open: boolean }) {
   const plain = s.sprint === UNPLANNED, over = s.cap !== null && s.sp > s.cap, span = cal?.spans[s.sprint], goal = cal?.goals[s.sprint];
+  const sprint = plain ? undefined : cal?.list.find(x => x.name === s.sprint), ctx = { all: cal?.list ?? [], byHand: !!cal?.byHand, canEdit: !!cal?.canEdit };
   const who = useMemo(() => planOwners({ order: s.tasks }), [s.tasks]);
   const toggle = () => { const x = new Set(shut.get()); if (open) x.add(s.sprint); else x.delete(s.sprint); shut.set(x) };
   return <header className="bk-sh">
@@ -59,6 +62,7 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
           <Ico n={open ? 'chev-down' : 'chev-right'} /><span className="bk-st">{name}</span>
         </button></h3>
         {!plain && cal?.now === s.sprint ? <span className="chip bk-now">Current</span> : null}
+        {sprint ? <StateChips s={sprint} x={ctx} /> : null}
         <span className="bk-cnt">{C.fs ? `${s.tasks.length} of ${tasksN(s.n)}` : tasksN(s.n)}</span>
         {C.fs ? <button type="button" className="btn sm quiet bk-clr" data-bk-clear={s.sprint} aria-label="Clear filters" onClick={clearFlt}>Clear filters</button> : null}
       </div>
@@ -70,11 +74,12 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
       </div>
     </div>
     <div className="bk-shr">
-      {plain ? null : <Pills s={s} />}
+      {plain ? <CreateSprint cal={cal} id="bk-sp-new2" /> : <Pills s={s} />}
       {s.cap !== null
         ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
         : <span className="bk-cap">{`${s.sp} SP`}</span>}
-      <SectionMenu name={name} hid={hid} open={open} toggle={toggle} />
+      {sprint ? <StateButton s={sprint} x={ctx} /> : null}
+      <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <><ReopenItem s={sprint} x={ctx} /><SprintItems s={sprint} canEdit={ctx.canEdit} /></> : null}</SectionMenu>
     </div>
   </header>;
 }
@@ -89,10 +94,11 @@ function Pills({ s: { by } }: { s: BkSection }) {
   </span>;
 }
 
-function SectionMenu({ name, hid, open, toggle }: { name: string; hid: string; open: boolean; toggle: () => void }) {
+function SectionMenu({ name, hid, open, toggle, children }: { name: string; hid: string; open: boolean; toggle: () => void; children: ReactNode }) {
   const cal = moduleOn(people.use(), 'calendar');
   return <RowMenu id={hid + '-m'} triggerId={hid + '-mb'} className="bk-sm" label={`Actions for ${name}`} tip="More">
     <MItem data-sec-act="fold" onSelect={toggle}><Ico n={open ? 'fold' : 'unfold'} />{open ? 'Collapse' : 'Expand'}</MItem>
+    {children}
     {cal ? <><Sep /><MItem data-sec-act="cal" onSelect={goCalendar}><Ico n="calendar" />Open in the Calendar</MItem></> : null}
   </RowMenu>;
 }
