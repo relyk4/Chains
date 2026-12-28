@@ -97,5 +97,17 @@ export function stepPins(S: Plan, C: Computed, ids: readonly string[], tgt: numb
   for (const id of out.keys()) out.set(id, stepPin(A, id, tgt));
   return out;
 }
+/** Each task's pin when a group of them moves d steps together (#565). Taken in step order, each measured with the ones
+ * before it already moved, until nothing changes; a task that waits on something outside the group stops at its earliest. */
+export function shiftPins(S: Plan, C: Computed, ids: readonly string[], d: number) {
+  const out = new Map<string, ReturnType<typeof stepPin>>(), order = [...ids].filter(id => C.map[id]?.type === 'task').sort((a, b) => C.step[a]! - C.step[b]!);
+  for (let n = 0; n <= order.length; n++) {
+    const A = n ? compute({ ...S, items: S.items.map(x => { const p = out.get(x.id); return p ? { ...x, earliest: p.pin } : x }) }) : C;
+    let same = n > 0;
+    for (const id of order) { const p = stepPin(A, id, Math.max(1, C.step[id]! + d)); if (out.get(id)?.pin !== p.pin) same = false; out.set(id, p) }
+    if (same) break;
+  }
+  return out;
+}
 /** What a step pins: a task's `earliest`, a milestone's or external's `gate`. */
 export const pinOf = (C: Computed, n: Item) => n.type === 'task' ? (n.earliest && n.earliest > C.minOf(n.id) ? n.earliest : null) : n.gate || null;
