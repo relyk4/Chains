@@ -637,6 +637,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     c.focus(); c.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true})); await settle();
     ok(rel() !== was, 'the Story map moves a card to the next release with Shift+Down');
     $('#undo').click(); await settle()}
+  // its grip with the keyboard (#610): Space, then each arrow goes one cell, an empty one too, says where, and drops there.
+  // jsdom lays nothing out, so each cell gets a box by its row and column.
+  {const E = w.Element.prototype, box0 = E.getBoundingClientRect, scroll0 = E.scrollIntoView, cells = $$('#smv .sm-row[data-rel]').map(r => [...r.querySelectorAll('.sm-cell')]);
+    E.scrollIntoView = () => {};
+    E.getBoundingClientRect = function () {const y = cells.findIndex(r => r.includes(this)); return y < 0 ? box0.call(this) : new w.DOMRect(cells[y].indexOf(this) * 100, y * 100, 100, 100)};
+    const card = () => $$('#smv .sm-card').find(c => c.querySelector('.sm-name').textContent === 'Reject queue and alerting'), at = () => {const c = card().closest('.sm-cell'); return [cells.findIndex(r => r.includes(c)), cells.find(r => r.includes(c)).indexOf(c), [...c.querySelectorAll('.sm-card')].indexOf(card())].join()};
+    const key = async code => {(w.document.activeElement ?? w.document.body).dispatchEvent(new w.KeyboardEvent('keydown', {code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true})); await settle()};
+    const said = () => $$('#smv .vh[aria-live=assertive]').map(e => e.textContent).join(''), was = at(), [y, x] = was.split(',').map(Number);
+    const grip = async () => {card().parentElement.querySelector('.drag-handle').focus(); await key('Space')};
+    await grip(); await key('ArrowRight');
+    ok(cells[y][x + 1].contains(card()) && said() === 'Reject queue and alerting moved to position 1 of 1 in Query service, R1 Ingest MVP.', 'a Story map card picked up by its grip goes one cell right, into an empty one, and says where it is (#610)');
+    await key('Space'); ok(at() === `${y},${x + 1},0` && said().includes('dropped at position 1 of 1 in Query service, R1 Ingest MVP'), 'Space drops it where it said');
+    $('#undo').click(); await settle(); ok(at() === was, 'one Undo puts it back');
+    await grip(); await key('ArrowUp'); const up = at(); await key('ArrowLeft'); const left = at(); await key('Escape');
+    ok(up === `${y},${x},1` && left === `${y},${x - 1},1` && at() === was, 'up goes one place in the cell, left keeps that place in the next one, and Escape puts the card back');
+    E.getBoundingClientRect = box0; if (scroll0) E.scrollIntoView = scroll0; else delete E.scrollIntoView}
   $('#smv .sm-card').dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle();
   ok($('#smv .sm-item .drag-handle') && $$('#smv .sm-feat').some(f => f.style.getPropertyValue('--fc')) && $('#smv .sm-rh .sm-rmeta')?.textContent.includes(' done') && $('[data-sub=move]'), 'the Story map colours each feature, gives cards a drag grip, sums up each slice and offers Move to on right-click');
   w.document.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
