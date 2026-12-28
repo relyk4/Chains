@@ -200,6 +200,12 @@ export function viewCalc(S: Plan, base: Computed, v: ViewCtx): Recalced {
 }
 
 export const FST: [string, string][] = [['ready', 'Ready to start'], ['waiting', 'To do, waiting on a link'], ['doing', 'In progress'], ['blocked', 'Blocked'], ['done', 'Done']];
+/** The filter without releases and features gone from the plan since they were picked (#744): they no longer narrow, so
+ * nothing should count or name them. */
+export function liveFlt(S: Plan, flt: Flt): Flt {
+ const rels = flt.rels?.filter(id => !id || S.releases.some(r => r.id === id)), feats = flt.feats?.filter(id => S.items.some(i => i.id === id));
+ return rels?.length === flt.rels?.length && feats?.length === flt.feats?.length ? flt : { ...flt, rels, feats };
+}
 /** How many parts of the filter apply: each hidden state, Owner out, the owners, the teams, My work (#333), the labels,
  * statuses, query, sprints, releases and features (#744). Teams and the signed-in My work need People & teams (who). */
 export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
@@ -234,7 +240,7 @@ export function mineSet(C: Computed, mine: true | string, who: Who | null): Set<
 }
 /** The ids the filter shows, or null with it off. The open item and the open release's work always show. */
 function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' | 'oo' | 'ooOn' | 'who'>): Set<string> | null {
- const who = v.who ?? null, f = v.flt;
+ const who = v.who ?? null, f = liveFlt(S, v.flt);
  if (!fltOn(f, v.ooOn, who)) return null;
  const s = new Set<string>(), h = new Set(f.hide), hd = h.has('done'), sel = v.sel;
  const rx = v.selRel ? C.rel.find(x => x.r.id === v.selRel) : undefined;
@@ -246,8 +252,7 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  const mn = f.mine !== undefined && mineOn(f, who) ? mineSet(C, f.mine, who) : null;
  // Sprints (#552): a task's own sprint only, as the Grid's Sprint filter, not its feature's.
  const sp = f.sprints?.length ? new Set(f.sprints) : null;
- // Releases and features (#744) gone from the plan since don't count, as a plan's own statuses.
- const rl = f.rels?.some(id => !id || S.releases.some(r => r.id === id)) ? new Set(f.rels) : null, fe = f.feats?.some(id => C.map[id]) ? new Set(f.feats) : null;
+ const rl = f.rels?.length ? new Set(f.rels) : null, fe = f.feats?.length ? new Set(f.feats) : null;
  const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb)) && (!sl || sl.has(stOf(SL, t).id)) && (!qk || qk(t)) && (!sp || sp.has(t.sprint || '')) && (!rl || rl.has(C.relOf[t.id]!)) && (!fe || fe.has(t.parent!));
  for (const t of C.order) if (!h.has(C.eff[t.id]!) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
  for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) && (!qk || qk(n)) || n.id === sel) s.add(n.id);
