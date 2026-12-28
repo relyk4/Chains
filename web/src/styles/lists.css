@@ -56,8 +56,7 @@
    none, since .gridv's border closes the table. */
 .gt th{position:sticky;top:var(--stk,0px);z-index:3;background:var(--chrome);border-bottom:1px solid var(--hair);border-right:1px solid var(--line);padding:var(--s3);text-align:left;font-weight:var(--w-medium);color:var(--mute);white-space:nowrap;font-size:var(--t-sm)}
 /* Clear of the column heads above, which stick under the toolbar. */
-.gt td{scroll-margin-top:var(--ctl)}
-.gt td{position:relative;vertical-align:middle;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0 var(--s3);height:var(--ctl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;background:var(--bg);scroll-margin:calc(var(--stk,0px) + 44px) 0 28px}
+.gt td{position:relative;vertical-align:middle;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0 var(--s3);height:var(--ctl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;background:var(--bg);scroll-margin:var(--ctl) 0 28px}
 .gt tr>:last-child{border-right:0}
 /* Type stays narrow (an external's team is cut, its tip shows it), so Owner and Status stay in view on a narrow screen. */
 .gt td[data-k=kind]{max-width:var(--g-kind-w)}

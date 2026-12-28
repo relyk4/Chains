@@ -156,7 +156,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
     <aside className="rpt-side" aria-label="Reports">
       <section className="rpt-tools" aria-labelledby="rpt-new-h">
         <h3 className="rpt-fh" id="rpt-new-h">New report</h3>
-        <label className="field" id="rpt-since-l">Compare with
+        <label className="field"><span id="rpt-since-l">Compare with</span>
           {vs?.length ? <Select id="rpt-since" aria-labelledby="rpt-since-l" value={String(since ?? '')} onChange={x => keep({ since: Number(x) })} options={vs.map(x => ({ v: String(x.id), l: vName(x) }))} />
             : <span className="muted">{vs ? 'No saved versions yet: the report compares the plan with itself.' : 'Loading…'}</span>}
           <span className="hint">The report lists what changed since this version.</span></label>
