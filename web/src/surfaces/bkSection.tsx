@@ -1,6 +1,6 @@
 // A Backlog section (#742): a sprint, or the Backlog for tasks in none. Its header has the sprint's dates, goal and people,
 // its points by status and against the team's available SP, and its menu; its foot adds a task to it and sums it up.
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { dayPair } from '../../../shared/dates';
 import { UNPLANNED, type BkSection } from '../model/backlog';
 import { planOwners } from '../model/compute';
@@ -11,7 +11,8 @@ import { useStore } from '../state/hooks';
 import type { CalNames } from '../state/planCal';
 import { clearFlt } from '../state/store';
 import { moduleOn, people } from '../state/team';
-import { SortableGroup } from '../ui/dnd';
+import { SortableGroup, useDraggedId } from '../ui/dnd';
+import { useRows, type RowList } from '../ui/useRows';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Sep } from '../ui/menus';
 import { Empty, RowMenu } from '../ui/parts';
@@ -37,10 +38,9 @@ export function Section({ s, secs, S, C, cal, edit, open, owners }: SecP) {
     <section ref={dropRef} className={'bk-sec' + (isOver ? ' over' : '') + (open ? '' : ' shut')} data-sprint={s.sprint} aria-labelledby={hid}>
       <Header s={s} name={name} hid={hid} cal={cal} open={open} C={C} />
       {open
-        ? <><ol className="bk-list" aria-label={name}>
-          {ids.map(id => { const t = C.map[id]; return t ? <Row key={id} t={t} S={S} C={C} cal={cal} secs={secs} edit={edit} owners={owners} /> : null })}
+        ? <><List ids={ids} name={name} S={S} C={C} cal={cal} secs={secs} edit={edit} owners={owners}>
           {ids.length ? null : <li><Empty className="bk-empty">{C.fs && s.n ? 'No tasks match the filter.' + (!edit ? '' : s.sprint === UNPLANNED ? ' Drag a task here to take it out of its sprint.' : ' Drag tasks here to plan them for this sprint.') : edit ? (s.sprint === UNPLANNED ? 'Nothing here. Drag a task here to take it out of its sprint.' : 'Nothing planned yet. Drag tasks here to plan them for this sprint.') : 'No tasks.'}</Empty></li>}
-        </ol>
+        </List>
         <footer className="bk-ft">
           {edit ? <CreateTask C={C} sprint={s.sprint} name={name} /> : null}
           <span className="bk-sum">{C.fs ? `${s.tasks.length} of ${tasksN(s.n)} · ${s.shownSp} of ${s.sp} SP shown` : `${tasksN(s.n)} · ${s.sp} SP${s.unest ? ` · ${s.unest} not estimated` : ''}`}</span>
@@ -49,6 +49,26 @@ export function Section({ s, secs, S, C, cal, edit, open, owners }: SecP) {
     </section>}
   </SortableGroup>;
 }
+
+/** The row asked for by Go to, a move or a search hit: drawn wherever the page is. */
+export const wanted = cell<string | undefined>(undefined);
+/** A section's rows: all of them, or the ones near the window when the Backlog is long (ui/useRows.ts). */
+function List({ ids, name, children, ...p }: Omit<SecP, 's' | 'open'> & { ids: readonly string[]; name: string; children: ReactNode }) {
+  const box = useRef<HTMLOListElement>(null), dragged = useDraggedId(), sel = useStore(s => s.v.sel), want = wanted.use();
+  const all = p.secs.reduce((n, s) => n + (shut.get().has(s.sprint) ? 0 : s.tasks.length), 0);
+  const list = useMemo((): RowList => ({ ids, kind: () => 'row', stop: () => true }), [ids]);
+  const { on, parts, measure } = useRows(list, box, { all, pins: [dragged ?? undefined, sel ?? undefined, want], guess });
+  return <ol className={'bk-list' + (on ? ' win' : '')} aria-label={name} ref={box}>
+    {parts.map(x => {
+      if ('gap' in x) return <li key={x.k} aria-hidden="true" style={{ height: x.gap + 'px' }}></li>;
+      const id = ids[x.row]!, t = p.C.map[id];
+      return t ? <Row key={id} t={t} {...p} {...on ? { at: x.row, of: ids.length, measure } : {}} /> : null;
+    })}
+    {children}
+  </ol>;
+}
+/** A row's height before one is drawn: its two lines. */
+const guess = () => 60;
 
 function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; name: string; hid: string; cal: CalNames | null; open: boolean }) {
   const plain = s.sprint === UNPLANNED, over = s.cap !== null && s.sp > s.cap, span = cal?.spans[s.sprint], goal = cal?.goals[s.sprint];

@@ -108,7 +108,7 @@ html.gridrow,html.gridrow *{cursor:grabbing!important;user-select:none}
 .gridv>.rdl{z-index:5}
 /* Rows left out of a long list (ui/useRows.ts): their height in one empty row. The hook keeps the place when a row's
    height turns out different, so the browser must not as well. */
-.gt tbody.win{overflow-anchor:none}
+:is(.gt tbody,.bk-list).win{overflow-anchor:none}
 .gt tr.gap td{padding:0;border:0}
 /* What a type change removes and moves (TypeDialog.tsx). */
 .ty-l{margin:var(--s1) 0 var(--s3);padding-left:var(--s4)}

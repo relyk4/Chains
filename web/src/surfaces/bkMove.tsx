@@ -4,6 +4,7 @@ import { backlogPlace, backlogSame, backlogTasks, UNPLANNED, type BkSection } fr
 import { cell } from '../state/cell';
 import { usePlan } from '../state/hooks';
 import { calNames, type CalNames, sprintLbl } from '../state/planCal';
+import { shownRows } from '../state/shownRows';
 import { filterHides, mutate, store, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 
@@ -15,7 +16,7 @@ interface Move { id: string; to: string; before: string | null }
 /** The move of a done task waiting on the user's word. */
 const asking = cell<Move | null>(null);
 
-const focusRow = (id: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`#bkv .bk-row[data-id="${id}"] .bk-name`)?.focus());
+const focusRow = (id: string) => requestAnimationFrame(() => { shownRows.backlog?.draw(id); document.querySelector<HTMLElement>(`#bkv .bk-row[data-id="${id}"] .bk-name`)?.focus() });
 /** Every task the Backlog has, those the filter hides too: what a move is ranked among. */
 export const everyTask = () => backlogTasks(store.get().plan.C, calNames.get()?.now, true);
 // A press under way: from the pointer going down until it is up again.

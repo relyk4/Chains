@@ -1,5 +1,5 @@
 // Drawing only the rows in or near the window (decision 286), on TanStack Virtual, for a long list that scrolls with the
-// page: the Grid. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
+// page: the Grid, and the Backlog's sections. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
 // scrolled to: the caller's pins, the row last focused and the ones Tab goes to from it.
 import { useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
@@ -36,10 +36,10 @@ export function tabStops(n: number, stop: (i: number) => boolean, f: number): nu
 /**
  * What to draw of a list whose rows are children of `box`, each with `data-index` and `ref={measure}` while `on`.
  * look: what changes every row's height (compact rows, whole notes). pins: ids of rows to keep drawn. guess: a row's height by kind,
- * for the first draw.
+ * for the first draw. all: the rows of every list on the page, when there are several: together they decide whether to.
  */
-export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess }: { look?: string; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
-  const n = list.ids.length, [print, setPrint] = useState(false), on = n > WHOLE && !print;
+export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess, all = list.ids.length }: { look?: string; all?: number; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
+  const n = list.ids.length, [print, setPrint] = useState(false), on = all > WHOLE && !print;
   const [margin, setMargin] = useState(0), [tall, setTall] = useState<Record<string, number>>({});
   const [focus, setFocus] = useState<string>(), [want, setWant] = useState<string>();
   const [first] = useState(() => ({ width: innerWidth, height: innerHeight }));
