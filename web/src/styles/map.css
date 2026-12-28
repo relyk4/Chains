@@ -36,6 +36,9 @@ html.stdrag,html.stdrag *{cursor:col-resize!important;user-select:none}
 .hdr>.tl:last-child{border-bottom:0}
 .tl+.hrl{border-top:0}
 .tlrz{position:absolute;left:0;right:0;bottom:-6px;height:10px;z-index:6;cursor:row-resize;touch-action:none}
+/* It takes a press 24px tall: the strip under the timeline's own scrollbar, and the top of the row below. */
+.hdr>.tl:has(.tlrz){padding-bottom:var(--s4)}
+.tlrz::before{content:'';position:absolute;inset:calc(var(--s4)*-1) 0 calc(var(--s1)*-1)}
 html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .grid.lbn .lr{overflow:hidden}
 .grid.lbn .lr .ow{display:none}
@@ -66,7 +69,11 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 /* Chips give way last, before the row overflows into the map (#535): the shrink weights order it meta (1000000), then
    the name (1000) down to its least width, then the chips (1), whose words are cut rather than spill. */
 .lr>.chip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-@container wbs (max-width:299px){.lr .ow{display:none}}
+/* A date flag is short and says how late, so the name gives way a little more for it instead; in a narrow column it is
+   its dot, as beside an owner who is out. */
+.lr:has(>.chip.late) .nm{min-width:min(5em,40%)}
+.lr>.chip.late{flex:none}
+@container wbs (max-width:299px){.lr .ow{display:none}.lr>.chip.late:not(.raid-f){width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor}}
 .car{flex:none;width:max(24px,calc(24px*var(--z,1)));height:max(24px,calc(24px*var(--z,1)));padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--mute);cursor:pointer;font-size:calc(var(--t-md)*var(--z,1));display:grid;place-items:center}
 .car:hover{background:var(--hover);color:var(--ink)}
 /* "+" on objective and feature rows: adds a feature or task. Touch screens always show it in the row. With a mouse it shows
@@ -327,9 +334,11 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .ghost.bad span{color:var(--red)}
 .grid .mk,.grid .xk,.grid .rmk{cursor:grab;touch-action:none}
 .mk.drag,.xk.drag,.rmk.drag{z-index:8;cursor:grabbing;transition:none}
-/* A plan you can only view (#631): what a click still opens shows a pointer, and the resize and nudge handles go. */
+/* A plan you can only view (#631): what a click still opens shows a pointer, and the resize handles go. */
 [data-ro] :is(.b,.mk,.xk,.rmk,.tk,.tsum,.tmk){cursor:pointer}
-[data-ro] :is(.th,.lnh,.stw){display:none}
+[data-ro] :is(.th,.stw){display:none}
+/* A line still says what it connects on hover, but can't be nudged. */
+[data-ro] .lnh:is(.h,.v){stroke:transparent;cursor:default;touch-action:auto}
 .ghost.gl{width:0;border-width:0 0 0 2px;background:none}
 .ghost.gl span{right:auto;left:8px;white-space:nowrap}
 .lkh{position:absolute;z-index:6;width:calc(12px*var(--z,1));height:calc(12px*var(--z,1));transform:translate(-50%,-50%);border-radius:var(--r-full);border:2px solid var(--accent);background:var(--bg);box-shadow:0 0 0 2px var(--bg);cursor:crosshair;touch-action:none}
@@ -389,6 +398,11 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
    release selected, Needed (dashed) on work outside it that it waits on. It takes the place of the owner and release pills
    on those rows until the selection is cleared. */
 .lr:has(.chip.dir) .ow{display:none}
+/* The pill reads whole: a date flag beside it is its compact dot, as with Owner out, and a Priority row's feature pill its
+   number (#616). */
+.lr>.chip.dir{flex:none}
+.lr:has(.chip.dir) .chip.late:not(.raid-f){width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor;flex:none}
+.lr:has(.chip.dir) .fpl span{display:none}
 /* Multi-select (surfaces/Bulk.tsx): items picked for the bulk bar, in the accent so they read apart from the open item (--mark). */
 .lr.msel,.tll.msel,#gridv tr.msel>td{background:var(--accent-soft)}
 .b.msel,.mk.msel,.xk.msel,.tk.msel{outline:2px solid var(--accent);outline-offset:2px}
@@ -420,3 +434,6 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 /* With an item's drawer open on a wide screen the map ends at the drawer's edge, so its whole width can be scrolled to
    (#515); narrower, the drawer covers the map as an overlay. */
 @media(min-width:900px){:root:has(#dr.open) .board{margin-right:var(--pw)}}
+/* So do the app bar and the toolbar while there's room, so Undo and Search stay in reach beside a drawer of its usual
+   width (#616); one dragged much wider covers them. */
+@media(min-width:1280px){:root:has(#dr.open) .toolbar{margin-right:var(--pw)}:root:has(#dr.open) .main>.appbar{padding-right:calc(var(--pw) + var(--s5))}}

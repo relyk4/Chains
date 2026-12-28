@@ -21,7 +21,8 @@ export function cmpLayer({ C, zf, P, RH, TW, bx, bL, bR, step, rows, cy }: MapBa
       } else if (d.kind === 'added') badge(it.id, bR(s) - 22 * zf, y + 1 * zf, 'New', 'new', 'New since the baseline');
     } else if (it.type === 'ms' || it.type === 'ext') {
       const g = step(it.id);
-      if (mv) {
+      if (d.unplaced) badge(it.id, bx(g) - 24 * zf, cy(i) - 8 * zf, '!', 'later', `Step ${d.unplaced} in the baseline; it waits on nothing now, so it has no step`);
+      else if (mv) {
         out.push(<div key={'cg' + it.id} className={'mghost ' + it.type} aria-hidden="true" style={{ left: bx(mv.from) - 8 * zf, top: cy(i) - 8 * zf }}></div>);
         badge(it.id, bx(g) - 34 * zf, cy(i) - 8 * zf, stepTxt(mv.delta), mv.delta > 0 ? 'later' : 'earlier', moveTip);
       } else if (d.kind === 'added') badge(it.id, bx(g) - 42 * zf, cy(i) - 8 * zf, 'New', 'new', 'New since the baseline');

@@ -184,7 +184,7 @@ describe("PlanAccessTest", () => {
       expect(cur.locks).toEqual(["dates", "status"]);
       const edit = (f: Json) => ({ ...cur.data, items: cur.data.items.map((i: Json) => i.id === "t1" ? { ...i, ...f } : i) });
       expect(await call(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ due: "2030-01-01" }), base_rev: cur.rev }))
-        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
+        .toEqual([403, { error: "Planned dates are locked on this plan: only its managers can change them" }]);
       // A removed task added back with a new date is still a locked change; two items sharing an id can't be checked.
       const readd = { ...cur.data, items: [...cur.data.items.filter((i: Json) => i.id !== "t1"), { ...cur.data.items.find((i: Json) => i.id === "t1"), due: "2030-01-01" }] };
       expect((await call(NIA, "PUT", `/api/plans/${p.id}`, { data: readd, base_rev: cur.rev }))[0]).toBe(403);
@@ -198,7 +198,7 @@ describe("PlanAccessTest", () => {
       const scd = await as(NIA, "GET", `/api/plans/${sc.id}`);
       await as(NIA, "PUT", `/api/plans/${sc.id}`, { data: { ...scd.data, items: scd.data.items.map((i: Json) => i.id === "t1" ? { ...i, due: "2030-01-01" } : i) }, base_rev: scd.rev });
       expect(await call(NIA, "POST", `/api/plans/${sc.id}/apply`, { base_rev: cur.rev }))
-        .toEqual([403, { error: "Planned dates is locked on this plan: only its managers can change it" }]);
+        .toEqual([403, { error: "Planned dates are locked on this plan: only its managers can change them" }]);
       const ok = await as(NIA, "PUT", `/api/plans/${p.id}`, { data: edit({ name: "Renamed task" }), base_rev: cur.rev });
       expect((await as(MO, "PUT", `/api/plans/${p.id}`, { data: edit({ status: "done" }), base_rev: ok.rev })).rev).toBe(ok.rev + 1);
     },
@@ -246,12 +246,12 @@ describe("PlanAccessTest", () => {
     const cur = await as(SAM, "GET", `/api/plans/${p.id}`);
     const add = (deps: Json[]) => ({ ...cur.data, items: [...cur.data.items, { id: "new1", type: "task", parent: cur.data.items[1].id, name: "New", status: "todo", deps }] });
     expect(await call(SAM, "PUT", `/api/plans/${p.id}`, { data: add([{ id: "t1" }]), base_rev: cur.rev }))
-      .toEqual([403, { error: "Dependencies is locked on this plan: only its managers can change it" }]);
+      .toEqual([403, { error: "Dependencies are locked on this plan: only its managers can change them" }]);
     expect((await as(SAM, "PUT", `/api/plans/${p.id}`, { data: add([]), base_rev: cur.rev })).rev).toBe(cur.rev + 1);
   });
 
   test("under a lock, a field the stored plan leaves out is its default; a real change is still refused (#769)", async () => {
-    const FULL = { id: "t1", type: "FS", lag: 0, st: "auto", note: "" }, no = (what: string): [number, Json] => [403, { error: `${what} is locked on this plan: only its managers can change it` }];
+    const FULL = { id: "t1", type: "FS", lag: 0, st: "auto", note: "" }, no = (what: string): [number, Json] => [403, { error: what === "Status" ? "Status is locked on this plan: only its managers can change it" : `${what} are locked on this plan: only its managers can change them` }];
     const SHAPES: Json[] = [{ id: "t1" }, { id: "t1", type: "FS" }, { id: "t1", type: "FS", lag: 0 }, { id: "t1", type: "FS", lag: 0, st: "auto" }, { id: "t1", type: "FS", lag: 0, note: "" }];
     const CHANGES: Json[] = [{ type: "SS" }, { lag: 2 }, { st: "blocked" }, { note: "waits on the vendor" }];
     const p = await as(MO, "POST", "/api/plans", { name: "Short links", data: { ...plan("Stored objective"), title: "Short links" } }), url = `/api/plans/${p.id}`;
