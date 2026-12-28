@@ -22,8 +22,9 @@ function stopRepeat() {
   window.addEventListener('keydown', down, true); window.addEventListener('keyup', off, true);
 }
 
-/** One message. last: the newest, which has the ids. alone: no other is there. */
-function Message({ t, last, alone, leave }: { t: ToastMsg; last: boolean; alone: boolean; leave: () => void }) {
+/** One message. last: the newest, which has the ids. alone: no other is there. wait: F8 is here, perhaps before Radix
+ * listens for the focus, which it does a moment after the first message shows. */
+function Message({ t, last, alone, wait, leave }: { t: ToastMsg; last: boolean; alone: boolean; wait: boolean; leave: () => void }) {
   const [ms] = useState(() => left.get(t) ?? (t.act ? TOAST_ACT_MS : TOAST_MS)), run = useRef({ ms, since: 0 }), clicked = useRef(false), touch = useRef(false), li = useRef<HTMLLIElement>(null);
   const [held, setHeld] = useState(false), pause = () => { const r = run.current; if (r.since) { r.ms -= Date.now() - r.since; r.since = 0 } }, { n } = t;
   useEffect(() => {
@@ -40,7 +41,7 @@ function Message({ t, last, alone, leave }: { t: ToastMsg; last: boolean; alone:
   // An Esc takes the messages away for a moment, and a closed one doesn't come back.
   useEffect(() => held ? () => toastShut(n) : undefined, [held, n]);
   const press = (e: MouseEvent) => { clicked.current = e.detail > 0; if (!clicked.current) stopRepeat() };
-  return <T.Root ref={li} className={'toast' + (held ? ' held' : '')} id={last ? 'toast' : undefined} data-toast={n} duration={held ? Infinity : ms} aria-hidden={held || undefined} tabIndex={held ? -1 : 0}
+  return <T.Root ref={li} className={'toast' + (held ? ' held' : '')} id={last ? 'toast' : undefined} data-toast={n} duration={held || wait ? Infinity : ms} aria-hidden={held || undefined} tabIndex={held ? -1 : 0}
     onPointerDown={e => { touch.current = e.pointerType !== 'mouse' }} onMouseDown={e => { if (held) e.preventDefault() }}
     style={{ pointerEvents: undefined }} open onOpenChange={() => { leave(); if (clicked.current && !held) setHeld(true); else toastShut(n) }} onPause={pause} onResume={() => { run.current.since = Date.now() }}>
     <T.Description className="toast-m">{t.msg}</T.Description>
@@ -99,7 +100,7 @@ export function Toasts() {
   }, [some]);
   return <T.Provider label="Message" swipeDirection="right" announcerContainer={mute}>
     <div className="vh" role="status" aria-live="polite">{last ? <span key={last.n}>{last.msg}{last.act ? ` ${last.act.label}: press F8, then Tab.` : ''}</span> : null}</div>
-    {(away ? [] : all.slice(0, TOASTS_MAX)).map(t => <Message key={t.n} t={t} last={t === last} alone={all.length === 1} leave={leave} />)}
+    {(away ? [] : all.slice(0, TOASTS_MAX)).map(t => <Message key={t.n} t={t} last={t === last} alone={all.length === 1} wait={keys} leave={leave} />)}
     <T.Viewport ref={box} className="toasts" label="Messages (F8)" hotkey={[]} />
     {keys && some ? <FocusScope className="vh" onMountAutoFocus={e => { e.preventDefault(); const ts = box.current?.querySelectorAll<HTMLElement>('[data-toast]:not(.held)'); ts?.[ts.length - 1]?.focus() }} onUnmountAutoFocus={e => e.preventDefault()} /> : null}
   </T.Provider>;
