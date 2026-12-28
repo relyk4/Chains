@@ -21,9 +21,9 @@ document.addEventListener('focusin', e => {
   if (b) came.set(d, b);
 }, true);
 
-/** Where focus goes when what had it is gone or off: the heading of the dialog still open, or of the page. */
-function toHeading(d: Document) {
-  const box = [...d.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ?? d.querySelector('main');
+/** Where focus goes when what had it is gone or off: the heading of `near`, else of the dialog still open, or of the page. */
+export function toHeading(d: Document, near?: Element | null) {
+  const box = near?.isConnected ? near as HTMLElement : [...d.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ?? d.querySelector('main');
   for (const el of box ? [...box.querySelectorAll<HTMLElement>('h1, h2, h3'), box] : []) {
     el.tabIndex = -1; el.focus();
     if (d.activeElement === el) return;

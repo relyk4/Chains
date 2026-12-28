@@ -52,13 +52,14 @@ web/
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, the list of toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
+      useLoad.ts        what a page reads for itself: one key's data, late replies dropped, retry
       actions.ts        plan actions shared by surfaces (add, expand, zoom…)
       items.ts          go, reveal and the item actions through mutate()
       releases.ts       relShow, relLeft, relLeftShort
       sizes.ts          panel, column, step and timeline sizes; hscroll.ts sideways scrolling; cell.ts small shared cells
       api.ts            the HTTP API (unchanged paths and shapes), download()
       prefs.ts          every planner.* localStorage key, theme
-      team.ts           shared team data behind a sign-in: who you are, people, teams, the change counter
+      team.ts           shared team data behind a sign-in: who you are, people, teams
       ooo.ts, sprints.ts, holidays.ts  the Calendar's OOO, sprints and capacity, and team holidays (also team data)
       timeoff.ts, plan.ts  the Calendar's Time off tab (#210) and Team tab's PI and sprint planning (#227)
       ownerOut.ts       who is out, for the owner-out flags (#200)
@@ -243,8 +244,15 @@ takes anything typed (never a `<datalist>`), and `PickList`, a search box and li
 
 ## Drag and drop
 
-Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166); the map and the Calendar keep
-their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list items.
+Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166). Shapes and edges (time off in
+the Calendar, bars on the map, Gantt and roadmap, a panel's width) aren't list items: their drags go through `press()` in `src/ui/press.ts` (decision 288).
+
+- Call `press(e, { start, move, end })` from a `pointerdown`. It owns the start distance, the pointer, one `move` a frame,
+  Esc, a cancelled pointer, a window that loses focus, a second finger, and swallowing the click that follows. `end(ok)`
+  runs once per drag that began: save when `ok`, else put everything back. Leaving the view calls the drag off too, as Undo and Redo do; `letGo()` does it from anywhere.
+- To scroll by an edge, call `edgeScroll()` in `move` and return what it says, so it goes on while the pointer rests there.
+- A resize edge is `<Resizer>` (`src/ui/Resizer.tsx`): dragging, arrow keys, a double press to reset, and its size for a
+  screen reader. It takes the size now and what to do with a new one.
 
 - `SortableList` (ids, `axis`, `onMove(id, toIndex)`) orders one list; `SortableGroups` (`groups` as container id to
   item ids, `onMove(id, toContainer, toIndex)`, `groupName`) moves items within and between containers, each one a

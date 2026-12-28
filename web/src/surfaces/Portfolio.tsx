@@ -2,10 +2,10 @@
 // its rollup progress and late flags, and an objective's or feature's own Start and Due (#557) with its late flag. Read
 // only: a row opens its item (or release) in its plan, where its dates are edited. The pick is a per-browser saved set;
 // the server leaves out any plan you can't view (#375).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { MON, today } from '../../../shared/dates';
 import { dn, fd, fdPair, norm, pl } from '../model/core';
-import { pfMonths, portfolio, type PfOwn, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
+import { pfMonths, portfolio, type PfOwn, type PfPlan, type PfRow } from '../model/portfolio';
 import { openRel } from '../state/actions';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -13,12 +13,13 @@ import { go } from '../state/items';
 import { planDupNote } from '../state/planNames';
 import { K, LS } from '../state/prefs';
 import { leaveSettings } from '../state/route';
-import { flush, openPlan, setView, store, toast } from '../state/store';
+import { flush, openPlan, setView, store } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { CheckRow, LateFlag } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Pop } from '../ui/menus';
 import { Tip } from '../ui/Tip';
-import { ErrorRetry, Meter, Skeleton, Empty } from '../ui/parts';
+import { Empty, LoadState, Meter } from '../ui/parts';
 import { PageHeader } from './ToolPage';
 
 function showPortfolio() {
@@ -43,31 +44,21 @@ function openRow(plan: string, r: PfRow) {
   void openPlan(plan).then(ok => { if (ok) show() });
 }
 
-interface Got { key: string; P: PfData | null; err: string }
-
 export function Portfolio() {
   const plans = useStore(s => s.plans), [pick, setPick] = useState(loadPick), dup = useMemo(() => planDupNote(plans), [plans]);
-  const ids = useMemo(() => (pick ?? plans.map(p => p.id)).filter(id => plans.some(p => p.id === id)), [pick, plans]), key = ids.join(',');
+  const ids = useMemo(() => (pick ?? plans.map(p => p.id)).filter(id => plans.some(p => p.id === id)), [pick, plans]), asked = ids.join(',');
   // A pick with nothing left in it (every plan unticked, or the picked plans are gone) asks for nothing: an empty
   // ?plans= reads as no pick at all, which is every plan (#636).
   const none = pick !== null && !ids.length;
-  const [got, setGot] = useState<Got>({ key: '', P: null, err: '' }), [tries, setTries] = useState(0);
   // The open plan's saved rev while it is in the portfolio: each save of it (or another tab's, loaded) reads again (#637).
   const rev = useStore(s => s.cur && ids.includes(s.cur.id) ? s.cur.rev : 0);
-  useEffect(() => {
-    if (none) return;
-    let live = true;
-    void (async () => {
-      // The open plan's last edit is saved first, so the server's copy read here has it (#637).
-      await flush(); if (!live) return;
-      try {
-        const r = await api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(key));
-        if (live) setGot({ key, P: portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] })), err: '' });
-      } catch (e) { if (live) { setGot({ key, P: null, err: (e as Error).message }); toast.err('Couldn\'t load the portfolio: ' + (e as Error).message) } }
-    })();
-    return () => { live = false };
-  }, [key, tries, none, rev]);
-  const mine = !none && got.key === key ? got : null, P = mine?.P ?? null;
+  // The list's order goes by the last change: a new order is the same portfolio, read again (#1041).
+  const got = useLoad(none ? null : ids.toSorted().join(','), async live => {
+    // The open plan's last edit is saved first, so the server's copy read here has it (#637).
+    await flush(); if (!live()) throw new Error('read again with the save');
+    const r = await api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(asked));
+    return portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] }));
+  }, `${rev}:${asked}`), P = got.data;
   const toggle = (id: string, on: boolean) => {
     const next = on ? plans.filter(p => p.id === id || ids.includes(p.id)).map(p => p.id) : ids.filter(x => x !== id);
     setPick(next); LS.set(K.portfolio, JSON.stringify(next));
@@ -87,12 +78,11 @@ export function Portfolio() {
       </Pop>} />
     <div className="content pf-content">
       {none ? picked
-        : mine?.err ? <ErrorRetry className="pio-empty" retryId="pf-retry" onRetry={() => setTries(tries + 1)}>{`Couldn't load the portfolio: ${mine.err}`}</ErrorRetry>
-        : !P ? <Skeleton label="Loading the portfolio" />
-        : !P.plans.length ? (pick === null
-          ? <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans yet">Make a plan and it shows here with its objectives, features and releases.</Empty>
-          : picked)
-        : <Chart plans={P.plans} lo={P.lo} hi={P.hi} />}
+        : <><LoadState of={got} what="the portfolio" className="pio-empty" retryId="pf-retry" />
+          {!P ? null : !P.plans.length ? (pick === null
+            ? <Empty className="pio-empty" id="pf-empty" icon="gantt" level={2} title="No plans yet">Make a plan and it shows here with its objectives, features and releases.</Empty>
+            : picked)
+          : <Chart plans={P.plans} lo={P.lo} hi={P.hi} />}</>}
     </div>
   </main>;
 }

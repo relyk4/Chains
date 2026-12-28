@@ -262,8 +262,9 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `Card`, `CardHead`, `CardText`, `CardList` | `.card(.compact)`, `.card-hd`, `p.card-p`, `ul.cards` | A thing in a list: hairline box on `--bg`. The head is one line, the name `.card-t` (a `<button>` when it opens something) growing, chips and pickers at their size. `CardText` keeps line breaks and takes a quiet `label`. `compact` for boards and narrow columns. |
 | `Meta` | `.meta` | A small muted line: who and when, a count, a hint after an icon. |
 | `Empty` | `p.empty-state`, or `div.empty-state.empty-block` | Nothing to show. Inline: one muted line with an icon, left-aligned with the content it stands in for, with less air directly in a chart (`.vel`) or `Section`. With a `title`: a centred heading, the reason, the way out (`action`); `framed` gives the dashed box that stands in for a list. Children sit in a `<p>`: inline content only. |
-| `ErrorRetry` | `.empty-state.empty-block.err` | A load that failed: the message (role `alert`, words in ink, icon in `--late`; inline content) and *Try again* (`retryId`). |
+| `ErrorRetry` | `.empty-state.empty-block.err` | A load that failed: the message (role `alert`, words in ink, icon in `--late`; inline content) and *Try again* (`retryId`). `busy` while it is asked again: the button stays, off, and keeps the focus; once it goes, its section's heading has it. |
 | `Skeleton` | `.skel.skel-block` / `.skel-fill` | While something loads, in place of a "Loading…" line: a quiet `--hover` pulse, still under reduced motion. Role `status` with `label` as hidden text. `size="fill"` grows to its container. |
+| `LoadState` | `ErrorRetry` or `Skeleton` | For what `useLoad` reads (`state/useLoad.ts`): the skeleton until it is in, the reason and *Try again* when it fails, else nothing. Put it over the content: a refresh that fails says so and what was there stays, unless you may no longer see it (401, 403, 404). |
 | `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
 | `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
@@ -465,11 +466,11 @@ markers, `--accent-soft` behind rows), apart from the open item's `--mark`.
 ### Resize edge `.sep`
 A 12px strip on an edge that drags to resize (panel widths, the Work breakdown
 column, the Grid's Name column, steps, the timeline height); one that drags
-sideways takes a press 24px wide. `sepHandle(cls,
-'v'|'h', tip, {label, min, max, now})` (`PanelEdge.tsx` and the map's handles) writes it as a focusable `role="separator"` with
-its values; without the object it's a pointer-only twin (`aria-hidden`). Its
-own class places it; `.sep` draws the 4px accent line on hover, focus and drag.
-Arrow keys resize it (Shift for bigger steps), double-click resets it.
+sideways takes a press 24px wide. `<Resizer>` (`ui/Resizer.tsx`) is a focusable
+`role="separator"` with its values; the map draws its own with `sepHandle()`
+(`mapLayout.tsx`). A class of its own places it; `.sep` draws the
+4px accent line on hover, focus and drag. Arrow keys resize it (Shift for
+bigger steps), double-click or Delete resets it.
 
 ### Dialog `.ov` + `.dlg`
 `.ov` is the backdrop (`.top` puts the box high, as Quick find does), `.dlg`
