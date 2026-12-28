@@ -95,7 +95,7 @@ export function Dashboard() {
   if (widgets?.some(w => w.kind === 'velocity')) off.velocity = 'Already on your dashboard.';
   const teams = (p?.teams ?? []).filter(t => p?.me.role === 'admin' || t.id === p?.me.team_id);
   const editing = dlg && 'set' in dlg ? widgets?.find(w => w.id === dlg.set) ?? null : null;
-  const addBtn = <button type="button" className="btn pri" id="db-add" disabled={!widgets || full} title={full ? `A dashboard holds ${MAX_WIDGETS} widgets` : undefined} onClick={() => setDlg({ add: true })}><Ico n="plus" /><span className="bl">Add widget</span></button>;
+  const addBtn = <Tip tip={full && `A dashboard holds ${MAX_WIDGETS} widgets`} wrap={full}><button type="button" className="btn pri" id="db-add" disabled={!widgets || full} onClick={() => setDlg({ add: true })}><Ico n="plus" /><span className="bl">Add widget</span></button></Tip>;
 
   return <ToolPage id="dash" className="dash" icon="chart" title="Dashboard" bodyClass="dash-page">
       <Toolbar label="Dashboard">
