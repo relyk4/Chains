@@ -38,7 +38,7 @@ const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: row
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place, the counts of dates left out, #653) is left out.
 // import.js counts a link left out for making a loop with the missing entries; the port counts it on its own (#659).
-const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, loose: undefined, at: undefined, dup: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
+const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
@@ -181,6 +181,36 @@ describe('importing again into this plan (#663)', () => {
     const t = 'Summary,Issue key,Inward issue link (Blocks)\nGraphQL layer,UDM-22,UDM-30\nNew,UDM-30,\n', rows = im.parseCSV(t), s2 = { head: rows[0]!, rows: rows.slice(1), m: im.guessMap(rows[0]!), place: { ...made, feat: { id: by(P, 'UDM-20').id } } };
     const b2 = im.buildImport({ ...s2, pick: new Set([1]), has: new Map([[0, by(P, 'UDM-22').id]]) });
     expect([b2.nl, b2.cut]).toEqual([0, 1]);
+  });
+  test('a file of new rows only: Depends on and Blocks find the plan\'s items by ticket key (#862)', () => {
+    const P = plan(), top = (t: string) => { const r = im.parseCSV(t); return im.buildImport({ head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!, r.slice(1)), place: made }) };
+    const make = () => top('Name,Key,Type,Feature,Depends on\nCache layer,UDM-60,Story,Query API,udm-22\nCache rules,UDM-61,Story,Query API,"UDM-60, UDM-21SS, UDM-99"\n');
+    const b = make();
+    expect([im.impSummary(b, P), im.impNotes(b, im.impDry(P, b))]).toEqual(['Will add 2 tasks to Query API and 3 links. No objectives or features created.', ['1 dependency entry names no item in the file or in this plan and will be skipped.']]);
+    expect(im.impNotes(b)).toEqual(['3 dependency entries name no item in the file and will be skipped.']);
+    im.impApply(P, b);
+    const waits = (k: string) => by(P, k).deps.map(l => [P.items.find(i => i.id === l.id)!.key, l.type]);
+    expect([waits('UDM-60'), waits('UDM-61')]).toEqual([[['UDM-22', 'FS']], [['UDM-60', 'FS'], ['UDM-21', 'SS']]]);
+    // Again: the links are there, so nothing changes and nothing is said to be missing but the unknown key.
+    expect([im.impSummary(make(), P), im.impDry(P, make()).found]).toEqual(['Nothing to add, nothing to update.', 2]);
+    // Blocks gives the plan's own task the link, which is a change to it; one that would close a loop is left out.
+    const c = top('Name,Key,Type,Feature,Depends on,Outward issue link (Blocks)\nSchema v2,UDM-70,Story,Query API,,UDM-12\nLoop,UDM-71,Story,Query API,UDM-22,UDM-21\n'), x = im.impApply(P, c);
+    expect([waits('UDM-12'), waits('UDM-71'), waits('UDM-21'), x.loop, x.ch.size]).toEqual([[['UDM-70', 'FS']], [['UDM-22', 'FS']], [['UDM-11', 'FS']], 1, 1]);
+  });
+  test('only a whole entry is a key of the plan\'s, and a number is a key of the file\'s, else the plan\'s, else a row\'s number (#862)', () => {
+    const P = plan(), file = (t: string) => { const r = im.parseCSV(t); return im.buildImport({ head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!, r.slice(1)), place: made }) };
+    const got = (Q: Plan, t: string) => { const b = file(t), x = im.impDry(Q, b); return [b.nl, b.miss, x.found, x.links.map(([, l]) => [Q.items.find(i => i.id === l.id)?.key ?? 'new', l.type])] };
+    expect(got(P, 'Name,Key,Depends on\nA,K-1,"acme/udm-22#14, see UDM-21, UDM-21 first"\n')).toEqual([0, 3, 0, []]);
+    expect(got(P, 'Name,Key,Depends on\nA,K-1,"UDM-22SS +2d, udm-21 FF"\n')).toEqual([0, 2, 2, [['UDM-22', 'SS'], ['UDM-21', 'FF']]]);
+    // Smartsheet and MS Project: tickets numbered 1001…, Predecessors by row. So too with one such key among Jira's.
+    for (const k of ['1001', 'K-1']) expect(got(P, `Name,Key,Predecessors\nA,${k},\nB,1002,1\nC,1003,"2SS, 1003"\n`)).toEqual([2, 1, 0, [['new', 'FS'], ['new', 'SS']]]);
+    // Tickets numbered 1, 2…: "2" is the plan's ticket 2, not the file's second row; "1" is nobody's, so the first row.
+    by(P, 'UDM-22').key = '2'; expect(got(P, 'Name,Key,Depends on\nA,7,2\nB,8,"7, 1"\nC,9,1\n')).toEqual([2, 0, 0, [['new', 'FS'], ['new', 'FS'], ['2', 'FS']]]);
+    expect(im.impDry(P, file('Name,Key,Depends on\nA,7,2\nB,8,7\n')).loop + file('Name,Key,Depends on\nA,7,2\nB,8,7\n').loop).toBe(0);
+    // The row's own key as well as its number: that link stays beside the one to the plan's ticket.
+    expect(got(P, 'Name,Key,Depends on\nA,7,"2, 8"\nB,8,\n')).toEqual([1, 0, 0, [['new', 'FS'], ['2', 'FS']]]);
+    // Two of the plan's tasks with one key: neither is linked, and it is said.
+    by(P, 'UDM-21').key = '2'; expect(got(P, 'Name,Key,Depends on\nA,7,2\nB,8,\n')).toEqual([1, 0, -1, []]);
   });
   test('a key twice in the file is one item: the second row is skipped and named', () => {
     const P = plan(), s = file('again-edge.csv'), b = im.buildImport(s);

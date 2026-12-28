@@ -52,6 +52,8 @@ export function repairPlan(P: Plan): string {
 
 /** One "Depends on" entry as csv() writes it: the item's number or key, the link's type, lag and state, its note. */
 const ENTRY = /^(.+?) (FS|SS|FF|SF)([+\u2212-]\d+)?( blocked)?(?: \(([\s\S]*)\))?$/;
+/** An outline number, as the CSV's first column shows one when Item IDs isn't set to ticket keys. */
+const OUTLINE = /^(\d+(\.\d+)*|[mx]\d+)$/i;
 const CAT = { todo: 'To Do', doing: 'In Progress', done: 'Done', blocked: 'Blocked' } as const;
 
 /** The CSV download as the import reads files: release rows taken out (they are the plan's releases), and columns
@@ -76,7 +78,9 @@ export function fromOwnCsv(head: string[], all: Rows) {
     // A note may hold "; " itself: pieces are joined until they read as an entry.
     for (const p of g(r, col.deps).split('; ').filter(Boolean)) {
       buf = buf ? `${buf}; ${p}` : p; const m = buf.match(ENTRY); if (!m) continue;
-      out.push({ to: i, from: byLbl.get(m[1]!.toLowerCase()) ?? -1, type: m[2] as LinkType, lag: m[3] ? +m[3].replace('\u2212', '-') : 0, st: m[4] ? 'blocked' : 'auto', note: m[5] ?? '' }); buf = '';
+      const lbl = m[1]!.toLowerCase(), from = byLbl.get(lbl) ?? -1;
+      // An outline number (1.2.3, M1) names a row of this file only; a ticket key may be on an item of the plan (#862).
+      out.push({ to: i, from, ...(from < 0 && !OUTLINE.test(lbl) ? { key: lbl } : {}), type: m[2] as LinkType, lag: m[3] ? +m[3].replace('\u2212', '-') : 0, st: m[4] ? 'blocked' : 'auto', note: m[5] ?? '' }); buf = '';
     }
     if (buf) out.push({ to: i, from: -1, type: 'FS', lag: 0, st: 'auto', note: '' });
     return out;
@@ -99,7 +103,7 @@ export function fromOwnCsv(head: string[], all: Rows) {
     const labels = [l === 'milestone' ? 'relyk-milestone' : l === 'external' ? 'relyk-external' : '', g(r, col.labels)].filter(Boolean).join(', ');
     // A file from before the Ticket key column: the first column held the key when Item IDs showed keys, so there a
     // key is anything but an outline number.
-    return [id(i), id(par[i]!), own, cat, labels, ...(kc < 0 ? [lh[0] === 'id' && !/^(\d+(\.\d+)*|[mx]\d+)$/i.test(g(r, 0)) ? g(r, 0) : ''] : [])];
+    return [id(i), id(par[i]!), own, cat, labels, ...(kc < 0 ? [lh[0] === 'id' && !OUTLINE.test(g(r, 0)) ? g(r, 0) : ''] : [])];
   });
   // Relyk Chains status is the name the import knows the app's own status column by; the others say where they are from.
   const n = head.length, names = ['Issue id (Relyk Chains)', 'Parent (Relyk Chains)', 'Relyk Chains status', 'Status category (Relyk Chains)', 'Labels (Relyk Chains)', ...(kc < 0 ? ['Ticket key (Relyk Chains)'] : [])];
