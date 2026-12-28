@@ -1,15 +1,16 @@
 // Team health check (#405): a team's pulse rounds, shown in the main area instead of the plan (view state `tool`),
 // behind a sign-in and while its module is on. The open round to answer (or a form to start one), then the trend of
 // closed rounds as a bar chart in plain SVG like Velocity's (its classes and helpers), or the same as a table.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { monDay, stampDay, today } from '../../../shared/dates';
 import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, questionCols } from '../../../shared/pulse';
-import { chartLabel } from '../model/velocity';
 import { api } from '../state/api';
 import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseErr, pulseTeam, reopenRound, retryPulse, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
+import { Axis, Bands, scale, type Frame } from '../ui/chartAxis';
+import { useChartWidth } from '../ui/chartWidth';
 import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr, Select } from '../ui/fields';
@@ -167,28 +168,16 @@ function Trend({ rounds, d }: { rounds: Round[]; d: Pulse }) {
   </section>;
 }
 
-const W = 640, H = 200, LEFT = 28, BOTTOM = 28, TOP = 8, CHAR = 7.5;
+const W = 640, FRAME: Frame = { H: 200, LEFT: 28, RIGHT: 0, TOP: 8, BOTTOM: 28 }, { H, LEFT } = FRAME;
 function Chart({ shown, q }: { shown: Round[]; q: string }) {
-  const fig = useRef<HTMLElement>(null), [w, setW] = useState(W);
-  useLayoutEffect(() => {
-    const el = fig.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(Math.max(LEFT * 8, Math.floor(el.clientWidth))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const y = (n: number) => TOP + (H - TOP - BOTTOM) * (1 - n / 5), band = (w - LEFT) / shown.length, bar = Math.max(4, Math.min(28, band - 12));
-  const every = Math.max(1, Math.ceil(CHAR * 8 / band));
+  const [fig, w] = useChartWidth(W, LEFT * 8), { y } = scale(5, FRAME);
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg" id="hc-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Average score of the last ${shown.length} rounds, 1 to 5. Use Table for the numbers.`}>
-      {[1, 2, 3, 4, 5].map(t => <g key={t}><line className="vel-grid" x1={LEFT} x2={w} y1={y(t)} y2={y(t)} /><text className="vel-ax" x={LEFT - 6} y={y(t)} dy="0.32em" textAnchor="end">{t}</text></g>)}
-      {shown.map((r, i) => {
-        const v = avgOf(r, q), lbl = chartLabel(r.sprint ?? r.name, Math.floor(band * every / CHAR));
-        return <g key={r.id} data-round={r.id}>
-          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)} data-tip={`${r.name}: ${v}`} /> : null}
-          {(shown.length - 1 - i) % every === 0 ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle">{lbl}</text> : null}
-        </g>;
-      })}
+      <Axis w={w} ticks={[1, 2, 3, 4, 5]} y={y} labels={[]} f={FRAME} />
+      <Bands w={w} f={FRAME} items={shown.map(r => ({ key: r.id, name: r.sprint ?? r.name, r }))} draw={({ r }, mid, band) => {
+        const v = avgOf(r, q), bar = Math.max(4, Math.min(28, band - 12));
+        return v === null ? null : <rect className="vel-done" data-round={r.id} x={mid - bar / 2} y={y(v)} width={bar} height={y(0) - y(v)} data-tip={`${r.name}: ${v}`} />;
+      }} />
     </svg>
   </figure>;
 }
