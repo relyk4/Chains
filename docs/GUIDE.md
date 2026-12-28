@@ -568,8 +568,12 @@ it holds, how many are done and, where tasks have story points, how many
 points are done.
 
 - **Move a card** by dragging its grip to another cell or place in a cell.
-  With the keyboard, focus the grip, press Space, move with the arrow keys
-  and press Space to drop (Esc cancels); or focus the card and press Shift
+  With the keyboard, focus the grip and press Space, then use the arrow keys:
+  left and right go to the cell beside it, up and down go one place in the
+  cell, then on to the next slice. The card shows where it will land, and a
+  screen reader says it. Space drops it there; Esc puts it back. Cards on the
+  Board, tasks in the Backlog and ideas on their board move the same way. Or
+  focus the card and press Shift
   with an arrow key: left and right change its feature, up and down its slice.
   Or right-click it and pick *Move to*, a feature, then a slice.
   One Undo puts it back.
