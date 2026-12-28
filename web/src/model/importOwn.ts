@@ -93,14 +93,14 @@ export function fromOwnCsv(head: string[], all: Rows) {
     links.push(...ls.filter(x => !up.some(u => same(u, x))));
     const st = g(r, col.status), state = g(r, col.state);
     let cat = '', own = '';
-    const wbs = g(r, 0).toUpperCase(), num = OUTLINE.test(wbs) ? { num: wbs } : {};
+    const wbs = g(r, 0).toUpperCase(), num = OUTLINE.test(wbs) && wbs !== g(r, kc).toUpperCase() ? { num: wbs } : {};
     // A Status cell emptied, or holding none of the names the download writes, is no status (#860).
     if (l === 'milestone') { cat = st === 'Marked reached' ? CAT.done : st === 'Automatic' ? CAT.todo : ''; more.set(i, { ...num, target: g(r, col.target), ...dates }) }
     else if (l === 'external') { const xs = XS.find(x => x[1] === st)?.[0]; cat = !xs ? '' : xs === 'delivered' ? CAT.done : CAT.todo; more.set(i, { ...num, ...(xs ? { status: xs } : {}), team: g(r, col.target), ref: g(r, col.blocker), ...dates }) }
     else {
       // State is the task's effective state: Blocked there may come from a blocker or a link, so then the name decides.
       if (l === 'task') { own = st; cat = state === 'Done' ? CAT.done : state === 'In progress' ? CAT.doing : state === 'Blocked' ? CAT[pstatus(st)] : CAT.todo; if (!st && state !== 'Done' && state !== 'In progress') cat = '' }
-      if (l === 'objective' || g(r, col.blocker)) more.set(i, { ...(l === 'objective' ? num : {}), ...(g(r, col.blocker) ? { blocker: g(r, col.blocker) } : {}) });
+      if (num.num || g(r, col.blocker)) more.set(i, { ...num, ...(g(r, col.blocker) ? { blocker: g(r, col.blocker) } : {}) });
     }
     const labels = [l === 'milestone' ? 'relyk-milestone' : l === 'external' ? 'relyk-external' : '', g(r, col.labels)].filter(Boolean).join(', ');
     // A file from before the Ticket key column: the first column held the key when Item IDs showed keys, so there a

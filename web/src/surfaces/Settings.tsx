@@ -14,7 +14,8 @@ import { useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
 import { closeSettings, leaveSettings, openSettings, openSettingsPage, setSettingsGuard, settingsHome } from '../state/route';
 import { resetSizes as resetAllSizes } from '../state/sizes';
-import { newPlan, setLines, setTags, setTheme, setView, toast } from '../state/store';
+import { newPlan, setLines, setTags, setTheme, setView, store, toast } from '../state/store';
+import type { Plan } from '../model/types';
 import { moduleOn, people, peoplePage } from '../state/team';
 import { CheckRow, IconButton, Segmented, SetRow } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -40,8 +41,8 @@ function Section({ k, title, scope, help, children }: { k: string; title: string
 
 /** An on/off preference: a switch, as every on/off control in Settings (#514). Its name is the row's label and its own
  *  words ("Dependency lines, Show all"). */
-const Check = ({ id, lid, checked, onChange, children }: { id: string; lid: string; checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) =>
-  <CheckRow cls="ckf swf" role="switch" className="tgl" id={id} aria-labelledby={`${lid} ${id}-t`} checked={checked} onChange={onChange} inner={<span id={id + '-t'}>{children}</span>} />;
+const Check = ({ id, lid, checked, onChange, disabled, kbd, children }: { id: string; lid: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; kbd?: string; children: ReactNode }) =>
+  <CheckRow cls="ckf swf" role="switch" className="tgl" id={id} aria-labelledby={`${lid} ${id}-t`} checked={checked} disabled={disabled} onChange={onChange} inner={<><span id={id + '-t'}>{children}</span>{kbd ? <kbd className="vkb">{kbd}</kbd> : null}</>} />;
 
 function General() {
   const theme = useStore(s => s.theme), hasPlan = useStore(s => s.cur) !== null;
@@ -65,8 +66,8 @@ function MapPrefs() {
   const [click, setClick] = useState<'quick' | 'panel'>(() => clickOpensQuick() ? 'quick' : 'panel');
   const resetSizes = () => { resetAllSizes(); toast('Sizes and zoom are back to their defaults.') };
   return <>
-    <SetRow label="Dependency lines">{lid => <Check id="ap-lines" lid={lid} checked={lines} onChange={setLines}>Show all<kbd className="vkb">L</kbd></Check>}</SetRow>
-    <SetRow label="Link tags">{lid => <Check id="ap-tags" lid={lid} checked={tags} onChange={setTags}>Show type and lag<kbd className="vkb">T</kbd></Check>}</SetRow>
+    <SetRow label="Dependency lines">{lid => <Check id="ap-lines" lid={lid} checked={lines} onChange={setLines} kbd="L">Show all</Check>}</SetRow>
+    <SetRow label="Link tags" help={lines ? undefined : 'Turn on Dependency lines to see link tags.'}>{lid => <Check id="ap-tags" lid={lid} checked={tags} onChange={setTags} disabled={!lines} kbd="T">Show type and lag</Check>}</SetRow>
     <SetRow label="Editor">{lid => <Check id="ap-edmore" lid={lid} checked={edmore} onChange={on => { setEdmore(on); LS.set(K.edmore, on ? '1' : '0') }}>Open <i>More options</i></Check>}</SetRow>
     <SetRow label="Clicking an item" labelId="ap-click-l" help={`Applies to tasks, milestones and external items. ${kl('Mod click')} always opens the side panel.`}>
       <Segmented aria-labelledby="ap-click-l" id="ap-click" attr="data-click" value={click} onPick={c => { setClick(c); LS.set(K.clickOpens, c) }}
@@ -74,6 +75,12 @@ function MapPrefs() {
     <SetRow label="Sizes and zoom" help="Puts the panel, column, step and timeline sizes and the map zoom back to their defaults.">
       {lid => <button className="btn sm" id="ap-lay" aria-labelledby={`${lid} ap-lay`} onClick={resetSizes}><Ico n="reset" />Reset</button>}</SetRow>
   </>;
+}
+/** A new plan called name, or "name 2" and on when the list already has one, so its rows can be told apart (#687). */
+function newNamed(S: Plan, name: string) {
+  const used = new Set(store.get().plans.map(p => p.name));
+  let t = name; for (let n = 2; used.has(t); n++) t = `${name} ${n}`;
+  return newPlan({ ...S, title: t }, t);
 }
 function PlansPrefs() {
   const server = useStore(s => s.server);
@@ -83,9 +90,9 @@ function PlansPrefs() {
     <SetRow label="Backup" help={<>To restore one, use <b>Import</b>. Behind a sign-in, an admin's backup also holds the people, teams and Calendar data.</>}>
       <button className="btn sm" id="ap-backup" onClick={backup}><Ico n="download" />Back up every plan</button></SetRow>
     <SetRow label="Starter plan" help="A small plan whose tasks are short lessons, to learn the basics.">
-      <button className="btn sm" id="ap-starter" onClick={async () => { if (leaveSettings()) await newPlan(starter(null), 'Starter plan') }}><Ico n="plus" />New starter plan</button></SetRow>
+      <button className="btn sm" id="ap-starter" onClick={async () => { if (leaveSettings()) await newNamed(starter(null), 'Starter plan') }}><Ico n="plus" />New starter plan</button></SetRow>
     <SetRow label="Sample plan" help="A plan that shows every feature, to try things out.">
-      <button className="btn sm" id="ap-sample" onClick={async () => { if (leaveSettings()) await newPlan(appSample(), 'Sample plan') }}><Ico n="plus" />New sample plan</button></SetRow>
+      <button className="btn sm" id="ap-sample" onClick={async () => { if (leaveSettings()) await newNamed(appSample(), 'Sample plan') }}><Ico n="plus" />New sample plan</button></SetRow>
   </>;
 }
 

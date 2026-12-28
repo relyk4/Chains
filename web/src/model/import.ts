@@ -5,10 +5,10 @@ import { hasPs, link, mk, nid, pl, psName } from './core';
 import { compute, linkBase, wouldLoop } from './compute';
 import { dayNum, isoDay, MON } from '../../../shared/dates';
 import { JMARK } from './export';
-import type { CField, Item, ItemType, Link, LinkType, Plan, Release } from './types';
+import type { CField, Computed, Item, ItemType, Link, LinkType, Plan, Release } from './types';
 import { cfParse, setCustom } from './fields';
 import { labKey, normLabels } from './labels';
-import { stByName, tidySt } from './statuses';
+import { stByName, stOf as statusOf, tidySt } from './statuses';
 import { hasLinks, linksText } from './textLinks';
 import { grpOrderOk, isGrp } from './grpDates';
 
@@ -18,11 +18,9 @@ const OWN_STATUS = 'relyk chains status';
 /** An imported item: rid is the Relyk Chains id a Jira download carries, used for matching and dropped on apply; ctx
  * marks an item kept only to place the picked rows under it (made by a row not picked, or a group the import makes
  * up, when rows are picked). */
-/** stn: the row's own status name, for a plan's custom statuses (#389). nth: of a milestone, external or objective, which it is of
- * the file's rows of its kind and name (from 0), picked or not, and how many those are (#860). num: its outline number
- * in the app's own CSV ("M2"). hit: the plan's item the whole file matches its row to, '' for none, when only some rows
- * are picked. blank: the file has a status, but this row's cells are empty. */
-export type ImpItem = Item & { rid?: string; ctx?: boolean; stn?: string; nth?: [number, number]; num?: string; hit?: string; blank?: boolean };
+/** stn: the row's own status name, for a plan's custom statuses (#389). num: its outline number in the app's own CSV
+ * ("M2", "1.2"). blank: the file has a status, but this row's cells are empty. */
+export type ImpItem = Item & { rid?: string; ctx?: boolean; stn?: string; num?: string; blank?: boolean };
 /** [field, label, required, header names it's guessed from] */
 export const IFIELDS: [string, string, boolean, string[]][] = [
   ['name', 'Name', true, ['summary', 'task name', 'name', 'title', 'task', 'issue summary']],
@@ -215,8 +213,10 @@ export interface ImportSrc {
 export interface RowLink { to: number; from: number; type: LinkType; lag: number; st: Link['st']; note: string; key?: string }
 /** A link whose other end the file names by ticket key but doesn't hold (#862): into a plan it is looked up there. item:
  * the id of the row's item; keys: the entry's readings as a key, the likeliest first; blocks: the row's item is the one
- * waited on; link: the link as the file gives it, its id still to be filled in. */
-export interface Ref { item: string; keys: string[]; blocks: boolean; link: Link }
+ * waited on; link: the link as the file gives it, its id still to be filled in. row: the entry is also the number of a
+ * row, and that link is made unless the plan has the key: the ids of the item that waits and the one it waits on, or ''
+ * when no link came of it; loop: because it would make a loop. */
+export interface Ref { item: string; keys: string[]; blocks: boolean; link: Link; row?: string; loop?: boolean }
 /** The columns that fill custom fields: a header that is a field's name, or Jira's "Custom field (name)", ignoring case;
  * never a column a built-in field already reads. */
 export function cfColumns(head: string[], fields: readonly CField[], taken: ReadonlySet<number>): [CField, number][] {
@@ -245,6 +245,11 @@ export interface Built {
   at: { feat: string; obj: string };
   /** Rows that repeat a ticket key from a row above them, with the key (#663): a key is one item, so they make nothing. */
   dup: [number, string][];
+  /** What the file gives of an item: its fields, whether it has a status, the ids of its custom fields; own: it is the
+   * app's own CSV. all: with only some rows picked, the items of the whole file, which decide what each row matches. */
+  held: { f: string[]; st: boolean; own: boolean; cf: string[] }; all?: ImpItem[];
+  /** A pull: nobody is asked, so an item that could be several of the plan's is added, never left out. */
+  live?: boolean;
 }
 /** One column's cell of row r for field f ('' when the field has no column). */
 export const cell = (r: string[], m: FieldMap, f: string) => m[f]! < 0 ? '' : String(r[m[f]!] ?? '').trim();
@@ -290,41 +295,52 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
     }
     return false;
   };
-  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too. Where the
-  // file's own keys are numbers, a number that is none of them is a key too, never the number of a row. The plan is
-  // asked for the shorter reading only when it is all of the entry but a link type and a lag ("UDM-22SS +2d"): the
+  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too. In a
+  // file with ticket keys a number that is none of them may be a key of the plan's, and else is the number of a row
+  // (Ref.row): a Smartsheet file has both, its tickets numbered 1001, 1002… and its Predecessors 1, 2…. The plan is asked for the shorter reading only when it is all of the entry but a link type and a lag ("UDM-22SS +2d"): the
   // "web-2" in "acme/web-2#14" is not the plan's WEB-2.
-  const numKeys = keyed && rows.some(r => /^\d+$/.test(val(r, 'key')));
   const find = (s: string) => {
     const w = s.trim().toLowerCase(); if (rowBy.has(w)) return { ri: rowBy.get(w)!, ty: 'FS' as const, keys: [w] };
     const mm = s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i); if (!mm) return { ri: -1, ty: 'FS' as const, keys: [w] };
-    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) && !numKeys ? +k - 1 : -1, all = w.startsWith(k) && /^\s*(fs|ss|ff|sf)?\s*([+\u2212-]\s*\d.*)?$/.test(w.slice(k.length));
-    return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: all ? [w, k] : [w] };
+    const k = mm[1]!.toLowerCase(), num = !rowBy.has(k) && /^\d+$/.test(k), ri = num ? +k - 1 : rowBy.get(k) ?? -1, all = w.startsWith(k) && /^\s*(fs|ss|ff|sf)?\s*([+\u2212-]\s*\d.*)?$/.test(w.slice(k.length));
+    return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: all ? [w, k] : [w], num: num && keyed && all };
   };
   // Row tr waits on row fr. Only entries on picked rows count as skipped; a link with one end not picked is cut (once,
   // though Jira names a link on both its rows).
   const rowDeps: number[][] = rows.map(() => []);
-  const add = (tr: number, fr: number, type: LinkType, mine: boolean, x?: RowLink) => {
+  // Gives the link made, as Ref.row; '' for none, undefined when the entry counts as skipped.
+  const add = (tr: number, fr: number, type: LinkType, mine: boolean, x?: RowLink): string | undefined => {
     const to = rowItem[tr], from = rowItem[fr], mk = (id: string) => link(id, type, x?.lag, x?.st, x?.note);
-    if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return }
+    if (!to || !from || to === from || to.type === 'obj' || !['task', 'ms', 'ext'].includes(from.type)) { if (mine) miss++; return undefined }
     const fresh = !rowDeps[tr]!.includes(fr); if (fresh) rowDeps[tr]!.push(fr);
     if (!on(tr) || !on(fr)) {
       // A picked row waiting on a row left out whose item the plan has: the link is kept, on the plan's item (#663).
       const pid = on(tr) ? has?.get(fr) : undefined;
-      if (pid) { if (!to.deps.some(d => d.id === pid)) { to.deps.push(mk(pid)); nl++ } } else if (fresh && (on(tr) || on(fr))) cut++;
-      return;
+      if (pid) { if (!to.deps.some(d => d.id === pid)) { to.deps.push(mk(pid)); nl++; return `${to.id} ${pid}` } } else if (fresh && (on(tr) || on(fr))) cut++;
+      return '';
     }
-    if (to.deps.some(d => d.id === from.id)) return; if (loops(from, to)) { loop++; return } to.deps.push(mk(from.id)); nl++;
+    const made = `${to.id} ${from.id}`;
+    if (to.deps.some(d => d.id === from.id)) return '';
+    if (loops(from, to)) { loop++; return '' } to.deps.push(mk(from.id)); nl++; return made;
   };
   const toks = (r: string[], f: string) => val(r, f).split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
   // An entry naming no item the file makes is skipped, unless the plan the file goes into has it.
   const lost = (ri: number, keys: string[], blocks: boolean, l: Link) => { if (!on(ri)) return; miss++; const ks = keys.filter(k => k && (keyed || !/^\d+$/.test(k))); if (ks.length) refs.push({ item: rowItem[ri]!.id, keys: ks, blocks, link: l }) };
+  // Those that may be a key of the plan's come after the rest: a link that is only a guess closes no loop for a sure one.
+  const later: (() => void)[] = [], either = (ri: number, h: ReturnType<typeof find>, blocks: boolean, go: () => string | undefined) => {
+    if (h.num) later.push(() => guess(ri, h, blocks, go)); else go();
+  };
+  const guess = (ri: number, h: ReturnType<typeof find>, blocks: boolean, go: () => string | undefined) => {
+    const lp = loop, made = go(); if (!on(ri)) return; const r: Ref = { item: rowItem[ri]!.id, keys: h.keys, blocks, link: link('', h.ty), ...(made === undefined ? {} : { row: made }), ...(loop > lp ? { loop: true } : {}) };
+    refs.push(r);
+  };
   rows.forEach((r, ri) => {
     if (!rowItem[ri]) return; const mine = on(ri);
-    for (const s of toks(r, 'deps')) { const h = find(s); if (rowItem[h.ri]) add(ri, h.ri, h.ty, mine); else lost(ri, h.keys, false, link('', h.ty)) }
+    for (const s of toks(r, 'deps')) { const h = find(s); if (rowItem[h.ri]) either(ri, h, false, () => add(ri, h.ri, h.ty, mine)); else lost(ri, h.keys, false, link('', h.ty)) }
     // "Outward issue link (Blocks)" on this row names the issues this one blocks: each waits for it to finish.
-    for (const s of toks(r, 'blocks')) { const h = find(s); if (rowItem[h.ri]) add(h.ri, ri, 'FS', mine); else lost(ri, h.keys, true, link('', 'FS')) }
+    for (const s of toks(r, 'blocks')) { const h = find(s); if (rowItem[h.ri]) either(ri, { ...h, ty: 'FS' }, true, () => add(h.ri, ri, 'FS', mine)); else lost(ri, h.keys, true, link('', 'FS')) }
   });
+  for (const go of later) go();
   for (const l of given ?? []) if (rowItem[l.to]) { if (rowItem[l.from]) add(l.to, l.from, l.type, on(l.to), l); else lost(l.to, [l.key ?? ''], false, link('', l.type, l.lag, l.st, l.note)) }
   return { nl, miss, cut, loop, rowDeps, refs };
 }
@@ -406,17 +422,13 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   let sub = 0;
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && lvl[pr[ri]!] !== 'task') task(r, ri) });
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && !rowItem[ri]) { if (on(ri)) sub++; task(r, ri) } });
-  const tops = new Map<string, ImpItem[]>();
   rows.forEach((r, ri) => {
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
     const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
-    const k = `${l} ${x.name.toLowerCase()}`, all = tops.get(k); if (all) all.push(x); else tops.set(k, [x]);
   });
-  rows.forEach((_, ri) => { const o = rowItem[ri]; if (lvl[ri] !== 'obj' || !o) return; const k = `obj ${o.name.toLowerCase()}`, all = tops.get(k); if (!all) tops.set(k, [o]); else if (!all.includes(o)) all.push(o) });
-  for (const all of tops.values()) all.forEach((x, n) => { x.nth = [n, all.length] });
   // The app's own CSV (#661): the fields of a row no column maps to, and each release as the file has it.
   more?.forEach((o, ri) => { const it = rowItem[ri]; if (it) Object.assign(it, o) });
-  rowItem.forEach((it, ri) => { if (!it) return; if (hasSt && !val(rows[ri]!, 'status') && !val(rows[ri]!, 'cat')) it.blank = true; if (pick && has) it.hit ||= has.get(ri) ?? '' });
+  rowItem.forEach((it, ri) => { if (!it) return; if (hasSt && !val(rows[ri]!, 'status') && !val(rows[ri]!, 'cat')) it.blank = true });
   for (const d of relsIn ?? []) { const k = d.name.toLowerCase(); let rl = relBy.get(k); if (!rl) { rl = { id: nid(), name: d.name, target: '', status: 'planned', notes: '' }; relBy.set(k, rl); rels.push(rl) } Object.assign(rl, d) }
   // Custom field columns: a date in any form Due takes; a value that doesn't fit its field is left out.
   const builtin = new Set(IFIELDS.flatMap(([f]) => cols(f))), cfc = cfColumns(head, fields ?? [], builtin);
@@ -438,116 +450,161 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   // A column read into one a tool's reader added is read too.
   const used = new Set([...builtin, ...cfc.map(([, c]) => c)]); for (const c of [...used]) for (const o of from?.get(c) ?? []) used.add(o);
   const skip = [...new Set(head.filter((h, i) => h && !used.has(i)))];
+  // What the file gives of an item, for telling items of one name apart (impMatch).
+  const held = { f: ['owner', 'notes', 'startBy', 'due', 'startedOn', 'doneOn', 'pi', 'sprint', 'labels', 'key', 'rel'].filter(f => cols(f).length), st: hasSt, own: !!more, cf: cfc.map(([f]) => f.id) };
   // A ctx item made by a row isn't counted: it only places others (groups made up are, as without pick).
   const n = (t: string) => kept.filter(i => i.type === t && (!i.ctx || i.auto)).length;
-  return { items: kept, rels: rl, nl, miss, cut, loop, sub, multiRel, skip, hasSt, unread, endFirst, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, refs, loose, at, dup };
+  return { items: kept, rels: rl, nl, miss, cut, loop, sub, multiRel, skip, hasSt, unread, endFirst, counts: { obj: n('obj'), feat: n('feat'), task: n('task'), ms: n('ms'), ext: n('ext') }, rowItem: rows.map((_, ri) => rowItem[ri]?.id ?? ''), rowDeps, refs, loose, at, dup, held, ...(pick ? { all: items } : {}) };
 }
 
-/** amb: the imported objectives and features left unmatched because more than one in the plan has their name. clash:
- * the imported items left unmatched whose ticket key is on another kind of item in the plan (#663), with that item. */
-export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; clash: Map<string, Item> }
+/** amb: the imported items that could be more than one of the plan's (Several match): nothing is done with them. skip:
+ * those, and what would be added under them. clash: the imported items left unmatched whose ticket key is on another kind
+ * of item in the plan (#663), with that item. */
+export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; skip: Set<string>; clash: Map<string, Item> }
+/** An item's labels as the import compares them: one with a comma in it is two in a file. */
+const labKeys = (ls: string[] | undefined) => normLabels((ls ?? []).flatMap(l => l.split(','))).map(labKey).join();
 /** An item's ticket key as matching compares it. */
 const keyOf = (i: Item) => String(i.key || '').trim().toLowerCase();
-/** Which of the plan's items the file's milestones, externals and objectives are, for those whose name alone doesn't say
- * (#860): when the plan or the file has more than one of a name. First the rows that are as the plan has them (owner,
- * dates, reached or delivered or not), whose match changes nothing; then those that agree on the outline number, the
- * owner or the end date. Where several fit alike, the outline number tells, then their order when the file has as many.
- * Anything less certain is left out, and the dialog says Several match. direct: a row's match by id or key; all: the
- * plan's items of its kind and name; may: whether the two may be one item. */
-function theSame(P: Plan, b: Built, direct: (it: ImpItem) => Item | undefined, all: (it: ImpItem) => Item[], may: (it: ImpItem, e: Item) => boolean) {
-  const out = new Map<ImpItem, Item>(), taken = new Set<Item>(), num = new Map<Item, string>(), n = { ms: 0, ext: 0, obj: 0 }, pre = { ms: 'M', ext: 'X', obj: '' };
-  for (const e of P.items) if (e.type === 'ms' || e.type === 'ext' || e.type === 'obj') num.set(e, pre[e.type] + ++n[e.type]);
-  let left: ImpItem[] = [];
-  for (const it of b.items) if (it.nth && it.hit === undefined) { const e = direct(it); if (e) taken.add(e); else left.push(it) }
-  const free = (it: ImpItem) => all(it).filter(e => !taken.has(e) && may(it, e)), take = (it: ImpItem, e: Item) => { out.set(it, e); taken.add(e) };
-  const one = (it: ImpItem, c: Item[]) => c.length < 2 ? c[0] : c.find(e => num.get(e) === it.num) ?? (it.nth![1] === all(it).length ? c.find(e => e === all(it)[it.nth![0]]) : undefined);
-  const done = (i: Item) => i.status === 'done' || i.status === 'delivered', own = (i: Item) => i.owner.trim();
-  const whole = (it: ImpItem, e: Item) => own(it) === own(e) && (['startBy', 'due', 'startedOn', 'doneOn'] as const).every(f => (it[f] || '') === (e[f] || '')) && (it.type === 'obj' || !b.hasSt || !!it.blank || done(it) === done(e));
-  const like = (it: ImpItem, e: Item) => (it.num && it.num === num.get(e) ? 'n' : '') + (own(it) && own(it) === own(e) ? 'o' : '') + (it.due && it.due === e.due ? 'd' : '');
-  const rest = () => { left = left.filter(it => !out.has(it)); return left };
-  for (const it of rest()) { const a = all(it); if (it.nth![1] === 1 && a.length === 1 && free(it).length) take(it, a[0]!) }
-  for (const it of rest()) { const c = free(it).filter(e => whole(it, e)), tops = c.filter(e => !e.parent), e = one(it, c) ?? (tops.length === 1 ? tops[0] : undefined); if (e) take(it, e) }
-  // A row's best guess holds only when what fits it fits alike and no other row wants the same item.
-  const want = new Map<Item, ImpItem[]>();
-  for (const it of rest()) { const c = free(it).filter(e => like(it, e)), e = new Set(c.map(e => like(it, e))).size === 1 ? one(it, c) : undefined; if (e) want.set(e, [...want.get(e) ?? [], it]) }
-  for (const [e, its] of want) if (its.length === 1) take(its[0]!, e);
-  return out;
+const relName = (rs: readonly Release[], id: string | undefined) => (id && rs.find(r => r.id === id)?.name.trim().toLowerCase()) || '';
+/** Every field of an item the file gives, as one text: a row and one of the plan's items with the same text are equal in
+ * all the file says. row: of the file's items, plan: of the plan's. */
+function texts(P: Plan, b: Built, calc: () => Computed) {
+  const { f, st, own, cf } = b.held, mine = new Map((b.all ?? b.items).map(i => [i.id, i])), at = new Map(P.items.map(i => [i.id, i])), L = P.statuses;
+  const fits = (x: string, t: ItemType) => x === 'startedOn' || x === 'doneOn' ? t === 'task' || (own && !isGrp({ type: t })) : x === 'startBy' ? own || (t !== 'ms' && t !== 'ext') : x === 'rel' ? t === 'task' || t === 'feat' : x === 'pi' || x === 'sprint' ? hasPs(t) : true;
+  const text = (i: Item, notes: string, rel: string, state: string) => JSON.stringify([
+    f.filter(x => fits(x, i.type)).map(x => x === 'notes' ? notes.trim() : x === 'rel' ? rel : x === 'key' ? keyOf(i) : x === 'labels' ? labKeys(i.labels) : String(i[x as 'owner'] ?? '').trim()),
+    st && !isGrp(i) ? state : '', own ? (i.type === 'ms' ? [i.target] : i.type === 'ext' ? [i.team, i.ref] : [i.blocker]).map(v => String(v ?? '').trim()) : '', cf.map(id => String(i.custom?.[id] ?? '')),
+  ]);
+  return {
+    row: (i: ImpItem) => text(i, i.notes, relName(b.rels, i.rel) || (i.type === 'task' && i.parent ? relName(b.rels, mine.get(i.parent)?.rel) || relName(P.releases, at.get(i.parent)?.rel) : ''),
+      i.blank ? 'empty' : i.type === 'task' && L ? stByName(L, i.stn ?? '')?.id ?? 'other' : i.status),
+    plan: (i: Item) => text(i, hasLinks(i.notes) ? linksText(i.notes, P, calc()) : i.notes, relName(P.releases, i.rel) || (i.type === 'task' && i.parent ? relName(P.releases, at.get(i.parent)?.rel) : ''),
+      i.type === 'task' && L ? statusOf(L, i).id : i.type === 'ext' && !own && i.status !== 'delivered' ? 'pending' : i.status),
+  };
 }
-// Pairs imported items with items already in plan P, so importing the same file again updates instead of duplicating:
-// by Relyk Chains id (from the Jira download), then ticket key, then same type, parent and name when neither has a key;
-// an objective or feature then also by name anywhere in the plan, when only one has it (#239), so what's under it lands
-// there. A file doesn't say where a milestone or external sits, so one matches by name wherever it is in the plan and stays
-// there (#860). One of that name in both is it; with more, theSame() below decides, and a doubt adds the row as new. A
-// ctx item only places what's under it: matched, it isn't updated.
+/** Which of the plan's items the rows of one name are (#860), rs, all of one kind and under one parent, where the file or
+ * the plan has several: es, the plan's. n: how many the file has, with those a key or id already decided. A row's outline
+ * number says which it is when the file has as many as the plan and no row equals another one than its number says: the
+ * numbers move when items are added or put in another order. A row with no number is the only one it equals in every field
+ * the file gives. */
+function theSame(rs: readonly ImpItem[], es: readonly Item[], n: number, free: (it: ImpItem, e: Item) => boolean, code: (e: Item) => string | undefined, t: ReturnType<typeof texts>, linked: ReadonlySet<string>) {
+  const by = new Map<string, Item[]>(), of = new Map<Item, string>(), want = new Map<Item, ImpItem[]>(), claim = (it: ImpItem, e: Item | undefined) => { if (e && free(it, e)) want.set(e, [...want.get(e) ?? [], it]) };
+  for (const e of es) { const k = t.plan(e); of.set(e, k); by.set(k, [...by.get(k) ?? [], e]) }
+  const num = rs.filter(it => it.num && !it.auto).map(it => [it, es.find(e => code(e) === it.num), t.row(it)] as const);
+  if (n === es.length && !num.some(([, e, k]) => by.has(k) && (!e || of.get(e) !== k))) for (const [it, e] of num) claim(it, e);
+  const bare = new Map<string, ImpItem[]>(); for (const it of rs) if (!it.num && !it.auto) { const k = t.row(it); bare.set(k, [...bare.get(k) ?? [], it]) }
+  for (const [k, its] of bare) {
+    const same = by.get(k) ?? [];
+    // Items alike in everything, which nothing tells apart, not even a link or what is under them: any pairing is the same.
+    if (same.length === its.length && (same.length === 1 || (!isGrp(its[0]!) && ![...its, ...same].some(i => i.deps.length || linked.has(i.id))))) its.forEach((it, i) => claim(it, same[i]));
+  }
+  return [...want].flatMap(([e, its]) => its.length === 1 ? [[its[0]!, e] as const] : []);
+}
+// Pairs imported items with items already in plan P, so importing the same file again updates instead of duplicating.
+// One rule for every kind (#860): a Relyk Chains id (from the Jira download) or a ticket key decides; else a name that is
+// once among its siblings in the file and in the plan; else theSame(); else nothing is done with the row, and the dialog
+// says Several match. A file doesn't say where a milestone or external sits, so all of the plan's are its siblings. An
+// objective or feature whose name is nowhere among its siblings is the plan's only one of that name, wherever it is, when
+// the file has it once too (#239). A row whose key the plan doesn't have is not matched by name when several of the plan's
+// items have that name. The whole file is matched, also when only some rows are picked. A ctx item only places what's
+// under it: matched, it isn't updated.
 function impMatch(P: Plan, b: Built): Matched {
-  const idm: Record<string, string> = {}, upd: [Item, ImpItem][] = [], used = new Set<string>(), amb = new Set<string>(), clash = new Map<string, Item>(), k = keyOf, nm = (i: Item) => i.name.trim().toLowerCase(); let add: ImpItem[] = [];
-  // The plan's items by id, by key and by name, each list in plan order: the first that fits is the one a search of the
-  // whole plan would find, without searching the whole plan for every row (#655).
-  const byId = new Map<string, Item[]>(), byKey = new Map<string, Item[]>(), byName = new Map<string, Item[]>(), put = (m: Map<string, Item[]>, key: string, e: Item) => { const l = m.get(key); if (l) l.push(e); else m.set(key, [e]) };
-  for (const e of P.items) { put(byId, e.id, e); if (k(e)) put(byKey, k(e), e); put(byName, nm(e), e) }
-  const rid = (it: ImpItem, ok: (e: Item) => boolean) => (it.rid && byId.get(it.rid)?.find(ok)) || (k(it) && byKey.get(k(it))?.find(ok)) || undefined;
-  const twins = theSame(P, b, it => rid(it, e => e.type === it.type), it => (byName.get(nm(it)) ?? []).filter(e => e.type === it.type), (it, e) => !(k(e) && k(it)));
+  const file = b.all ?? b.items, to = new Map<string, Item>(), taken = new Set<Item>(), amb = new Set<string>(), skip = new Set<string>(), k = keyOf;
+  const nm = (i: Item) => i.name.trim().toLowerCase(), kind = (i: Item) => `${i.type}\n${nm(i)}`;
+  // Lists in plan order, by id, key and name: a search of the whole plan for every row takes too long (#655).
+  const list = <T,>(xs: readonly T[], f: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of xs) { const q = f(x); if (!q) continue; const l = m.get(q); if (l) l.push(x); else m.set(q, [x]) } return m };
+  const byId = new Map(P.items.map(e => [e.id, e])), byKey = list(P.items, k), byKind = list(P.items, kind), fileKind = list(file, kind);
+  const sib = (i: Item, parent: string | null) => `${i.type === 'task' || i.type === 'feat' ? parent ?? '' : ''}\n${kind(i)}`, planSib = list(P.items, e => sib(e, e.parent));
+  let C: Computed | undefined, T: ReturnType<typeof texts> | undefined, links: Set<string> | undefined; const calc = () => C ??= compute(P);
+  const linked = () => links ??= new Set([...P.items, ...file].flatMap(i => i.deps.map(l => l.id)).concat(b.refs.map(r => r.item)));
+  const pair = (it: ImpItem, e: Item) => { to.set(it.id, e); taken.add(e) }, up = (it: ImpItem) => it.parent ? to.get(it.parent)?.id ?? it.parent : null;
+  // Two keys that differ are two items.
+  const free = (it: ImpItem, e: Item) => !taken.has(e) && !(k(e) && k(it));
+  for (const t of ['obj', 'feat', 'task', 'ms', 'ext'] as const) {
+    const its = file.filter(i => i.type === t), ok = (e: Item) => e.type === t && !taken.has(e);
+    for (const it of its) { const i = it.rid ? byId.get(it.rid) : undefined, e = i && ok(i) ? i : k(it) ? byKey.get(k(it))?.find(ok) : undefined; if (e) pair(it, e) }
+    const left: ImpItem[] = [], fresh = (it: ImpItem) => !!k(it) && (byKind.get(kind(it))?.length ?? 0) > 1;
+    for (const [q, all] of list(its, i => sib(i, up(i)))) {
+      const rs = all.filter(it => !to.has(it.id)), es = planSib.get(q) ?? [], may = rs.filter(it => es.some(e => free(it, e)));
+      left.push(...rs.filter(it => !may.includes(it))); if (!may.length) continue;
+      if (all.length === 1 && es.length === 1 && !fresh(may[0]!)) { pair(may[0]!, es[0]!); continue }
+      for (const [it, e] of theSame(may, es, all.length, free, e => calc().code[e.id], T ??= texts(P, b, calc), linked())) pair(it, e);
+      for (const it of may) if (!to.has(it.id)) amb.add(it.id);
+    }
+    if (t === 'feat') for (const it of left) {
+      const es = byKind.get(kind(it)) ?? [], could = es.filter(e => free(it, e));
+      if (could.length && es.length === 1 && fileKind.get(kind(it))!.length === 1) pair(it, could[0]!); else if (could.length) amb.add(it.id);
+    }
+    for (const it of its) if (!b.live && !to.has(it.id) && (amb.has(it.id) || (it.parent && skip.has(it.parent)))) skip.add(it.id);
+  }
+  const idm: Record<string, string> = {}, upd: [Item, ImpItem][] = [], clash = new Map<string, Item>(); let add: ImpItem[] = [];
   for (const it of b.items) {
-    const p = it.parent ? idm[it.parent] || it.parent : null, ok = (e: Item) => e.type === it.type && !used.has(e.id), named = (e: Item) => ok(e) && !(k(e) && k(it)), same = byName.get(nm(it)) ?? [];
-    let e = it.hit !== undefined ? byId.get(it.hit)?.find(ok) : rid(it, ok);
-    if (it.hit !== undefined || it.nth) { const t = e ? undefined : twins.get(it); if (t && ok(t)) e = t; if (!e && it.type !== 'task' && same.some(named)) amb.add(it.id) }
-    else e ||= same.find(e => named(e) && e.parent === p);
-    if (!e && it.hit === undefined && !it.nth && (it.type === 'obj' || it.type === 'feat')) { const all = same.filter(named); if (all.length === 1) e = all[0]; else if (all.length) amb.add(it.id) }
-    if (e) { idm[it.id] = e.id; used.add(e.id); if (!it.ctx) upd.push([e, it]) } else add.push(it);
-    if (!e && !it.ctx && k(it)) { const o = byKey.get(k(it))?.find(e => e.type !== it.type); if (o) clash.set(it.id, o) }
+    const e = to.get(it.id); if (e) { idm[it.id] = e.id; if (!it.ctx) upd.push([e, it]); continue }
+    if (skip.has(it.id)) continue; add.push(it);
+    if (!it.ctx && k(it)) { const o = byKey.get(k(it))?.find(e => e.type !== it.type); if (o) clash.set(it.id, o) }
   }
   for (const t of ['feat', 'obj']) { const has = new Set(add.map(i => i.parent)); add = add.filter(i => !((i.auto || i.ctx) && i.type === t && !has.has(i.id))) }
-  return { idm, upd, add, amb, clash };
+  return { idm, upd, add, amb, skip, clash };
 }
 /** links: the file's links the import adds, each with the item that gains it (one of the plan's, or one of add). loop:
  * those left out because, with the plan's own links and the ones before them, they would make a loop (#659). found: how
- * many of the entries that name no item in the file (Built.refs) name one of the plan's (#862). */
-export interface Planned extends Matched { links: [Item, Link][]; loop: number; found: number }
+ * many of the entries that name no item in the file (Built.refs) name one of the plan's (#862), less those left out
+ * because more than one of its items has the number they give; a loop the number of a row would have made is taken back
+ * the same way. rels: the releases the import adds; relOff: the names of those the plan has, but not as the app's own CSV
+ * gives them: an import doesn't change a release. */
+export interface Planned extends Matched { links: [Item, Link][]; loop: number; found: number; rels: Release[]; relOff: string[] }
 /** What importing b into plan P does, before it is done: the summary counts from it what impApply() then applies. A
  * link is checked as Link tasks checks one (wouldLoop), over the plan with the new items in it. */
 function impPlanned(P: Plan, b: Built): Planned {
   const x = impMatch(P, b), id = (v: string) => x.idm[v] || v, cand: [Item, Link][] = [], fresh = new Set<Item>(x.add), have = new Map<Item, Set<string>>();
   const want = (to: Item, l: Link, from: string) => {
     let h = have.get(to); if (!h) have.set(to, h = new Set(fresh.has(to) ? [] : to.deps.map(d => d.id)));
-    if (from !== to.id && !h.has(from)) { h.add(from); cand.push([to, { ...l, id: from }]) }
+    if (from !== to.id && !h.has(from) && !x.skip.has(from)) { h.add(from); cand.push([to, { ...l, id: from }]) }
   };
-  for (const [e, it] of x.upd) for (const l of it.deps) want(e, l, id(l.id));
-  for (const it of x.add) for (const l of it.deps) want(it, l, id(l.id));
-  // What the file names by ticket key and doesn't hold may be in the plan (#862); a key two of its items have is neither's.
-  let found = 0;
+  const inPlan = (r: Release) => P.releases.find(q => q.name.trim().toLowerCase() === r.name.toLowerCase()), use = new Set(b.items.filter(i => !x.skip.has(i.id)).map(i => i.rel)), off = new Set(b.items.filter(i => x.skip.has(i.id)).map(i => i.rel));
+  const rels = b.rels.filter(r => !inPlan(r) && (b.held.own || use.has(r.id) || !off.has(r.id)));
+  const relOff = b.held.own ? b.rels.filter(r => { const e = inPlan(r); return !!e && (['target', 'status', 'due', 'notes'] as const).some(f => String(r[f] ?? '').trim() !== String(e[f] ?? '').trim()) }).map(r => r.name) : [];
+  // What the file names by ticket key and doesn't hold may be in the plan (#862); a key two of its items have is neither's. A
+  // number that is a key there is that item, not the row of that number.
+  let found = 0, loop = 0; const named: [Item, Link, string][] = [], not = new Set<string>();
   if (b.refs.length) {
     const mine = new Map<string, Item>([...x.upd.map(([e, it]) => [it.id, e] as const), ...x.add.map(it => [it.id, it] as const)]), byKey = new Map<string, Item[]>();
     for (const e of P.items) { const k = keyOf(e), l = byKey.get(k); if (!k) continue; if (l) l.push(e); else byKey.set(k, [e]) }
     // Any item but an objective can wait; a task, milestone or external can be waited on.
     const can = (i: Item, waits: boolean) => waits ? i.type !== 'obj' : i.type !== 'obj' && i.type !== 'feat';
     for (const r of b.refs) {
+      // Of a row left out, nothing is missing.
+      if (x.skip.has(r.item)) { if (r.row === undefined) found++; continue }
       const me = mine.get(r.item), es = new Set(r.keys.flatMap(k => byKey.get(k) ?? []).filter(e => can(e, r.blocks))), e = es.size === 1 ? [...es][0] : undefined;
-      if (!me || !e || e === me || !can(me, !r.blocks)) continue;
-      found++; if (r.blocks) want(e, r.link, me.id); else want(me, r.link, e.id);
+      if (r.row !== undefined && es.size) { not.add(r.row); if (r.loop) loop-- }
+      if (!me || !e || e === me || !can(me, !r.blocks)) { if (r.row !== undefined && es.size) found--; continue }
+      if (r.row === undefined) found++; named.push(r.blocks ? [e, r.link, me.id] : [me, r.link, e.id]);
     }
   }
-  if (!cand.length) return { ...x, links: cand, loop: 0, found };
+  for (const [e, it] of [...x.upd, ...x.add.map(it => [it, it] as const)]) for (const l of it.deps) if (!not.has(`${it.id} ${l.id}`)) want(e, l, id(l.id));
+  for (const [to, l, from] of named) want(to, l, from);
+  if (!cand.length) return { ...x, links: cand, loop, found, rels, relOff };
   const C = compute({ ...P, items: [...P.items, ...x.add.map(i => ({ ...i, parent: i.parent ? id(i.parent) : i.parent, deps: [] }))] });
-  const added = new Map<string, string[]>(), links: [Item, Link][] = []; let loop = 0;
+  const added = new Map<string, string[]>(), links: [Item, Link][] = [];
   for (const c of cand) {
     const [to, l] = c; if (wouldLoop(C, added, to, l.id)) { loop++; continue }
     links.push(c); added.set(l.id, [...added.get(l.id) ?? [], ...linkBase(C, to)]);
   }
-  return { ...x, links, loop, found };
+  return { ...x, links, loop, found, rels, relOff };
 }
 /** ch: the ids of the plan's items the import changed (#663): a matched item the file has as the plan has it isn't one. */
 export interface Applied extends Planned { ch: Set<string> }
 /** What importing b into plan P would do, done on copies: P and b are left as they are. The preview counts from it. */
 export const impDry = (P: Plan, b: Built): Applied => impApply(JSON.parse(JSON.stringify(P)) as Plan, JSON.parse(JSON.stringify(b)) as Built);
 /** What the import does with one of b's items: e, its match in P ('' for none); same, applying it leaves that item as
- * it is; add, the import adds it (neither: a group the import made up and has no use for); amb, its name is on more
- * than one item in P; clash, the kind of the plan's item that has its ticket key ('' for none). */
-export interface Result { e: string; same: boolean; add: boolean; amb: boolean; clash: ItemType | '' }
+ * it is; add, the import adds it (neither: a group the import made up and has no use for); amb, it could be more than
+ * one item in P, and skip, nothing is done with it, for that or because it goes under one that could; clash, the kind of the plan's item that has its ticket key ('' for none). */
+export interface Result { e: string; same: boolean; add: boolean; amb: boolean; skip: boolean; clash: ItemType | '' }
 /** What importing b into plan P does to each of b's items (the preview's Result column). P and b are left as they are.
  * x: impDry(P, b), when the caller has it. */
 export function impResults(P: Plan, b: Built, x = impDry(P, b)) {
   const added = new Set(x.add.map(i => i.id)), out = new Map<string, Result>();
-  for (const it of b.items) { const e = x.idm[it.id] ?? ''; out.set(it.id, { e, same: !!e && !x.ch.has(e), add: added.has(it.id), amb: x.amb.has(it.id), clash: x.clash.get(it.id)?.type ?? '' }) }
+  for (const it of b.items) { const e = x.idm[it.id] ?? ''; out.set(it.id, { e, same: !!e && !x.ch.has(e), add: added.has(it.id), amb: x.amb.has(it.id), skip: x.skip.has(it.id), clash: x.clash.get(it.id)?.type ?? '' }) }
   return out;
 }
 /** Into a plan, whether some row still needs the place the dialog asks for (#663): a task with no feature, a feature
@@ -556,7 +613,7 @@ export function impResults(P: Plan, b: Built, x = impDry(P, b)) {
 export function impLoose(b: Built, r: ReadonlyMap<string, Result>) {
   const open = (t: 'task' | 'feat', p: string) => !!p && b.items.some(i => {
     const x = i.type === t && i.parent === p ? r.get(i.id) : undefined;
-    return !!x && (x.add || (!!x.e && t === 'task' && !i.rid && !keyOf(i)));
+    return !!x && (x.add || x.skip || (!!x.e && t === 'task' && !i.rid && !keyOf(i)));
   });
   return { feat: open('task', b.at.feat), obj: open('feat', b.at.obj) };
 }
@@ -565,9 +622,10 @@ export function impApply(P: Plan, b: Built): Applied {
   const x = impPlanned(P, b), rm: Record<string, string> = {}, was = x.upd.map(([e]) => JSON.stringify(e));
   // What the plan's own downloads write for notes with links to items in them (textLinks.ts), read before anything changes.
   const linked = x.upd.filter(([e]) => hasLinks(e.notes)), C = linked.length ? compute(P) : null, asText = new Map(C && linked.map(([e]) => [e, linksText(e.notes, P, C).trim()]));
-  for (const r of b.rels) { const e = P.releases.find(q => q.name.trim().toLowerCase() === r.name.toLowerCase()); if (e) rm[r.id] = e.id; else P.releases.push(r) }
+  for (const r of b.rels) { const e = P.releases.find(q => q.name.trim().toLowerCase() === r.name.toLowerCase()); if (e) rm[r.id] = e.id }
+  P.releases.push(...x.rels);
   // The file's links come from x.links, which left out the ones that would make a loop.
-  const id = (v: string) => x.idm[v] || v, fix = (it: ImpItem) => { if (it.parent) it.parent = id(it.parent); it.deps = []; if (it.rel) it.rel = rm[it.rel] || it.rel; delete it.auto; delete it.rid; delete it.ctx; delete it.nth; delete it.num; delete it.hit; delete it.blank; return it };
+  const id = (v: string) => x.idm[v] || v, fix = (it: ImpItem) => { if (it.parent) it.parent = id(it.parent); it.deps = []; if (it.rel) it.rel = rm[it.rel] || it.rel; delete it.auto; delete it.rid; delete it.ctx; delete it.num; delete it.blank; return it };
   // A task's status by the name its row gives, when the plan has its own statuses (#389) and one has that name.
   const L = P.statuses, named = (e: Item, it: ImpItem) => { const n = it.stn; delete it.stn; if (!L || e.type !== 'task' || !b.hasSt) return; const s = n ? stByName(L, n) : undefined; if (s?.cat === e.status) e.st = s.id; else delete e.st; tidySt(L, e) };
   // Jira puts the Fix Version on every issue; a task whose feature already has that release just inherits it.
@@ -595,8 +653,7 @@ export function impApply(P: Plan, b: Built): Applied {
     for (const [k, v] of Object.entries(it.custom ?? {})) setCustom(e, k, v);
     if (hasPs(e.type)) { if (it.pi) e.pi = it.pi; if (it.sprint) e.sprint = it.sprint }
     // A label the item has keeps its spelling: the Jira download writes "two words" as "two-words" (#661).
-    const keys = (ls: string[] | undefined) => normLabels((ls ?? []).flatMap(l => l.split(','))).map(labKey).join();
-    if (it.labels && keys(it.labels) !== keys(e.labels)) e.labels = normLabels(it.labels.map(l => e.labels?.find(o => labKey(o) === labKey(l)) ?? l));
+    if (it.labels && labKeys(it.labels) !== labKeys(e.labels)) e.labels = normLabels(it.labels.map(l => e.labels?.find(o => labKey(o) === labKey(l)) ?? l));
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
     // An empty Status cell says nothing, so the plan's status stays (#860).
     if (b.hasSt && !blank && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) {
@@ -625,9 +682,8 @@ export function impSummary(b: Built, P: Plan | null, left = 0, lbl: Readonly<Rec
     const n = (t: string) => x.add.filter(i => i.type === t).length, id = (v: string) => x.idm[v] || v;
     const to = new Set(x.add.filter(i => i.type === 'task').map(i => id(i.parent!))), dest = to.size === 1 ? P.items.find(i => to.has(i.id)) : undefined;
     const nl = x.links.length;
-    const rels = b.rels.filter(r => !P.releases.some(q => q.name.trim().toLowerCase() === r.name.toLowerCase())).length;
     const what = [pl(n('obj'), 'objective'), pl(n('feat'), 'feature'), pl(n('task'), 'task') + (dest ? ` to ${[lbl[dest.id], dest.name].filter(Boolean).join(' ')}` : ''),
-      pl(n('ms'), 'milestone'), pl(n('ext'), 'external'), pl(nl, 'link'), pl(rels, 'release')].filter(w => !w.startsWith('0 '));
+      pl(n('ms'), 'milestone'), pl(n('ext'), 'external'), pl(nl, 'link'), pl(x.rels.length, 'release')].filter(w => !w.startsWith('0 '));
     const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0];
     s = list ? `Will add ${list}.${n('obj') || n('feat') ? '' : ' No objectives or features created.'}` : x.ch.size ? 'Nothing new to add.' : 'Nothing to add, nothing to update.';
     if (x.ch.size) s += ` ${x.ch.size} already in this plan will be updated.`;
@@ -652,11 +708,14 @@ export function impSize(n: number): { stop: boolean; say: string } | null {
 /** The preview's notes: what changed shape or was skipped, and why. x: into a plan, impDry()'s result, for the links
  * that would make a loop with the plan's own, the entries that name an item of the plan and the keys the plan has on
  * another kind of item. */
-export function impNotes(b: Built, x: Pick<Applied, 'loop' | 'found' | 'clash'> | null = null) {
+export function impNotes(b: Built, x: Pick<Applied, 'loop' | 'found' | 'clash' | 'amb' | 'skip' | 'relOff'> | null = null) {
   const nt: string[] = [], lp = b.loop + (x?.loop ?? 0), miss = b.miss - (x?.found ?? 0), few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
   const dn = b.dup.length, cl = x ? b.items.filter(i => x.clash.has(i.id)).map(i => i.key) : [], cn = cl.length;
   if (dn) nt.push(`${pl(dn, 'row')} ${dn === 1 ? 'repeats' : 'repeat'} a ticket key from a row above ${dn === 1 ? 'it' : 'them'} (${few([...new Set(b.dup.map(d => d[1]))])}) and will be skipped: a ticket key is one item. If that column is not a ticket key, set Ticket key to "Not in file".`);
   if (cn) nt.push(`${pl(cn, 'row')} ${cn === 1 ? 'has' : 'have'} a ticket key that another kind of item in this plan already uses (${few(cl)}); ${cn === 1 ? 'it' : 'they'} will be added as ${cn === 1 ? 'a new item' : 'new items'}. Untick ${cn === 1 ? 'it' : 'them'} to leave ${cn === 1 ? 'it' : 'them'} out.`);
+  const rows = (s: ReadonlySet<string>) => b.items.filter(i => s.has(i.id) && !i.auto && !i.ctx), am = x ? rows(x.skip).filter(i => x.amb.has(i.id)) : [], an = am.length, un = x ? rows(x.skip).length - an : 0;
+  if (an) nt.push(`${pl(an, 'row')} could be more than one item in this plan (${few([...new Set(am.map(i => i.name))])}) and will be skipped${un ? `, with ${pl(un, 'row')} under ${an === 1 ? 'it' : 'them'}` : ''}: nothing is changed or added for ${an + un === 1 ? 'it' : 'them'}. To import ${an + un === 1 ? 'it' : 'them'}, give the items different names, or each the same ticket key in the plan and in the file.`);
+  if (x?.relOff.length) nt.push(`${pl(x.relOff.length, 'release')} ${x.relOff.length === 1 ? 'differs' : 'differ'} from the plan (${few(x.relOff)}). An import doesn't change releases: change ${x.relOff.length === 1 ? 'it' : 'them'} in the plan.`);
   if (b.sub) nt.push(`${pl(b.sub, 'sub-task')} became ${b.sub === 1 ? 'a task' : 'tasks'} in the parent's feature: plans have three levels.`);
   if (miss) nt.push(`${miss} dependency ${miss === 1 ? 'entry names' : 'entries name'} no item in the file${x ? ' or in this plan' : ''} and will be skipped.`);
   if (lp) nt.push(`${pl(lp, 'link')} would make a loop and will be skipped.`);
