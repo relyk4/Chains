@@ -68,7 +68,7 @@ function List({ ids, name, children, ...p }: Omit<SecP, 's' | 'open'> & { ids: r
   </ol>;
 }
 /** A row's height before one is drawn: its two lines. */
-const guess = () => 60;
+const guess = () => 69;
 
 function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; name: string; hid: string; cal: CalNames | null; open: boolean }) {
   const plain = s.sprint === UNPLANNED, over = s.cap !== null && s.sp > s.cap, span = cal?.spans[s.sprint], goal = cal?.goals[s.sprint];
