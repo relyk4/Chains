@@ -88,7 +88,7 @@ describe("ChatTest", () => {
 
     async test_6_a_change_sends_only_itself() {
       const id = (await as(SAM, "POST", "/api/poker", { name: "Big room" })).id, r = `/api/chat/poker:${id}`, long = "👋".repeat(500);
-      for (const who of [SAM, PAT]) for (let i = 0; i < 4; i++) await as(who, "POST", r, { text: long });
+      for (let i = 0; i < 4; i++) await as(PAT, "POST", r, { text: long });
       const at = (await as(NIA, "GET", r)).rev, { id: pats } = (await as(PAT, "POST", `${r}?rev=${at}`, { text: "hi" })).messages[0];
       const reply = await as(NIA, "GET", `${r}?rev=${at}`);
       expect(reply).toMatchObject({ since: at, gone: [], messages: [{ id: pats, text: "hi" }] });
@@ -116,6 +116,71 @@ describe("ChatTest", () => {
       expect(await call(MO, "GET", room)).toEqual([404, { error: "Session not found" }]);
       expect(await call(MO, "POST", room, { text: "anyone?" })).toEqual([404, { error: "Session not found" }]);
     },
+
+    async test_9_a_retro_while_its_board_is_open() {
+      const id = (await as(MO, "POST", "/api/retros", { name: "Sprint 15" })).id, r = `/api/chat/retro:${id}`;
+      const [code, said] = await call(SAM, "POST", r, { text: "Cards are hidden, this isn't" });
+      expect([code, said.messages[0].by_name]).toEqual([201, "Sam Member"]);
+      // Nia is on no team: the board and its chat are the same wrong link to her.
+      const out = await call(NIA, "GET", `/api/retros/${id}`);
+      expect(out[0]).toBe(404);
+      expect(await call(NIA, "GET", r)).toEqual(out);
+      expect(await call(NIA, "POST", r, { text: "x" })).toEqual(out);
+      expect(await call(NIA, "POST", `${r}/${said.messages[0].id}/reactions`, { emoji: "👍", on: true })).toEqual(out);
+      // The team's PM isn't in charge of a retro; its facilitator is.
+      expect(await call(PAT, "DELETE", `${r}/${said.messages[0].id}`, {})).toEqual([403, { error: "Only its writer, the facilitator or an admin can delete a message" }]);
+      expect((await as(MO, "DELETE", `${r}/${said.messages[0].id}`, {})).messages[0].deleted).toBe(true);
+      const { rev } = await as(MO, "GET", `/api/retros/${id}`);
+      await as(SAM, "POST", r, { text: "Done?" });
+      expect((await as(MO, "GET", `/api/retros/${id}`)).rev).toBe(rev);
+      const done = await as(MO, "POST", `/api/retros/${id}/finish`, {});
+      expect(JSON.stringify(done)).not.toContain("Done?");
+      for (const m of ["GET", "POST"]) expect(await call(MO, m, r, m === "GET" ? undefined : { text: "x" })).toEqual([404, { error: "This retro is finished, and its chat with it" }]);
+    },
+
+    async test_a_a_teams_standup_today_and_its_objectives_for_a_period() {
+      const team = (await as(MO, "GET", "/api/standups")).team_id as number, pi = (await as(MO, "GET", `/api/sprints?team=${team}`)).pis[0].id as number;
+      for (const [chat, meeting] of [[`standup:${team}`, `/api/standups?team=${team}`], [`objectives:${team}:pi:${pi}`, `/api/objectives?team=${team}&period=pi:${pi}`]] as const) {
+        const r = `/api/chat/${chat}`;
+        // Members read objectives without changing them, and still chat.
+        const mine = (await as(SAM, "POST", r, { text: "Morning" })).messages[0].id;
+        const [m] = (await as(MO, "GET", r)).messages;
+        expect(m).toMatchObject({ id: mine, text: "Morning", can_delete: false });
+        const out = await call(NIA, "GET", meeting);
+        expect(out).toEqual([404, { error: "Team not found" }]);
+        expect(await call(NIA, "GET", r)).toEqual(out);
+        expect(await call(NIA, "POST", r, { text: "x" })).toEqual(out);
+        expect(await call(NIA, "DELETE", `${r}/${mine}`, {})).toEqual(out);
+        expect(await call(MO, "DELETE", `${r}/${mine}`, {})).toEqual([403, { error: "Only its writer, the team's PM or an admin can delete a message" }]);
+        expect((await as(PAT, "DELETE", `${r}/${mine}`, {})).messages[0].deleted).toBe(true);
+      }
+      // People on no team have a standup, and a chat, of their own.
+      expect((await call(NIA, "POST", "/api/chat/standup:none", { text: "Just me" }))[0]).toBe(201);
+      expect(await call(MO, "GET", "/api/chat/standup:none")).toEqual(await call(MO, "GET", "/api/standups?team=none"));
+      // Only the periods the page shows have a chat: this team's level is PIs, so no quarter or year does.
+      const none = [404, { error: "The Objectives page has no such period" }] as [number, Json], y = new Date().getFullYear();
+      for (const p of [`quarter:${y}-Q1`, `year:${y}`, "year:2100"]) expect(await call(MO, "POST", `/api/chat/objectives:${team}:${p}`, { text: "x" })).toEqual(none);
+      await as(PAT, "PUT", "/api/objectives/level", { team_id: team, level: "year" });
+      expect((await call(MO, "GET", `/api/chat/objectives:${team}:year:${y}`))[0]).toBe(200);
+      for (const p of ["year:2100", `quarter:${y}-Q1`, `pi:${pi}`]) expect(await call(MO, "POST", `/api/chat/objectives:${team}:${p}`, { text: "x" })).toEqual(none);
+      // One sprint is one room, however its id is written.
+      await as(PAT, "PUT", "/api/objectives/level", { team_id: team, level: "sprint" });
+      const sprint = (await as(MO, "GET", `/api/sprints?team=${team}`)).sprints[0].id as number;
+      await as(MO, "POST", `/api/chat/objectives:${team}:sprint:${sprint}`, { text: "One room" });
+      expect((await as(MO, "GET", `/api/chat/objectives:${team}:sprint:00${sprint}`)).messages[0].text).toBe("One room");
+      await as(PAT, "PUT", "/api/objectives/level", { team_id: team, level: "pi" });
+      // One that isn't the team's is refused as the page's own question is.
+      for (const period of ["pi:99999", "someday"]) expect(await call(MO, "GET", `/api/chat/objectives:${team}:${period}`)).toEqual(await call(MO, "GET", `/api/objectives?team=${team}&period=${period}`));
+      for (const [id, r] of [["retros", "retro:x"], ["standup", `standup:${team}`], ["objectives", `objectives:${team}:pi:${pi}`]] as const) {
+        await as(ADA, "PATCH", `/api/modules/${id}`, { options: { chat: false } });
+        expect(await call(MO, "GET", `/api/chat/${r}`)).toEqual([404, { error: "Unknown endpoint" }]);
+        await as(ADA, "PATCH", `/api/modules/${id}`, { options: { chat: true } });
+      }
+      // Objectives go with the Calendar, and so does their chat.
+      await as(ADA, "PATCH", "/api/modules/calendar", { on: false });
+      expect(await call(MO, "GET", `/api/chat/objectives:${team}:pi:${pi}`)).toEqual([404, { error: "Unknown endpoint" }]);
+      await as(ADA, "PATCH", "/api/modules/calendar", { on: true });
+    },
   }, test);
 });
 
@@ -133,6 +198,19 @@ test("a room's text is capped, and what goes is from whoever wrote the most, not
   await stopServer(srv);
   removeDir(dir);
 });
+
+test("one person starts at most 12 chats, and nobody else is held up", async () => {
+  const dir = tempDir(), srv = await startServer(dir, ["--trust-user-header", "Remote-User"]);
+  const as = (who: string, m: string, path: string, b?: Json) => request(srv.port, m, path, b, { "Remote-User": who });
+  const ids = await Promise.all(Array.from({ length: 13 }, async (_, i) => (await as("ada", "POST", "/api/poker", { name: "S" + i }))[1].id as string));
+  let last: [number, Json] = [0, {}];
+  for (const id of ids) while ((last = await as("ada", "POST", `/api/chat/poker:${id}`, { text: "x" }))[0] === 429) await Bun.sleep(300);
+  expect(last).toEqual([409, { error: "You've started 12 chats already; let someone else write first here" }]);
+  expect((await as("bo", "POST", `/api/chat/poker:${ids[12]}`, { text: "x" }))[0]).toBe(201);
+  expect((await as("ada", "POST", `/api/chat/poker:${ids[12]}`, { text: "x" }))[0]).toBe(201);
+  await stopServer(srv);
+  removeDir(dir);
+}, 40_000);
 
 test("nothing said in a chat reaches the data folder, a backup, an export or the log, and a restart forgets it", async () => {
   const dir = tempDir(), who = { "X-Demo-User": MO }, admin = { "X-Demo-User": ADA }, secret = "zebra-crossing-863";

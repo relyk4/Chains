@@ -223,6 +223,13 @@ const STATES: State[] = [
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
   // The chat beside a round (#863), with a message from three people and a link.
   { name: 'poker-chat', team: true, prep: chatty(poker(false), c => 'poker:' + c.hash.split('=')[1]), run: openChat },
+  // The same in a retro with hidden cards.
+  { name: 'retro-chat', team: true, prep: chatty(async c => {
+    const { id } = await api<{ id: string }>(c.url, 'retros', 'POST', { name: 'Sprint 13 retro' }, SAM);
+    c.undo.push(async () => { await api(c.url, `retros/${id}/finish`, 'POST', {}, SAM); await api(c.url, 'retros/' + id, 'DELETE', {}, SAM) });
+    for (const [col, text] of [['well', 'Fast reviews'], ['improve', 'Flaky tests']]) await api(c.url, `retros/${id}/cards`, 'POST', { col, text }, SAM);
+    c.hash = '#retro=' + id;
+  }, c => 'retro:' + c.hash.split('=')[1]), run: openChat },
   // Its emoji picker, a message with reactions, and one of only emoji.
   { name: 'poker-chat-emoji', team: true, prep: async c => {
     await poker(false)(c);

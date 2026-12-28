@@ -4,17 +4,20 @@
    (.chat-by); a message's buttons (.chat-acts) show over its corner while it is pointed at or focused. */
 .chat-b .cnt{margin-left:0}
 /* The bar is full by a laptop's width: the icon, with the count when there is one, and the deck's name (it is in the
-   options too) gives the session's name its room. On a phone the count sits on the button's corner, and how many are here
+   options too) and the search field's words give the meeting's name their room. On a phone the count sits on the button's corner, and how many are here
    is left to the table. */
 @media(max-width:1280px){
  .appbar>.btn.chat-b:has(.bl){width:auto;min-width:var(--ctl-sm);padding:0 var(--s3)}
  .chat-b .bl,.pk-bar:has(.chat-b) .pk-deckpill{display:none}
+ .pk-bar:has(.chat-b) .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}
+ .pk-bar:has(.chat-b) .srch-box .vkb{display:none}
+ .pk-bar:has(.chat-b) .srch-ph{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 @media(max-width:480px){
  .appbar>.btn.chat-b:has(.bl){position:relative;width:var(--ctl-sm);padding:0}
  .chat-b .cnt{position:absolute;top:calc(-1*var(--s2));right:calc(-1*var(--s2))}
  .pk-bar:has(.chat-b) .pk-head{min-width:5em}
- .pk-bar:has(.chat-b) .pk-pill{display:none}
+ .pk-bar:has(.chat-b) .pk-pill.live{display:none}
 }
 .panel.chat{--pw:var(--chat-w);top:var(--ab,0px);display:flex;flex-direction:column;padding:0;box-shadow:none;overflow:hidden}
 .chat>.panel-hd{position:static;flex:none;margin:0}

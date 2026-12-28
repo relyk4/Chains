@@ -397,7 +397,8 @@ those semantics.
   `surfaces/Chat.tsx`, `ChatLog.tsx`, `ChatBox.tsx`, `EmojiPicker.tsx`): rooms are a `Map` in the server's
   memory, each with its own `rev`; a page sends the one it has and gets only what
   changed since. A room's kind (`KINDS`) calls the meeting's
-  own check (`openSession()` for poker), and the meeting calls `endRoom()` when
+  own check (`openSession()` for poker, `openRetro()`, Standup's `teamArg()`, Objectives'
+  `setArg()` and `onPage()`), and the meeting calls `endRoom()` when
   it ends. The page has no timer for it: the meeting's poll calls `pollChat()`.
   A new meeting needs one entry in `KINDS`, the `chat` option on its module,
   `pollChat()` in its poll and `ChatButton` and `ChatPanel` on its page.

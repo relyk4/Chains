@@ -8,18 +8,18 @@ import { err, type Reply } from "./routes";
 import { CHAT_TEXT_MAX } from "../shared/chat";
 import { emojiOf } from "../shared/emoji";
 
-/** Most messages a room keeps, most characters in them all, most rooms, most messages from one person in RATE_S
+/** Most messages a room keeps, most characters in them all, most rooms, most of them started by one person, most messages from one person in RATE_S
  * seconds, most different emoji on one message, and most reactions one person changes in REACT_S seconds. */
-export const MESSAGES_MAX = 200, ROOM_TEXT_MAX = 40_000, ROOMS_MAX = 300, RATE_MAX = 5, RATE_S = 5, REACTIONS_MAX = 20, REACT_MAX = 30, REACT_S = 10;
+export const MESSAGES_MAX = 200, ROOM_TEXT_MAX = 40_000, ROOMS_MAX = 300, ROOMS_EACH = 12, RATE_MAX = 5, RATE_S = 5, REACTIONS_MAX = 20, REACT_MAX = 30, REACT_S = 10;
 /** Nobody asked for the room for 12 hours: it goes. */
 const IDLE_S = 12 * 3600;
 
 /** reactions: who (person id and name) put each emoji, both in the order they came. rev: the room's revision when it last
  * changed. */
 interface Message { id: number; at: number; by: number; by_name: string; text: string; deleted: boolean; reactions: Map<string, Map<number, string>>; rev: number }
-/** gone: the messages dropped to make room, newest last; from: the oldest revision that and the messages' own revisions
+/** by: who started it. gone: the messages dropped to make room, newest last; from: the oldest revision that and the messages' own revisions
  * say everything since. */
-interface Room { rev: number; seen: number; messages: Message[]; from: number; gone: { id: number; rev: number }[] }
+interface Room { by: number; rev: number; seen: number; messages: Message[]; from: number; gone: { id: number; rev: number }[] }
 /** Who is asking. lead: in charge of the meeting, or an admin, so they may delete anyone's message. */
 export interface Asker { id: number; name: string; lead: boolean }
 
@@ -34,6 +34,8 @@ export const clock = { now };
 let seq = Math.floor(now() * 1000);
 
 export const endRoom = (key: string) => { rooms.delete(key) };
+/** End a kind's rooms for other days than `day`: a standup's chat is for its day, the last part of its key. */
+export const endOtherDays = (kind: string, day: string) => { for (const k of rooms.keys()) if (k.startsWith(kind + ":") && !k.endsWith(":" + day)) rooms.delete(k) };
 /** End every room of a kind of meeting ("poker"): its module or its chat was turned off. */
 export const endRooms = (kind: string) => { for (const k of rooms.keys()) if (k.startsWith(kind + ":")) rooms.delete(k) };
 
@@ -88,8 +90,10 @@ export function postMessage(key: string, v: unknown, me: Asker, rev?: string): R
   if (lately.length >= RATE_MAX) return err(429, "You're sending messages too fast; wait a few seconds");
   let room = rooms.get(key);
   if (!room) {
-    if (rooms.size >= ROOMS_MAX) return err(409, "Too many meetings have a chat right now; try again later");
-    rooms.set(key, room = { rev: 0, seen: t, messages: [], from: seq + 1, gone: [] });
+    if ([...rooms.values()].filter(r => r.by === me.id).length >= ROOMS_EACH) return err(409, `You've started ${ROOMS_EACH} chats already; let someone else write first here`);
+    // Full: the room longest without a message goes. Being read doesn't count, or an open page would hold a dead room.
+    if (rooms.size >= ROOMS_MAX) rooms.delete([...rooms].reduce((a, r) => r[1].messages.at(-1)!.at < a[1].messages.at(-1)!.at ? r : a)[0]);
+    rooms.set(key, room = { by: me.id, rev: 0, seen: t, messages: [], from: seq + 1, gone: [] });
   }
   sent.set(me.id, [...lately, t]);
   room.seen = t;

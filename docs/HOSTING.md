@@ -518,8 +518,8 @@ may use it. PMs and admins always can; the choice is about members:
 | Standup, Health check, Ideas | Everyone, or PMs and admins only | Everyone (Health check starts off) |
 | Access tokens | Everyone, or PMs and admins only (members' tokens stop working too) | Everyone, once an admin turns it on (it starts off) |
 
-Scrum poker has a *Chat in the meeting* option under its row, on until an admin
-turns it off. Chat is kept in the server's memory only and is gone after a
+Scrum poker, Retrospectives, Standup and Objectives each have a *Chat in the
+meeting* option under their row, on until an admin turns it off. Chat is kept in the server's memory only and is gone after a
 restart; it is never in `planner.db`, a backup or the log.
 
 With *PMs and admins only*, members don't see the module, and the server

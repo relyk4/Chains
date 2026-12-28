@@ -346,12 +346,13 @@ edit or the timeline while it follows.
 
 ## Chat in meetings
 
-A live Scrum poker session has a **Chat** button in its bar (signed in, unless
-an admin turned it off). It opens a panel beside the meeting; on a phone it
+A live Scrum poker session, an open retro, your team's standup today and your
+team's objectives for a period each have a **Chat** button in the bar (signed
+in, unless an admin turned it off). It opens a panel beside the meeting; on a phone it
 covers the meeting until you close it.
 
-- **Who sees it**: everyone in the meeting, and nobody else. Each message
-  carries its writer's name.
+- **Who sees it**: whoever can open the meeting, and nobody else. Each message
+  carries its writer's name, also in a retro whose cards are still hidden.
 - **Write** in the box at the foot: *Enter* sends, *Shift+Enter* starts a new
   line, up to 500 characters. Web addresses become links. A message shows for
   everyone within about a second.
@@ -362,10 +363,11 @@ covers the meeting until you close it.
   press a reaction to add yours or take it back; its tip says who reacted.
 - **Closed**, the button counts the messages you haven't read. Scrolled up to
   read, the panel stays where you are and offers the new ones.
-- **Delete** your own message by pointing at it. Whoever started the session,
-  and admins, can delete anyone's. *Message deleted* stays in its place.
+- **Delete** your own message by pointing at it. Whoever started the
+  poker session or the retro, the team's PM in a standup or objectives, and
+  admins can delete anyone's. *Message deleted* stays in its place.
 - **It isn't kept.** The chat lasts as long as the meeting: it goes when the
-  session ends or an admin turns it off, after 12 hours with nobody in it, and when the server restarts.
+  session ends, the retro is finished, the standup's day is over or an admin turns it off, after 12 hours with nobody in it, and when the server restarts.
   It is never saved, and isn't in backups, exports, Search or History.
 
 An admin turns it off per module in *Settings > Modules*, under *Chat in the
