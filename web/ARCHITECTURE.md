@@ -217,7 +217,7 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
 
 ## Long lists
 
-A list that scrolls with the page and can run to thousands of rows (the Grid) draws the rows near the window with
+A list that scrolls with the page and can run to thousands of rows (the Grid, the Backlog's sections) draws the rows near the window with
 `useRows` (`src/ui/useRows.ts`, on TanStack Virtual, decision 286); up to `WHOLE` (200) rows it draws them all. A list in a
 scroll box of its own uses `useWindow.ts`.
 
@@ -225,6 +225,8 @@ scroll box of its own uses `useWindow.ts`.
   which draws a row at once wherever the page is, and `place(id)`, where it is in the window. Only then look its element up.
 - **Pin what is in use** (the selected cell, an open editor, a popover's anchor): a pinned row stays drawn wherever the page
   scrolls. The row with the focus and the rows Tab goes to next are pinned by the hook.
+- Several lists on one page (the Backlog's sections) pass `all`, the rows of all of them, so they draw whole or not together.
+  A list whose rows are dragged pins `useDraggedId()`.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.
