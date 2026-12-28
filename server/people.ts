@@ -8,6 +8,7 @@ import { audit } from "./audit";
 import { lastChangedBy, logTeamChange, routeChanges } from "./changes";
 import { modulesJson } from "./modules";
 import { CFG, signinOn } from "./config";
+import { NAME_MAX } from "../shared/plan";
 import { dumps, head, lower, now, strip, toInt, type Dict } from "./compat";
 import { groupArg, groupsOn, listedFilter, routeListSettings, type Source } from "./groups";
 import { err, type Reply } from "./routes";
@@ -175,10 +176,10 @@ function teamJson(con: Database, me: Person, t: TeamRow): Dict {
   return j;
 }
 
-/** A team or person name from the body: text, trimmed, at most 80 characters. */
+/** A team or person name from the body: text, trimmed, at most NAME_MAX characters. */
 function nameArg(v: unknown, what: string, blank: boolean): string | Reply {
   if (typeof v !== "string") return err(400, `${what} must be text`);
-  const s = head(strip(v), 80);
+  const s = head(strip(v), NAME_MAX);
   if (!s && !blank) return err(400, `${what} can't be blank`);
   return s;
 }

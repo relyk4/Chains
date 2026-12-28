@@ -1605,6 +1605,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.app.fullmap #rm-exit') && !$('#rm-in .rm-tools') && $('#rm-in .rm-cap')?.textContent.includes('Overall:'), 'Present hides the sidebar, header and lane tools, and captions the roadmap with the plan, the day and the overall status');
     $('#rm-exit').click(); await settle();
     ok(!$('.app.fullmap') && $('#rm-in .rm-tools'), 'Exit brings them back');
+    // Undo on the toast works while the Lanes dialog is open (#599)
+    $('#rm-lanes-btn').click(); await settle(); await saved();
+    const r0 = (await mplan()).data.roadmap;
+    $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
+    const seen = !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
+    $('#toast-act').dispatchEvent(new w.MouseEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); $('#toast-act').click(); await settle(); await saved();
+    const r1 = (await mplan()).data.roadmap;
+    ok(seen && $('#rm-lanes') && $(`[data-rm-lr="${lane.id}"]`) && r1.lanes.length === r0.lanes.length && r1.entries.length === r0.entries.length,
+      'deleting a lane in the Lanes dialog offers an Undo that isn\'t hidden under the dialog; it puts the lane and its entries back and the dialog stays (#599)');
+    $('#rm-lanes-done').click(); await settle();
     // The arrow keys take a bar into the next lane, as dragging does (#602)
     {$('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle();
       for (let i = 0; i < 30; i++) {$(`.rm-bar[data-rm="${bar.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle()}

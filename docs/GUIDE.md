@@ -208,7 +208,8 @@ Jira. The [README](../README.md) has the short tour.
   to the plan, and follows it (a bar can span several features; its status
   turns red when the work is late or blocked, amber when at risk, unless you
   set it), or is *roadmap only*: typed in, and shown nowhere else in the plan.
-  *Add to plan* turns a roadmap-only entry into a real item. *Add* also draws
+  *Add to plan* turns a roadmap-only entry into a real item with its dates (a
+  bar becomes an objective with a target start and end). *Add* also draws
   on the roadmap only: a *Symbol* (diamond, circle, square, triangle, star,
   arrow up or down), *Text* for a note, and a *Line*.
   - **Start from the plan.** An empty roadmap offers *Build from the plan*:
@@ -229,7 +230,7 @@ Jira. The [README](../README.md) has the short tour.
     The whole name stays in the list under the chart and in the tooltip.
     Hover for its date and details, or tick *Show its date and details under
     the name* in its *Look*, where *Name* also puts it above, below or in the
-    symbol. Under the chart, a legend names the symbols in use, and the
+    symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
     *Milestones and dependencies*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
@@ -617,7 +618,8 @@ points (SP) per person: planned, days off, available and completed.
   off"). It follows time off: add two days of PTO and the plan drops by 2,
   with no flag.
 - **Set it by hand** by typing a number, using −/+, *Suggest* or *Copy last
-  sprint* (which copies only the numbers set by hand). That number stays as
+  sprint* (which copies only the numbers set by hand, says how many people's
+  changed, and has an *Undo*). That number stays as
   typed when time off changes. *Reset to auto* (the arrow next to the field)
   goes back to following the days. Clearing the field does the same. A 0
   means the person isn't working on the sprint.
@@ -637,7 +639,8 @@ points (SP) per person: planned, days off, available and completed.
   counted.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
-  less days off), so velocity history doesn't change.
+  less days off), so velocity history doesn't change. On the *Team* tab they
+  say *Ended* in place of free or over, and *Over capacity* leaves them out.
 - **Sprints from Jira or GitLab**: with integrations on, an admin can pick,
   per team, a Jira board (Jira card, *Sprints for the Calendar*) or a GitLab
   group (GitLab card, the same heading) the team's sprints come from. For

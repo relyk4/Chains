@@ -239,8 +239,8 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
       <div className="rm-lanes" style={{ width: L.lw }}>
         <div className="rm-corner" style={{ height: HEAD }}>{corner}</div>
         {L.lanes.map((l, i) => <div key={l.lane.id} className={'rm-lh' + (l.lane.folded ? ' folded' : '')} data-lane={l.lane.id} style={{ height: l.h, ...tone(l.lane.color) }}>
-          <span className="rm-ln">{l.lane.name || 'Untitled lane'}</span>
-          {l.off ? <span className="rm-off">{l.lane.folded ? `${l.off} folded` : `${l.off} out of range`}</span> : null}
+          <span className="rm-ln"><span className="rm-lnm">{l.lane.name || 'Untitled lane'}</span>
+            {l.off ? <span className="rm-off">{l.lane.folded ? `${l.off} folded` : `${l.off} out of range`}</span> : null}</span>
           {laneTools?.(l.lane, i)}
           {can && !l.lane.folded ? <LaneEdge l={l} drag={laneDrag} setDrag={setLaneDrag} /> : null}
         </div>)}
