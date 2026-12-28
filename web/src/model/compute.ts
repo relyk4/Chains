@@ -322,9 +322,9 @@ export function tlDates(C: Computed, n: Item): number[] {
   if (n.type === 'feat' || n.type === 'obj') return tasksUnder(C, n).flatMap(t => tlDates(C, t));
   return [];
 }
-/** Puts task id at index i (from 0) of the priority list, or takes it off with i null. Call inside mutate(). */
 /** Why typed text can't be a priority (#594); '' when it can, blank (not prioritized) included. */
 export const prioWhy = (s: string) => !s.trim() || /^0*[1-9]\d*$/.test(s.trim()) ? '' : 'Priority is a whole number from 1 (first), or blank for not prioritized.';
+/** Puts task id at index i (from 0) of the priority list, or takes it off with i null. Call inside mutate(). */
 export function prioPut(S: Plan, C: Computed, id: string, i: number | null) { const p = S.prio.filter(x => x !== id && C.rank[x]); if (i !== null) p.splice(Math.max(0, Math.min(p.length, i)), 0, id); S.prio = p }
 /** The selected item's dependency chain: base, up (everything it waits on) and down (everything waiting on it). */
 export function selChain(C: Computed, sel: string | null) {
