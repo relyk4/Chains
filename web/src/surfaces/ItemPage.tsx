@@ -175,7 +175,7 @@ function Dates({ S, C, it, changes }: { S: Plan; C: Computed; it: PlanItem; chan
   const say = (c: Change) => dtFmt(c.ts) + (c.user ? ' by ' + c.user : '');
   return <Side id="dates" title="Dates">
     <EditOnly>{!mark ? <DatesBox C={C} it={it} /> : it.xref ? <p>{it.due ? `Due ${fd(dn(it.due)!)}` : 'No due date'}</p>
-      : <>{partsOf(S, C, it).due(it.type === 'ms' ? 'Due date' : 'Due date')}<DateSay C={C} it={it} /></>}</EditOnly>
+      : <>{partsOf(S, C, it).due('Due date')}<DateSay C={C} it={it} /></>}</EditOnly>
     {l.length ? <dl className="itp-facts">{made ? <Fact name="Created">{say(made)}</Fact> : null}<Fact name="Updated">{say(l[0]!)}</Fact></dl> : null}
   </Side>;
 }

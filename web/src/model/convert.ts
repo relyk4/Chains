@@ -30,7 +30,7 @@ export function convertPlan(S: Plan, C: Computed, id: string, to: ItemType): Con
   if (from === to) return { lost: [], say: [], run: () => {} };
   if (it.xref) return { no: `${L} follows an item in another plan. Stop following it first` };
   const kids = C.kids[id] || [], ts = kids.filter(n => n.type === 'task'), fs = kids.filter(n => n.type === 'feat'), marks = kids.filter(n => mark(n.type));
-  if (!grp(to) && (fs.length || ts.length)) return { no: `${KIND[to]}s can't hold other items. Move ${L}'s ${fs.length ? n1(fs.length, 'feature') : n1(ts.length, 'task')} somewhere else first`.replace('dependencys', 'dependencies') };
+  if (!grp(to) && (fs.length || ts.length)) return { no: `${KIND[to]}s can't hold other items. Move ${L}'s ${fs.length ? n1(fs.length, 'feature') : n1(ts.length, 'task')} somewhere else first` };
 
   // Where it goes.
   const objs = (C.kids.root || []).filter(n => n.type === 'obj'), up = (t: ItemType) => { let n: Item | undefined = it.parent ? C.map[it.parent] : undefined; while (n && n.type !== t) n = C.map[n.parent!]; return n };

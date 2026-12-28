@@ -59,7 +59,7 @@ describe('large files (#655)', () => {
   });
   test('a plan too large to open is stopped before Import, and a slow one is said first', () => {
     expect([impSize(SLOW_PLAN), impSize(SLOW_PLAN + 1)?.stop, impSize(MAX_PLAN)?.stop, impSize(MAX_PLAN + 1)?.stop]).toEqual([null, false, false, true]);
-    expect(impSize(19999)!.say).toBe('This will make a plan of 19,999 items. A plan that large is slow to open and to work in. To bring in less, uncheck rows you do not need (Hide done, a type, or Find and then Unselect shown).');
-    expect(impSize(49999)!.say).toBe('This would make a plan of 49,999 items, and a plan cannot open with more than 40,000. To import, uncheck rows you do not need (Hide done, a type, or Find and then Unselect shown) until fewer are selected.');
+    expect(impSize(19999)!.say).toBe('This will make a plan of 19,999 items. A plan that large is slow to open and to work in. To bring in less, untick rows you do not need (Hide done, a type, or Find and then Unselect shown).');
+    expect(impSize(49999)!.say).toBe('This would make a plan of 49,999 items, and a plan cannot open with more than 40,000. To import, untick rows you do not need (Hide done, a type, or Find and then Unselect shown) until fewer are selected.');
   });
 });

@@ -86,7 +86,7 @@ function tdMove(e: PointerEvent) {
   e.preventDefault();
   const g = drawn.geo, [s, en] = tdRange(td), X = (d: number) => (d - g.lo) * g.ppd, C = store.get().plan.C, n = C.map[td.id]!, c = C.lbl[n.id];
   if (td.mode === 'd') td.el.style.left = px(X(s) + g.ppd / 2 - 7); else { td.el.style.left = px(X(s)); td.el.style.width = px(Math.max(6, (en - s + 1) * g.ppd)) }
-  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} ${'due'} ${fd(s)}` : td.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : td.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
+  toast(td.grp ? grpTxt(c!, td.grp, s, en) : td.mode === 'd' ? `${c} due ${fd(s)}` : td.mode === 's' ? `${c} target start ${fd(s)} (target end ${fd(en)})` : td.mode === 'e' ? `${c} target end ${fd(en)} (target start ${fd(s)})` : `${c} target start ${fd(s)}, target end ${fd(en)}`);
 }
 /** An objective's or feature's new dates in words, for the drag's and the keys' toast. */
 const grpTxt = (c: string, f: GrpF, s: number, en: number) => f === 'both' ? `${c} target start ${fd(s)}, target end ${fd(en)}` : `${c} ${f === 'due' ? 'target end' : 'target start'} ${fd(s)}`;
@@ -122,7 +122,7 @@ function barCommit(id: string, mode: string, s: number, en: number) {
   const why = mode === 'd' ? itemDateWhy(n, 'due', isoDay(s), today()) : ''; if (why) { toast(why); return }
   // Refused by a field lock (#421): the lock's message stays, not the dates the drag showed (#629).
   if (!mutate(() => { if (mode === 'd') n.due = isoDay(s); else if (mode === 's') n.startBy = isoDay(s); else if (mode === 'e') n.due = isoDay(en); else { n.startBy = isoDay(s); n.due = isoDay(en) } return true })) return;
-  toast(mode === 'd' ? `${c} ${'due'} ${fd(s)}.` : mode === 's' ? `${c} target start ${fd(s)}.` : mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
+  toast(mode === 'd' ? `${c} due ${fd(s)}.` : mode === 's' ? `${c} target start ${fd(s)}.` : mode === 'e' ? `${c} target end ${fd(en)}.` : `${c} target start ${fd(s)}, target end ${fd(en)}.`);
 }
 /** The days a task's bar or a milestone's or external's marker stands on, to move it from; null when it has none or its
  * date follows another plan's. */

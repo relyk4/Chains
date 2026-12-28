@@ -751,13 +751,13 @@ export function impSummary(b: Built, P: Plan | null, left = 0, lbl: Readonly<Rec
     const to = new Set(x.add.filter(i => i.type === 'task').map(i => id(i.parent!))), dest = to.size === 1 ? P.items.find(i => to.has(i.id)) : undefined;
     const nl = x.links.length;
     const what = [pl(n('obj'), 'objective'), pl(n('feat'), 'feature'), pl(n('task'), 'task') + (dest ? ` to ${[lbl[dest.id], dest.name].filter(Boolean).join(' ')}` : ''),
-      pl(n('ms'), 'milestone'), pl(n('ext'), 'external'), pl(nl, 'link'), pl(x.rels.length, 'release')].filter(w => !w.startsWith('0 '));
+      pl(n('ms'), 'milestone'), pl(n('ext'), 'external item'), pl(nl, 'link'), pl(x.rels.length, 'release')].filter(w => !w.startsWith('0 '));
     const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what[what.length - 1]}` : what[0];
     s = list ? `Will add ${list}.${n('obj') || n('feat') ? '' : ' No objectives or features created.'}` : x.ch.size ? 'Nothing new to add.' : 'Nothing to add, nothing to update.';
     if (x.ch.size) s += ` ${x.ch.size} already in this plan will be updated.`;
   } else {
     const c = b.counts;
-    s = `${left ? 'Will import' : 'Found'} ${pl(c.obj, 'objective')}, ${pl(c.feat, 'feature')}, ${pl(c.task, 'task')}${c.ms ? ', ' + pl(c.ms, 'milestone') : ''}${c.ext ? ', ' + pl(c.ext, 'external') : ''}, ${pl(b.nl, 'link')} and ${pl(b.rels.length, 'release')}.`;
+    s = `${left ? 'Will import' : 'Found'} ${pl(c.obj, 'objective')}, ${pl(c.feat, 'feature')}, ${pl(c.task, 'task')}${c.ms ? ', ' + pl(c.ms, 'milestone') : ''}${c.ext ? ', ' + pl(c.ext, 'external item') : ''}, ${pl(b.nl, 'link')} and ${pl(b.rels.length, 'release')}.`;
   }
   if (left) s += ` ${pl(left, 'row')} not selected${b.cut ? `; ${pl(b.cut, 'link')} to or from them will be skipped` : ''}.`;
   return s;
@@ -768,7 +768,7 @@ export const MAX_PLAN = 40000, SLOW_PLAN = 10000;
 /** What the dialog says about making a plan of n items, before it tries: stop when it must not go ahead. null for a
  * plan of ordinary size. */
 export function impSize(n: number): { stop: boolean; say: string } | null {
-  const num = (v: number) => v.toLocaleString('en'), how = 'uncheck rows you do not need (Hide done, a type, or Find and then Unselect shown)';
+  const num = (v: number) => v.toLocaleString('en'), how = 'untick rows you do not need (Hide done, a type, or Find and then Unselect shown)';
   if (n > MAX_PLAN) return { stop: true, say: `This would make a plan of ${num(n)} items, and a plan cannot open with more than ${num(MAX_PLAN)}. To import, ${how} until fewer are selected.` };
   if (n > SLOW_PLAN) return { stop: false, say: `This will make a plan of ${num(n)} items. A plan that large is slow to open and to work in. To bring in less, ${how}.` };
   return null;

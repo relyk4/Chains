@@ -98,7 +98,7 @@ export function cellWrite(S: Plan, C: Computed, it: Item, k: string, v: string, 
     case 'deps': {
       const r = depsOf(C, it, v, true); return 'no' in r ? r : { run: (_, C) => { it.deps = [...r.links, ...it.deps.filter(l => !C.isN(l.id))] } };
     }
-    case 'parent': return parentsOf(C, it.type).some(p => p.id === v) ? { run: S => setParent(S, compute(S), it.id, v) } : { no: `${KIND[it.type]}s don't go there`.replace('dependencys', 'dependencies') };
+    case 'parent': return parentsOf(C, it.type).some(p => p.id === v) ? { run: S => setParent(S, compute(S), it.id, v) } : { no: `${KIND[it.type]}s don't go there` };
     // A type change can drop things, so it only happens from its own list, which asks first.
     case 'kind': return { no: 'Change Type from its own list, which says what goes' };
     case 'status': return { run: S => stampStatus(it, v, statuses(S)) };
