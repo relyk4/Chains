@@ -44,7 +44,7 @@ export const SHEET: [Group, [string, string][]][] = [
     [as('find'), 'In search: what you can do with the marked item (change its status, owner or sprint, add a link, open or delete it); Backspace goes back'],
     [as('sheet'), 'This list of keyboard shortcuts'],
     [as('undo'), 'Undo the last change (outside text fields)'],
-    [as('redo'), 'Redo what Undo took back, until you change something else (Mod + Y too)'],
+    [as('redo'), `Redo what Undo took back, until you change something else (${KEY.redo2} too)`],
     ['Esc', 'Close a dialog, menu or the editor (the item stays selected); press again to clear the selection; cancel a drag; leave full screen'],
     ['← →', 'On the view tabs: switch between Dependency map, Grid, Gantt, Releases, Board, Backlog, Story map and Metrics'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
