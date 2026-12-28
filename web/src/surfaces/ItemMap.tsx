@@ -11,9 +11,8 @@ import { leaveItemPage, openItemPage } from '../state/itemRoute';
 import { useSizes } from '../state/sizes';
 import { setView, zClamp, ZMAX, ZMIN } from '../state/store';
 import { useRaidFlags } from '../state/raid';
-import { Segmented } from '../ui/controls';
+import { Segmented, ZoomButtons } from '../ui/controls';
 import { Ico } from '../ui/Icon';
-import { Tip } from '../ui/Tip';
 import type { PageItem } from './itemSections';
 import { dragClick, installItemMap } from './mapDrag';
 import { keyW, layoutMap, mapDraw, mapPre, mapRoutes, type Geo, type LinkV } from './mapLayout';
@@ -62,10 +61,8 @@ export function ItemMap({ S, C, it }: PageItem) {
   return <div className="itp-map">
     <div className="itp-mapt">
       {linked ? <Segmented attr="data-imap" aria-label="Show" choices={VIEWS} value={whole ? 'whole' : 'near'} onPick={v => setMapWhole(v === 'whole')} /> : null}
-      {p.rows.length ? <div className="seg" role="group" aria-label="Zoom">
-        <Tip tip="Zoom out"><button id="itp-zout" aria-label="Zoom out" disabled={z <= ZMIN + 1e-3} onClick={() => zoom(-.1)}><Ico n="zoom-out" /></button></Tip>
-        <Tip tip="Back to 100%"><button id="itp-z100" onClick={() => itemZ.set(1)}>{`${Math.round(z * 100)}%`}</button></Tip>
-        <Tip tip="Zoom in"><button id="itp-zin" aria-label="Zoom in" disabled={z >= ZMAX - 1e-3} onClick={() => zoom(.1)}><Ico n="zoom-in" /></button></Tip></div> : null}
+      {p.rows.length ? <ZoomButtons aria-label="Zoom" ids={['itp-zout', 'itp-z100', 'itp-zin']} tips={['Zoom out', 'Back to 100%', 'Zoom in']}
+        z={z} min={ZMIN} max={ZMAX} onStep={d => zoom(d * .1)} onReset={() => itemZ.set(1)} /> : null}
       <span className="grow"></span>
       <button className="btn sm quiet" id="itp-openmap" onClick={() => leaveItemPage(false, () => { setView({ view: 'map' }); go(it.id) })}><Ico n="map" />Open on the map</button>
     </div>
