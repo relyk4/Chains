@@ -113,14 +113,14 @@ those semantics.
 |---|---|
 | `main.ts` | the command line, start-up checks (admin token, umask 077), starting `Bun.serve`, backups and the poll |
 | `config.ts` | `CFG`, constants (`MAX_BODY`; `VIEW_KEYS` and `MAX_SP` are in `shared/plan.ts`), argparse-compatible flags and `PLANNER_*` defaults |
-| `compat.ts` | semantics the API and storage contract fix: JSON formatting and key order, value printing, whitespace stripping, URL and integer parsing |
+| `compat.ts` | semantics the API and storage contract fix: JSON formatting and key order, value printing, whitespace stripping, URL and integer parsing; text from a body (`txt()`) and new ids (`newId()`) |
 | `db.ts` | one `bun:sqlite` connection, schema and upgrades, `tx()`, the `secrets.json` file and its migration |
 | `backups.ts` | daily copy (`VACUUM INTO`) and pruning |
 | `plans.ts`, `diff.ts` | validation, saving, version coalescing, view-only saves; the change log |
 | `routes.ts` | the plan endpoints |
 | `http.ts`, `security.ts`, `static.ts` | the request handler, Host/Origin/CSP/limits and the admin lockout, the page's files (web/dist from disk, or embedded in the binary) |
 | `integrations/` | `http.ts` (every outside call), `common.ts`, `jira.ts`, `github.ts`, `gitlab.ts`, `jirasprints.ts` (team sprints from a Jira board), `registry.ts` (settings), `sync.ts` (pulls, scopes, polling), `routes.ts` |
-| `people.ts`, `access.ts`, `groups.ts` | people and teams, who may see and change what (`can()`), teams from sign-in groups (#212) |
+| `people.ts`, `access.ts`, `teamscope.ts`, `groups.ts` | people and teams, who may see and change what (`can()`), a record's team and who sees it, teams from sign-in groups (#212) |
 | `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
 | `sprints.ts`, `sprintstate.ts`, `sprintstart.ts`, `pis.ts` | sprints, capacity, cadence and flags; whether a sprint is planned, active or closed (the one answer, #745), and starting and closing one by hand; PIs |

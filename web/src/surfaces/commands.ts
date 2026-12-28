@@ -27,12 +27,12 @@ export const findItem = cell<string | null>(null);
 /** The shortcuts sheet open (Find.tsx shows it). */
 export const keysOpen = cell(false);
 
-const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !inSettings() && !onItemPage() };
+const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !s.v.portfolio && !inSettings() && !onItemPage() };
 
 export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;
   const v = store.get().v;
-  setView({ view, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, relPage: view === 'rel' ? null : v.relPage });
+  setView({ view, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false, relPage: view === 'rel' ? null : v.relPage });
   if (view === 'grid') requestAnimationFrame(() => document.querySelector<HTMLElement>('#gridv .gt')?.focus({ preventScroll: true }));
 }
 /** The sidebar's Calendar or Scrum poker button, so its rules (signed in, module on, Settings' hold) apply. */
@@ -118,8 +118,8 @@ const click = (id: string) => (document.getElementById(id) as HTMLButtonElement 
 const onCal = (id?: string) => () => { const s = store.get(); if (!s.v.calendar || inSettings()) return false; if (!id) return true; const b = document.getElementById(id) as HTMLButtonElement | null; return !!b && !b.disabled };
 /** The Calendar's keys: Today, previous and next, and the Week, Month and Year tabs. */
 export const CAL = { today: () => click('cal-today'), prev: () => click('cal-prev'), next: () => click('cal-next'), week: () => showView('week'), month: () => showView('month'), year: () => showView('year') };
-export const toggleLines = () => { const v = store.get().v; if (v.view === 'map') setLines(!v.linesOn) };
-export const toggleTags = () => { const v = store.get().v; if (v.view !== 'rel' && v.linesOn) setTags(!v.tagsOn) };
+export const toggleLines = () => { const v = store.get().v; if (planShown() && v.view === 'map') setLines(!v.linesOn) };
+export const toggleTags = () => { const v = store.get().v; if (planShown() && v.view !== 'rel' && v.linesOn) setTags(!v.tagsOn) };
 
 /** The palette's groups of actions, in order. */
 export const CMD_GROUPS = [['sel', 'Selection'], ['new', 'Create'], ['cal', 'Calendar'], ['go', 'Go to'], ['set', 'Settings'], ['view', 'Change'], ['help', 'Help']] as const;
