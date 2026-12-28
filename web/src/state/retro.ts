@@ -7,7 +7,7 @@ import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
 import { flush, POLL_MS, setView, store, toast } from './store';
-import { moduleOn, onSwitch, people } from './team';
+import { moduleOn, people } from './team';
 import type { RetroCol } from '../../../shared/retro';
 
 /** A column's id: well, improve, actions, or one the facilitator added (#359). */
@@ -199,21 +199,13 @@ export async function makeTask(id: string, f: { plan: string; feature: string; o
 // Who is signed in and which modules are on decide what polls. An invite link (#retro=<id>) opens its board once the
 // module is known to be on; turned off while open goes back to the plan.
 let invite = HASH.exec(location.hash)?.[1] ?? null, opened = false;
-// Someone else signed in here: what was on screen was the last person's to see. The board open then opens again as them.
-let again: string | null = null;
-onSwitch(() => {
-  const cur = retroBoard.get();
-  clearTimeout(pollT); asked++; listAt = -Infinity; retroList.set(null);
-  if (cur) { again = store.get().v.retro ? cur.b.id : null; gone() }
-});
 people.subscribe(() => {
   if (!on()) {
-    again = null; clearTimeout(pollT); retroList.set(null); retroBoard.set(null);
+    clearTimeout(pollT); retroList.set(null); retroBoard.set(null);
     if (store.get().v.retro) { setView({ retro: false }); if (people.get()) toast('Retrospectives were turned off.') }
     return;
   }
   if (invite && !opened) { opened = true; void openRetro(invite); return }
-  if (again) { const id = again; again = null; void openRetro(id); return }
   void poll();
 });
 // The plan the page opens at start switches to the plan view; a board opened by then comes back.

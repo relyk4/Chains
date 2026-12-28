@@ -406,8 +406,8 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
 }
 /** Comments (#376): only behind a sign-in, since they say who wrote them. */
 function Comments({ id }: { id: string }) {
-  const who = useStore(s => s.signin), cur = useStore(s => s.cur?.id), pid = who !== null ? cur : null, n = useCommentCount(id);
-  return pid ? <EdBox k="comments" title="Comments" n={n} unit="comment"><ItemComments key={`${pid}:${id}:${who}`} pid={pid} id={id} /></EdBox> : null;
+  const pid = useStore(s => (s.signin !== null ? s.cur?.id : null)), n = useCommentCount(id);
+  return pid ? <EdBox k="comments" title="Comments" n={n} unit="comment"><ItemComments key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
 }
 /** Files (#417): on the server, so only for a plan stored there. */
 function Files({ id }: { id: string }) {

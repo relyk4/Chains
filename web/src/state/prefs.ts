@@ -1,5 +1,11 @@
 // Per-browser preferences, under the classic page's localStorage keys so they carry over (AGENTS.md: stored names keep
 // "planner" on purpose). Every key the app reads or writes is listed here; add new ones here too.
+import { cell } from './cell';
+
+/** The signed-in person's id, from the server's first reply that names them; 0 without a sign-in. What is stored per person
+ * is kept under it. */
+export const person = cell(0);
+
 export const K = {
   user: 'planner.user', theme: 'planner.theme', lines: 'planner.lines', tags: 'planner.tags', edmore: 'planner.edmore', edsec: 'planner.edsec',
   /** '1': the Grid's Notes column shows every note in full, wrapped (#184). */
@@ -16,8 +22,8 @@ export const K = {
   retroView: 'planner.retroview',
   /** The Portfolio page's saved set of plan ids (#379), JSON; absent: every plan. */
   portfolio: 'planner.portfolio',
-  /** Quick find's recent picks and searches (JSON {picks, qs}). */
-  recent: 'planner.recent',
+  /** Per person: Quick find's recent picks and searches (JSON {picks, qs}). */
+  recent: (p: number) => 'planner.recents.' + p,
   /** Sizes reset by Settings > Map > Reset sizes and zoom (the side panel widths drw and hpw too). */
   sizes: ['planner.lbw', 'planner.gnw', 'planner.stepw', 'planner.tlh', 'planner.mapzoom', 'planner.drw', 'planner.hpw'],
   /** Per plan: the status filter, the map's Rows switch, and the dismissed sample note. */
@@ -35,8 +41,10 @@ export const K = {
   base: (id: string) => 'planner.base.' + id,
   /** Session only: the integrations admin token. */
   intAdmin: 'planner.intadmin',
-  /** Session only, per plan (#635): the Status report being written, JSON {rag, summary, burn, rm, since}. */
-  rptDraft: (id: string) => 'planner.rptdraft.' + id,
+  /** Session only, per person and plan (#635): the Status report being written, JSON {rag, summary, burn, rm, since}. */
+  rptDraft: (p: number, id: string) => `planner.report.${p}.${id}`,
+  /** Session only: the person whose unsaved plan edits were dropped as someone else signed in, until the page has said so. */
+  dropped: 'planner.dropped',
   /** Per signed-in person (#191, #209): the Calendar tab, the people the Week and Month views hide (JSON ids) and what
    * they show (JSON {hol, pto, holiday, ooo}); the Week view's days ("7" or "5") and hours shown (JSON {from, to}). */
   oooView: (p: number) => 'planner.oooview.' + p, oooHide: (p: number) => 'planner.ooohide.' + p, oooShow: (p: number) => 'planner.oooshow.' + p,
@@ -65,6 +73,10 @@ export const SS = {
   set(k: string, v: string) { try { sessionStorage.setItem(k, v) } catch { /* as LS.set */ } },
   del(k: string) { try { sessionStorage.removeItem(k) } catch { /* as LS.set */ } },
 };
+
+// Recent picks and report drafts used to be kept without a person: nobody's now, so they go (#679).
+LS.del('planner.recent');
+try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('planner.rptdraft.')) SS.del(k) } catch { /* no storage */ }
 
 export type Theme = 'system' | 'light' | 'dark';
 /** System leaves data-theme off so CSS color-scheme follows the OS; the inline script in index.html applies it before paint. */

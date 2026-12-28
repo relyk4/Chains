@@ -6,10 +6,11 @@ import { useState, type ReactNode } from 'react';
 import { initials } from '../model/compute';
 import { blank, live } from '../model/core';
 import { openRel } from '../state/actions';
-import { auth, type PlanMeta } from '../state/api';
+import type { PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
+import { signOut, switchDemo } from '../state/signin';
 import { K, LS } from '../state/prefs';
-import { ago, newPlan, openPlan, restorePlan, setTheme, setView, switchDemo, toast, toggleArchived } from '../state/store';
+import { ago, newPlan, openPlan, restorePlan, setTheme, setView, toggleArchived } from '../state/store';
 import { Select } from '../ui/fields';
 import { Count, IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -143,7 +144,6 @@ function Releases({ page }: { page: Page }) {
 }
 
 /** Built-in sign-in's Sign out (#395): end the session, then the page reloads to the sign-in form. */
-const signOut = () => { auth.logout().then(() => location.reload(), (e: Error) => toast('Couldn\'t sign out: ' + e.message)) };
 
 /** The account button: initials and name, or a person icon and "Add your name" (with a nudge dot) while none is set. */
 function Account({ openSettings }: { openSettings: () => void }) {
@@ -159,7 +159,7 @@ function Account({ openSettings }: { openSettings: () => void }) {
     <hr /><Conn id="conn" />
     <button className="btn sm acct-all" id="acct-set" onClick={() => { setOpen(false); openSettings() }}><Ico n="settings" />All settings</button>
     {local ? <button className="btn sm quiet acct-all" id="acct-pwd" onClick={() => { setOpen(false); setPwd(true) }}><Ico n="lock" />Change password</button> : null}
-    {local ? <button className="btn sm quiet acct-out" id="acct-out" onClick={signOut}><Ico n="log-out" />Sign out</button>
+    {local ? <button className="btn sm quiet acct-out" id="acct-out" onClick={() => void signOut()}><Ico n="log-out" />Sign out</button>
       : out && <a className="btn sm quiet acct-out" id="acct-out" href={out}><Ico n="log-out" />Sign out</a>}
   </Pop><ChangePassword open={pwd} onClose={() => setPwd(false)} /></>;
 }
@@ -176,7 +176,7 @@ function DemoSwitch() {
   const demo = useStore(s => s.demo);
   if (!demo) return null;
   const opts = demo.people.map(p => ({ v: p.id, l: `${p.name} (${ROLE[p.role] ?? p.role}${p.team ? '' : ', no team'})` }));
-  return <label className="field acct-demo">Signed in as<Select id="demo-as" value={demo.id} options={opts} onChange={switchDemo} /></label>;
+  return <label className="field acct-demo">Signed in as<Select id="demo-as" value={demo.id} options={opts} onChange={v => void switchDemo(v)} /></label>;
 }
 
 /** New plan: an empty one, opened with its name selected to type over. */
