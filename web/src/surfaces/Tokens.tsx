@@ -71,7 +71,7 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
               <Segmented aria-labelledby="tok-exp-l" id="tok-exp" attr="data-exp" value={mode} onPick={m => { setMode(m); setDirty(true); clear() }}
                 choices={[{ v: 'date', label: 'On a day' }, { v: 'never', label: 'Never' }]} />
               {mode === 'date' ? <DateField id="tok-day" aria-label="Expiry day" value={day} min={today()} clearable={false}
-                onChange={v => { setDay(v); setDirty(true); clear() }} onRefuse={() => setErrs({ expires: 'Pick today or a later day' })} /> : null}
+                outside="Pick today or a later day" onChange={v => { setDay(v); setDirty(true); clear() }} /> : null}
             </div>
             {errs.expires ? <span className="fmsg ferr" role="alert">{errs.expires}</span> : null}
           </div>

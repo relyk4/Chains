@@ -71,3 +71,16 @@ test('small controls take a press over at least 24px', () => {
   expect(px('--om-bar')).toBeGreaterThanOrEqual(24);
   expect(2 * px('--grab')).toBeGreaterThanOrEqual(24);
 });
+
+test('an error line directly in a dialog is red, not the grey of the dialog\'s text (#847)', () => {
+  const css = readFileSync(join(import.meta.dir, '..', 'src', 'styles', 'components.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // The colour rules that match <p class="ferr"> as a child of .dlg: the most specific wins, then the last.
+  const hit = ['p', '.ferr', 'p.ferr', '.dlg>p', '.dlg>.ferr', '.dlg>p.ferr', '.dlg p', '.dlg .ferr'];
+  const rank = (s: string) => (s.match(/\./g)?.length ?? 0) * 10 + (/(^|[>\s])p/.test(s) ? 1 : 0);
+  let best = -1, color = '';
+  for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const c = /(?:^|;)color:([^;]+)/.exec(body!)?.[1];
+    if (c) for (const s of sel!.split(',').map(x => x.trim())) if (hit.includes(s) && rank(s) >= best) { best = rank(s); color = c }
+  }
+  expect(color).toBe('var(--red)');
+});
