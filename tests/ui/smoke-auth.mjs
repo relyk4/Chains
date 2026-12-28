@@ -1,33 +1,38 @@
 // UI smoke test of built-in sign-in (#395), in jsdom against a real server started with --local-accounts: first-run
 // setup with the code the server saved in its data folder, then the sign-in form and its wrong-password message.
+// Then one browser used by two people in turn (#679).
 // jsdom keeps no cookies for the Node fetch the page uses here, and can't reload, so what a form did is read from the
-// server's own answers.
+// server's own answers, the session cookie is sent by hand, and a reload is a new page with the last one's storage.
 //   cd tests/ui && npm ci --ignore-scripts && node smoke-auth.mjs
 import {JSDOM} from 'jsdom';
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {startServer, fields, instrument, pageFetch, settle, until} from './lib.mjs';
+import {startServer, fields, instrument, pageFetch, reloads, restore, saved, settle, stored, until} from './lib.mjs';
 
 let server, origin, fails = 0;
 const errors = [];
 const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
 const post = (p, body) => fetch(origin + 'api/' + p, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
 
-async function page(html) {
+// The browser's session cookie, which all its tabs share.
+let cookie = '';
+async function page(html, was, ready = '#auth') {
   let loaded;
-  const dom = new JSDOM(html, {url: origin, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
+  const {virtualConsole, asked} = reloads();
+  const dom = new JSDOM(html, {url: origin, virtualConsole, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {};
-    w.fetch = pageFetch(origin);
+    const send = pageFetch(origin); w.fetch = (u, o) => send(u, cookie ? {...o, headers: {...o.headers, Cookie: cookie}} : o);
+    if (was) restore(w, was);
     w.addEventListener('error', e => errors.push(e.message));
     w.onunhandledrejection = e => errors.push(String(e.reason && e.reason.stack || e.reason));
     const ce = w.console.error; w.console.error = (...a) => {errors.push(a.map(String).join(' ')); ce(...a)};
     instrument(w);
     loaded = new Promise(r => w.addEventListener('load', r));
   }});
-  await loaded; await until(() => dom.window.document.querySelector('#auth'), 'the sign-in page');
+  await loaded; await until(() => dom.window.document.querySelector(ready), 'the page to show ' + ready);
   const w = dom.window, d = w.document;
-  return {w, d, $: s => d.querySelector(s), ...fields(w), close: () => w.close()};
+  return {w, d, $: s => d.querySelector(s), ...fields(w), reloads: asked, close: () => w.close()};
 }
 
 try {
@@ -71,6 +76,52 @@ try {
   B.$('#au-signin .pwf-t').click(); await settle();
   ok(B.$('#au-signin [name=password]').type === 'text', 'the eye shows the password typed');
   B.close();
+
+  // #679: Mo and Sam share a browser, signing in one after the other. A tab left open as one never works for the other.
+  const cookieOf = r => (r.headers.get('set-cookie') ?? '').split(';')[0];
+  const as = async (c, method, p, body) => (await fetch(origin + 'api/' + p, {method, headers: {'Content-Type': 'application/json', Cookie: c}, body: body && JSON.stringify(body)})).json();
+  const ada = cookieOf(await post('auth/login', {login: 'ada', password: 'correct horse'}));
+  const person = async (login, name) => {
+    await as(ada, 'POST', 'people', {login, name, password: 'temporary1'});
+    const c = cookieOf(await post('auth/login', {login, password: 'temporary1'}));
+    const r = await fetch(origin + 'api/auth/password', {method: 'POST', headers: {'Content-Type': 'application/json', Cookie: c}, body: JSON.stringify({current: 'temporary1', password: login + ' own password'})});
+    return cookieOf(r) || c;
+  };
+  const mo = await person('mo', 'Mo Member'), sam = await person('sam', 'Sam Member');
+  const plan = await as(ada, 'POST', 'plans', {name: 'Shared plan', data: {title: 'Shared plan', items: []}}), other = await as(ada, 'POST', 'plans', {name: 'Acquire Foo Corp', data: {title: 'Acquire Foo Corp', items: []}});
+  cookie = mo;
+  const M = await page(html, {local: {'planner.recent': JSON.stringify({picks: [{kind: 'plan', id: 'x', name: 'Old secret', sub: ''}], qs: []}), 'planner.last': plan.id}, session: {['planner.rptdraft.' + plan.id]: '{"summary":"Old draft"}'}}, '#ttl');
+  await saved();
+  M.$('#rpt-btn').click(); await until(() => M.$('#rpt-sum'), 'the report draft');
+  ok(M.$('#rpt-sum').value === '' && !JSON.stringify(stored(M.w)).includes('Old '), 'a report draft and recent picks stored before without a person are deleted, and shown to no one');
+  M.typeTo(M.$('#rpt-sum'), 'Mo draft: Sam is behind'); await settle();
+  const find = async (P, q) => {P.d.dispatchEvent(new P.w.KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true})); await until(() => P.$('#qf-q'), 'Quick find'); if (q) P.typeTo(P.$('#qf-q'), q); await settle()};
+  await find(M, 'Acquire');
+  [...M.d.querySelectorAll('#qf-list [role=option]')].find(o => o.textContent.includes('Acquire Foo Corp')).click();
+  await until(() => M.$(`#plans .rli.on[data-plan="${other.id}"]`), 'the plan picked'); M.$(`#plans .rli[data-plan="${other.id}"]`).click();
+  await until(() => M.$('#ttl')?.value === 'Acquire Foo Corp', 'the plan\'s own view'); await saved();
+  const before = await as(ada, 'GET', 'plans/' + other.id);
+  M.typeTo(M.$('#ttl'), 'Mo was here'); M.$('#ttl').blur(); await settle();
+  // Sam signs in from another tab before Mo's edit is saved.
+  cookie = sam; await until(() => M.reloads(), 'Mo\'s tab to load again', undefined, 1000);
+  const after = await as(ada, 'GET', 'plans/' + other.id);
+  ok(after.rev === before.rev && after.updated_by === before.updated_by && !JSON.stringify(after).includes('Mo was here'), 'a plan edit still unsaved when someone else signs in is not saved under their name');
+  const was = stored(M.w); M.close();
+  const S = await page(html, was, '#ttl'); await settle();
+  ok(S.$('#me-n').textContent === 'Sam Member' && S.$('#ttl').value === 'Acquire Foo Corp' && S.$('#toast')?.textContent.startsWith('The person signed in here before you had plan changes that weren\'t saved.'), 'the page loads again as the new person and says the last one\'s unsaved changes were dropped');
+  S.$(`#plans .rli[data-plan="${plan.id}"]`).click(); await until(() => S.$('#ttl').value === 'Shared plan', 'the plan Mo wrote a draft for');
+  S.$('#rpt-btn').click(); await until(() => S.$('#rpt-sum'), 'the report draft as Sam');
+  ok(S.$('#rpt-sum').value === '', 'the last person\'s report draft isn\'t in the next one\'s form');
+  await find(S);
+  ok(!S.$('#qf-list').textContent.includes('Acquire') && Object.keys(was.local).some(k => k.startsWith('planner.recents.') && was.local[k].includes('Acquire')), 'nor are their recent picks and searches in Quick find');
+  // Only looking: a tab shown again after someone else signed in loads again too, before anything is pressed.
+  cookie = mo; S.d.dispatchEvent(new S.w.Event('visibilitychange'));
+  await until(() => S.reloads(), 'Sam\'s tab to load again');
+  const back = stored(S.w); S.close();
+  const M2 = await page(html, back, '#ttl'); await settle();
+  M2.$('#rpt-btn').click(); await until(() => M2.$('#rpt-sum'), 'the report draft as Mo again');
+  ok(M2.$('#rpt-sum').value === 'Mo draft: Sam is behind', 'a tab shown again loads as whoever is signed in now, and Mo\'s own draft is still there for Mo');
+  M2.close();
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 } catch (e) {
   fails++; console.log('FAIL ' + (e.stack || e));
