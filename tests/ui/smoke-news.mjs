@@ -45,7 +45,7 @@ await smoke(async ({$, $$, d, w, press, typeTo, api}) => {
   ok(!$('#tour') && !$('.tour-ring') && d.activeElement.id === 'add-btn', 'Esc closes the tour, with focus on the control it was at');
   await news(); $('[data-news-show=welcome]').click(); await found();
   ok($('#tour [role=status]').textContent === '2 of 6', 'and it carries on from there');
-  $('#tour-next').click(); await until(() => $('#tour-t').textContent === 'Link two tasks', 'the next step'); await found(); press('Escape'); await settle();
+  $('#tour-next').click(); await until(() => $('#tour-t')?.textContent === 'Link two tasks', 'the next step'); await found(); press('Escape'); await settle();
   ok(d.activeElement.matches('.lr[data-id]'), 'from a box on the map, which takes no focus, it goes to the task\'s row');
   await news(); $('[data-news-show=welcome]').click(); await found();
   $('#tab-grid').click(); await until(() => !$('#tour'), 'the tour to end');

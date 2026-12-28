@@ -70,7 +70,7 @@ function Stop({ step, n, of, page, pic, go }: { step: Step; n: number; of: numbe
   if (box === undefined) return null;
   // Beside the top of a tall control, so there is room for the box under it.
   return <PopAt at={<span className={'tour-at' + (box ? '' : ' none')} aria-hidden="true" style={box ? { left: box.x, top: box.y, width: box.w, height: Math.min(box.h, innerHeight / 4) } : undefined}>{box ? <span className="tour-ring" style={{ height: box.h }} /> : null}</span>}
-    id="tour" className="menu tour" aria-labelledby="tour-t" aria-describedby="tour-p" sideOffset={12} sticky="always" data-found={!!box}
+    id="tour" className="menu tour" aria-labelledby="tour-t" aria-describedby="tour-p" side={step.above ? 'top' : 'bottom'} sideOffset={12} sticky="always" data-found={!!box}
     onOpenAutoFocus={e => { e.preventDefault(); next.current?.focus({ preventScroll: true }) }} onCloseAutoFocus={e => e.preventDefault()}
     onEscapeKeyDown={e => { e.preventDefault(); end(false) }} onInteractOutside={e => e.preventDefault()}>
     <div className="tour-hd"><h2 id="tour-t">{step.title}</h2><IconButton icon="x" className="sm" id="tour-x" label="Close the tour" onClick={() => end(false)} /></div>

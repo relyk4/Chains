@@ -60,6 +60,8 @@ export interface Step {
   title: string;
   /** What to do there, in a sentence or two. */
   text: string;
+  /** The box goes over the control, where it would cover what the step is about. */
+  above?: true;
   /** For this step alone, on top of what the entry needs. */
   need?: Need;
   /** Which of the entry's pictures shows it: one that moves is offered beside the control, a still only when the control isn't there. */
@@ -127,7 +129,7 @@ export const ENTRIES: readonly Entry[] = [
     steps: [
       { id: 'page', go: 'item', at: '#itp-h', title: 'The item\'s own page', pic: 0,
         text: 'Everything about it in one place, at an address you can send. Click a name in the details to change it.' },
-      { id: 'chain', go: 'item', at: '#itp-map', title: 'What it waits on', pic: 1,
+      { id: 'chain', go: 'item', at: '[data-isec=map] h3 button', title: 'What it waits on', pic: 1, above: true,
         text: 'This small map shows what comes before it and after it. Whole chain draws everything that leads here.' },
     ] },
   { id: 'backlog-sprints', kind: 'update', date: '2026-12-28', title: 'Plan sprints in the Backlog', need: { edit: true, team: true, calendar: true },
