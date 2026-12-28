@@ -825,7 +825,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     press('Escape', rowOf('2.1.3')); await settle();
     ok(!$('#grid .b.on') && !isOpen(), 'Esc again clears the selection');
     press('ArrowUp', rowOf('2.1.3')); await settle();
-    ok(d.activeElement === rowOf('2.1.2') && $('#grid .b.on')?.dataset.id === rowOf('2.1.2').dataset.id, 'an arrow on a focused row moves from that row with nothing selected (#687)');
+    ok(!isOpen() && d.activeElement === rowOf('2.1.2') && $('#grid .b.on')?.dataset.id === rowOf('2.1.2').dataset.id, 'an arrow on a focused row moves from that row with nothing selected, and the panel stays shut (#687)');
     press('Escape', rowOf('2.1.2')); await settle(); press('Escape', rowOf('2.1.2')); await settle();
     pc(barOf('2.1.3')); await settle(); pc(barOf('2.1.3')); await settle();
     ok(!qe() && !isOpen(), 'clicking the open item again closes quick edit');

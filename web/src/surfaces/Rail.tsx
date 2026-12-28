@@ -193,7 +193,10 @@ function useDrawer(nav: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = nav.current; if (!open || !el) return;
     el.querySelector<HTMLElement>('#new-plan')?.focus();
-    return () => { const a = document.activeElement; if (!a || a === document.body || el.contains(a)) document.getElementById('rail-tg')?.focus() };
+    // A window made wide shows the sidebar beside the page: no drawer is left to stay inside.
+    const narrow = window.matchMedia?.('(max-width:900px)'), wide = () => { if (!narrow.matches) setView({ railOpen: false }) };
+    narrow?.addEventListener('change', wide);
+    return () => { narrow?.removeEventListener('change', wide); const a = document.activeElement; if (!a || a === document.body || el.contains(a)) document.getElementById('rail-tg')?.focus() };
   }, [open, nav]);
   return (e: ReactKeyboardEvent<HTMLElement>) => {
     // A menu or popover opened from here draws elsewhere and answers its own keys.
