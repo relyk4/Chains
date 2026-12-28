@@ -11,6 +11,7 @@ import { timerText } from '../model/poker';
 import { addCard, addColumn, archiveRetro, clearMyVotes, colourColumn, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, saveTemplate, setRetroOptions, type Board, type Card } from '../state/retro';
 import { orToast, toast } from '../state/store';
 import { Confirm } from '../ui/Confirm';
+import { giveBack } from '../ui/back';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
@@ -158,7 +159,11 @@ function Column({ b, col, i, ro, onTask, onMove, drafts }: { drafts: Drafts; b: 
     void addCard(col.id, t).then(ok => { sending.current = false; if (ok) setText('') });
   };
   const name = () => { const v = naming?.trim(); setNaming(null); if (v && v !== col.name) void renameColumn(col.id, v) };
-  const remove = () => { if (n) setRm(true); else void orToast(removeColumn(col.id)) };
+  const remove = () => {
+    if (n) { setRm(true); return }
+    const btn = document.querySelector<HTMLElement>(`[data-colmenu="${col.id}"]`);
+    void orToast(removeColumn(col.id)).then(() => { if (btn && [btn, document.body].includes(document.activeElement as HTMLElement)) giveBack(btn) });
+  };
   const drop = (e: DragEvent) => {
     e.preventDefault(); setOver(false);
     const id = drag.take(), c = b.cards.find(x => x.id === id);

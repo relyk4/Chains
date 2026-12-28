@@ -35,7 +35,7 @@ export function AuditLog() {
       const p = await api<Page>('GET', `/api/audit?limit=${PAGE}&offset=${offset}`);
       if (n !== seq.current) return;
       setList(l => offset && l ? [...l, ...p.entries] : p.entries); setTotal(p.total);
-    } catch (e) { if (n === seq.current) { toast('Couldn\'t load the audit log: ' + (e as Error).message); setList(l => l ?? []) } }
+    } catch (e) { if (n === seq.current) { toast.err('Couldn\'t load the audit log: ' + (e as Error).message); setList(l => l ?? []) } }
     finally { if (n === seq.current) { inFlight.current = false; setBusy(false) } }
   };
   // Settings is one long page, so changes made further up land while this stays mounted: it loads afresh each time it

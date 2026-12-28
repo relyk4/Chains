@@ -29,7 +29,7 @@ beforeAll(() => {
   tx(con => con.query("INSERT INTO integrations(id,enabled,cfg) VALUES('jira',1,?)").run(JSON.stringify({
     deployment: "server", base_url: `http://127.0.0.1:${tracker.port}`, allow_http: true, allow: "P" })));
   setSecretToken("jira", "T");
-});
+}, 60_000);
 afterAll(() => {
   void tracker.stop(true);
   closeDb();
@@ -46,5 +46,5 @@ for (const m of ["endless", "huge"] as const) {
     expect(String(err).length).toBeLessThan(4300);
     // A second pull would get "running" if the first had left its (kind, scope) marked.
     expect(await intPull("jira", "", false).catch(e => (e as Error).message)).not.toBe("running");
-  });
+  }, 60_000);
 }

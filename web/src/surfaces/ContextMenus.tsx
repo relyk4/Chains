@@ -355,11 +355,11 @@ function MapMenu() {
 function OooMenu({ id }: { id: number }) {
   const data = calendar.use(), o = data?.ooo.find(x => x.id === id); if (!o) return null;
   const all = (t: DayType) => o.days.length > 0 && o.days.every(d => d.type === t);
-  const set = (t: DayType) => { if (!all(t)) editOoo(o, { days: [], type: t }).catch((e: Error) => toast(e.message)) };
+  const set = (t: DayType) => { if (!all(t)) editOoo(o, { days: [], type: t }).catch((e: Error) => toast.err(e.message)) };
   const types: [DayType, string][] = [['pto', 'All PTO'], ['holiday', 'All Holiday']];
   const one = o.days.length === 1 && o.days[0]!.type === 'pto' && (data!.half_days || o.days[0]!.half) ? o.days[0]! : null;
   const halves: [Half | '', string][] = [['', 'Full day'], ['am', 'Morning'], ['pm', 'Afternoon']];
-  const setHalf = (h: Half | '') => { if (one && (one.half ?? '') !== h) editOoo(o, { days: [h ? { day: one.day, type: 'pto', half: h } : { day: one.day, type: 'pto' }] }).catch((e: Error) => toast(e.message)) };
+  const setHalf = (h: Half | '') => { if (one && (one.half ?? '') !== h) editOoo(o, { days: [h ? { day: one.day, type: 'pto', half: h } : { day: one.day, type: 'pto' }] }).catch((e: Error) => toast.err(e.message)) };
   return <>
     <p className="cm-hd">{data!.people.find(p => p.id === o.person_id)?.name ?? 'Time off'}</p>
     {o.days.length ? <>{types.map(([t, l]) => <I key={t} data-type={t} onSelect={() => set(t)}><span className={'cm-mk tt-sw ' + t} aria-hidden="true"></span>{l}{all(t) ? <Ico n="check" c="cm-on" /> : null}</I>)}<Sep /></> : null}
