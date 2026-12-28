@@ -73,7 +73,8 @@ function WatchPlan() {
   const w = watching.use();
   return w ? <Check id="watch-plan" checked={w.whole} onSelect={() => void setWatch(!w.whole)}>Watch this plan</Check> : null;
 }
-function AppBar() {
+/** onItem: over an item's page (#754), which has no map to export. */
+export function AppBar({ onItem }: { onItem?: boolean }) {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
   const manage = useStore(canManage), ppl = people.use(), del = mayDelete(cur, ppl?.me), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
@@ -108,7 +109,7 @@ function AppBar() {
       <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>
       <Item data-m="csv" aria-label="Download CSV" onSelect={() => dl('.csv', csv(S, C), 'text/csv')}><Ico n="download" />CSV</Item>
       <Item data-m="jira" aria-label="Download for Jira (CSV)" onSelect={() => dl('-jira.csv', jiraCsv(S, C), 'text/csv')}><Ico n="download" />For Jira (CSV)</Item>
-      {view === 'map' ? <>
+      {view === 'map' && !onItem ? <>
         <p className="fh" aria-hidden="true">Export map</p>
         <Item data-m="png" aria-label="Export map as image (PNG)" onSelect={() => void exportPng(false)}><Ico n="download" />Image (PNG)</Item>
         <Item data-m="pngl" aria-label="Export map as image in the light theme (PNG)" onSelect={() => void exportPng(true)}><Ico n="sun" />Image, light theme (PNG)</Item>
@@ -158,7 +159,7 @@ function Summary({ S, C }: { S: Plan; C: Computed }) {
 
 // ------------------------------------------------------------------ toolbar
 const TABS: [View, string, string][] = [['map', 'map', 'Dependency map'], ['grid', 'grid', 'Grid'], ['gantt', 'gantt', 'Gantt'], ['rel', 'flag', 'Releases'], ['board', 'board', 'Board'], ['backlog', 'rank', 'Backlog'], ['story', 'storymap', 'Story map'], ['metrics', 'chart', 'Metrics']];
-const VNAME = Object.fromEntries(TABS.map(([v, , l]) => [v, l])) as Record<View, string>;
+export const VNAME = Object.fromEntries(TABS.map(([v, , l]) => [v, l])) as Record<View, string>;
 const TAB_KEY = { map: 'map', grid: 'grid', gantt: 'gantt', rel: 'rel', board: 'board', backlog: 'backlog', metrics: 'metrics', story: 'story' } as const;
 const PANEL: Record<View, string> = { map: 'board', grid: 'gridv', gantt: 'ganttv', rel: 'relv', board: 'kanv', backlog: 'bkv', metrics: 'metv', story: 'smv' };
 /** The views that fit the tab row (and the row's least width, set on it): every tab is measured in a hidden copy of the row (`.tabs-m`), then the ones past

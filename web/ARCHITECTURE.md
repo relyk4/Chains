@@ -69,6 +69,7 @@ web/
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       route.ts          Settings as a page at #settings (#250)
+      itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed
       rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
     ui/                 Dialog (the modal shell), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
@@ -76,7 +77,7 @@ web/
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
                         qePlace), Timeline (+ TimelineLines, TimelinePick, tlConnect), Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog (+ bkSection, bkRow, bkMove,
                         bkAdd, bkPickers), Editor (+ ItemEditor,
-                        ReleaseEditor, PlanSettings, edparts), PanelEdge, History, Import (+ ImportPick), Find, Search
+                        ReleaseEditor, PlanSettings, edparts), ItemPage (+ itemSections, ItemDetails, ItemActivity, itemLink), PanelEdge, History, Import (+ ImportPick), Find, Search
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
@@ -114,6 +115,7 @@ classic page had:
 | Retrospectives | in place of `<Main />` (App.tsx) | `v.retro`, signed in, Retrospectives module on |
 | Objectives | in place of `<Main />` (App.tsx) | `v.pio`, signed in, Objectives and Calendar modules on |
 | Settings page | in place of `<Main />` (App.tsx) | the `#settings/<tab>` route (`state/route.ts`) |
+| An item's page | in place of `<Main />` (App.tsx) | the `#item/<plan>/<item>` route (`state/itemRoute.ts`) |
 
 Replace the empty container with your component (`<div id="gridv" …>` → `<Grid />` rendering that same element), so
 the ids, classes, roles and `hidden` stay exactly as the classic markup had them. Model code (anything that doesn't
@@ -127,6 +129,22 @@ app bar, title, Search, content) filled with the parts in `src/ui/parts.tsx`: `T
 `Card` and its pieces, `Meta`, `Empty`, `ErrorRetry`, `Skeleton`, `FieldGroup`, `Meter`, `RowMenu`
 (`docs/DESIGN.md`, *Parts*). Use them rather than new `xx-card`/`xx-none`/`xx-wait` classes; a module's stylesheet
 keeps only what is its own. Ids stay on the module's elements (pass `id`/`data-*`), so tests keep their selectors.
+
+### Adding a section to the item page
+
+An item's page (#754) draws the sections in `SECTIONS` (`surfaces/itemSections.tsx`), in that order. A new one is one
+entry there; `ItemPage.tsx` doesn't change:
+
+- `id` (kept in the viewer's list of closed sections, so don't rename it) and `title`.
+- `kinds`: the item kinds it applies to; leave it out for all five. `when(p)`: a further condition, such as a module being on.
+- `say(p)`: a few words beside the title for what is inside, so a closed section still tells. A section that only knows once
+  it has loaded calls the `say` prop instead (Files).
+- `Body`: the component, given the plan, what's computed from it, the item and its changes (`PageItem`). It is drawn only while
+  the section is open, and its fields and buttons are off for someone who may only view. Set `free` when some of it
+  should still work for them (Activity's tabs), and wrap the rest in `EditOnly` yourself.
+
+Use the panel's own components for fields, never a copy (`ItemEditor.tsx` exports them), headings from `h4` down, and
+`ItemLink` for another item: a real link, so it works for a viewer and in a new tab.
 
 ## Reading state
 

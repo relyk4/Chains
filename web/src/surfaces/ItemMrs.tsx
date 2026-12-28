@@ -1,5 +1,6 @@
 // A GitLab-linked task's merge requests (#542): read from the server when the item opens, never stored in the plan.
 import { useEffect, useState } from 'react';
+import type { Plan } from '../model/types';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
 import { store } from '../state/store';
@@ -10,10 +11,12 @@ const TONE: Record<Mr['state'], string> = { opened: 'doing', merged: 'ok', close
 const SAY: Record<Mr['state'], string> = { opened: 'Open', merged: 'Merged', closed: 'Closed', locked: 'Locked' };
 const GL_KEY = /^[\w.-]+(?:\/[\w.-]+)+#\d{1,9}$/;
 
-/** The open plan's id when this key can have merge requests: a plan linked to GitLab, and a GitLab issue's key (group/project#iid). */
+/** Can this key have merge requests: a plan linked to GitLab, and a GitLab issue's key (group/project#iid). */
+export const hasMrs = (S: Plan, itemKey: string) => S.sync?.int === 'gitlab' && GL_KEY.test(itemKey.trim());
+/** The open plan's id when this key can have merge requests. */
 export function useMrPlan(itemKey: string): string | null {
-  const pid = useStore(s => s.cur?.id), gl = useStore(s => s.plan.S.sync?.int === 'gitlab');
-  return pid && gl && GL_KEY.test(itemKey.trim()) ? pid : null;
+  const pid = useStore(s => s.cur?.id), on = useStore(s => hasMrs(s.plan.S, itemKey));
+  return pid && on ? pid : null;
 }
 
 /** The list itself. onCount: how many there are, the ones past the server's limit included. */
