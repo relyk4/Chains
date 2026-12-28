@@ -1,46 +1,47 @@
 // How a roadmap entry looks (#554), in its editor (RoadmapEntry.tsx): colour and name colour (the palette, or any
 // colour), size, shape, fill, where its name goes and its dates, a line's style and arrowheads, its layer and place;
 // then the arrows from it to other entries. Changes save as they're made, through state/roadmap.ts.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isoDay } from '../../../shared/dates';
 import { dn } from '../model/core';
 import { isKey, isMark, RM_BAR_SHAPES, RM_DASHES, RM_ENDS, RM_FILLS, RM_LABEL_AT, RM_ROUTES, RM_SYM_SHAPES, sizeOf, symDefault } from '../model/roadmap';
 import type { RmArrow, RmEntry, RmLabelAt, Roadmap } from '../model/types';
-import { PAL, palCss } from '../styles/palette';
-import { addArrow, deleteArrow, layer, resetPlace, setArrow, setEntry, softEntry } from '../state/roadmap';
+import { PAL, PAL_NAMES, palCss } from '../styles/palette';
+import { addArrow, deleteArrow, layer, resetPlace, setArrow, setEntry, softArrow, softEntry } from '../state/roadmap';
 import { beginEdit } from '../state/store';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Item, Menu } from '../ui/menus';
+import { Pop } from '../ui/menus';
 
-/** A colour, picked from the palette or any colour; auto: the name of having none (absent: one is always set). */
-export function ColorField({ id, label, value, auto, set, setSoft }: {
-  id: string; label: string; value?: string; auto?: string; set: (c: string | null) => void; setSoft: (c: string) => void;
-}) {
+interface Colours { label: string; value?: string; auto?: string; set: (c: string | null) => void; setSoft: (c: string) => void }
+/** The palette, any colour, and auto for none (absent: one is always set). */
+function Swatches({ label, value, auto, set, setSoft, ...at }: Colours & { id?: string; 'aria-labelledby'?: string; 'aria-label'?: string }) {
   const own = value && !PAL.includes(value) ? value : '';
-  return <div className="field" id={id + '-l'}>{label}
-    <div className="sws" role="radiogroup" aria-labelledby={id + '-l'} id={id}>
-      {auto ? <button type="button" role="radio" className={'sw2 rm-auto' + (value ? '' : ' on')} data-rm-c="auto" aria-checked={!value} aria-label={auto} data-tip={auto} onClick={() => set(null)}><Ico n="x" /></button> : null}
-      {PAL.map((c, i) => <button key={c} type="button" role="radio" className={'sw2' + (value === c ? ' on' : '')} data-rm-c={c}
-        aria-checked={value === c} aria-label={`Colour ${i + 1}`} style={{ background: palCss(c) }} onClick={() => set(c)} />)}
-      {/* The browser's own colour picker, for a colour outside the palette. */}
-      <label className={'sw2 rm-cust' + (own ? ' on' : '')} data-tip="Any colour" style={own ? { background: own } : undefined}>
-        {own ? null : <Ico n="pencil" />}
-        <input type="color" data-rm-c="custom" aria-label={`${label}: any colour`} value={own || '#808080'} onFocus={beginEdit} onChange={x => setSoft(x.target.value)} />
-      </label>
-    </div></div>;
+  return <div className="sws" role="radiogroup" {...at}>
+    {auto ? <button type="button" role="radio" className={'sw2 rm-auto' + (value ? '' : ' on')} data-rm-c="auto" aria-checked={!value} aria-label={auto} data-tip={auto} onClick={() => set(null)}><Ico n="x" /></button> : null}
+    {PAL.map((c, i) => <button key={c} type="button" role="radio" className={'sw2' + (value === c ? ' on' : '')} data-rm-c={c}
+      aria-checked={value === c} aria-label={PAL_NAMES[i]} data-tip={PAL_NAMES[i]} style={{ background: palCss(c) }} onClick={() => set(c)} />)}
+    {/* The browser's own colour picker, for a colour outside the palette. */}
+    <label className={'sw2 rm-cust' + (own ? ' on' : '')} data-tip="Any colour" style={own ? { background: own } : undefined}>
+      {own ? null : <Ico n="pencil" />}
+      <input type="color" data-rm-c="custom" aria-label={`${label}: any colour`} value={own || '#808080'} onFocus={beginEdit} onChange={x => setSoft(x.target.value)} />
+    </label>
+  </div>;
 }
 
-/** A small colour menu (an arrow's, a lane's background): the palette, and auto for none. */
-export function SwatchMenu({ id, label, value, auto, set, ...data }: { id: string; label: string; value?: string; auto: string; set: (c: string | null) => void } & Record<`data-${string}`, string>) {
-  return <Menu id={id} label={label} className="menu swp" trigger={<button className="btn swp-t" aria-label={label} {...data}>
+/** A colour, picked from the palette or any colour; auto: the name of having none. */
+export function ColorField({ id, ...c }: Colours & { id: string }) {
+  return <div className="field" id={id + '-l'}>{c.label}<Swatches {...c} id={id} aria-labelledby={id + '-l'} /></div>;
+}
+
+/** The same in a small popover (a lane's colour and background, an arrow's); a pick from the palette closes it. */
+export function SwatchMenu({ id, label, value, auto, set, setSoft, ...data }: Colours & { id: string } & Record<`data-${string}`, string>) {
+  const [open, setOpen] = useState(false);
+  return <Pop id={id} label={label} className="menu swp" open={open} onOpenChange={setOpen} trigger={<button className="btn swp-t" aria-label={label} {...data}>
     <span className={'sw2' + (value ? '' : ' rm-auto')} style={value ? { background: palCss(value) } : undefined}>{value ? null : <Ico n="x" />}</span><Ico n="chev-down" /></button>}>
-    <div className="sws">
-      <Item className={'sw2 rm-auto' + (value ? '' : ' on')} data-col="auto" aria-label={auto} onSelect={() => set(null)}><Ico n="x" /></Item>
-      {PAL.map((c, k) => <Item key={c} className={'sw2' + (c === value ? ' on' : '')} data-col={c} aria-label={`Colour ${k + 1}`} onSelect={() => set(c)}><span className="rm-swi" style={{ background: palCss(c) }} /></Item>)}
-    </div>
-  </Menu>;
+    <Swatches label={label} value={value} auto={auto} set={c => { set(c); setOpen(false) }} setSoft={setSoft} aria-label={label} />
+  </Pop>;
 }
 
 /** Sizes to pick from, in pixels, by what the size is of. */
@@ -52,14 +53,19 @@ type SizeName = typeof SIZE_NAMES[number];
 function SizeField({ e }: { e: RmEntry }) {
   const k = e.kind, [lo, hi, def] = sizeOf(k), h = e.h ?? def, ps = PRESETS[k === 'bar' || k === 'text' || k === 'line' ? k : 'mk'];
   const name = k === 'bar' ? 'Height' : k === 'text' ? 'Text size' : k === 'line' ? 'Width' : 'Size';
-  const at = (ps as readonly number[]).indexOf(h), put = (v: string) => { const n = Math.round(Number(v)); if (Number.isFinite(n) && n !== h) setEntry(e.id, x => { x.h = Math.max(lo, Math.min(hi, n)) }) };
+  // The box shows the size used: a number out of range goes to its limit, and anything else leaves the size as it was.
+  const at = (ps as readonly number[]).indexOf(h), put = (el: HTMLInputElement) => {
+    const v = el.value.trim(), n = v && Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Math.round(Number(v)))) : h;
+    el.value = String(n);
+    if (n !== h) setEntry(e.id, x => { x.h = n });
+  };
   return <div className="field" id="rm-size-l">{name}
     <div className="rm-size">
       <Segmented<SizeName | ''> aria-labelledby="rm-size-l" id="rm-size" attr="data-rm-size" value={at < 0 ? '' : SIZE_NAMES[at]!}
         choices={SIZE_NAMES.map((s, i) => ({ v: s, label: s, tip: `${ps[i]} pixels` }))} onPick={s => { if (s) setEntry(e.id, x => { x.h = ps[SIZE_NAMES.indexOf(s)]! }) }} />
       {/* Keyed by the size, so a drag or a preset shows here too. */}
-      <input key={h} type="number" className="rm-px" id="rm-h" aria-label={`${name} in pixels, ${lo} to ${hi}`} min={lo} max={hi} defaultValue={h}
-        onBlur={x => put(x.target.value)} onKeyDown={x => { if (x.key === 'Enter') put(x.currentTarget.value) }} />
+      <input key={h} type="number" className="rm-px" id="rm-px" aria-label={`${name} in pixels, ${lo} to ${hi}`} min={lo} max={hi} defaultValue={h}
+        onBlur={x => put(x.target)} onKeyDown={x => { if (x.key === 'Enter') put(x.currentTarget) }} />
       <span className="muted">px</span>
     </div></div>;
 }
@@ -79,9 +85,9 @@ export function EntryLook({ e }: { e: RmEntry }) {
         options={Object.entries(shapes).map(([v, l]) => ({ v, l }))} onChange={v => set(x => { x.shape = v as NonNullable<RmEntry['shape']> })} /></label>
       <div className="field" id="rm-fill-l">Fill<Segmented aria-labelledby="rm-fill-l" id="rm-fill" attr="data-rm-fill" value={e.fill ?? 'solid'}
         choices={Object.entries(RM_FILLS).map(([v, label]) => ({ v: v as keyof typeof RM_FILLS, label }))} onPick={f => set(x => { if (f === 'solid') delete x.fill; else x.fill = f })} /></div>
-      <div className="field" id="rm-lp-l">Name<Segmented aria-labelledby="rm-lp-l" id="rm-lp" attr="data-rm-lp" value={e.lp ?? (k === 'bar' ? 'auto' : 'right')} choices={lps}
+      <div className="field" id="rm-lp-l">Name position<Segmented aria-labelledby="rm-lp-l" id="rm-lp" attr="data-rm-lp" value={e.lp ?? (k === 'bar' ? 'auto' : 'right')} choices={lps}
         onPick={v => set(x => { if (v === 'auto' || (v === 'right' && mark)) delete x.lp; else x.lp = v })} />
-        {k === 'bar' ? <span className="hint">Auto: in the bar when it fits, else above it.</span> : null}</div>
+        <span className="hint">{k === 'bar' ? 'Auto: in the bar when it fits, else above it.' : 'In: when the symbol is big enough to hold it, else beside it.'}</span></div>
       {/* A key date shows only its name on the chart (#571): its day and details are in the list under it, unless asked for here. */}
       <CheckRow cls="ckf" id="rm-dates" checked={!!e.dates} onChange={v => set(x => { if (v) x.dates = true; else delete x.dates })}
         inner={<span>{isKey(k) ? 'Show its date and details under the name' : 'Show its dates under the name'}</span>} />
@@ -116,7 +122,7 @@ export function EntryArrows({ e, rm, nameOf, ends }: { e: RmEntry; rm: Roadmap; 
         onChange={v => setArrow(a.id, x => { if (v === 'elbow') delete x.route; else x.route = v as NonNullable<RmArrow['route']> })} />
       <Select aria-label={`Style of the arrow to ${nm}`} value={a.dash ?? 'solid'} options={Object.entries(RM_DASHES).map(([v, l]) => ({ v, l }))}
         onChange={v => setArrow(a.id, x => { if (v === 'solid') delete x.dash; else x.dash = v as NonNullable<RmArrow['dash']> })} />
-      <SwatchMenu id={'rm-arc-' + a.id} label={`Colour of the arrow to ${nm}`} value={a.color} auto="Default" data-rm-arc={a.id} set={c => setArrow(a.id, x => { if (c) x.color = c; else delete x.color })} />
+      <SwatchMenu id={'rm-arc-' + a.id} label={`Colour of the arrow to ${nm}`} value={a.color} auto="Default" data-rm-arc={a.id} set={c => setArrow(a.id, x => { if (c) x.color = c; else delete x.color })} setSoft={c => softArrow(a.id, x => { x.color = c })} />
       {a.route !== 'straight' ? <span className="rm-bend">
         <IconButton icon="chev-left" className="sm" data-rm-arl={a.id} label={`Move the arrow to ${nm} a week earlier`} disabled={at === null} onClick={() => bend(-7)} />
         <IconButton icon="chev-right" className="sm" data-rm-arr={a.id} label={`Move the arrow to ${nm} a week later`} disabled={at === null} onClick={() => bend(7)} />
