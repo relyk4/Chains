@@ -1,20 +1,19 @@
 // The sprint report (#381), under the Capacity tab's burndown: the open plan's tasks and milestones in the picked
 // sprint, done and not done at its end, and those added after it started or removed, from versions
 // (model/sprintReport.ts). Complete sprint is the Backlog's dialog (CompleteDlg.tsx).
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { localStart } from '../model/burndown';
 import { planCalc } from '../model/compute';
 import { sprintNow } from '../model/history';
 import { sprintReport, underNow, type SprintRow } from '../model/sprintReport';
-import type { Plan } from '../model/types';
 import { round1 } from '../model/velocity';
 import { dayNum, isoDay } from '../../../shared/dates';
 import { hasEnded } from '../../../shared/sprintstate';
 import { historySince, versionBefore } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
 import type { Sprint } from '../state/sprints';
-import { toast } from '../state/store';
-import { Empty, SectionHead, Skeleton } from '../ui/parts';
+import { useLoad } from '../state/useLoad';
+import { Empty, LoadState, SectionHead } from '../ui/parts';
 import { CompleteButton, type SprintCtx } from './SprintActs';
 
 const sum = (rows: SprintRow[]) => round1(rows.reduce((n, r) => n + r.sp, 0));
@@ -23,19 +22,13 @@ const sum = (rows: SprintRow[]) => round1(rows.reduce((n, r) => n + r.sp, 0));
 export function SprintReportView({ sprint, x, today }: { sprint: Sprint; x: SprintCtx; today: string }) {
   const plan = useStore(s => s.cur?.id), { S, C } = usePlan();
   // Its end: when someone closed it (#745), else the end of its last day.
-  const ended = hasEnded(sprint, today), over = !ended ? null : sprint.closed_by && sprint.closed ? sprint.closed : localStart(isoDay(dayNum(sprint.end)! + 1)), at = `${plan ?? ''}:${sprint.id}:`, key = at + `${over ?? 'running'}:${sprint.name}`;
-  const [got, setGot] = useState<{ key: string; B: Plan | null; E: Plan | null } | null>(null);
-  useEffect(() => {
-    if (!plan) return;
-    let live = true;
+  const ended = hasEnded(sprint, today), over = !ended ? null : sprint.closed_by && sprint.closed ? sprint.closed : localStart(isoDay(dayNum(sprint.end)! + 1));
+  const got = useLoad(plan ? `${plan}:${sprint.id}` : null, async () => {
     const from = localStart(sprint.start);
     // The log since the start says which sprints were renamed since (#746).
-    Promise.all([versionBefore(plan, from), over !== null ? versionBefore(plan, over) : null, historySince(plan, from)])
-      .then(([B, E, { rows }]) => { if (live) setGot({ key, B: B && underNow(B, sprintNow(rows, from)), E: E && over !== null ? underNow(E, sprintNow(rows, over)) : null }) })
-      .catch((e: Error) => { if (live) toast.err('Couldn\'t load the versions for the sprint report: ' + e.message) });
-    return () => { live = false };
-  }, [plan, key, over, sprint.start, sprint.name]);
-  const fresh = got?.key.startsWith(at) ? got : null;
+    const [B, E, { rows }] = await Promise.all([versionBefore(plan!, from), over !== null ? versionBefore(plan!, over) : null, historySince(plan!, from)]);
+    return { B: B && underNow(B, sprintNow(rows, from)), E: E && over !== null ? underNow(E, sprintNow(rows, over)) : null };
+  }, `${sprint.start}:${over ?? 'running'}:${sprint.name}`), fresh = got.data;
   // The versions don't change, so neither do their computed plans: only the plan now recomputes as it's edited.
   const fB = fresh?.B ?? null, fE = fresh?.E ?? null;
   const calcs = useMemo(() => ({ B: fB && planCalc(fB), E: fE && planCalc(fE) }), [fB, fE]);
@@ -45,7 +38,8 @@ export function SprintReportView({ sprint, x, today }: { sprint: Sprint; x: Spri
     <SectionHead className="vel-hd" title="Sprint report" headingId="sprep-h">
       <CompleteButton s={sprint} x={x} id="sprep-complete" />
     </SectionHead>
-    {!r ? <Skeleton label="Loading the sprint report" />
+    <LoadState of={got} what="the sprint report" />
+    {!r ? null
       : !r.done.length && !r.notDone.length && !r.added.length && !r.removed.length ? <Empty id="sprep-none" icon="clock">{`No tasks in ${S.title} are in ${sprint.name}, so there is nothing to report.`}</Empty> : <>
       <p className="vel-sum" id="sprep-sum">{`${ended ? 'At its end' : 'So far'}: ${r.done.length} done (${sum(r.done)} SP), ${r.notDone.length} not done (${sum(r.notDone)} SP)`
         + (fresh?.B ? `; ${r.added.length} added after the start, ${r.removed.length} removed.` : '. No version is older than the sprint, so what was added or removed is unknown.')}</p>

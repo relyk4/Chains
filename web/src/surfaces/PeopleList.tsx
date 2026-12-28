@@ -2,20 +2,23 @@
 // The team filter and the search run on the server a page at a time (#212); role, password sign-in, last seen and
 // grouping aren't server filters, so while one is on the page loads every page of the team filter and search, then
 // filters, groups and pages here. A row its viewer may change opens Edit; its ⋯ menu holds the rest.
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { ago, toast } from '../state/store';
 import { editPerson, peopleAll, peoplePage, ROLE_LABEL, type People as P, type PeopleFilter, type Person, type Role } from '../state/team';
+import { useLoad } from '../state/useLoad';
 import { Count, IconButton } from '../ui/controls';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
-import { RowMenu, Skeleton } from '../ui/parts';
+import { LoadState, RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
+import { Avatar } from '../ui/Avatar';
+import { SearchField } from '../ui/SearchField';
 import { NOT_COUNTED_TIP } from './Capacity';
 import { AddPerson, PasswordDialog } from './PeopleAuth';
 import { PersonEdit } from './PersonEdit';
 import { PrivChip } from './Privileges';
-import { Avatar, BulkBar } from './TeamMembers';
+import { BulkBar } from './TeamMembers';
 
 /** People per page of the list. */
 const PAGE = 25;
@@ -58,7 +61,7 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
   const open = (e: MouseEvent<HTMLTableRowElement>) => { const t = e.target as Element; if (!dlg && e.currentTarget.contains(t) && !t.closest('button')) setDlg('edit') };
   return <tr className={'pt-person' + (edit ? ' pt-click' : '')} data-person={p.id} onClick={edit ? open : undefined}>
     {picked === null ? null : <td className="pt-c-sel"><Checkbox checked={picked} aria-label={`Select ${who}`} onChange={v => onPick(p, v)} /></td>}
-    <td className="pt-who"><Avatar p={p} />
+    <td className="pt-who"><Avatar name={p.name || p.login} who={p.id} size="lg" />
       <span className="pt-nm"><span className="pt-name" data-tip={who} data-tipcut>{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
     <td className="pt-c-role"><span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}
@@ -95,17 +98,13 @@ const groupLabel = (k: string, g: Group, data: P) => g === 'role' ? ROLE_LABEL[k
 
 export function PeopleList({ data }: { data: P }) {
   const [f, setF] = useState<Filters>(NONE), [group, setGroup] = useState<Group>('none'), [q, setQ] = useState(''), [offset, setOffset] = useState(0);
-  const [got, setGot] = useState<{ people: Person[]; total: number; all: boolean; none: number | null } | null>(null);
   const local = !!(f.role || f.pwd || f.seen || group !== 'none');
   const filter: PeopleFilter = f.team === '' ? 'all' : f.team === 'none' ? 'none' : 'team', team = typeof f.team === 'number' ? f.team : undefined;
-  // Reloads when the lists change (data is a new object then).
-  useEffect(() => {
-    let live = true;
-    (local ? peopleAll(filter, q, team).then(people => ({ people, total: people.length, all: true, none: null }))
-      : peoplePage(filter, q, offset, PAGE, team).then(r => ({ people: r.people, total: r.total, all: false, none: r.counts.none })))
-      .then(r => { if (live) setGot(r) }).catch((e: Error) => toast.err('Couldn\'t load people: ' + e.message));
-    return () => { live = false };
-  }, [filter, team, q, offset, local, data]);
+  // Read again when the lists change (data is a new object then). The last answer stays as you type or turn the page.
+  const list = useLoad(`${filter}:${team ?? ''}`, async () => {
+    if (local) { const people = await peopleAll(filter, q, team); return { people, total: people.length, all: true, none: null } }
+    const r = await peoplePage(filter, q, offset, PAGE, team); return { people: r.people, total: r.total, all: false, none: r.counts.none };
+  }, useMemo(() => [q, offset, local, data], [q, offset, local, data])), got = list.data;
   const set = (patch: Partial<Filters>) => { setF({ ...f, ...patch }); setOffset(0) };
   // Ticked people (#489), kept across pages and searches; admins and PMs only. Each one as the list now has them.
   const [ticked, setTicked] = useState<Map<number, Person>>(() => new Map()), bulk = data.me.role === 'admin' || data.me.role === 'pm';
@@ -125,7 +124,7 @@ export function PeopleList({ data }: { data: P }) {
     <div className="pt-tools">
       {/* Finding on the left wraps within itself, so Group by and Add person keep their place on the right. */}
       <div className="pt-find">
-        <label className="srch pt-q"><Ico n="search" /><input id="pt-q" type="search" placeholder="Search by name or username" aria-label="Search people" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); setOffset(0) }} /></label>
+        <SearchField className="pt-q" id="pt-q" placeholder="Search by name or username" label="Search people" value={q} onChange={v => { setQ(v); setOffset(0) }} />
         <div className="pt-chips" role="group" aria-label="Filters">
           <Chip id="team" label="Team" value={f.team === '' ? '' : String(f.team)} onPick={v => set({ team: v === '' || v === 'none' ? v : +v })}
             choices={[...data.teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team', n: got?.none }]} />
@@ -142,13 +141,14 @@ export function PeopleList({ data }: { data: P }) {
     </div>
     {/* With people ticked, their toolbar takes the header row's place, so the list doesn't move. */}
     {bulk && ticked.size && !(got && shown.length) ? <BulkBar sel={picked} data={data} onClear={() => setTicked(new Map())} /> : null}
-    {!got ? <Skeleton label="Loading" /> : shown.length ? <table className="pt-tbl" id="pt-people">
+    <LoadState of={list} what="people" />
+    {shown.length ? <table className="pt-tbl" id="pt-people">
       <thead><tr>{bulk ? <th scope="col" className="pt-c-sel"><Checkbox aria-label="Select everyone on this page" checked={shown.every(p => ticked.has(p.id)) ? true : shown.some(p => ticked.has(p.id)) ? 'indeterminate' : false}
         onChange={v => { const m = new Map(ticked); for (const p of shown) { if (v) m.set(p.id, p); else m.delete(p.id) } setTicked(m) }} /></th> : null}{bulk && ticked.size
         ? <td colSpan={5} className="pt-bulk-cell"><BulkBar sel={picked} data={data} onClear={() => setTicked(new Map())} /></td>
         : <><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Team</th><th scope="col">Last seen</th><th scope="col"><span className="vh">Actions</span></th></>}</tr></thead>
       <tbody><Rows list={shown} data={data} group={group} counts={counts} sel={bulk ? ticked : null} onPick={pick} /></tbody>
-    </table> : <p className="hint" id="pt-none">{q.trim() || filtered ? 'Nobody matches.' : 'Nobody here.'}</p>}
+    </table> : got ? <p className="hint" id="pt-none">{q.trim() || filtered ? 'Nobody matches.' : 'Nobody here.'}</p> : null}
     {got && total > PAGE ? <div className="pt-pager" id="pt-pager">
       <span className="pt-meta">{`${offset + 1}–${end} of ${total}`}</span>
       <button className="btn sm" id="pt-prev" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}><Ico n="chev-left" />Previous</button>

@@ -1,22 +1,26 @@
 // A retro board (#329): the bar (name, who's here, votes left, Copy invite link, Reveal and the Retro menu, which
 // clears your votes), the timer, last sprint's open actions, then the columns, each with its own colour (#359, picked in
 // its menu since #368). Cards are dragged onto a card to group them, or onto a column to move them; each card's menu
-// does the same without a mouse. The facilitator adds, renames, colours, moves (dragging the header, or Move left and
+// does the same without a mouse. The facilitator adds, renames, colours, moves (by its grip, or Move left and
 // right in its menu) and removes columns from their headers. A finished board shows the same, read-only, and can be archived or
 // deleted.
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { arrayMove } from '@dnd-kit/sortable';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { stampDay } from '../../../shared/dates';
 import { timerText } from '../model/poker';
 import { addCard, addColumn, archiveRetro, clearMyVotes, colourColumn, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, saveTemplate, setRetroOptions, type Board, type Card } from '../state/retro';
 import { orToast, toast } from '../state/store';
 import { Confirm } from '../ui/Confirm';
+import { giveBack } from '../ui/back';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
+import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Info } from '../ui/Info';
 import { Meta, RowMenu, SectionHead } from '../ui/parts';
 import { Tip } from '../ui/Tip';
+import { useMedia } from '../ui/useMedia';
 import { ChatButton, ChatPanel } from './Chat';
 import { AppBarStart } from './Main';
 import { CardView, drag, taskSay, type Drafts } from './RetroCard';
@@ -30,21 +34,20 @@ const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one :
 const DEFAULT_TONE: Record<string, number> = { well: 1, improve: 2, actions: 3 };
 export const toneOf = (c: { id: string; tone?: number | null }) => c.tone ?? DEFAULT_TONE[c.id] ?? 4 + [...c.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 3;
 const TONES = [1, 2, 3, 4, 5, 6];
-/** A touch holds this long on a column's header before it drags the column. */
-const HOLD_MS = 300;
 const VOTE_TIP = 'Vote on the cards that matter most: everyone gets a few dots, for, and a few holes, against. Give one with a card\'s dot or ring; Clear my votes in the Retro menu takes all of yours back.';
-/** A column being dragged by its header (#368): which, and the gap it would go to (0 is before the first). */
-interface ColDrag { id: string; to: number }
 
 export function BoardView({ b, at }: { b: Board; at: number }) {
   const ro = b.finished !== null, [menu, setMenu] = useState(false), [ending, setEnding] = useState(false), [del, setDel] = useState(false), [task, setTask] = useState<Card | null>(null), [tpl, setTpl] = useState<string | null>(null);
-  const [clearing, setClearing] = useState(false), [cd, setCd] = useState<ColDrag | null>(null), colsRef = useRef<HTMLDivElement>(null);
+  const [clearing, setClearing] = useState(false);
+  // A dropped column stays where it was put while the server is told; one added or removed meanwhile ends that.
+  const [put, setPut] = useState<string[] | null>(null), ids = put?.length === b.columns.length && b.columns.every(c => put.includes(c.id)) ? put : b.columns.map(c => c.id);
+  const colOf = (id: string) => b.columns.find(c => c.id === id)!, stacked = useMedia('(max-width: 900px)');
+  // A reply on its way can take away a column being carried.
+  const nameOf = (id: string) => b.columns.find(c => c.id === id)?.name ?? 'Column';
+  const moveTo = (id: string, to: number) => { const next = arrayMove(ids, ids.indexOf(id), to); setPut(next); void moveColumn(id, next[to + 1] ?? null).then(() => setPut(p => p === next ? null : p)) };
   const [words, setWords] = useState<Record<string, string>>({});
   const drafts: Drafts = { of: words, set: (id, t) => setWords(w => t === null ? Object.fromEntries(Object.entries(w).filter(([k]) => k !== id)) : { ...w, [id]: t }) };
   const waiting = b.hidden && !b.revealed && !ro, voted = b.dots_left < b.dots || b.downs_left < b.downs;
-  // No mark where the column already is: dropping there changes nothing.
-  const from = cd ? b.columns.findIndex(c => c.id === cd.id) : -1, shows = cd !== null && cd.to !== from && cd.to !== from + 1;
-  const grip = (e: RPointerEvent, id: string) => { if (colsRef.current) dragColumn(e, id, colsRef.current, b.columns.map(c => c.id), setCd) };
   return <>
     <header className="appbar pk-bar">
       <AppBarStart />
@@ -92,11 +95,12 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         <ul>{b.carried.map(c => <li key={c.id}><Ico n="list-checks" /><span className="rt-ct">{c.text}</span>
           {c.owner ? <Meta as="span">{c.owner}</Meta> : null}{c.task ? <Meta as="span">{taskSay(c.task)}</Meta> : null}<Meta as="span">{c.from}</Meta></li>)}</ul>
       </section> : null}
-      <div className="rt-cols" ref={colsRef}>
-        {b.columns.map((c, i) => <Column drafts={drafts} key={c.id} b={b} col={c} i={i} ro={ro} onTask={setTask} onGrip={grip}
-          mark={!shows ? null : cd.to === i ? 'l' : cd.to === i + 1 && i === b.columns.length - 1 ? 'r' : null} lifted={cd?.id === c.id} />)}
-        {!ro && b.can_facilitate && b.columns.length < 8 ? <NewColumn /> : null}
-      </div>
+      <SortableList ids={ids} axis={stacked ? 'y' : 'x'} onMove={moveTo} name={nameOf} overlay={id => <div className="drag-card rt-lift"><Ico n="grip" />{nameOf(id)}</div>}>
+        <div className="rt-cols">
+          {ids.map((id, i) => <Column drafts={drafts} key={id} b={b} col={colOf(id)} i={i} ro={ro} onTask={setTask} onMove={to => moveTo(id, to)} />)}
+          {!ro && b.can_facilitate && b.columns.length < 8 ? <NewColumn /> : null}
+        </div>
+      </SortableList>
     </div>
     <ChatPanel note={waiting ? 'Chat shows your name.' : undefined} />
     <TaskDialog card={task} onClose={() => setTask(null)} />
@@ -142,42 +146,7 @@ function NewColumn() {
     </form>;
 }
 
-/** Drag a column by its header: from a few pixels' move (on touch, after a press and hold, so a swipe still scrolls),
- * the gap nearest the pointer is the drop (shown by setCd); let go moves the column there, by the id of the column it
- * lands in front of, Escape or a cancelled pointer leaves it. Across when the columns sit side by side, down when they
- * stack on a narrow screen. */
-function dragColumn(e: RPointerEvent, id: string, cols: HTMLElement, ids: string[], setCd: (d: ColDrag | null) => void) {
-  if (e.button !== 0 || (e.target as Element).closest('button, input, a')) return;
-  const el = e.currentTarget as HTMLElement, from = ids.indexOf(id), x0 = e.clientX, y0 = e.clientY, down = getComputedStyle(cols).flexDirection === 'column';
-  const touch = e.pointerType === 'touch';
-  let to: number | null = null, held = !touch;
-  const hold = touch ? setTimeout(() => { held = true; setCd({ id, to: from }) }, HOLD_MS) : undefined;
-  el.setPointerCapture(e.pointerId);
-  // Once held, the touch drags the column instead of scrolling the page.
-  const noScroll = (t: TouchEvent) => { if (held) t.preventDefault() }, noMenu = (c: Event) => c.preventDefault();
-  const move = (m: PointerEvent) => {
-    if (!held) { if (Math.hypot(m.clientX - x0, m.clientY - y0) >= 6) end(false); return }
-    if (to === null && Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return;
-    const at = down ? m.clientY : m.clientX;
-    const mids = [...cols.querySelectorAll<HTMLElement>(':scope > .rt-col[data-col]')].map(c => { const r = c.getBoundingClientRect(); return down ? r.top + r.height / 2 : r.left + r.width / 2 });
-    to = mids.filter(v => v < at).length;
-    setCd({ id, to });
-  };
-  function end(go: boolean) {
-    clearTimeout(hold);
-    el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); removeEventListener('keydown', key, true);
-    el.removeEventListener('touchmove', noScroll); el.removeEventListener('contextmenu', noMenu);
-    setCd(null);
-    if (go && to !== null && to !== from && to !== from + 1) void moveColumn(id, ids[to] ?? null);
-  }
-  const up = () => end(true), cancel = () => end(false);
-  const key = (k: globalThis.KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); end(false) } };
-  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); addEventListener('keydown', key, true);
-  if (touch) { el.addEventListener('touchmove', noScroll, { passive: false }); el.addEventListener('contextmenu', noMenu) }
-}
-
-function Column({ b, col, i, ro, onTask, onGrip, mark, lifted, drafts }: { drafts: Drafts; b: Board; col: Board['columns'][number]; i: number; ro: boolean; onTask: (c: Card) => void;
-  onGrip: (e: RPointerEvent, id: string) => void; mark: 'l' | 'r' | null; lifted: boolean }) {
+function Column({ b, col, i, ro, onTask, onMove, drafts }: { drafts: Drafts; b: Board; col: Board['columns'][number]; i: number; ro: boolean; onTask: (c: Card) => void; onMove: (to: number) => void }) {
   const [text, setText] = useState(''), [naming, setNaming] = useState<string | null>(null), [over, setOver] = useState(false), [menu, setMenu] = useState(false), [rm, setRm] = useState(false);
   const roots = b.cards.filter(c => c.col === col.id && (!c.group || !b.cards.some(x => x.id === c.group)));
   const n = b.cards.filter(c => c.col === col.id).length, last = b.columns.length - 1, sending = useRef(false);
@@ -190,16 +159,21 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted, drafts }: { draft
     void addCard(col.id, t).then(ok => { sending.current = false; if (ok) setText('') });
   };
   const name = () => { const v = naming?.trim(); setNaming(null); if (v && v !== col.name) void renameColumn(col.id, v) };
-  const remove = () => { if (n) setRm(true); else void orToast(removeColumn(col.id)) };
+  const remove = () => {
+    if (n) { setRm(true); return }
+    const btn = document.querySelector<HTMLElement>(`[data-colmenu="${col.id}"]`);
+    void orToast(removeColumn(col.id)).then(() => { if (btn && [btn, document.body].includes(document.activeElement as HTMLElement)) giveBack(btn) });
+  };
   const drop = (e: DragEvent) => {
     e.preventDefault(); setOver(false);
     const id = drag.take(), c = b.cards.find(x => x.id === id);
     if (c && (c.col !== col.id || c.group)) void editCard(c.id, { col: col.id });
   };
-  const tone = toneOf(col), grab = !ro && b.can_facilitate && naming === null;
-  return <section className={'rt-col' + (over ? ' over' : '') + (mark ? ' drop-' + mark : '') + (lifted ? ' lift' : '')} data-col={col.id} data-tone={tone} aria-labelledby={`rt-ch-${col.id}`}
+  const tone = toneOf(col), { setNode, style, dragging, handle } = useSortableItem(col.id, `Reorder column ${col.name}`);
+  return <section ref={setNode} style={style} className={'rt-col' + (over ? ' over' : '') + (dragging ? ' drag-gap' : '')} data-col={col.id} data-tone={tone} aria-labelledby={`rt-ch-${col.id}`}
     onDragOver={ro ? undefined : e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={ro ? undefined : drop}>
-    <div className={'rt-ch' + (grab ? ' grab' : '')} onPointerDown={grab ? e => onGrip(e, col.id) : undefined}>
+    <div className="rt-ch">
+      {!ro && b.can_facilitate && naming === null ? <DragHandle {...handle} /> : null}
       {naming !== null ? <input className="rt-cn" aria-label="Column name" maxLength={60} autoFocus value={naming} onChange={e => setNaming(e.target.value)} onBlur={name}
         onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter') name(); else if (e.key === 'Escape') setNaming(null) }} />
         : <h3 className="pk-h" id={`rt-ch-${col.id}`}>{col.name}</h3>}
@@ -207,8 +181,8 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted, drafts }: { draft
       {ro || naming !== null ? null : b.can_facilitate
         ? <RowMenu id={`rt-colm-${col.id}`} label={`${col.name} column actions`} className="rt-cmb" data-colmenu={col.id} open={menu} onOpenChange={setMenu}>
           <Item data-rename={col.id} onSelect={() => setNaming(col.name)}><Ico n="pencil" />Rename</Item>
-          {i > 0 ? <Item data-colleft={col.id} onSelect={() => void moveColumn(col.id, b.columns[i - 1]!.id)}><Ico n="chev-left" />Move left</Item> : null}
-          {i < last ? <Item data-colright={col.id} onSelect={() => void moveColumn(col.id, b.columns[i + 2]?.id ?? null)}><Ico n="chev-right" />Move right</Item> : null}
+          {i > 0 ? <Item data-colleft={col.id} onSelect={() => onMove(i - 1)}><Ico n="chev-left" />Move left</Item> : null}
+          {i < last ? <Item data-colright={col.id} onSelect={() => onMove(i + 1)}><Ico n="chev-right" />Move right</Item> : null}
           <Sep />
           <div className="sws rt-sws" role="group" aria-label="Colour">{TONES.map(t => <Item key={t} className={'sw2' + (t === tone ? ' on' : '')} data-tone={String(t)} data-coltone={col.id}
             aria-label={`Colour ${t}${t === tone ? ', current' : ''}`} onSelect={() => { if (t !== tone) void colourColumn(col.id, t) }}>{null}</Item>)}</div>

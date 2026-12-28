@@ -24,7 +24,8 @@ export function useRowDrag(rows: Row[] | null, prio: boolean) {
       const d = dr, g = grid(); if (!d?.on || !g) return; d.raf = 0;
       const v = d.y > innerHeight - EDGE ? 14 : d.y < EDGE + 80 ? -14 : 0, sy = scrollY; if (v) scrollBy(0, v);
       // The height in rows, part way through the row under the pointer; over an Add row, the end of the row above it.
-      let y = 0; for (const tr of g.querySelectorAll<HTMLElement>('tr[data-row]')) { const i = d.no.get(tr.dataset.row!), r = tr.getBoundingClientRect(); if (i !== undefined && d.y >= r.top) y = i + Math.min(1, (d.y - r.top) / r.height) }
+      const L = shownRows.grid; let k = L?.over(d.y) ?? -1; while (k >= 0 && !d.no.has(L!.ids[k]!)) k--;
+      const r = k < 0 ? null : L!.place(L!.ids[k]!), y = r ? d.no.get(L!.ids[k]!)! + Math.min(1, (d.y - r.top) / (r.bottom - r.top)) : 0;
       const G = g.getBoundingClientRect(), x0 = g.querySelector('th.rn')!.getBoundingClientRect().right;
       const s = rowSlotAt(d.slots, y, 1, Math.round((d.x - x0 - gridPad(0)) / (gridPad(1) - gridPad(0)))), { C } = store.get().plan;
       d.tgt = s;

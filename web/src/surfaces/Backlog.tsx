@@ -14,6 +14,7 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { setView } from '../state/store';
 import { shownRows } from '../state/shownRows';
+import { jump } from '../ui/useRows';
 import '../state/sprintNames';
 import { moduleOn, people } from '../state/team';
 import { SortableGroups } from '../ui/dnd';
@@ -46,7 +47,7 @@ function Body() {
   const groups = useMemo(() => Object.fromEntries(secs.map(s => [SEC + s.sprint, closed.has(s.sprint) ? [] : s.tasks.map(t => t.id)])), [secs, closed]);
   // Every row listed, for what reads or looks for one the page may not hold.
   useLayoutEffect(() => {
-    shownRows.backlog = { ids: Object.values(groups).flat(), draw: id => flushSync(() => wanted.set(id)), place: () => null };
+    shownRows.backlog = { ids: Object.values(groups).flat(), draw: id => { jump(); flushSync(() => wanted.set(id)) }, place: () => null, over: () => -1 };
     return () => { delete shownRows.backlog };
   }, [groups]);
   const sum = (k: 'sp' | 'shownSp') => secs.reduce((n, s) => n + s[k], 0), shown = secs.reduce((n, s) => n + s.tasks.length, 0);

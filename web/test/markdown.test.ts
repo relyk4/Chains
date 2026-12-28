@@ -1,6 +1,7 @@
 // Markdown in notes (#416): the parser behind MdText. Only http(s) links; anything else stays text.
 import { describe, expect, test } from 'bun:test';
 import { hasMd, parseInline, parseMd, type Inline } from '../src/model/markdown';
+import { cpu } from './cpu';
 
 /** A compact form: text as is, others as [tag, ...]. */
 const f = (xs: Inline[]): unknown[] => xs.map(x => x.t === 'text' ? x.s : x.t === 'code' ? ['code', x.s] : x.t === 'ref' ? ['ref', x.kind, x.id] : x.t === 'a' ? ['a', x.href, ...f(x.c)] : [x.t, ...f(x.c)]);
@@ -58,8 +59,8 @@ describe('blocks', () => {
   });
   test('hostile input stays fast and bounded', () => {
     for (const s of ['*'.repeat(50000), '['.repeat(20000) + '](x)'.repeat(5000), '**_'.repeat(20000), '`'.repeat(30000) + 'a', 'https://'.repeat(10000), '- '.repeat(20000), '_a'.repeat(30000)]) {
-      const t = performance.now(); parseMd(s); // Linear work finishes in milliseconds; quadratic work on these sizes would take far longer than this.
-      expect(performance.now() - t).toBeLessThan(5000);
+      const t = cpu(); parseMd(s); // Linear work finishes in milliseconds; quadratic work on these sizes would take far longer than this.
+      expect(cpu() - t).toBeLessThan(5000);
     }
     let deep = 'x'; for (let i = 0; i < 200; i++) deep = `**${deep}**`;
     expect(() => parseMd(deep)).not.toThrow();

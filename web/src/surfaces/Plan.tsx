@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { dayPair, holidays, isoDay, monDay, observed, weekday, yearPair } from '../../../shared/dates';
 import { activeSprint } from '../../../shared/sprintstate';
 import { MAX_SP } from '../../../shared/plan';
+import { whoColor } from '../model/compute';
 import { DOW, pl, sameName } from '../model/core';
 import { bands, diff, load, piTotal, planDays, tally, type Plan, type Sum } from '../model/plan';
 import { round1, velocity } from '../model/velocity';
@@ -24,12 +25,12 @@ import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
+import { cx } from '../ui/cx';
 import { commitSp, FlagActs, NOT_COUNTED_TIP, spWhy } from './Capacity';
 import { daysOff, Row, showToday, type Form } from './Ooo';
+import type { Marked } from './oooDrag';
 import { PiSummary } from './PiObjectives';
-import { whoColor } from './OooMonth';
 
-type Drag = { person: number; a: string; b: string } | null;
 type APlan = Plan<Sprint, Pi>;
 
 /** "Jan 4 – Mar 26, 2027". */
@@ -64,7 +65,7 @@ export function ZoomPick({ value, onPick }: { value: 'pi' | 'sprint' | 'month'; 
 
 /** The plan: the summary strip, then the bands, the time-off grid and the capacity rows in one table. */
 export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId }: {
-  data: CalData; list: Sprints; plan: APlan; weekends: boolean; drag: Drag; setDrag: (d: Drag) => void; open: (f: Form) => void; meId: number;
+  data: CalData; list: Sprints; plan: APlan; weekends: boolean; drag: Marked; setDrag: (d: Marked) => void; open: (f: Form) => void; meId: number;
 }) {
   const capAll = planCap.use(), ps = people.use(), ov = overridesOf(holidayYears.use());
   const key = plan.zoom === 'pi' ? 'pi:' + plan.pi!.id : 'sprint:' + plan.sprints[0]!.id, cap = capAll?.key === key ? capAll : null;
@@ -74,7 +75,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   const hol = new Map(years.flatMap(y => holidays(y, ov)).map(h => [h.date, h.name]));
   const fedOff = new Set(ov.off ?? []), fed = new Set(years.flatMap(y => observed(y)).map(h => h.date).filter(d => !fedOff.has(d)));
   const starts = new Set(bs.slice(1).map(b => b.first));
-  const cls = (n: number) => [weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy', starts.has(n) && 'sps'].filter(Boolean).join(' ') || undefined;
+  const cls = (n: number) => cx(weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy', starts.has(n) && 'sps');
   const workedOf = (id: number) => new Set(data.worked.filter(w => w.person_id === id).map(w => w.day));
   const offOf = (id: number) => daysOff(data.ooo.filter(o => o.person_id === id), fedOf(data, id, fed), workedOf(id), plan.from, plan.to);
   const tables = cap?.tables ?? [], tableOf = (s: Sprint) => tables.find(t => t.sprint.id === s.id);
@@ -234,23 +235,28 @@ function CapCell({ s, r, ended, who, ip, edit, cols }: { s: Sprint; r: CapRow | 
 /** Edit sprints… (#227): the team's PIs, each a name, an optional tracker id, its sprints (they must follow each
  * other; one taken from another PI moves) and its IP sprint. Sprint dates and cadence stay on the Capacity tab. */
 export function PiDialog({ list, onClose }: { list: Sprints; onClose: () => void }) {
-  const [pick, setPick] = useState<number | 'new'>(list.pis[0]?.id ?? 'new'), [dirty, setDirty] = useState(false);
+  // next: where to go from this PI's form (another PI, the Capacity tab), while you're asked whether to drop its unsaved changes.
+  const [pick, setPick] = useState<number | 'new'>(list.pis[0]?.id ?? 'new'), [next, setNext] = useState<{ go: () => void } | null>(null), [dirty, setDirty] = useState(false);
+  const leave = (go: () => void) => { if (dirty) setNext({ go }); else go() };
   const pi = pick === 'new' ? null : list.pis.find(p => p.id === pick) ?? null;
   return <DialogShell open onClose={onClose} className="ooo-dlg pi-dlg" id="pi-dlg" labelledBy="pi-h" dismiss="form" dirty={dirty}>
     <h2 id="pi-h">PIs and sprints</h2>
-    <label className="field">PI<Select id="pi-pick" value={String(pick)} onChange={v => setPick(v === 'new' ? 'new' : +v)}
+    <label className="field">PI<Select id="pi-pick" value={String(pick)} onChange={v => leave(() => setPick(v === 'new' ? 'new' : +v))}
       options={[...list.pis.map(p => ({ v: String(p.id), l: p.name + (p.start ? ` · ${span(p.start, p.end!)}` : ' · no sprints') })), { v: 'new', l: 'New PI…' }]} /></label>
-    <PiForm key={pick} pi={pi} list={list} onDone={id => (id === null ? onClose() : setPick(id))} onClose={onClose} onDirty={setDirty} />
+    <PiForm key={pick} pi={pi} list={list} onDone={id => (id === null ? onClose() : setPick(id))} onClose={onClose} onCapacity={() => leave(() => { onClose(); showView('cap') })} onDirty={setDirty} />
+    {next ? <Confirm id="pi-drop" title="Drop your changes?" ok="Drop changes" danger run={() => { next.go(); return Promise.resolve() }} onClose={() => setNext(null)}>
+      <p>{`What you changed in ${pi?.name ?? 'the new PI'} isn't saved yet. Cancel to go back and save it.`}</p></Confirm> : null}
   </DialogShell>;
 }
 
-function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: Sprints; onDone: (id: number | null) => void; onClose: () => void; onDirty: (dirty: boolean) => void }) {
+function PiForm({ pi, list, onDone, onClose, onCapacity, onDirty }: { pi: Pi | null; list: Sprints; onDone: (id: number | null) => void; onClose: () => void; onCapacity: () => void; onDirty: (dirty: boolean) => void }) {
   // A new PI starts with the sprints after the last PI's that have none.
   const free = list.sprints.filter(s => s.pi_id === null && s.end >= (list.pis.reduce((m, p) => (p.end && p.end > m ? p.end : m), '')));
   const [name, setName] = useState(pi?.name ?? ''), [ext, setExt] = useState(pi?.ext_id ?? '');
   const [ids, setIds] = useState<number[]>(pi?.sprint_ids ?? free.slice(0, 6).map(s => s.id)), [ip, setIp] = useState<number | null>(pi?.ip_sprint_id ?? null);
   const now = JSON.stringify([name, ext, ids.toSorted(), ip]), [first] = useState(now), dirty = now !== first;
-  useEffect(() => { onDirty(dirty) }, [dirty, onDirty]);
+  // Before the next key: an effect after the paint draws the form again between two fast ones, and the second is lost.
+  useLayoutEffect(() => { onDirty(dirty) }, [dirty, onDirty]);
   // nameErr: the name's refusal, under it; sure: the move of sprints from other PIs was said, so Save makes it (#588).
   const { busy, err, run } = useBusy(), [nameErr, setNameErr] = useState(''), [sure, setSure] = useState(false);
   const toggle = (id: number) => { const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; setIds(next); setSure(false); if (ip !== null && !next.includes(ip)) setIp(null) };
@@ -288,7 +294,7 @@ function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: S
     </div>
     <label className="field">IP sprint<Select id="pi-ip" value={String(ip ?? '')} onChange={v => setIp(v ? +v : null)}
       options={[{ v: '', l: 'None' }, ...list.sprints.filter(s => ids.includes(s.id)).map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label>
-    <p className="hint">Sprint dates and the cadence are on the <button type="button" className="lnk" id="pi-cap" onClick={() => { onClose(); showView('cap') }}>Capacity tab</button>.</p>
+    <p className="hint">Sprint dates and the cadence are on the <button type="button" className="lnk" id="pi-cap" onClick={onCapacity}>Capacity tab</button>.</p>
     {sure ? <p className="hint" id="pi-move" role="alert">{taken.map(({ p, ss }) => `${ss.map(s => s.name).join(', ')} ${ss.length === 1 ? 'is' : 'are'} in ${p.name}, which keeps ${pl(p.sprint_ids.length - ss.length, 'sprint')}.`).join(' ') + ' Saving moves them here.'}</p> : null}
     <FormFoot id="pi" err={err} ok={sure ? 'Move and save' : pi ? 'Save' : 'Add PI'} off={busy} onCancel={onClose}>
       {pi ? <button type="button" className="btn danger" id="pi-del" onClick={() => { if (!busy) void ask(pi) }}><Ico n="trash" />Delete PI</button> : null}
