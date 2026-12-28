@@ -117,7 +117,7 @@ try {
   M.typeTo(M.$('#rpt-sum'), 'Mo draft: Sam is behind'); await settle();
   // Private Grid views and saved filters from before go to the first person who signs in: Mo.
   const views = async P => {P.$('[data-view=grid]').click(); await until(() => P.$('#gv-btn'), 'the Grid'); return P.$('#gv-btn').textContent};
-  const find = async (P, q) => {P.d.dispatchEvent(new P.w.KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true})); await until(() => P.$('#qf-q'), 'Quick find'); if (q) P.typeTo(P.$('#qf-q'), q); await settle()};
+  const find = async (P, q) => {P.d.dispatchEvent(new P.w.KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true, cancelable: true})); await until(() => P.$('#qf .qf-q'), 'Quick find'); if (q) P.typeTo(P.$('#qf .qf-q'), q); await settle()};
   M.$(`#plans .rli[data-plan="${plan.id}"]`).click(); await until(() => M.$('#ttl')?.value === 'Shared plan', 'the plan');
   const mos = await views(M);
   await find(M, 'Acquire');
