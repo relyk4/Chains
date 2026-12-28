@@ -34,7 +34,7 @@ export const hasHook = () => !!secretToken(SECRET);
 export function putHookToken(b: Dict): boolean {
   if (!Object.hasOwn(b, "hook_token")) return false;
   const v = typeof b.hook_token === "string" ? b.hook_token.trim() : "";
-  if (v && v.length < HOOK_MIN) throw new BadValue(`The webhook token must be at least ${HOOK_MIN} characters`);
+  if (v && v.length < HOOK_MIN) throw new BadValue(`The webhook token must be at least ${HOOK_MIN} characters`, "hook_token");
   const changed = v !== secretToken(SECRET);
   setSecretToken(SECRET, v);
   return changed;

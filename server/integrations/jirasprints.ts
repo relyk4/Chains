@@ -67,7 +67,7 @@ async function fetchBoard(cfg: IntCfg, board: string): Promise<ExtSprint[]> {
 
 const JIRA: SprintSrc = {
   kind: "jira", label: "Jira", table: "jira_boards", col: "board_id", key: "jira", fetch: fetchBoard,
-  none: "No Jira board is set for this team. An admin sets one in Settings > Modules & Integrations > Jira.",
+  none: "No Jira board is set for this team. An admin sets one in Settings > Integrations > Jira.",
 };
 
 /** Every team and its board, for the Jira card in Settings. */
@@ -79,9 +79,9 @@ export function setJiraBoards(con: Database, v: unknown): void {
   for (const [k, raw] of Object.entries(v)) {
     const team = Number(k), board = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : null;
     if (!Number.isInteger(team) || !con.query("SELECT 1 FROM teams WHERE id=?").get(team)) throw new BadValue(`No team ${k}`);
-    if (board === null || (board && !BOARD_RE.test(board))) throw new BadValue("A Jira board id is a number, like 12");
+    if (board === null || (board && !BOARD_RE.test(board))) throw new BadValue("A Jira board id is a number, like 12", `boards.${team}`);
     if (board && con.query("SELECT 1 FROM gitlab_iterations WHERE team_id=?").get(team)) {
-      throw new BadValue("This team's sprints come from GitLab iterations. Clear its group on the GitLab card first.");
+      throw new BadValue("This team's sprints come from GitLab iterations. Clear its group on the GitLab card first.", `boards.${team}`);
     }
     setTeamLink(con, JIRA, team, board);
   }

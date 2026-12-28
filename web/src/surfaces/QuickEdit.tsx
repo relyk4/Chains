@@ -1,6 +1,8 @@
 // Quick edit (decision 53): a plain click on a task, milestone or external opens a small popover next to it with the
 // fields people change most; its header button swaps it for the drawer. Cmd/Ctrl+click, the Full panel preference
-// (Settings > Map), features, objectives and a phone-width window open the drawer directly, as a click did before.
+// (Settings > Map), features, objectives and a phone-width window open the drawer directly, as a click did before. On
+// the Backlog a click opens neither but the panel docked beside the list (state/dock.ts, #743), or the drawer in a window
+// with no room for it.
 // The item stays v.sel, so the dependency chain highlight and Esc work as with the drawer; v.qe marks it as quick.
 // It opens on the side that covers least of that chain (qePlace.ts); its header drags it anywhere (v.qePos) and
 // collapses it to the header (v.qeMin), both until it closes (#179).
@@ -10,6 +12,7 @@ import { KIND, XS } from '../model/core';
 import { itemDateWhy, type DateKey } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import type { Computed, Item, Plan } from '../model/types';
+import { dockOpen } from '../state/dock';
 import { usePlan, useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
@@ -38,11 +41,13 @@ export const clickOpensQuick = () => LS.get(K.clickOpens) !== 'panel';
  */
 export function openItem(id: string, o: { full?: boolean; el?: Element | null; toggle?: boolean; key?: boolean } = {}) {
   const v = store.get().v, n = store.get().plan.C.map[id];
+  const bk = v.view === 'backlog';
   if (o.toggle && v.sel === id && v.drShut !== id && !(o.full && v.qe === id)) { setView({ sel: null, selRel: null }); return }
-  const q = !o.full && !!n && !!QUICK[n.type] && clickOpensQuick() && innerWidth > NARROW;
+  const q = !o.full && !bk && !!n && !!QUICK[n.type] && clickOpensQuick() && innerWidth > NARROW;
   anchor = o.el instanceof HTMLElement ? o.el : null;
-  setView({ sel: id, selRel: null, calOpen: false, qe: q ? id : null, drShut: null, ...(v.msel.length ? { msel: [] } : {}) });
-  if (!q && o.key) requestAnimationFrame(() => document.getElementById('f-name')?.focus());
+  setView({ sel: id, selRel: null, calOpen: false, qe: q ? id : null, drShut: null, drFull: o.full && bk ? id : null, ...(v.msel.length ? { msel: [] } : {}) });
+  // The Backlog's panel follows the list, so focus stays on the row.
+  if (!q && o.key && !dockOpen()) requestAnimationFrame(() => document.getElementById('f-name')?.focus());
 }
 /** The item's element in the view on screen: where it was clicked, else its bar, row or Grid name cell. */
 function anchorOf(id: string): Element | null {

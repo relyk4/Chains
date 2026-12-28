@@ -19,7 +19,7 @@ export const K = {
   /** Quick find's recent picks and searches (JSON {picks, qs}). */
   recent: 'planner.recent',
   /** Sizes reset by Settings > Map > Reset sizes and zoom (the side panel widths drw and hpw too). */
-  sizes: ['planner.lbw', 'planner.gnw', 'planner.stepw', 'planner.tlh', 'planner.mapzoom', 'planner.drw', 'planner.hpw'],
+  sizes: ['planner.lbw', 'planner.gnw', 'planner.stepw', 'planner.tlh', 'planner.mapzoom', 'planner.drw', 'planner.hpw', 'planner.bkw'],
   /** Per plan: the status filter, the map's Rows switch, and the dismissed sample note. */
   flt: (id: string) => 'planner.flt.' + id, qf: (id: string) => 'planner.qf.' + id, rows: (id: string) => 'planner.rows.' + id, notex: (id: string) => 'planner.notex.' + id,
   /** Per plan: the Gantt's collapsed rows (JSON ids, #244). */
@@ -47,6 +47,12 @@ export const K = {
   /** Per signed-in person and team (#486): this browser's copy of their dashboard layout (the server keeps it, #517),
    * JSON {widgets: [{id, kind, plan, w, tall, …}], synced}; absent: the team's default pins. */
   dash: (p: number, team: number) => `planner.dashboard.${p}.${team}`,
+  /** Per signed-in person (#863): '1' keeps the chat panel open beside a meeting. */
+  chatOpen: (p: number) => 'planner.chat.' + p,
+  /** Per signed-in person (#863): the emoji picked last, newest first. */
+  emoji: (p: number) => 'planner.emoji.' + p,
+  /** Session only, per signed-in person and meeting (#863): the id of the newest chat message seen. */
+  chatRead: (p: number, room: string) => `planner.chatread.${p}.${room}`,
 } as const;
 
 export const LS = {

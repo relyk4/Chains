@@ -65,7 +65,8 @@ Jira. The [README](../README.md) has the short tour.
   to restore.
 - **Baseline compare**: in History > *Versions*, *Compare* on an earlier
   version makes it the baseline. The map shows a dashed ghost where each moved
-  item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
+  item was and a step badge (+2 later, −1 earlier), marks new items *New* and,
+  with a !, a milestone that waits on nothing any more and so lost its step;
   the Gantt shows date changes only: a thin bar under each row whose dates
   changed, at its baseline dates; the Grid
   gets a *Change* column (step, dates, owner, status, links). A bar under the
@@ -349,6 +350,35 @@ you can't view its plan, the external shows a broken link instead of its
 name or dates. Its status and dates can't be changed in the Grid, quick
 edit or the timeline while it follows.
 
+## Chat in meetings
+
+A live Scrum poker session, an open retro, your team's standup today and your
+team's objectives for a period each have a **Chat** button in the bar (signed
+in, unless an admin turned it off). It opens a panel beside the meeting; on a phone it
+covers the meeting until you close it.
+
+- **Who sees it**: whoever can open the meeting, and nobody else. Each message
+  carries its writer's name, also in a retro whose cards are still hidden.
+- **Write** in the box at the foot: *Enter* sends, *Shift+Enter* starts a new
+  line, up to 500 characters. Web addresses become links. A message shows for
+  everyone within about a second.
+- **Emoji**: the smiley opens a picker with a search; it stays open while you
+  pick several. Or type a colon and the start of a name: `:thu` offers 👍, and
+  *Enter* or *Tab* takes it. A message of one to three emoji is drawn large.
+- **React** by pointing at a message and picking an emoji. Under the message,
+  press a reaction to add yours or take it back; its tip says who reacted.
+- **Closed**, the button counts the messages you haven't read. Scrolled up to
+  read, the panel stays where you are and offers the new ones.
+- **Delete** your own message by pointing at it. Whoever started the
+  poker session or the retro, the team's PM in a standup or objectives, and
+  admins can delete anyone's. *Message deleted* stays in its place.
+- **It isn't kept.** The chat lasts as long as the meeting: it goes when the
+  session ends, the retro is finished, the standup's day is over or an admin turns it off, after 12 hours with nobody in it, and when the server restarts.
+  It is never saved, and isn't in backups, exports, Search or History.
+
+An admin turns it off per module in *Settings > Modules*, under *Chat in the
+meeting*.
+
 ## Inbox and watching
 
 Behind a sign-in, the **Inbox** in the sidebar (the bell) shows what happened
@@ -393,7 +423,7 @@ can type in.
   without one). With the plan's team on the Calendar, *Current sprint* and
   *Current + next* pick for you. A task counts by its own Sprint, not its
   feature's. On the map, a link to work the filter hides ends in a small
-  ghost naming it and its sprint (click it to open that item), and shown work
+  ghost naming it and why it's hidden, its sprint or its status, say (click it to open that item), and shown work
   that waits on other shown work only through hidden tasks gets a dashed
   *via* line; its tip lists what's in between.
 - Import fills them from *PI* and *Sprint* columns, a Jira CSV's Sprint
@@ -538,23 +568,47 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
 
 - **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
   then any other sprint a task names, marked *(not on the Calendar)* when the
-  team's Calendar doesn't have it (deleted or renamed there), then *Unplanned*
-  for tasks without one.
-  A section's header shows its story points against what the team has
-  available in that sprint on the Calendar's *Capacity* tab; it turns orange
-  when the sprint is over capacity.
+  team's Calendar doesn't have it (deleted or renamed there), then *Backlog* for
+  tasks not in a sprint.
+  The current sprint shows its done tasks too, struck through, so it reads
+  complete; done tasks elsewhere stay hidden.
+- **A sprint's header** shows its dates, goal and the people who own its tasks,
+  its story points to do, in progress (blocked included) and done, and all of
+  them against what the team has available in that sprint on the Calendar's
+  *Capacity* tab, orange when the sprint is over capacity. Its ⋯ folds the
+  section or opens the Calendar. The section's foot counts its tasks and points
+  and how many tasks aren't estimated.
 - **Rank and plan**: drag a row up or down to rank it, or into another section
-  to put it in that sprint (*Unplanned* clears the sprint). With the task's
+  to put it in that sprint (*Backlog* clears the sprint). The row's **Sprint**
+  field and its ⋯ menu do the same, to the end of that section. With the task's
   name focused, Shift+Up and Shift+Down move it one place, into the section
-  before or after at either end. Each move is one Undo step.
-- **Add** a task at the top with the field above the list: it goes into the
-  feature of the item you have selected (else the plan's last feature),
-  ranked first, unplanned.
-- **Edit in the row**: story points, owner and sprint. Click the name to open
-  the task.
+  before or after at either end. Each move is one Undo step. Moving a done task
+  out of the current sprint asks first.
+- **Add** a task at the top with the field above the list, or with *Create
+  task* at the foot of a section, which puts it in that sprint, ranked last. It
+  goes into the feature of the item you have selected (else the plan's last
+  feature).
+- **Edit in the row**: status, sprint, story points and owner. Without a team
+  or the Calendar, Sprint is free text.
+- **Details beside the list**: click a row (or press Enter on it) to open the
+  task on the right, in the same fields as the full editor, with Status, Sprint,
+  Story points, Priority, Feature, Release, Labels and Owner at the top. Up and
+  Down in the list move the panel along; changing Sprint there moves the row. A
+  feature chip opens its feature the same way. Drag the panel's left edge to
+  resize it, press Esc or ✕ to close it, and *Full editor* (or Ctrl/Cmd+click
+  on a row) to open the side panel over the page. Where the page
+  beside the sidebar is narrower than 900px, a click opens that side panel
+  instead.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
   release, dates, delete).
-- The *Filter* (status, owner, team, My work) applies here too.
+- **Quick filters** above the list narrow it in one click: a search box (words
+  or a query, as in *Query*), a chip per person who owns a task in it and
+  *Unassigned*, *Active work* (hides done tasks), and *Release*, *Feature* and
+  *Label* lists. They combine, and several people can be on. They set the
+  toolbar's *Filter*, so the other views follow and it survives a reload. While
+  a filter is on, each section says how many of its tasks and points are shown;
+  its points against capacity always count the whole sprint.
+- The rest of the *Filter* (status, team, sprint, My work) applies here too.
 
 ## Capacity
 
@@ -614,6 +668,35 @@ points (SP) per person: planned, days off, available and completed.
   cadence makes no sprints while either is set, and a team takes one or the
   other, not both. Once a team takes its sprints from GitLab, a GitLab-linked
   plan's *Sprint* follows each issue's iteration on a pull.
+
+## Sync your own calendar
+
+With calendar sync on (an admin sets it up, see [HOSTING](HOSTING.md#integrations)),
+your time off can come from your own Google, Outlook or other calendar:
+
+- On the Calendar, open **More** (⋯) > *Sync my calendar…* and paste your
+  calendar's **secret address in iCal format**. In Google Calendar it is under
+  *Settings* > your calendar > *Integrate calendar*; in Outlook, *Settings* >
+  *Shared calendars* > *Publish a calendar*, the ICS link. The dialog lists the
+  hosts the admin allows.
+- Only events whose title has one of the words you list count (*OOO, PTO,
+  vacation, out of office, leave* to start with; none means every event). You
+  can also take all-day events only, or leave out events shown as free. Your
+  team sees the titles of the events that count.
+- It syncs when you save the address, on *Sync now*, and every 3 hours, from 30
+  days back to a year ahead. Synced time off is read only here: change it in
+  your calendar. Days you typed in Chains always win over synced ones.
+- The address works like a password for reading your calendar, so the server
+  keeps it and never shows it again. *Remove address* deletes it with everything
+  it brought in.
+
+## Merge requests on an item
+
+On a plan that follows GitLab, open an item whose ticket key is a GitLab issue
+(`acme/shop#12`): *Merge requests* in its editor lists the ones that mention or
+close the issue, each with its state (*Open*, *Merged*, *Closed* or *Locked*).
+Click one to open it in GitLab. The list is read from GitLab when you open the
+item, and nothing is kept in the plan.
 
 ## Metrics
 
@@ -821,8 +904,9 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
 - *Settings* > *Task box width* fixes the width of the map's
   task bars (they fill their step by default), and *Task box shows* >
   *Ticket key only* shows just each task's ticket key on them. Drag a step's
-  right edge on the map to resize just that step (Shift+drag resizes them
-  all); step widths are saved with the plan, so a wide step leaves room for
+  right edge on the map to resize just that step (Shift+drag resizes every step
+  without its own width; with the edge focused, the arrow keys do it, Shift for
+  bigger steps, Alt for every step without its own width); step widths are saved with the plan, so a wide step leaves room for
   dependency lines after fixed-width bars.
 - The account menu's *Theme* picks System (follow your computer), Light or
   Dark. It is saved in your browser, not in the plan.
@@ -986,7 +1070,10 @@ dialog's notes say so.
 *Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
 each plan's objectives, their features and its releases, with how many of
 their tasks are done and any late or at-risk flag. A plan's own row shows
-the share of its tasks done. *Plans* picks which plans to show; the pick is
+the share of its tasks done. A month is never narrower than its label: a
+long timeline scrolls sideways under the names, and starts at today when
+today would be out of sight. Past ten years or so, the axis names fewer
+months. *Plans* picks which plans to show; the pick is
 kept in this browser, and *Show every plan* goes back to all of them. With
 no plan ticked, or when the plans you picked have since been archived,
 deleted or stopped being shared with you, the page says *No plans picked*
