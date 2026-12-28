@@ -49,7 +49,7 @@ export function InboxBell() {
     {/* Around the header too, so Down from Mark all read reaches the first entry. */}
     <div className="inbox-b" onKeyDown={arrows}>
     <div className="inbox-hd"><p className="fh">Inbox</p>{list?.some(e => !e.read) ? <button className="btn sm quiet" id="inbox-all" onClick={() => { void markRead(); setList(l => l && l.map(e => ({ ...e, read: true }))) }}>Mark all read</button> : null}</div>
-    {!list ? <Skeleton label="Loading your inbox" /> : !list.length ? <Empty id="inbox-none" icon="bell" title="Nothing yet" level={4}
+    {!list ? <Skeleton label="Loading your inbox" /> : !list.length ? <Empty id="inbox-none" icon="bell" title="Nothing yet" level={2}
       action={w && !w.whole ? <button type="button" className="btn sm" id="inbox-watch" onClick={() => void setWatch(true)}><Ico n="eye" />Watch this plan</button> : undefined}>
       Watch a plan from its More menu, or an item from its comments, to hear of its changes here.</Empty>
       : <ul className="inbox-l">{list.map(e => <li key={e.id}><button type="button" className={'inbox-e' + (e.read ? '' : ' unread')} data-inbox={e.kind} onClick={() => void pick(e)} aria-label={`${e.read ? '' : 'Unread: '}${says(e)}, ${e.plan.name}, ${ago(e.at)}`}>

@@ -3,7 +3,7 @@
 // cell holds that feature's tasks in that slice. A card is dragged by its grip (the shared layer, ui/dnd.tsx) to another
 // cell or place, or moved with Shift and the arrow keys; either is one plan edit (one Undo step). + Add adds a task in a
 // cell. The slices and compact cards are a view field (S.story). A viewer reads it only (#375).
-import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent, type UIEvent } from 'react';
 import { newItem } from '../model/addAt';
 import { sprintNames } from '../model/board';
 import { days } from '../model/core';
@@ -77,6 +77,12 @@ function setStory(p: { slice?: SmSlice | undefined; dense?: true | undefined }) 
   editView(S => { const v = normStory({ ...S.story, ...p }); if (v) S.story = v; else delete S.story });
 }
 
+/** The header and the slices scroll sideways together, whichever moved (a Tab onto a feature scrolls the header). */
+function follow(e: UIEvent<HTMLElement>) {
+  const a = e.currentTarget, b = a.nextElementSibling ?? a.previousElementSibling;
+  if (b && b.scrollLeft !== a.scrollLeft) b.scrollLeft = a.scrollLeft;
+}
+
 function Body() {
   const { S, C } = usePlan(), edit = useCanEdit(), sel = useStore(s => s.v.sel), cal = calNames.use(), slice = sliceOf(S), dense = !!S.story?.dense;
   const sprints = useMemo(() => slice === 'sprint' ? sprintNames(C, cal?.sprints ?? null) : [], [slice, C, cal]);
@@ -102,15 +108,17 @@ function Body() {
     </div>
     <SortableGroups groups={groups} onMove={onMove} aim name={id => C.map[id]?.name || 'Untitled'} groupName={cellName}
       overlay={id => <div className="drag-card"><Ico n="grip" />{C.map[id]?.name || 'Untitled'}</div>}>
-      <div className={'sm-scroll' + (dense ? ' dense' : '') + (edit ? ' edit' : '')} role="table" aria-label="Story map" style={{ ['--sm-cols' as string]: M.cols.length }}>
+      <div className="sm-t" role="table" aria-label="Story map" style={{ ['--sm-cols' as string]: M.cols.length }}><div className="sm-hd" role="rowgroup" onScroll={follow}>
         <div className="sm-row sm-objs" role="row"><span className="sm-rh sm-corner" role="columnheader">Activities</span>
           {M.groups.map(g => <span key={g.obj?.id ?? ''} className="sm-obj" role="columnheader" style={{ gridColumn: `span ${g.n}` }}>{g.obj ? g.obj.name || 'Untitled' : 'Other features'}</span>)}</div>
         <div className="sm-row sm-feats" role="row"><span className="sm-rh sm-corner" role="columnheader">{slice === 'sprint' ? 'Sprints' : 'Releases'}</span>
-          {M.cols.map(c => <FeatHead key={c.feat.id} C={C} c={c} />)}</div>
+          {M.cols.map(c => <FeatHead key={c.feat.id} C={C} c={c} />)}</div></div>
+        <div className={'sm-scroll' + (dense ? ' dense' : '') + (edit ? ' edit' : '')} role="rowgroup" onScroll={follow}>
         {M.rows.map(r => <div key={r.id} className="sm-row" role="row" data-rel={r.id}>
           <RowHead r={r} />
           {M.cols.map(c => <Cell key={c.feat.id} C={C} S={S} c={c} row={r} edit={edit} dense={dense} sel={sel} />)}
         </div>)}
+        </div>
       </div>
     </SortableGroups>
   </>;

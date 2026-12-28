@@ -25,10 +25,12 @@ Jira. The [README](../README.md) has the short tour.
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
   *Cannot reach the server*; the page keeps your edits and saves them once the server is back.
+  A team page that can't load (Standup, Health check, Objectives and the others) says why, with *Try again*.
 - **Access** (behind a sign-in): *More > Access…* restricts a plan to the
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or
-  dragged, and nothing they do is saved. Plans you can't open don't show in
+  dragged, and nothing they do is saved. The buttons, handles and search
+  actions for that aren't shown; *Download* and *Compare* in History are. Plans you can't open don't show in
   your list or in search. A copy (*More > Duplicate plan*) of a restricted plan
   is restricted to the same people, with the same field locks; whoever copies
   it owns the copy, and the original's owner can manage it too. Without a
@@ -96,10 +98,24 @@ Jira. The [README](../README.md) has the short tour.
   them; adding or deleting needs edit access. Files on an item that was
   deleted still count toward the plan's 50 MB: *Plan settings* lists them under
   *Files on removed items*, to download or delete.
+- **An item's own page**: any task, feature, objective, milestone or external
+  item opens as a full page: *Open as page* at the top of its side panel (next to
+  Close) and in quick edit, or *Open page* in the right-click menu. It holds
+  the panel's fields, edited in place, plus the item's linked tickets, its tasks
+  or features, files, decisions and risks, and an *Activity* section with
+  comments and changes by date. The right side has the people, the dates and
+  the release, sprint and milestones it is part of. A section's title opens and
+  closes it, and the page remembers which you closed. The page has its own
+  address: *Copy link* copies it to send or bookmark; whoever opens it needs
+  access to the plan. Back, or the button at the top left, returns to where you
+  were; *Open in panel* does too, with the panel open on the item, and *Show on
+  map* finds it there. Clicking an item still opens what it did before.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Dates** are written "Mar 7" in the current year and "Mar 7, 2028" in any
+  other. A range over New Year shows both years.
 - **Task dates**: a task has two pairs of dates. *Target start* and *Target
   end* are the plan; *Actual start* and *Actual end* are what happened. The
   editor shows them in one *Dates* box, Target and Actual side by side by
@@ -202,7 +218,8 @@ Jira. The [README](../README.md) has the short tour.
   http:// or https://; anything else stays text. The Grid and downloads keep the
   text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
-  a thread with the newest at the end. Type `#` to link an item, as in Notes, or
+  a thread with the newest at the end. Anyone who can view the plan can
+  comment and watch, without being able to change it. Type `#` to link an item, as in Notes, or
   `@` to mention someone: a list offers the people who can open the plan, by name.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
   copied plan starts with no comments. A
@@ -453,7 +470,7 @@ can type in.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
   *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
   puts a heading over each one. Both work in saved Grid views.
-- The toolbar's *Filter* has *Sprint* too, for the map, Gantt, Releases,
+- The toolbar's *Filter* has *Sprint* too, for the map, Gantt,
   Board and Backlog: tick one or more sprints (*No sprint* finds the tasks
   without one). With the plan's team on the Calendar, *Current sprint* and
   *Current + next* pick for you. A task counts by its own Sprint, not its
@@ -535,7 +552,7 @@ The search box and every view's *Filter* share one query language.
   (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
   by AND.
 - In the toolbar's *Filter* (and the Grid's Default view), *Query* narrows the
-  map, Grid, Gantt, Releases and Board to the tasks, milestones and external
+  map, Grid, Gantt and Board to the tasks, milestones and external
   items that match; objectives and features stay while anything under them
   shows. A saved Grid view keeps its own query in its *Filter*.
 - **Saved filters:** type a name under the query and *Save*. Tick *Share* to
@@ -579,7 +596,7 @@ everywhere.
 - The Grid has a *Labels* column you can type in (labels separated by
   commas). Its *Filter* has *Label*, and *Group* > *Label* puts a heading over
   each one; an item with several labels goes under its first.
-- The toolbar's *Filter* has *Label* too, so the map, Gantt, Releases and
+- The toolbar's *Filter* has *Label* too, so the map, Gantt and
   Board show only the tasks with the labels you tick (*No label* finds the
   tasks without one).
 - Search takes `label:backend`. The Board shows labels on its cards and has
@@ -792,8 +809,9 @@ happened since History began.
   and 95th percentiles. A task that skipped *In progress*, or that existed
   before History began, has no dot. Tasks the plan was created or imported
   with have no creation time, so they have no lead time.
-- **Throughput** shows how many tasks were finished each whole week, from
-  the first Monday in the range.
+- **Throughput** shows how many tasks were finished each week, from the first
+  Monday in the range. A week that isn't over, or that the range cuts short,
+  has a dashed bar and is left out of the average.
 
 ## Custom fields
 
@@ -1221,7 +1239,7 @@ title to see or edit its details; click a linked item to open it in its plan.
 **Key results** are optional measures under an objective: in its details,
 *Add key result* takes a name, the current value and the target. The table
 shows, under the objective's title, how many it has and their average
-progress; hover it for each one's numbers.
+progress; hover it, or Tab to it, for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.
@@ -1359,7 +1377,7 @@ draw, worked out fresh each time you open the page.
   burndown's story points or task count), moves it earlier or later
   without dragging, and **removes** it (with Undo).
 - Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
-  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
+  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. While your layout can't be loaded, the page says so with *Try again*, and nothing can be changed. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
   and the team's PM or an admin can **Make this the team's default**.
 - Velocity and the burndown need the Calendar's sprints; the burndown shows

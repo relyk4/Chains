@@ -9,6 +9,7 @@ import { MAX_ST, setStatuses, ST_CATS, ST_NAME, statuses, stDupName, stMissingCa
 import type { Plan } from '../model/types';
 import { cell } from '../state/cell';
 import { useCanEdit } from '../state/hooks';
+import { EditOnly } from './edparts';
 import { editView, mutate, store } from '../state/store';
 import { PAL, palCss, palNow } from '../styles/palette';
 import { Count, IconButton } from '../ui/controls';
@@ -137,18 +138,20 @@ function ColDialog({ S, st, after, onClose }: { S: Plan; st: PStatus | undefined
   return <DialogShell open onClose={onClose} className="kn-dlg" id="kn-dlg" labelledBy="kn-dlg-h" dismiss="form" dirty={dirty}>
     <h2 id="kn-dlg-h">{st ? 'Column settings' : 'Add column'}</h2>
     <form onSubmit={e => { e.preventDefault(); submit() }}>
-      <label className="field">Name<input id="kn-dlg-name" maxLength={ST_NAME} value={f.name} autoFocus disabled={!edit} placeholder="e.g. In review" onChange={e => set({ name: e.target.value })} /></label>
-      <label className="field">Category<Select id="kn-dlg-cat" value={f.cat} disabled={!edit} onChange={v => set({ cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
+      <EditOnly>
+      <label className="field">Name<input id="kn-dlg-name" maxLength={ST_NAME} value={f.name} autoFocus placeholder="e.g. In review" onChange={e => set({ name: e.target.value })} /></label>
+      <label className="field">Category<Select id="kn-dlg-cat" value={f.cat} onChange={v => set({ cat: v as StCat })} options={ST_CATS.map(([v, l]) => ({ v, l }))} /></label>
       <p className="hint">Each column is one of the plan&apos;s task statuses; its category decides what it means for dates, links and progress. Renaming it renames the status everywhere.</p>
       <div className="field"><span id="kn-dlg-cl">Colour</span>
         <div className="sws" role="group" aria-labelledby="kn-dlg-cl">{PAL.map(c => sw(c, 'Colour ' + c))}{sw('', 'Category colour')}</div></div>
       <label className="field">WIP limit<NumberField id="kn-dlg-wip" className="kn-wipf" value={f.wip} min={0} max={MAX_WIP} onInput={v => set({ wip: v })} onCommit={v => set({ wip: v })} /></label>
       <p className="hint">Its count turns orange past this many tasks. Blank or 0: no limit.</p>
+      </EditOnly>
       {err ? <p className="ferr" id="kn-dlg-err" role="alert">{err}</p> : null}
       <div className="btns">
         <span className="grow"></span>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="kn-dlg-save">{st ? 'Save' : 'Add column'}</button>
+        <button type="button" className="btn" onClick={onClose}>{edit ? 'Cancel' : 'Close'}</button>
+        {edit ? <button type="submit" className="btn pri" id="kn-dlg-save">{st ? 'Save' : 'Add column'}</button> : null}
       </div>
     </form>
   </DialogShell>;

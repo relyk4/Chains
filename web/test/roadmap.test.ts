@@ -1,12 +1,12 @@
 // The High-level roadmap (#397): norm() on the plan's optional `roadmap`, a linked bar's date roll-up and status, an
 // entry whose item is deleted, and roadmap-only entries staying out of the plan's computation.
-import { describe, expect, test } from 'bun:test';
-import { dn, norm } from '../src/model/core';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
+import { frYear, dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
 import { DEC_AHEAD, rmFromPlan, rmItem } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, chartScroll, clipName, dropIn, dropZ, fitName, frameSay, itemSpan, lineSpot, markDrag, nudgeIn, nameRoom, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, barDrag, chartScroll, clipName, dropIn, dropZ, fitName, itemSpan, lineSpot, markDrag, nudgeIn, nameRoom, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -17,6 +17,8 @@ const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'fea
 const lane = { id: 'l1', name: 'Customers', color: '#0588f0' };
 const plan = (rm: unknown, cal = '2030-01-01') => norm({ items, cal: { asof: cal }, roadmap: rm })!;
 
+// The plans here are of 2030, so in that year their dates are written without it (#611).
+beforeAll(() => { setSystemTime(new Date(2030, 0, 2, 12)) }); afterAll(() => { setSystemTime() });
 describe('norm() roadmap', () => {
   test('a plan without a roadmap gains no field, so old plans load unchanged', () => {
     expect('roadmap' in norm({ items })!).toBe(false);
@@ -341,8 +343,8 @@ describe('rmLayout packs entries clear of each other', () => {
     expect(chartScroll(at(100), at(100), 500, 900, 5000)).toBeNull();
   });
   test('a time frame always says its year, both when it crosses one (#605)', () => {
-    expect(frameSay(dn('2026-12-17')!, dn('2027-12-17')!)).toBe('Dec 17, 2026 – Dec 17, 2027');
-    expect(frameSay(dn('2027-01-01')!, dn('2027-06-30')!)).toBe('Jan 1 – Jun 30, 2027');
+    expect(frYear(dn('2026-12-17')!, dn('2027-12-17')!)).toBe('Dec 17, 2026 – Dec 17, 2027');
+    expect(frYear(dn('2027-01-01')!, dn('2027-06-30')!)).toBe('Jan 1 – Jun 30, 2027');
   });
   test('arrows lie under every entry', () => {
     expect(ARROW_Z).toBeLessThan(Math.min(...(['bar', 'line', 'ms', 'sym', 'text'] as const).map(kind => zOf({ kind }))));
@@ -430,7 +432,7 @@ describe('key dates know their day, and an open decision goes overdue (#571)', (
     expect(show('m')).toMatchObject({ when: 'Mar 31', quiet: true });
     expect([subLine(show('m')), subText(show('m'))]).toEqual(['', 'Mar 31']);
     expect(show('d1')).toMatchObject({ when: 'Needed by Jan 20', sub: 'from Board', state: 'open', rag: 'amber', quiet: true });
-    expect(show('d3')).toMatchObject({ when: 'Decided Dec 1', state: 'decided', rag: 'green' });
+    expect(show('d3')).toMatchObject({ when: 'Decided Dec 1, 2029', state: 'decided', rag: 'green' });
     expect([show('q').quiet, subLine(show('q'))]).toEqual([undefined, 'Feb 10']);
     // With no day to say, a decision says its state itself.
     expect(showEntry(S, C, { ...S.roadmap!.entries[1]!, start: '' }, lane.color, true).sub).toBe('Decision open · from Board');
@@ -493,7 +495,7 @@ describe('key dates know their day, and an open decision goes overdue (#571)', (
     expect(['r0', 'own', 'gone', 'wrong'].map(id => sh(id).sets)).toEqual([undefined, undefined, undefined, undefined]);
   });
   test('an open decision past its day is late and red; a roadmap-only release marked done is released', () => {
-    expect(show('d2')).toMatchObject({ state: 'late', rag: 'red', when: 'Needed by Dec 20' });
+    expect(show('d2')).toMatchObject({ state: 'late', rag: 'red', when: 'Needed by Dec 20, 2029' });
     expect(showEntry(S, C, { ...S.roadmap!.entries[2]!, rag: 'green' }, lane.color, true).rag).toBe('green');
     expect(show('r')).toMatchObject({ state: 'released', sub: 'Released', when: 'Feb 1' });
   });

@@ -14,6 +14,7 @@ into `dist/app.css`. To see every component in light and dark, open
 | `components.css` | buttons, segmented control, menus, panels, dialogs, chips, fields, callouts, glyphs |
 | `shell.css` | rail, app bar, Settings, toolbar, summary line |
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
+| `item.css` | an item's own page |
 | `calendar.css` | the Calendar: its sidebar button, header and tabs, the month grid, Month and Year views, time off, the PI plan |
 | `chat.css` | the chat panel beside a meeting |
 | `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart; Retrospectives' board, which reuses poker's lobby and bar |
@@ -716,6 +717,16 @@ since a board may hold thousands. Dragging lifts the card (`.lift`,
 `--z-lift`, `--e2`) and the cell it would land in takes `--accent-soft` with an
 `--accent-line` border, as a retro column does. Under 900px each cell names its
 column above its cards.
+
+### Item page `.itp` (`item.css`, #754)
+An item as a full page, up to `.content`'s width: a breadcrumb (`.itp-crumb`),
+the name as the page's heading (`.itp-h`, a field that looks like text until
+hovered or focused), one row of buttons (`.itp-btns`: what changes the item on
+the left, where to see it, `.quiet`, on the right) and the panel's `.info` box.
+Below, two columns: sections (`.itp-sec`, an `h3` whose button folds it, a
+summary in `--mute` beside it, a `--line` rule between two) and three cards
+(`.itp-card`: People, Dates, Planning). Fields sit two to a row. Under 900px it is
+one column, with the cards after Details; under 600px one field to a row.
 
 ### Backlog `.bkv` (`lists.css`, #377, #742)
 The Backlog view: a toolbar (the quick-add field, the task and SP count, More),

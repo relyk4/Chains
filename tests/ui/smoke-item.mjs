@@ -1,0 +1,125 @@
+// An item's own page (#754), run at once with the other smokes (header in smoke.mjs): the three ways in, its address,
+// editing on it, the ways back, and what an address that names nothing says.
+import {settle, saved, until} from './lib.mjs';
+import {ok, smoke} from './smoke-page.mjs';
+
+await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, api}) => {
+  const id = w.localStorage.getItem('planner.last'), plan = () => api('plans/' + id);
+  const rowOf = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c), barOf = c => $$('#grid .b').find(b => b.querySelector('.cd').textContent === c);
+  const leave = async sel => {$(sel).click(); await until(() => !$('#itemp'), 'the page to give way'); await settle()};
+  const go = async h => {w.location.hash = h; await settle()};
+  const it = barOf('1.3.2').dataset.id, addr = `#item/${id}/${it}`;
+
+  // From the panel, and back with it open.
+  const on = c => rowOf(c).classList.contains('on');
+  pclick(barOf('1.3.2')); await settle();
+  $('#ed-page').focus(); $('#ed-page').click(); await settle();
+  ok($('#itemp') && !$('#views') && !isOpen() && w.location.hash === addr, 'the panel\'s Open as page opens the item over the main area, at its own address');
+  ok(d.activeElement.id === 'itp-h' && $('#itp-h').tagName === 'H2' && $('#f-name').value === 'Wire validation into pipeline' && $('.itp-crumb [aria-current=page]').textContent === '1.3.2', 'focus goes to its heading, which is the item\'s name');
+  ok($$('#itemp .itp-cols h3').length > 8 && $$('[data-iside]').map(e => e.dataset.iside).join() === 'people,dates,planning', 'its sections and the right column\'s cards are headings under it');
+  w.history.back(); await until(() => $('#views'), 'the map back'); await settle();
+  ok(isOpen() && on('1.3.2') && d.activeElement.id === 'ed-page', 'Back returns to the map with the item selected, its panel open and focus on the button that opened the page');
+
+  // Editing in place is the panel's own editing.
+  $('#ed-page').click(); await settle();
+  typeTo($('#f-name'), 'Wire checks in'); $('#f-name').blur(); await settle();
+  await pick($('#f-status'), 'doing'); await saved();
+  ok($('#itp-st').textContent.includes('In progress'), 'a status picked under Details shows on the button at the top');
+  $('#itp-st').click(); await settle(); $('#itp-st-todo').click(); await saved();
+  ok((await plan()).data.items.find(x => x.id === it).status === 'todo', 'and one picked there is saved');
+  typeTo($('#f-notes'), 'See the runbook'); await saved();
+  $('#itp-check').click(); await settle();
+  ok($('#itp-check').getAttribute('aria-expanded') === 'false' && $('#itp-b-check').hidden && w.localStorage.getItem('planner.itemsec') === '["check"]', 'a section closed is remembered per viewer');
+  $('#itp-check').click(); await settle();
+  await leave('#itp-map');
+  ok(barOf('1.3.2').textContent.includes('Wire checks in') && isOpen() && $('#f-notes').value === 'See the runbook', 'Show on map selects it there, with the name and description typed on the page');
+
+  // Another item from a linked one, then back past both.
+  $('#dr [data-act=close]').click(); await settle();
+  rowOf('1.3.2').dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 9, clientY: 9})); await settle();
+  $('#cm [data-cm=page]').click(); await settle();
+  const up = $$('#itp-b-links .dep a.lnk')[0], upId = up.dataset.go;
+  ok(w.location.hash === addr && up.getAttribute('href') === `#item/${id}/${upId}`, 'the right-click menu\'s Open page opens it, and each linked item is a link to its own page');
+  await go(up.getAttribute('href'));
+  ok(w.location.hash.endsWith(upId) && $('.itp-crumb b').textContent !== '1.3.2', 'a linked item opens as a page');
+  w.history.back(); await until(() => w.location.hash === addr, 'the first page again'); await settle();
+  ok($('#f-name').value === 'Wire checks in', 'Back from it is the item before');
+  await go(`#item/${id}/${upId}`);
+  await leave('#itp-panel');
+  ok(w.location.hash === '' && isOpen() && on(up.textContent.split(' ')[0]), 'Open in panel leaves both pages for the map, with the panel open on the item');
+  $('#dr [data-act=close]').click(); await settle();
+
+  // Each kind has a page, with the sections that apply to it.
+  const secs = () => $$('[data-isec]').map(s => s.dataset.isec).join();
+  const items = (await plan()).data.items, first = t => items.find(x => x.type === t).id, seen = {};
+  for (const t of ['obj', 'feat', 'ms', 'ext']) {await go(`#item/${id}/${first(t)}`); seen[t] = secs()}
+  ok(seen.obj === 'details,notes,check,features,files,decs,raid,activity' && seen.feat === 'details,notes,check,links,tasks,files,decs,raid,activity' && seen.ms === 'details,notes,check,links,files,decs,raid,activity' && seen.ext === seen.ms, 'an objective, a feature, a milestone and an external each have a page, with their own sections');
+  await go(`#item/${id}/${first('feat')}`);
+  {const n = $$('#itp-b-tasks .irow').length; $('#itp-b-tasks [data-act=add-task]').click(); await settle();
+    ok($$('#itp-b-tasks .irow').length === n + 1 && $('#itemp'), 'Add task on a feature\'s page adds it there, without leaving'); press('z', d, {ctrlKey: true}); await settle();
+    ok($$('#itp-b-tasks .irow').length === n, 'and Undo takes it back')}
+
+  // Leaving by the sidebar, and Settings over the page.
+  $('#app-set').click(); await until(() => !$('#itemp') && w.location.hash.startsWith('#settings'), 'Settings'); await settle();
+  w.history.back(); await until(() => $('#itemp'), 'the page under Settings'); await settle();
+  ok(w.location.hash.endsWith(first('feat')), 'Back from Settings is the item\'s page again');
+  $('[data-plan]').click(); await until(() => $('#views'), 'the plan'); await settle();
+  ok(w.location.hash === '' && !isOpen(), 'picking the plan in the sidebar leaves the page for it');
+
+  // Deleting it, and addresses that name nothing.
+  const gone = items.filter(x => x.type === 'task').at(-1).id;
+  $('[data-view=grid]').click(); await settle(); await go(`#item/${id}/${gone}`);
+  $('#itp-more-btn').click(); await settle(); $('#itp-more [data-m=del]').click(); await settle(); $('#del-yes').click(); await until(() => $('#views'), 'the Grid back'); await settle();
+  ok(!$('#gridv').closest('[hidden]') && !$(`#gridv [data-id="${gone}"]`), 'Delete asks, then goes back to the view the page was opened over');
+  await go(`#item/${id}/${gone}`);
+  ok($('#itemp h3')?.textContent === 'This item isn\'t in the plan' && !$('#f-name'), 'an item that isn\'t there says so');
+  await leave('#itp-plan');
+  await go('#item/nothere/x'); await until(() => $('#itp-plan'), 'the message');
+  ok($('#itemp h3').textContent === 'You can\'t open this item', 'so does a plan that can\'t be opened');
+  await leave('#itp-plan');
+  ok($('#ttl').value === 'Sample plan', 'its button goes back to the plan that was open');
+
+  // Opened from the map, so leaving it goes back in the tab's history, a moment after the plan has changed.
+  const now = () => w.localStorage.getItem('planner.last');
+  const page = async () => {$('[data-view=map]').click(); await settle(); pclick(barOf('1.3.2')); await settle(); $('#ed-page').click(); await settle()};
+  const more = async m => {$('#more-btn').click(); await settle(); $(`#more [data-m=${m}]`).click()};
+  await page(); w.revealed.length = 0;
+  press('k', d, {ctrlKey: true}); await settle(); typeTo($('#qf-q'), '1.1.1'); await settle(); press('Enter', $('#qf-q')); await until(() => $('#grid'), 'the map back'); await settle();
+  ok(isOpen() && w.revealed.some(e => e.isConnected && e.closest('#grid .b')?.querySelector('.cd').textContent === '1.1.1'), 'a search pick made on a page brings the item into view on the map');
+  await page(); await more('dup'); await until(() => now() !== id && $('#views'), 'the copy'); await settle(); await saved();
+  const copy = now();
+  ok(w.location.hash === '' && (await api('plans/' + copy)).name !== 'Sample plan' && $('#ttl').value === (await api('plans/' + copy)).name, 'Duplicate plan on a page leaves you in the copy');
+  $('[data-view=backlog]').click(); await settle(); await go(addr); await until(() => $('#f-name'), 'the other plan\'s item'); await settle();
+  ok(now() === id && $('.itp-crumb [aria-current=page]').textContent === '1.3.2', 'an address in another plan opens that plan');
+  w.history.back(); await until(() => now() === copy && $('#views'), 'the plan before'); await settle();
+  ok($('#ttl').value !== 'Sample plan' && !$('#bkv').closest('[hidden]'), 'and Back returns to the plan and view you were in');
+  await page(); await more('scn'); await until(() => $('#sc-name'), 'the Scenarios dialog'); typeTo($('#sc-name'), 'What if'); $('#sc-fork').click(); await until(() => $('#sc-bar') && $('#views'), 'the scenario'); await settle();
+  ok(now() !== copy && (await api('plans/' + now())).scenario_of === copy, 'a new scenario made on a page leaves you in the scenario');
+  $('#sc-back').click(); await until(() => now() === copy, 'the live plan'); await settle();
+  await page(); await more('arch'); await until(() => now() !== copy && $('#views'), 'another plan'); await settle();
+  ok(now() === id && !(await api('plans')).some(p => p.id === copy), 'Archive plan on a page leaves you in another plan');
+
+  // A server that can't be reached is not a plan that isn't there.
+  const real = w.fetch; w.fetch = (u, o) => String(u).endsWith('plans/' + copy) ? Promise.reject(new w.TypeError('Failed to fetch')) : real(u, o);
+  await go(addr.replace(id, copy)); await until(() => $('#itp-retry'), 'the message');
+  ok($('#itemp h3').textContent === 'This item can\'t be loaded', 'a plan the server can\'t be asked for says so');
+  w.fetch = real; $('#itp-retry').click(); await until(() => $('#f-name'), 'the item'); await settle();
+  ok(now() === copy, 'and Try again opens it');
+
+  // Back to the plan before, from a page reached by another plan's address: nothing half done is lost.
+  const field = async (i, k) => (await api('plans/' + id)).data.items.find(x => x.id === i)[k];
+  w.history.back(); await until(() => !$('#itemp'), 'the plan'); await settle();
+  $('#new-plan').click(); await until(() => ![id, copy].includes(now()), 'a new plan'); await settle(); await saved(); const mine = now();
+  await go(addr); await until(() => $('#f-est'), 'the other plan\'s item'); await settle();
+  // A browser fires change as a field someone typed in loses focus; jsdom doesn't.
+  $('#f-est').addEventListener('blur', e => e.target.dispatchEvent(new w.Event('change', {bubbles: true})), {once: true});
+  typeTo($('#f-est'), '37'); w.history.back(); await until(() => now() === mine && $('#views'), 'the plan before'); await settle();
+  ok(await field(it, 'est') === 37, 'a number still being typed is saved when Back opens another plan');
+  await go(addr); await until(() => $('#f-name') && now() === id, 'the other plan\'s item'); await settle();
+  {const p = await api('plans/' + id); p.data.items.find(x => x.id === it).name = 'Theirs';
+    await fetch(w.location.origin + '/api/plans/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({data: p.data, base_rev: p.rev})})}
+  typeTo($('#f-name'), 'Mine'); w.history.back(); await until(() => $('#cf-keep'), 'the conflict dialog'); await settle();
+  ok(now() === id && $('#cf-keep'), 'Back with a save conflict stays on that plan, with the dialog asking what to keep');
+  $('#cf-keep').click(); await saved();
+  ok(await field(it, 'name') === 'Mine', 'and Keep mine still saves the edit');
+});

@@ -2,7 +2,7 @@
 // change log (model/forecast.ts), and a dashed projection to the day it finishes at the pace of its last 6 whole weeks,
 // against the release's due date, and the features due after it (#557). Plain SVG (no chart library, AGENTS.md rule 1).
 import { useId, useMemo, useState } from 'react';
-import { dayNum, isoDay, monDay, weekday } from '../../../shared/dates';
+import { dayNum, isoDay, labelRoom, monDay, weekday } from '../../../shared/dates';
 import { localStart } from '../model/burndown';
 import { fd } from '../model/core';
 import { grpFlagT, grpLate } from '../model/grpDates';
@@ -45,7 +45,7 @@ export function ReleaseForecast({ C, x }: { C: Computed; x: RelStat }) {
     {!f ? <Skeleton label="Loading the plan's history" /> : !x.ts.length ? <p className="hint">Assign tasks to this release to forecast it.</p>
       : f.finish === null || !shown.length ? <Empty icon="chart" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, null, due, u)}</Empty> : <>
       <p className="vel-sum" id="relfc-sum">{say(f.points.at(-1)!.remaining, f.pace, f.finish, due, u)}</p>
-      <FcChart f={f} shown={shown} fin={dayNum(f.finish)!} due={due} T={T} />
+      <FcChart f={f} shown={shown} fin={dayNum(f.finish)!} due={due !== null && due >= dayNum(shown[0]!.at)! ? due : null} T={T} />
       <p className="hint vel-note">{`The pace is the ${u} this release finished over the last ${PACE_WEEKS} whole weeks; work added or removed since counts as it is now.`}</p>
     </>}
     <LateFeats C={C} x={x} />
@@ -76,12 +76,12 @@ function FcChart({ f, shown, fin, due, T }: { f: Forecast; shown: readonly FcPoi
   const a = dayNum(shown[0]!.at)!, b = Math.max(T, fin, due ?? T) + 3;
   const { ticks, y } = scale(Math.max(...shown.map(p => p.remaining))), x = (d: number) => LEFT + (w - LEFT - RIGHT) * (d - a) / (b - a);
   const pts = shown.map(p => [dayNum(p.at)!, p.remaining] as const), now = pts[pts.length - 1]!;
-  const every = Math.max(1, Math.ceil(64 / ((w - LEFT - RIGHT) * 7 / (b - a))));
+  const every = Math.max(1, Math.ceil(labelRoom(64, ...shown.map(p => p.at)) / ((w - LEFT - RIGHT) * 7 / (b - a))));
   const labels = shown.slice(0, -1).filter((_, i) => (FC_WEEKS - 1 - i - skip) % every === 0);
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Remaining ${UNIT_NAME[f.unit]} per week, with the projected finish`}>
       <Axis w={w} ticks={ticks} y={y} labels={labels.map(p => ({ x: x(dayNum(p.at)!), t: monDay(p.at) }))} />
-      {due !== null ? <g><line className="relfc-due" x1={x(due)} x2={x(due)} y1={TOP} y2={H - BOTTOM} /><text className="vel-ax" x={x(due) - 4} y={TOP - 4} textAnchor="end">{`Due ${monDay(isoDay(due))}`}</text></g> : null}
+      {due !== null ? <g><line className="relfc-due" x1={x(due)} x2={x(due)} y1={TOP} y2={H - BOTTOM} /><text className="vel-ax" x={x(due) + (x(due) < LEFT * 4 ? 4 : -4)} y={TOP - 4} textAnchor={x(due) < LEFT * 4 ? 'start' : 'end'}>{`Due ${monDay(isoDay(due))}`}</text></g> : null}
       <path className="burn-left" d={pts.map(([d, v], k) => `${k ? 'L' : 'M'}${x(d)},${y(v)}`).join('')} data-tip="Remaining" data-tipat="" />
       {now[1] ? <g><path className="burn-ideal" d={`M${x(now[0])},${y(now[1])}L${x(fin)},${y(0)}`} data-tip="Projection" data-tipat="" />
         <circle className="relfc-fin" cx={x(fin)} cy={y(0)} r="4" />
