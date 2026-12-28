@@ -2238,6 +2238,26 @@ try {
     ok(/^Status is locked on this plan/.test(say()) && !/put back|moved to/.test(say()) && card().dataset.col === col, 'a lock ticked while the plan is open is known after the next check, and the move is refused: ' + say());
     E.close()}
 
+  // #961: Keep mine on a plan that can't be saved to any more says so and lets go of it, so another plan opens.
+  {const E = await page(SAM, html), say = () => E.$('#toast')?.textContent ?? '', open = () => E.$('#plans .rli.on[data-plan]')?.dataset.plan;
+    const stuck = async (what, by, end, why) => {
+      const pl = await api(MO, 'POST', 'plans', {name: what, data: {title: what, items: [{id: 'o1', type: 'obj', name: 'Goal'}]}}), at = 'plans/' + pl.id;
+      await api(MO, 'PUT', at + '/access', {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
+      await E.refresh(); await until(() => E.$(`#plans [data-plan="${pl.id}"]`), 'the plan in the list'); E.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => open() === pl.id, 'the plan'); await saved();
+      const p = await api(MO, 'GET', at); await api(by, 'PUT', at, {base_rev: p.rev, data: {...p.data, items: p.data.items.map(i => ({...i, name: 'Theirs'}))}});
+      E.$('[data-view=grid]').click(); await until(() => E.$('#gridv td[data-k=name]'), 'the Grid'); const td = E.$('#gridv td[data-k=name]'); td.dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle();
+      const inp = td.querySelector('input'); E.typeTo(inp, 'Mine'); await settle(); inp.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+      await until(() => E.$('#cf-keep'), 'the conflict dialog'); await end(at);
+      E.$('#cf-keep').click(); await until(() => !E.$('#cfd') && why.test(say()), 'the dialog to close and say why: ' + what); await settle();
+      const other = E.$$('#plans [data-plan]').find(b => b.dataset.plan !== pl.id).dataset.plan;
+      E.$(`#plans [data-plan="${other}"]`).click(); await until(() => open() === other, 'the other plan'); await settle();
+      ok(!E.$('#cfd') && E.$('#ttl').value !== what, `Keep mine on a plan that is ${what} by then says why, and another plan opens after it`)};
+    // Not heard of yet, and the other copy is their own: keeping that one as a version is what finds the plan gone.
+    await stuck('deleted', SAM, async at => {await api(MO, 'PATCH', at, {archived: true}); await api(MO, 'DELETE', at)}, /^This plan was deleted, or you no longer have access/);
+    await stuck('taken away', MO, async at => {await api(MO, 'PUT', at + '/access', {restricted: true, grants: []}); await E.refresh()}, /^This plan was deleted, or you no longer have access/);
+    await stuck('view only', MO, async at => {await api(MO, 'PUT', at + '/access', {restricted: true, grants: [{person: ids[SAM], level: 'view'}]}); await E.refresh()}, /^This plan is now view only for you/);
+    E.close()}
+
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');
