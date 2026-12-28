@@ -948,7 +948,7 @@ blocked chain lchain`, `reached`, `committed atrisk delivered`. The link tag
 
 ### Toast `.toast`
 A short message at the bottom (`toast(text)`, or `toast(text, { label, run })` with one button), on Radix Toast
-(`surfaces/Toasts.tsx`, decision 283). It leaves after 4.2 seconds, 8 with a button. Time stands still for all of them
+(`ui/Toasts.tsx`, decision 283). It leaves after 4.2 seconds, 8 with a button. Time stands still for all of them
 while the pointer or the focus is on one. Each has a close button; a swipe to the right closes it too.
 
 - **At most three show.** A plain message takes the place of the plain one before it. One with a button stays until

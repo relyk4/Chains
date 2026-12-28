@@ -279,7 +279,7 @@ export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state
 }
 
 // ------------------------------------------------------------------ toasts
-// How long a message stays, and one with a button, so it can be reached; surfaces/Toasts.tsx draws and times them.
+// How long a message stays, and one with a button, so it can be reached; ui/Toasts.tsx draws and times them.
 export const TOAST_MS = 4200, TOAST_ACT_MS = 8000;
 let toastN = 0;
 function addToast(m: Omit<ToastMsg, 'n'>) { set({ toasts: stacked(state.toasts, { ...m, n: ++toastN }) }) }
