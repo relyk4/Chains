@@ -13,7 +13,7 @@ import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
-import { ARROW_Z, barFits, besideGap, chartName, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { ARROW_Z, barFits, besideGap, chartName, dropIn, dropZ, nudgeIn, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
 import { addArrow, addEntry, askDates, deleteEntry, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
@@ -36,12 +36,6 @@ function says(p: RmPlaced, moves: boolean) {
   const full = e.label || RM_KINDS[e.kind], seen = e.short?.replace(/…$/, ''), name = seen && !full.startsWith(seen) ? `${e.short}, ${full}` : full;
   const plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
   return `${name}${subText(e) ? ', ' + subText(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.sets ? '. Follows the plan; moving it changes its date there' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
-}
-
-/** The lane at y (pixels from the chart's top): the open one it falls in, else the nearest open one. */
-function laneAt(lanes: readonly RmLaneLaid[], y: number) {
-  const open = lanes.filter(l => !l.lane.folded);
-  return open.find(l => y >= l.y && y < l.y + l.h) ?? (y < (open[0]?.y ?? 0) ? open[0] : open.at(-1));
 }
 
 export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: {
@@ -80,6 +74,8 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
   const inPlan = (p: RmPlaced) => !!p.e.grp || !!p.e.sets;
   const can = edit && !!pick, canDate = (p: RmPlaced) => can && (!p.e.linked || inPlan(p) || !!p.e.own);
   const drop = (p: RmPlaced, ch: RmDrop) => { if (inPlan(p) && (ch.da || ch.db)) askDates(p.e.id, ch); else dropEntry(p.e.id, ch) };
+  /** A drop that moves the entry, on top of whatever it lands on. */
+  const land = (p: RmPlaced, ch: RmDrop) => { const z = dropZ(v, p.e.id, ch, width, width0); drop(p, z === undefined ? ch : { ...ch, z }) };
   const days = (dx: number) => Math.round(dx / L.ppd);
   /** The days a drag has taken an entry across. One whose days are the plan's stays on its day while it is dragged
    * more down than across, so placing it never asks to change its date. */
@@ -126,19 +122,20 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const { id, part, dx, dy, to } = drag, l = laneOf.get(id);
     setDrag(null);
     if (!moved.current || !l) return;
-    const dd = across(p, part, dx, dy), ly = p.y - l.y;
+    const dd = across(p, part, dx, dy);
     if (part === 'link') { if (to) addArrow(id, to); return }
     if (part === 'a') drop(p, { da: dd });
     else if (part === 'b') drop(p, { db: dd });
     else if (part === 'h') dropEntry(id, { h: p.h + dy });
-    else if (part === 'p1') dropEntry(id, { da: dd, y: ly + dy });
-    else if (part === 'p2') dropEntry(id, { db: dd, y2: (p.y2 ?? p.y) - l.y + dy });
-    else if (p.e.kind === 'line') dropEntry(id, { da: dd, db: dd, y: ly + dy, y2: (p.y2 ?? p.y) - l.y + dy });
-    else if (Math.abs(dy) >= 4) {
+    else if (p.e.kind === 'line') {
+      // Its middle says which lane a line is in too (#602), whether the whole line or one end was dragged.
+      const y1 = part === 'p2' ? p.y : p.y + dy, y2 = (p.y2 ?? p.y) + (part === 'p1' ? 0 : dy), ch = { da: part === 'p2' ? 0 : dd, db: part === 'p1' ? 0 : dd, ...dropIn(L.lanes, y1, y2) };
+      if (part === 'move') land(p, ch); else dropEntry(id, ch);
+    } else if (Math.abs(dy) >= 4) {
       // Up or down places it by hand, in the lane its middle is dropped in.
-      const top = p.y + dy, to2 = laneAt(L.lanes, top + p.h / 2) ?? l;
-      drop(p, { da: dd, db: dd, lane: to2.lane.id, y: top - to2.y });
-    } else if (dd) drop(p, { da: dd, db: dd });
+      const { lane, y } = dropIn(L.lanes, p.y + dy, p.y + dy + p.h);
+      land(p, { da: dd, db: dd, lane, y });
+    } else if (dd) land(p, { da: dd, db: dd });
   };
   const key = (p: RmPlaced) => (ev: KeyboardEvent) => {
     if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick?.(p.e.id); return }
@@ -148,15 +145,17 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     ev.preventDefault();
     const n = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 1;
     if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-      const by = n * (ev.shiftKey ? 1 : 8), ly = p.y - l.y;
+      const by = n * (ev.shiftKey ? 1 : 8);
       if (ev.altKey) dropEntry(p.e.id, { h: p.h - by });
-      else if (p.e.kind === 'line') dropEntry(p.e.id, { y: ly + by, y2: (p.y2 ?? p.y) - l.y + by });
-      else dropEntry(p.e.id, { y: ly + by });
+      else {
+        const to = nudgeIn(v, p.e.id, by, width, width0);
+        if (to) land(p, p.e.kind === 'line' ? to : { lane: to.lane, y: to.y });
+      }
       return;
     }
     if (!canDate(p)) return;
     const d = n * (ev.shiftKey ? 1 : 7);
-    drop(p, ev.altKey && (p.e.kind === 'bar' || p.e.kind === 'line') ? { db: d } : { da: d, db: d });
+    if (ev.altKey && (p.e.kind === 'bar' || p.e.kind === 'line')) drop(p, { db: d }); else land(p, { da: d, db: d });
   };
   const common = (p: RmPlaced) => pick ? {
     tabIndex: 0, role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up(p), onPointerCancel: () => setDrag(null),

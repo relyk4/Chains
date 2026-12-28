@@ -397,7 +397,7 @@ describe("JiraTest", () => {
       // A mapping Jira doesn't know is skipped with a warning; the rest of the pull lands.
       await b.setupJira({ field_map: [{ jira: "Acceptance criteria", name: "Acceptance criteria", type: "text" }, { jira: "No such field", name: "Gone", type: "text" }] });
       [code, st] = await b.call("POST", `/api/plans/${pid}/sync`);
-      expect([code, st.records.length > 0, st.warnings]).toEqual([200, true, ['No Jira field is named "No such field", so Gone was not synced. Check the field mappings in Settings > Modules & Integrations.']]);
+      expect([code, st.records.length > 0, st.warnings]).toEqual([200, true, ['No Jira field is named "No such field", so Gone was not synced. Check Custom fields in Settings > Integrations > Jira.']]);
       // Not writable: refused before any call out.
       b.fake.reqs.length = 0;
       await b.setupJira({ can_write: true });
