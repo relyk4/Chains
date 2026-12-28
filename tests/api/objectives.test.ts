@@ -228,7 +228,7 @@ describe("ObjectivesTest", () => {
 
     async test_9_off_with_the_calendar_and_on_its_own_switch() {
       expect((await as(MO, "GET", "/api/modules")).find((m: Json) => m.id === "objectives")).toEqual({
-        id: "objectives", name: "Objectives", description: expect.any(String), on: true, locked: false, options: [], needs: "calendar",
+        id: "objectives", name: "Objectives", description: expect.any(String), on: true, locked: false, options: [{ id: "chat", name: "Chat in the meeting", on: true }], needs: "calendar",
         access: "view", levels: ["view", "pm"], can: ["view"] });
       await as(ADA, "PATCH", "/api/modules/calendar", { on: false });
       expect((await as(MO, "GET", "/api/modules")).find((m: Json) => m.id === "objectives").on).toBe(false);

@@ -324,7 +324,6 @@
 .pt-tbl .pt-bulk-cell{padding:0 var(--s3);border-top-right-radius:var(--r-2)}
 .pt-bulk-cell>.pt-bulk{flex-wrap:nowrap;margin:0;padding:0;border:0;border-radius:0;background:none}
 .pt-bulk-cell .btn{min-height:var(--ctl-xs)}
-.pt-bulk .btn[aria-disabled=true]{opacity:.4;cursor:not-allowed}
 .pt-bulk>.pt-meta{color:var(--ink);font-weight:var(--w-medium)}
 /* Recent changes (#135): one line each, what happened and when. */
 .pt-log .pt-row{grid-template-columns:minmax(0,1fr) auto;min-height:0}
