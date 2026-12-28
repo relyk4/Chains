@@ -228,8 +228,8 @@ Jira. The [README](../README.md) has the short tour.
     instead ("Retention policy" for "Approve the data retention policy").
     The whole name stays in the list under the chart and in the tooltip.
     Hover for its date and details, or tick *Show its date and details under
-    the name* in its *Look*, where *Name* also puts it above, below or in the
-    symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
+    the name* in its *Look*, where *Name position* also puts it above, below or
+    in the symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
     *Milestones and dependencies*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
@@ -283,11 +283,13 @@ Jira. The [README](../README.md) has the short tour.
     style (solid, dashed or dotted) and arrowheads.
   - **Keyboard:** the arrow keys move a focused entry (left and right a week,
     Shift a day; up and down a few pixels, Shift one), Alt with them a bar's
-    end or its size; Enter opens it and Delete removes it; the entry's editor
-    has its dates. *More tips* under the chart lists all of this.
+    end or its size (down makes it taller); Enter opens it and Delete removes
+    it; the entry's editor has its dates. *More tips* under the chart lists all
+    of this.
   - **Time:** pick days, weeks, months, quarters or years; set the *Time
     frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
-    months) or two dates. *Export* a PNG or SVG, or print, on white (the SVG
+    months) or two dates. A roadmap wider than the window opens at *Time now*.
+    *Export* a PNG or SVG, or print, on white (the SVG
     is made of plain shapes and text, so slides and drawing programs can place,
     scale and edit it): the picture carries the plan's name, the day and the overall status, then the
     chart, the legend and the key dates. *Present* (beside *Export*) hides the
