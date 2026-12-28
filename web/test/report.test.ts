@@ -1,7 +1,7 @@
 // The Status report (#332): buildReport() over a small plan, one change at a time, and the default "since" version.
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { mk, norm } from '../src/model/core';
-import { buildReport, defaultSince } from '../src/model/report';
+import { buildReport, decHeads, defaultSince } from '../src/model/report';
 import type { Item, Plan } from '../src/model/types';
 
 const dep = (id: string) => ({ id, type: 'FS' as const, lag: 0, st: 'auto' as const, note: '' });
@@ -82,7 +82,10 @@ describe('buildReport (#332)', () => {
     const r = buildReport(B, N, { raid: true, dec: true });
     expect(r.raid).toMatchObject({ open: 2, added: 1, overdue: 1 });
     expect(r.raid!.rows.map(x => [x.id, x.label, x.note])).toEqual([['r0', 'Risk', ''], ['r1', 'Issue', 'New; Overdue, due Mar 1']]);
-    expect(r.decisions!.map(x => [x.id, x.note])).toEqual([['d0', 'Mar 8: Go']]);
+    expect(r.decisions!.map(x => [x.id, x.label, x.note])).toEqual([['d0', 'Mar 8', 'Go']]);
+    expect(decHeads(r.decisions!)[0]).toBe('Date');
+    // A report saved before #638 holds the status first and the date with the text.
+    expect(decHeads([{ ...r.decisions![0]!, label: 'Decided', note: 'Mar 8: Go' }])[0]).toBe('Status');
     expect(buildReport(B, N, OFF).raid).toBeUndefined();
   });
 

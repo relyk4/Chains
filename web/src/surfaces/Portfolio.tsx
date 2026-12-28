@@ -2,10 +2,10 @@
 // its rollup progress and late flags, and an objective's or feature's own Start and Due (#557) with its late flag. Read
 // only: a row opens its item (or release) in its plan, where its dates are edited. The pick is a per-browser saved set;
 // the server leaves out any plan you can't view (#375).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { MON, today } from '../../../shared/dates';
 import { dn, fd, fdPair, norm, pl } from '../model/core';
-import { portfolio, type PfOwn, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
+import { pfMonths, portfolio, type PfOwn, type PfPlan, type PfRow, type Portfolio as PfData } from '../model/portfolio';
 import { openRel } from '../state/actions';
 import { api } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -96,21 +96,21 @@ export function Portfolio() {
   </main>;
 }
 
-/** The month starts between lo and hi, as day numbers. */
-function months(lo: number, hi: number): number[] {
-  const d = new Date(lo * 864e5), out: number[] = [];
-  for (let y = d.getUTCFullYear(), m = d.getUTCMonth(); ; m++) { const n = Date.UTC(y, m, 1) / 864e5; if (n > hi) break; if (n >= lo) out.push(n) }
-  return out;
-}
-
 function Chart({ plans, lo: lo0, hi: hi0 }: { plans: PfPlan[]; lo: number | null; hi: number | null }) {
   const t = dn(today())!, lo = Math.min(lo0 ?? t, t) - 7, hi = Math.max(hi0 ?? t, t) + 7, w = hi - lo + 1;
   const x = (n: number) => `${((n - lo) / w) * 100}%`;
-  return <div className="pf-chart" id="pf-chart" role="table" aria-label="Portfolio timeline">
+  const mos = pfMonths(lo, hi), ref = useRef<HTMLDivElement>(null);
+  // A long timeline is wider than the page and scrolls: when today is off its right edge, start with today in view.
+  useLayoutEffect(() => {
+    const box = ref.current!.parentElement!, name = ref.current!.querySelector('.pf-axis .pf-name')!, now = ref.current!.querySelector('.pf-now')!;
+    const b = box.getBoundingClientRect(), n = now.getBoundingClientRect().left, l = name.getBoundingClientRect().right;
+    if (n > b.right) box.scrollLeft += n - l - (b.right - l) / 4;
+  }, []);
+  return <div className="pf-chart" id="pf-chart" ref={ref} style={{ '--pf-n': mos.length } as CSSProperties} role="table" aria-label="Portfolio timeline">
     <div className="pf-row pf-axis" role="row"><span className="pf-name" role="columnheader">Plan and item</span>
       <span className="pf-num" role="columnheader">Done</span><span className="pf-flag" role="columnheader"><span className="vh">Status</span></span>
       <span className="pf-track" role="columnheader" aria-label="Timeline">
-        {months(lo, hi).map(m => <span key={m} className="pf-mo" style={{ left: x(m) }}>{MON[new Date(m * 864e5).getUTCMonth()]}</span>)}
+        {mos.map(m => <span key={m.at} className="pf-mo" style={{ left: x(m.at) }}>{m.year !== null ? <b>{m.year}</b> : null}{MON[m.month]}</span>)}
       </span></div>
     {plans.map(p => <div key={p.id} className="pf-plan" role="rowgroup" data-pf-plan={p.id}>
       <div className="pf-row pf-ph" role="row">
@@ -135,7 +135,7 @@ function PfLine({ plan, r, x, now }: { plan: string; r: PfRow; x: (n: number) =>
   const ownTip = o ? [ownSay(o), o.flag].filter(Boolean).join('. ') : '';
   return <div className={'pf-row pf-k-' + r.kind} role="row" data-pf-row={r.id}>
     <span className="pf-name" role="rowheader">
-      <button className="lnk pf-open" title={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
+      <button className="lnk pf-open" data-tip={`Open ${r.name} in its plan`} onClick={() => openRow(plan, r)}>{r.kind === 'rel' ? <Ico n="flag" /> : null}{r.name}</button>
       {/* Its own Due (else Start), late or at risk by them; edited in its plan, which the name opens. */}
       {o ? <Tip tip={ownTip}><span className={'chip pf-due' + (o.late ? ' late' : o.risk ? ' late rk' : '')} tabIndex={0} data-pf-due={r.id}>
         {o.due !== null ? `Due ${fd(o.due)}` : `Start ${fd(o.sb!)}`}</span></Tip> : null}
