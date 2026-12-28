@@ -203,10 +203,11 @@ function restorePeople(ctx: Restore): void {
       if (con.query("UPDATE people SET name=?, team_id=?, role=?, ext_id=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR team_id IS NOT ? OR role IS NOT ? OR ext_id IS NOT ?)")
         .run(name, team, r, opt(p.ext_id), id, name, team, r, opt(p.ext_id)).changes) bump("people", false);
     }
-    // Privileges (#748), as the file has them; an older file has none, so they keep theirs.
+    // Privileges (#748), as the file has them on its teams; an older file has none, so they keep theirs.
     if (Array.isArray(td.privs)) {
-      const who = personId(login)!, privs = list(td.privs).filter(g => personId(g.login) === who).flatMap(g => { const t = teamId(g.team), priv = PRIVS.find(k => k === g.priv); return t === null || !priv ? [] : [{ team_id: t, priv }] });
-      if (!sameGrants(grantsOf(con, who), privs)) { setGrants(con, who, privs, me.id, ts); if (id !== null) bump("people", false) }
+      const who = personId(login)!, here = grantsOf(con, who), named = new Set(list(td.teams).map(t => teamId(t.name)));
+      const privs = [...here.filter(g => !named.has(g.team_id)), ...list(td.privs).filter(g => personId(g.login) === who).flatMap(g => { const t = teamId(g.team), priv = PRIVS.find(k => k === g.priv); return t === null || !priv ? [] : [{ team_id: t, priv }] }).filter(g => named.has(g.team_id))];
+      if (!sameGrants(here, privs)) { setGrants(con, who, privs, me.id, ts); if (id !== null) bump("people", false) }
     }
     // Counted toward capacity (#556); an older file has none, so they keep what they have here. Ended sprints keep
     // counting them as before, as on an edit (the file's capacity rows, restored next, say their own).

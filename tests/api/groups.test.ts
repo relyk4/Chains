@@ -104,6 +104,11 @@ describe("GroupsTest", () => {
       const p = await me(20, [DP_PM]);
       expect([p.team_id, p.role]).toEqual([teams.dp, "pm"]);
       await me(0); await me(1); await me(8); await me(20, ["/chains-users"]);
+      // Leaving by a group ends what they were let do on the team (#748), and the audit log says so.
+      await as(ROOT, "PATCH", `/api/people/${ids[0]}`, { privs: [{ team_id: teams.dp, priv: "sprints" }] });
+      expect((await me(0, ["/chains-users"])).privs).toEqual([]);
+      expect((await as(ROOT, "GET", "/api/audit?action=privs")).entries[0]).toMatchObject({ who: "Sign-in groups", before: "Manage sprints (Data platform)", after: "None" });
+      await me(0, groupsOf(0));
     },
 
     async test_05_manual_teams_are_untouched() {

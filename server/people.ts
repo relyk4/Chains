@@ -64,14 +64,16 @@ function followGroups(con: Database, p: Person, groups: string[], ts: number): v
   // The PM role on a following team comes from its PM group, so it goes when they leave that group.
   const role: Role = p.role === "admin" ? "admin" : pm ? "pm" : p.role === "pm" && (cur || hit) ? "member" : p.role;
   if (team === p.team_id && role === p.role) return;
-  const before = personRec(p, grantsOf(con, p.id)), was = { role: p.role, team: p.team_id };
+  const had = grantsOf(con, p.id), before = personRec(p, had), was = { role: p.role, team: p.team_id };
   con.query("UPDATE people SET team_id=?, role=?, rev=rev+1 WHERE id=?").run(team, role, p.id);
   if (team !== was.team) dropGrants(con, p.id, was.team);
   Object.assign(p, { team_id: team, role, rev: p.rev + 1 });
-  logTeamChange(con, null, "person", p.id, team ?? cur?.id ?? null, before, personRec(p, grantsOf(con, p.id)), ts);
+  const left = grantsOf(con, p.id);
+  logTeamChange(con, null, "person", p.id, team ?? cur?.id ?? null, before, personRec(p, left), ts);
   // Made by the sign-in proxy's groups, not a person: the audit names the groups as who.
   const who = display(p), tn = (id: number | null) => (id === null ? "No team" : teamById(con, id)?.name ?? "Deleted team");
   if (was.role !== role) audit(con, "Sign-in groups", "role", who, was.role, role);
+  if (!sameGrants(had, left)) audit(con, "Sign-in groups", "privs", who, grantsText(con, had), grantsText(con, left));
   if (was.team !== team) audit(con, "Sign-in groups", "person_team", who, tn(was.team), tn(team));
 }
 
@@ -144,7 +146,7 @@ function personCan(me: Person, p: Person, follow: Set<number>): string[] {
   const into = p.team_id !== null || me.role === "admin" || !follow.has(me.team_id ?? -1);
   if (teamOk && !followed && into) out.push("team");
   if ((!followed || me.role === "admin") && !isListedAdmin(p.login) && (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id })))) out.push("role");
-  if (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id }))) out.push("capacity", "privs");
+  if (me.role === "admin" || (p.team_id !== null && can(me, "team", { team_id: p.team_id }))) out.push("capacity", ...(p.id === me.id ? [] : ["privs"]));
   // Built-in accounts (#395): an admin sets anyone's temporary password; a PM only a member's on their team, never an
   // admin's, a PM's, someone --admins lists or someone who signs in through the proxy (any of those would hand the PM
   // their account).
@@ -346,8 +348,8 @@ export function routePeople(method: string, p: string[], q: Map<string, string>,
     const had = grantsOf(con, x.id), leaves = Object.hasOwn(set, "team_id") && set.team_id !== x.team_id ? x.team_id : null;
     let privs = had;
     if (Object.hasOwn(b, "privs")) {
-      if (!allowed.includes("privs")) return err(403, NOT_ALLOWED);
-      const r = privsArg(con, b.privs, me, Object.hasOwn(set, "team_id") ? set.team_id as number | null : x.team_id, had);
+      if (!allowed.includes("privs") && x.id !== me.id) return err(403, NOT_ALLOWED);
+      const r = privsArg(con, b.privs, me, x.id, Object.hasOwn(set, "team_id") ? set.team_id as number | null : x.team_id, had);
       if (Array.isArray(r)) return r;
       privs = r.privs;
     }

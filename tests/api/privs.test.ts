@@ -35,6 +35,14 @@ describe("PrivsTest", () => {
       expect((await give(PAT, MO, [{ team_id: team, priv: "capacity" }]))[0]).toBe(400);
       expect((await give(PAT, MO, sprints(9999)))[0]).toBe(404);
       expect((await person(MO)).privs).toEqual([]);
+      // Not to oneself: it would outlast a demotion. Nor is the page told it could.
+      expect(await give(PAT, PAT, sprints(team))).toEqual([403, { error: "You can't give yourself a privilege; another admin or PM can" }]);
+      expect((await give(ADA, ADA, sprints(other)))[0]).toBe(403);
+      expect((await as(PAT, "GET", "/api/me")).person.can).not.toContain("privs");
+      const pat = (await person(PAT)).id;
+      await as(ADA, "PATCH", `/api/people/${pat}`, { role: "member" });
+      expect([(await as(PAT, "GET", "/api/sprints")).can_edit, (await call(PAT, "POST", "/api/sprints", { name: "X", start: "2031-01-06", end: "2031-01-17" }))[0]]).toEqual([false, 403]);
+      await as(ADA, "PATCH", `/api/people/${pat}`, { role: "pm" });
       const [c, r] = await give(PAT, MO, sprints(team));
       expect([c, r.privs]).toEqual([200, sprints(team)]);
       // A colleague isn't told; the person and whoever may change it are.
@@ -87,6 +95,10 @@ describe("PrivsTest", () => {
       await as(ADA, "POST", "/api/team/restore", { team_data: older });
       expect((await person(MO)).privs).toEqual([]);
       await as(ADA, "POST", "/api/team/restore", { team_data: file });
+      expect((await person(MO)).privs).toEqual(had);
+      // A team the file hasn't got keeps the privileges given on it.
+      const name = (await as(ADA, "GET", "/api/teams")).find((t: Json) => t.id === other).name;
+      await as(ADA, "POST", "/api/team/restore", { team_data: { ...file, teams: file.teams.filter((t: Json) => t.name !== name), privs: file.privs.filter((g: Json) => g.team !== name) } });
       expect((await person(MO)).privs).toEqual(had);
     },
 
