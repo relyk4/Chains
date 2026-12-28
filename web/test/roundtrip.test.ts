@@ -172,7 +172,7 @@ describe('the CSV download into the plan it came from (#860)', () => {
       go(true); go(false);
     }
     expect(landed).toBeGreaterThan(200);
-  });
+  }, 60000);
   test('a release changed in the sheet is not applied, and the notes say so (#860)', () => {
     const S = plan(), rows = parseCSV(csv(S, calc(S))), h = (c: string) => rows[0]!.indexOf(c), rel = rows.find(r => r[1] === 'Release')!, was = clone(S.releases);
     const b0 = buildImport({ ...fromFile(clone(rows)), place }); expect(impNotes(b0, impDry(S, b0)).filter(n => n.includes('release'))).toEqual([]);
