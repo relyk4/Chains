@@ -416,7 +416,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
     if (lvl[ri] !== 'obj') return; const nm = val(r, 'name'), first = objRow.get(nm.toLowerCase()); let o: ImpItem;
     // Two rows of one name are one objective, unless their keys or ids say they are two (#860).
     if (first !== undefined && differ(first, ri)) items.push(o = mk(nid(), 'obj', null, nm)); else { o = obj(nm); if (first === undefined) objRow.set(nm.toLowerCase(), ri) }
-    keyed(o, r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); Object.assign(o, gd(r, ri)); rowItem[ri] = o;
+    keyed(o, r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); o.rel = relOf(r, ri); Object.assign(o, gd(r, ri)); rowItem[ri] = o;
   });
   rows.forEach((r, ri) => {
     if (lvl[ri] !== 'feat') return; const nm = val(r, 'name'), po = rowItem[pr[ri]!];
@@ -437,7 +437,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && !rowItem[ri]) { if (on(ri)) sub++; task(r, ri) } });
   rows.forEach((r, ri) => {
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
-    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
+    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), rel: relOf(r, ri), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
   });
   // The app's own CSV (#661): the fields of a row no column maps to, and each release as the file has it.
   more?.forEach((o, ri) => { const it = rowItem[ri]; if (it) Object.assign(it, o) });
@@ -471,9 +471,9 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
 }
 
 /** amb: the imported items that could be more than one of the plan's (Several match): nothing is done with them. skip:
- * those, and what would be added under them. clash: the imported items left unmatched whose ticket key is on another kind
+ * those, and what would be added under them. maybe: the plan's items they could be. clash: the imported items left unmatched whose ticket key is on another kind
  * of item in the plan (#663), with that item. */
-export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; skip: Set<string>; clash: Map<string, Item> }
+export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; skip: Set<string>; maybe: Set<Item>; clash: Map<string, Item> }
 /** An item's labels as the import compares them: one with a comma in it is two in a file. */
 const labKeys = (ls: string[] | undefined) => normLabels((ls ?? []).flatMap(l => l.split(','))).map(labKey).join();
 /** An item's ticket key as matching compares it. */
@@ -483,7 +483,7 @@ const relName = (rs: readonly Release[], id: string | undefined) => (id && rs.fi
  * all the file says. row: of the file's items, plan: of the plan's. */
 function texts(P: Plan, b: Built, calc: () => Computed) {
   const { f, st, own, cf } = b.held, mine = new Map((b.all ?? b.items).map(i => [i.id, i])), at = new Map(P.items.map(i => [i.id, i])), L = P.statuses;
-  const fits = (x: string, t: ItemType) => x === 'startedOn' || x === 'doneOn' ? t === 'task' || (own && !isGrp({ type: t })) : x === 'startBy' ? own || (t !== 'ms' && t !== 'ext') : x === 'rel' ? t === 'task' || t === 'feat' : x === 'pi' || x === 'sprint' ? hasPs(t) : true;
+  const fits = (x: string, t: ItemType) => x === 'startedOn' || x === 'doneOn' ? t === 'task' || (own && !isGrp({ type: t })) : x === 'startBy' ? own || (t !== 'ms' && t !== 'ext') : x === 'pi' || x === 'sprint' ? hasPs(t) : true;
   const text = (i: Item, notes: string, rel: string, state: string) => JSON.stringify([
     f.filter(x => fits(x, i.type)).map(x => x === 'notes' ? notes.trim() : x === 'rel' ? rel : x === 'key' ? keyOf(i) : x === 'labels' ? labKeys(i.labels) : String(i[x as 'owner'] ?? '').trim()),
     st && !isGrp(i) ? state : '', own ? (i.type === 'ms' ? [i.target] : i.type === 'ext' ? [i.team, i.ref] : [i.blocker]).map(v => String(v ?? '').trim()) : '', cf.map(id => String(i.custom?.[id] ?? '')),
@@ -491,7 +491,7 @@ function texts(P: Plan, b: Built, calc: () => Computed) {
   return {
     row: (i: ImpItem) => text(i, i.notes, relName(b.rels, i.rel) || (i.type === 'task' && i.parent ? relName(b.rels, mine.get(i.parent)?.rel) || relName(P.releases, at.get(i.parent)?.rel) : ''),
       i.blank ? 'empty' : i.type === 'task' && L ? stByName(L, i.stn ?? '')?.id ?? 'other' : i.status),
-    plan: (i: Item) => text(i, hasLinks(i.notes) ? linksText(i.notes, P, calc()) : i.notes, relName(P.releases, i.rel) || (i.type === 'task' && i.parent ? relName(P.releases, at.get(i.parent)?.rel) : ''),
+    plan: (i: Item) => text(i, hasLinks(i.notes) ? linksText(i.notes, P, calc()) : i.notes, relName(P.releases, i.rel) || (i.type === 'task' && i.rel !== '-' && i.parent ? relName(P.releases, at.get(i.parent)?.rel) : ''),
       i.type === 'task' && L ? statusOf(L, i).id : i.type === 'ext' && !own && i.status !== 'delivered' ? 'pending' : i.status),
   };
 }
@@ -518,11 +518,10 @@ function theSame(rs: readonly ImpItem[], es: readonly Item[], n: number, free: (
 // once among its siblings in the file and in the plan; else theSame(); else nothing is done with the row, and the dialog
 // says Several match. A file doesn't say where a milestone or external sits, so all of the plan's are its siblings. An
 // objective or feature whose name is nowhere among its siblings is the plan's only one of that name, wherever it is, when
-// the file has it once too (#239). A row whose key the plan doesn't have is not matched by name when several of the plan's
-// items have that name. The whole file is matched, also when only some rows are picked. A ctx item only places what's
-// under it: matched, it isn't updated.
+// the file has it once too (#239). The whole file is matched, also when only some rows are picked. A ctx item only
+// places what's under it: matched, it isn't updated.
 function impMatch(P: Plan, b: Built): Matched {
-  const file = b.all ?? b.items, to = new Map<string, Item>(), taken = new Set<Item>(), amb = new Set<string>(), skip = new Set<string>(), k = keyOf;
+  const file = b.all ?? b.items, to = new Map<string, Item>(), taken = new Set<Item>(), amb = new Set<string>(), skip = new Set<string>(), maybe = new Set<Item>(), k = keyOf;
   const nm = (i: Item) => i.name.trim().toLowerCase(), kind = (i: Item) => `${i.type}\n${nm(i)}`;
   // Lists in plan order, by id, key and name: a search of the whole plan for every row takes too long (#655).
   const list = <T,>(xs: readonly T[], f: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of xs) { const q = f(x); if (!q) continue; const l = m.get(q); if (l) l.push(x); else m.set(q, [x]) } return m };
@@ -536,17 +535,17 @@ function impMatch(P: Plan, b: Built): Matched {
   for (const t of ['obj', 'feat', 'task', 'ms', 'ext'] as const) {
     const its = file.filter(i => i.type === t), ok = (e: Item) => e.type === t && !taken.has(e);
     for (const it of its) { const i = it.rid ? byId.get(it.rid) : undefined, e = i && ok(i) ? i : k(it) ? byKey.get(k(it))?.find(ok) : undefined; if (e) pair(it, e) }
-    const left: ImpItem[] = [], fresh = (it: ImpItem) => !!k(it) && (byKind.get(kind(it))?.length ?? 0) > 1;
+    const left: ImpItem[] = [];
     for (const [q, all] of list(its, i => sib(i, up(i)))) {
       const rs = all.filter(it => !to.has(it.id)), es = planSib.get(q) ?? [], may = rs.filter(it => es.some(e => free(it, e)));
       left.push(...rs.filter(it => !may.includes(it))); if (!may.length) continue;
-      if (all.length === 1 && es.length === 1 && !fresh(may[0]!)) { pair(may[0]!, es[0]!); continue }
+      if (all.length === 1 && es.length === 1) { pair(may[0]!, es[0]!); continue }
       for (const [it, e] of theSame(may, es, all.length, free, e => calc().code[e.id], T ??= texts(P, b, calc), linked())) pair(it, e);
-      for (const it of may) if (!to.has(it.id)) amb.add(it.id);
+      for (const it of may) if (!to.has(it.id)) { amb.add(it.id); for (const e of es) if (free(it, e)) maybe.add(e) }
     }
     if (t === 'feat') for (const it of left) {
       const es = byKind.get(kind(it)) ?? [], could = es.filter(e => free(it, e));
-      if (could.length && es.length === 1 && fileKind.get(kind(it))!.length === 1) pair(it, could[0]!); else if (could.length) amb.add(it.id);
+      if (could.length && es.length === 1 && fileKind.get(kind(it))!.length === 1) pair(it, could[0]!); else if (could.length) { amb.add(it.id); for (const e of could) maybe.add(e) }
     }
     for (const it of its) if (!b.live && !to.has(it.id) && (amb.has(it.id) || (it.parent && skip.has(it.parent)))) skip.add(it.id);
   }
@@ -557,7 +556,8 @@ function impMatch(P: Plan, b: Built): Matched {
     if (!it.ctx && k(it)) { const o = byKey.get(k(it))?.find(e => e.type !== it.type); if (o) clash.set(it.id, o) }
   }
   for (const t of ['feat', 'obj']) { const has = new Set(add.map(i => i.parent)); add = add.filter(i => !((i.auto || i.ctx) && i.type === t && !has.has(i.id))) }
-  return { idm, upd, add, amb, skip, clash };
+  for (const e of taken) maybe.delete(e);
+  return { idm, upd, add, amb, skip, maybe, clash };
 }
 /** links: the file's links the import adds, each with the item that gains it (one of the plan's, or one of add). loops:
  * those left out because, with the plan's own links and the ones before them, they would make a loop (#659), in words.

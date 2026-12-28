@@ -127,7 +127,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .gcaps.L{flex-direction:row-reverse;transform:translate(-100%,-50%)}
 .gcap{flex:none;padding:0 calc(var(--s2)*var(--z,1));border:1px dashed var(--hair);border-radius:var(--r-1);background:var(--bg);color:var(--mute);font:inherit;font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);font-variant-numeric:tabular-nums;line-height:calc(18px*var(--z,1));white-space:nowrap;cursor:pointer}
 .gcap:not(.more):hover{border-color:var(--mute);color:var(--ink)}
-.gcap.more{cursor:default}
+.gcap.more{margin:0;cursor:default}
 .vtg{position:absolute;z-index:4;transform:translate(-50%,-50%);border-style:dashed;color:var(--mute);font-size:calc(var(--t-xs)*var(--z,1));font-weight:var(--w-medium);line-height:calc(16px*var(--z,1));padding:0 calc(var(--s2)*var(--z,1));box-shadow:0 0 0 2px var(--bg)}
 .ah{fill:var(--c)}
 .ah.bk{fill:var(--red)}
@@ -237,7 +237,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .sg.prog{background:var(--doing)}
 .sg.done{background:var(--ok)}
 .sg.over{background:var(--late)}
-.sg.ls{background:repeating-linear-gradient(135deg,var(--late) 0 3px,transparent 3px 6px);border:1px solid var(--late)}
+.sg.ls{background:repeating-linear-gradient(135deg,var(--late) 0 3px,var(--plan) 3px 6px);border:1px solid var(--late)}
 .th{position:absolute;top:-4px;bottom:-4px;width:var(--grab);cursor:ew-resize;z-index:1}
 .th.l{left:-6px}
 .th.r{right:-6px}
@@ -279,6 +279,14 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tl .tmk::after{left:min(0px,calc(50% - var(--hit-l,var(--ctl-xs)/2)));right:min(0px,calc(50% - var(--hit-r,var(--ctl-xs)/2)))}
 .tlp .xq.delivered{background:var(--ok);border-color:var(--ok)}
 .tmk.od .dia,.tmk.od .xq{background:var(--late);border-color:var(--late)}
+/* Connection lines (#564, TimelineLines.tsx): first in .tlp, so bars and markers, which are solid, cover them. .tllh is
+   a line's clear, wider twin, for the pointer. */
+.tlls{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.tlln,.tllh{fill:none;stroke:var(--mute);stroke-width:1.5}
+.tlln.late{stroke:var(--late)}
+.tlls marker path{fill:var(--mute)}
+.tlls marker .late{fill:var(--late)}
+.tllh{stroke:transparent;stroke-width:9;pointer-events:stroke}
 .tln{position:absolute;height:0;border-top:2px dotted var(--mute)}
 .fcs{position:absolute;left:0;top:0;bottom:0;width:4px}
 .fcs.feat{width:8px}
@@ -298,7 +306,8 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tlu.lo{top:21px}
 .tlu.now{color:var(--ink);font-weight:var(--w-bold);background:var(--hover)}
 .tlrow{display:flex;height:30px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.tll{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1px solid var(--hair);display:flex;align-items:center;gap:var(--s3);padding-right:var(--s3);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;cursor:pointer}
+/* The shadow is the row's line again, solid: the row's own lets the pane's lines show through beside the names. */
+.tll{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1px solid var(--hair);display:flex;align-items:center;gap:var(--s3);padding-right:var(--s3);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;cursor:pointer;box-shadow:0 1px 0 color-mix(in srgb,var(--line) 70%,var(--bg))}
 .tll.obj{background:var(--pane);font-weight:var(--w-medium)}
 .tll.feat{font-weight:var(--w-medium)}
 .tll.tlsec{background:var(--pane);font-weight:var(--w-medium);cursor:default}
