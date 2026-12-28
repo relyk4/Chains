@@ -22,7 +22,7 @@ async function b64(f: File) {
 export function ItemFiles({ pid, id, onCount }: { pid: string; id: string; onCount: (n: number) => void }) {
   const can = useCanEdit(), base = `/api/plans/${encodeURIComponent(pid)}`, [busy, setBusy] = useState(false), pick = useRef<HTMLInputElement>(null);
   const list = useLoad(`${pid}:${id}`, () => api<Listing>('GET', `${base}/items/${encodeURIComponent(id)}/files`)), l = list.data;
-  useEffect(() => { if (l) onCount(l.files.length) }, [l, onCount]);
+  useEffect(() => { onCount(l ? l.files.length : 0) }, [l, onCount]);
   const upload = async (fs: FileList | null) => {
     if (!fs?.length || !l) return;
     setBusy(true);

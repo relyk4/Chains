@@ -204,7 +204,7 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
       {saves}
     </aside>
     <Stage label="Saved report" note={<span className="hint">As it was sent.</span>}>
-      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : got.err ? <ErrorRetry onRetry={got.retry}>{'Couldn\'t open that report: ' + got.err}</ErrorRetry> : null}</Stage>
+      {r ? <ReportDoc d={r.data.report} rag={r.rag} summary={r.summary} since={r.data.since} links={r.data.links} /> : got.err ? <ErrorRetry busy={got.busy} onRetry={got.retry}>{'Couldn\'t open that report: ' + got.err}</ErrorRetry> : null}</Stage>
   </>;
 }
 

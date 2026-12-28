@@ -46,18 +46,19 @@ function openRow(plan: string, r: PfRow) {
 
 export function Portfolio() {
   const plans = useStore(s => s.plans), [pick, setPick] = useState(loadPick), dup = useMemo(() => planDupNote(plans), [plans]);
-  const ids = useMemo(() => (pick ?? plans.map(p => p.id)).filter(id => plans.some(p => p.id === id)), [pick, plans]), key = ids.join(',');
+  const ids = useMemo(() => (pick ?? plans.map(p => p.id)).filter(id => plans.some(p => p.id === id)), [pick, plans]), asked = ids.join(',');
   // A pick with nothing left in it (every plan unticked, or the picked plans are gone) asks for nothing: an empty
   // ?plans= reads as no pick at all, which is every plan (#636).
   const none = pick !== null && !ids.length;
   // The open plan's saved rev while it is in the portfolio: each save of it (or another tab's, loaded) reads again (#637).
   const rev = useStore(s => s.cur && ids.includes(s.cur.id) ? s.cur.rev : 0);
-  const got = useLoad(none ? null : key, async () => {
+  // The list's order goes by the last change: a new order is the same portfolio, read again (#1041).
+  const got = useLoad(none ? null : ids.toSorted().join(','), async live => {
     // The open plan's last edit is saved first, so the server's copy read here has it (#637).
-    await flush();
-    const r = await api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(key));
+    await flush(); if (!live()) throw new Error('read again with the save');
+    const r = await api<{ plans: { id: string; name: string; data: unknown }[] }>('GET', '/api/portfolio?plans=' + encodeURIComponent(asked));
     return portfolio(r.plans.flatMap(p => { const S = norm(p.data); return S ? [{ id: p.id, name: p.name, S }] : [] }));
-  }, rev), P = got.data;
+  }, `${rev}:${asked}`), P = got.data;
   const toggle = (id: string, on: boolean) => {
     const next = on ? plans.filter(p => p.id === id || ids.includes(p.id)).map(p => p.id) : ids.filter(x => x !== id);
     setPick(next); LS.set(K.portfolio, JSON.stringify(next));

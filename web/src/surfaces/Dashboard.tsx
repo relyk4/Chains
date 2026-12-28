@@ -37,7 +37,7 @@ export function DashboardButton({ on }: { on: boolean }) {
   </button></Tip>;
 }
 
-interface Mine { key: string; w: Widget[] | null; ready: boolean; err: string }
+interface Mine { key: string; w: Widget[] | null; ready: boolean; err: string; busy?: boolean }
 /** The same widgets with the same settings, both as the server or this browser's copy gave them. */
 const same = (a: readonly Widget[] | null, b: readonly Widget[] | null) => JSON.stringify(a) === JSON.stringify(b);
 type Dlg = { add: true } | { set: string } | null;
@@ -62,7 +62,7 @@ export function Dashboard() {
   const widgets = own ?? (b && ready ? fromPins(b.pins) : null);
   const again = () => {
     if (err) board.retry();
-    if (tid !== null && !ready) { setMine({ key, w: cachedLayout(me, tid).w, ready: false, err: '' }); setTries(n => n + 1) }
+    if (tid !== null && !ready) { setMine(m => m && { ...m, busy: true }); setTries(n => n + 1) }
   };
   const [dlg, setDlg] = useState<Dlg>(null);
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), calOn = moduleOn(p, 'calendar');
@@ -128,10 +128,10 @@ export function Dashboard() {
         </RowMenu>
       </Toolbar>
       {tid === null ? <Empty id="db-noteam" icon="chart">You are not on a team yet, so there is no dashboard to show.</Empty>
-        : !widgets && (err || layErr) ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{`Couldn't load the dashboard: ${err || layErr}`}</ErrorRetry>
+        : !widgets && (err || layErr) ? <ErrorRetry id="db-err" retryId="db-retry" busy={board.busy || !!lay?.busy} onRetry={again}>{`Couldn't load the dashboard: ${err || layErr}`}</ErrorRetry>
         : !widgets ? <ul className="dash-grid" aria-busy="true">{[1, 2, 3].map(i => <li key={i} className="dw"><div className="dw-card"><Skeleton size="fill" label="Loading the dashboard" /></div></li>)}</ul>
         : !widgets.length ? <Empty id="db-none" icon="chart" title="Your dashboard is empty" framed action={addBtn}>Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Empty>
-        : <>{layErr || err ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{layErr ? `Couldn't load your dashboard layout, so this browser's copy shows. It can be changed once yours has loaded: ${layErr}`
+        : <>{layErr || err ? <ErrorRetry id="db-err" retryId="db-retry" busy={board.busy || !!lay?.busy} onRetry={again}>{layErr ? `Couldn't load your dashboard layout, so this browser's copy shows. It can be changed once yours has loaded: ${layErr}`
           : `Couldn't load the team's dashboard, so only your own layout shows: ${err}`}</ErrorRetry> : null}
         <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
           name={id => { const w = widgets.find(x => x.id === id); return w ? titleOf(w) : '' }}
