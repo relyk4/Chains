@@ -18,9 +18,11 @@ const OWN_STATUS = 'relyk chains status';
 /** An imported item: rid is the Relyk Chains id a Jira download carries, used for matching and dropped on apply; ctx
  * marks an item kept only to place the picked rows under it (made by a row not picked, or a group the import makes
  * up, when rows are picked). */
-/** stn: the row's own status name, for a plan's custom statuses (#389). nth: of a milestone or external, which it is of
- * the file's rows of its kind and name (from 0), picked or not, and how many those are (#860). */
-export type ImpItem = Item & { rid?: string; ctx?: boolean; stn?: string; nth?: [number, number] };
+/** stn: the row's own status name, for a plan's custom statuses (#389). nth: of a milestone, external or objective, which it is of
+ * the file's rows of its kind and name (from 0), picked or not, and how many those are (#860). num: its outline number
+ * in the app's own CSV ("M2"). hit: the plan's item the whole file matches its row to, '' for none, when only some rows
+ * are picked. blank: the file has a status, but this row's cells are empty. */
+export type ImpItem = Item & { rid?: string; ctx?: boolean; stn?: string; nth?: [number, number]; num?: string; hit?: string; blank?: boolean };
 /** [field, label, required, header names it's guessed from] */
 export const IFIELDS: [string, string, boolean, string[]][] = [
   ['name', 'Name', true, ['summary', 'task name', 'name', 'title', 'task', 'issue summary']],
@@ -196,8 +198,9 @@ export interface Place { feat: { id: string } | { name: string }; obj: { id: str
  * the file makes. Applied only when it fits the row (an objective for a feature, a feature for a task). */
 export type Under = { id: string; type: 'obj' | 'feat' } | { row: number };
 /** pick: the file rows to import (indexes into rows); without it every row is. under: rows' picked parents. fields: the
- * plan's custom fields (#360); a column named like one fills it. has: rows not picked whose item the plan already has,
- * with that item's id (#663): a picked row's link to one is kept, on the plan's item. from: for a column the reader
+ * plan's custom fields (#360); a column named like one fills it. has: the rows whose item the plan already has when
+ * the whole file is matched, with that item's id: a picked row is the same item as in the whole file (#860), and its
+ * link to a row not picked is kept, on the plan's item (#663). from: for a column the reader
  * added to a tool's export (importTools.ts), the file's own columns it was read from (#660): they count as read, and
  * the first one behind Type is the type the row list shows. */
 export interface ImportSrc {
@@ -206,7 +209,7 @@ export interface ImportSrc {
   /** What the reader of the app's own CSV download knows beyond the mapped columns (#661, importOwn.ts): the links
    * with their type, lag, state and note; per row, item fields no column maps to (a milestone's target, an external's
    * team); and the releases' details. */
-  links?: readonly RowLink[]; more?: ReadonlyMap<number, Partial<Item>>; rels?: readonly Omit<Release, 'id'>[];
+  links?: readonly RowLink[]; more?: ReadonlyMap<number, Partial<ImpItem>>; rels?: readonly Omit<Release, 'id'>[];
 }
 /** Row `to` waits on row `from` (-1: the file names an item it doesn't hold; key is then its ticket key, if it named one). */
 export interface RowLink { to: number; from: number; type: LinkType; lag: number; st: Link['st']; note: string; key?: string }
@@ -409,9 +412,11 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
     const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
     const k = `${l} ${x.name.toLowerCase()}`, all = tops.get(k); if (all) all.push(x); else tops.set(k, [x]);
   });
+  rows.forEach((_, ri) => { const o = rowItem[ri]; if (lvl[ri] !== 'obj' || !o) return; const k = `obj ${o.name.toLowerCase()}`, all = tops.get(k); if (!all) tops.set(k, [o]); else if (!all.includes(o)) all.push(o) });
   for (const all of tops.values()) all.forEach((x, n) => { x.nth = [n, all.length] });
   // The app's own CSV (#661): the fields of a row no column maps to, and each release as the file has it.
   more?.forEach((o, ri) => { const it = rowItem[ri]; if (it) Object.assign(it, o) });
+  rowItem.forEach((it, ri) => { if (!it) return; if (hasSt && !val(rows[ri]!, 'status') && !val(rows[ri]!, 'cat')) it.blank = true; if (pick && has) it.hit ||= has.get(ri) ?? '' });
   for (const d of relsIn ?? []) { const k = d.name.toLowerCase(); let rl = relBy.get(k); if (!rl) { rl = { id: nid(), name: d.name, target: '', status: 'planned', notes: '' }; relBy.set(k, rl); rels.push(rl) } Object.assign(rl, d) }
   // Custom field columns: a date in any form Due takes; a value that doesn't fit its field is left out.
   const builtin = new Set(IFIELDS.flatMap(([f]) => cols(f))), cfc = cfColumns(head, fields ?? [], builtin);
@@ -443,28 +448,51 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
 export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; clash: Map<string, Item> }
 /** An item's ticket key as matching compares it. */
 const keyOf = (i: Item) => String(i.key || '').trim().toLowerCase();
+/** Which of the plan's items the file's milestones, externals and objectives are, for those whose name alone doesn't say
+ * (#860): when the plan or the file has more than one of a name. First the rows that are as the plan has them (owner,
+ * dates, reached or delivered or not), whose match changes nothing; then those that agree on the outline number, the
+ * owner or the end date. Where several fit alike, the outline number tells, then their order when the file has as many.
+ * Anything less certain is left out, and the dialog says Several match. direct: a row's match by id or key; all: the
+ * plan's items of its kind and name; may: whether the two may be one item. */
+function theSame(P: Plan, b: Built, direct: (it: ImpItem) => Item | undefined, all: (it: ImpItem) => Item[], may: (it: ImpItem, e: Item) => boolean) {
+  const out = new Map<ImpItem, Item>(), taken = new Set<Item>(), num = new Map<Item, string>(), n = { ms: 0, ext: 0, obj: 0 }, pre = { ms: 'M', ext: 'X', obj: '' };
+  for (const e of P.items) if (e.type === 'ms' || e.type === 'ext' || e.type === 'obj') num.set(e, pre[e.type] + ++n[e.type]);
+  let left: ImpItem[] = [];
+  for (const it of b.items) if (it.nth && it.hit === undefined) { const e = direct(it); if (e) taken.add(e); else left.push(it) }
+  const free = (it: ImpItem) => all(it).filter(e => !taken.has(e) && may(it, e)), take = (it: ImpItem, e: Item) => { out.set(it, e); taken.add(e) };
+  const one = (it: ImpItem, c: Item[]) => c.length < 2 ? c[0] : c.find(e => num.get(e) === it.num) ?? (it.nth![1] === all(it).length ? c.find(e => e === all(it)[it.nth![0]]) : undefined);
+  const done = (i: Item) => i.status === 'done' || i.status === 'delivered', own = (i: Item) => i.owner.trim();
+  const whole = (it: ImpItem, e: Item) => own(it) === own(e) && (['startBy', 'due', 'startedOn', 'doneOn'] as const).every(f => (it[f] || '') === (e[f] || '')) && (it.type === 'obj' || !b.hasSt || !!it.blank || done(it) === done(e));
+  const like = (it: ImpItem, e: Item) => (it.num && it.num === num.get(e) ? 'n' : '') + (own(it) && own(it) === own(e) ? 'o' : '') + (it.due && it.due === e.due ? 'd' : '');
+  const rest = () => { left = left.filter(it => !out.has(it)); return left };
+  for (const it of rest()) { const a = all(it); if (it.nth![1] === 1 && a.length === 1 && free(it).length) take(it, a[0]!) }
+  for (const it of rest()) { const c = free(it).filter(e => whole(it, e)), tops = c.filter(e => !e.parent), e = one(it, c) ?? (tops.length === 1 ? tops[0] : undefined); if (e) take(it, e) }
+  // A row's best guess holds only when what fits it fits alike and no other row wants the same item.
+  const want = new Map<Item, ImpItem[]>();
+  for (const it of rest()) { const c = free(it).filter(e => like(it, e)), e = new Set(c.map(e => like(it, e))).size === 1 ? one(it, c) : undefined; if (e) want.set(e, [...want.get(e) ?? [], it]) }
+  for (const [e, its] of want) if (its.length === 1) take(its[0]!, e);
+  return out;
+}
 // Pairs imported items with items already in plan P, so importing the same file again updates instead of duplicating:
 // by Relyk Chains id (from the Jira download), then ticket key, then same type, parent and name when neither has a key;
 // an objective or feature then also by name anywhere in the plan, when only one has it (#239), so what's under it lands
 // there. A file doesn't say where a milestone or external sits, so one matches by name wherever it is in the plan and stays
-// there (#860): when the file has as many of that name as the plan, each in turn; else the one in its top section, else the
-// only one. A ctx item only places what's under it: matched, it isn't updated.
+// there (#860). One of that name in both is it; with more, theSame() below decides, and a doubt adds the row as new. A
+// ctx item only places what's under it: matched, it isn't updated.
 function impMatch(P: Plan, b: Built): Matched {
   const idm: Record<string, string> = {}, upd: [Item, ImpItem][] = [], used = new Set<string>(), amb = new Set<string>(), clash = new Map<string, Item>(), k = keyOf, nm = (i: Item) => i.name.trim().toLowerCase(); let add: ImpItem[] = [];
   // The plan's items by id, by key and by name, each list in plan order: the first that fits is the one a search of the
   // whole plan would find, without searching the whole plan for every row (#655).
   const byId = new Map<string, Item[]>(), byKey = new Map<string, Item[]>(), byName = new Map<string, Item[]>(), put = (m: Map<string, Item[]>, key: string, e: Item) => { const l = m.get(key); if (l) l.push(e); else m.set(key, [e]) };
   for (const e of P.items) { put(byId, e.id, e); if (k(e)) put(byKey, k(e), e); put(byName, nm(e), e) }
-  const top = (i: Item) => i.type === 'ms' || i.type === 'ext';
+  const rid = (it: ImpItem, ok: (e: Item) => boolean) => (it.rid && byId.get(it.rid)?.find(ok)) || (k(it) && byKey.get(k(it))?.find(ok)) || undefined;
+  const twins = theSame(P, b, it => rid(it, e => e.type === it.type), it => (byName.get(nm(it)) ?? []).filter(e => e.type === it.type), (it, e) => !(k(e) && k(it)));
   for (const it of b.items) {
     const p = it.parent ? idm[it.parent] || it.parent : null, ok = (e: Item) => e.type === it.type && !used.has(e.id), named = (e: Item) => ok(e) && !(k(e) && k(it)), same = byName.get(nm(it)) ?? [];
-    let e = (it.rid && byId.get(it.rid)?.find(ok)) || (k(it) && byKey.get(k(it))?.find(ok)) || undefined;
-    if (!e && top(it)) {
-      const all = same.filter(e => e.type === it.type), free = all.filter(named), nth = it.nth && it.nth[1] === all.length ? all[it.nth[0]]! : undefined;
-      e = nth && named(nth) ? nth : free.find(e => !e.parent) ?? (free.length === 1 ? free[0] : undefined);
-      if (!e && free.length) amb.add(it.id);
-    } else e ||= same.find(e => named(e) && e.parent === p);
-    if (!e && (it.type === 'obj' || it.type === 'feat')) { const all = same.filter(named); if (all.length === 1) e = all[0]; else if (all.length) amb.add(it.id) }
+    let e = it.hit !== undefined ? byId.get(it.hit)?.find(ok) : rid(it, ok);
+    if (it.hit !== undefined || it.nth) { const t = e ? undefined : twins.get(it); if (t && ok(t)) e = t; if (!e && it.type !== 'task' && same.some(named)) amb.add(it.id) }
+    else e ||= same.find(e => named(e) && e.parent === p);
+    if (!e && it.hit === undefined && !it.nth && (it.type === 'obj' || it.type === 'feat')) { const all = same.filter(named); if (all.length === 1) e = all[0]; else if (all.length) amb.add(it.id) }
     if (e) { idm[it.id] = e.id; used.add(e.id); if (!it.ctx) upd.push([e, it]) } else add.push(it);
     if (!e && !it.ctx && k(it)) { const o = byKey.get(k(it))?.find(e => e.type !== it.type); if (o) clash.set(it.id, o) }
   }
@@ -539,7 +567,7 @@ export function impApply(P: Plan, b: Built): Applied {
   const linked = x.upd.filter(([e]) => hasLinks(e.notes)), C = linked.length ? compute(P) : null, asText = new Map(C && linked.map(([e]) => [e, linksText(e.notes, P, C).trim()]));
   for (const r of b.rels) { const e = P.releases.find(q => q.name.trim().toLowerCase() === r.name.toLowerCase()); if (e) rm[r.id] = e.id; else P.releases.push(r) }
   // The file's links come from x.links, which left out the ones that would make a loop.
-  const id = (v: string) => x.idm[v] || v, fix = (it: ImpItem) => { if (it.parent) it.parent = id(it.parent); it.deps = []; if (it.rel) it.rel = rm[it.rel] || it.rel; delete it.auto; delete it.rid; delete it.ctx; delete it.nth; return it };
+  const id = (v: string) => x.idm[v] || v, fix = (it: ImpItem) => { if (it.parent) it.parent = id(it.parent); it.deps = []; if (it.rel) it.rel = rm[it.rel] || it.rel; delete it.auto; delete it.rid; delete it.ctx; delete it.nth; delete it.num; delete it.hit; delete it.blank; return it };
   // A task's status by the name its row gives, when the plan has its own statuses (#389) and one has that name.
   const L = P.statuses, named = (e: Item, it: ImpItem) => { const n = it.stn; delete it.stn; if (!L || e.type !== 'task' || !b.hasSt) return; const s = n ? stByName(L, n) : undefined; if (s?.cat === e.status) e.st = s.id; else delete e.st; tidySt(L, e) };
   // Jira puts the Fix Version on every issue; a task whose feature already has that release just inherits it.
@@ -547,7 +575,7 @@ export function impApply(P: Plan, b: Built): Applied {
   const inh = (it: ImpItem, par: string | null) => { if (it.type === 'task' && it.rel && par && at.get(par)?.rel === it.rel) it.rel = '' };
   for (const [e, it] of x.upd) {
     // A group the import made up from a name in the file only places rows: the plan's own keeps its name (#663).
-    const made = it.auto; fix(it); if (made) continue;
+    const made = it.auto, blank = it.blank; fix(it); if (made) continue;
     // Text the file has as the plan's download writes it is no change (#860): spaces at its ends are gone, links in
     // notes are names, and a label with a comma in it is two.
     if (it.name === e.name.trim()) it.name = e.name;
@@ -560,6 +588,8 @@ export function impApply(P: Plan, b: Built): Applied {
     // A key matched ignoring case stays as the plan writes it (#663).
     if (it.key && keyOf(it) !== keyOf(e)) e.key = it.key;
     for (const f of ['due', 'startBy'] as const) if (it[f]) e[f] = it[f];
+    // What only the app's own CSV has: a milestone's target, an external's team and ticket, the External blocker (#860).
+    for (const f of ['target', 'team', 'ref', 'blocker'] as const) if (it[f] && it[f] !== e[f]?.trim()) e[f] = it[f]!;
     // An objective's or feature's Due stays on or after its Start: when they cross, Due wins and Start is dropped, as sync does.
     if (isGrp(e) && !grpOrderOk(e.startBy, e.due)) e.startBy = '';
     for (const [k, v] of Object.entries(it.custom ?? {})) setCustom(e, k, v);
@@ -568,7 +598,8 @@ export function impApply(P: Plan, b: Built): Applied {
     const keys = (ls: string[] | undefined) => normLabels((ls ?? []).flatMap(l => l.split(','))).map(labKey).join();
     if (it.labels && keys(it.labels) !== keys(e.labels)) e.labels = normLabels(it.labels.map(l => e.labels?.find(o => labKey(o) === labKey(l)) ?? l));
     // A file only says whether an external is delivered, so a not-delivered row keeps its finer state (committed, at risk…).
-    if (b.hasSt && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) {
+    // An empty Status cell says nothing, so the plan's status stays (#860).
+    if (b.hasSt && !blank && e.type !== 'obj' && e.type !== 'feat' && !(e.type === 'ext' && it.status === 'pending' && e.status !== 'delivered')) {
       // A task the file moves out of Done or back to Not started loses the actual dates that status can't have, as a
       // status change in the plan does (stampStatus), unless the file gives them (#663).
       if (e.type === 'task' && e.status !== it.status && it.status !== 'done') { if (!it.doneOn) e.doneOn = ''; if (it.status === 'todo' && !it.startedOn) e.startedOn = '' }
