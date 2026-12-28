@@ -19,7 +19,7 @@ import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
+import { EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, linkWarn, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
 import { closeEditor, openCal } from './Editor';
@@ -275,7 +275,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [Reac
     const s = C.step[id], ef = C.eff[id]!, ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
     const sw = ls.filter(l => l.type[1] === 'S' && !C.sat(l)), fw = ls.filter(l => l.type[1] === 'F' && !C.sat(l)), bl = ls.filter(l => l.st === 'blocked');
     const frn = relName(S, C.map[it.parent!]?.rel || ''), orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '';
-    const w = C.warn[id] || [], rk = C.rank[id];
+    const w = linkWarn(C, id), rk = C.rank[id];
     const body = <>
       <div className="two">{status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id)}{owner}</div>
       <div className={'info ' + ef}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + LBL[ef], ef === 'blocked' && it.blocker.trim() ? ': ' + it.blocker : '',
@@ -283,7 +283,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [Reac
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,
         fw.length && it.status !== 'done' ? [<br />, "Can't finish until: " + fw.map(lt).join(', ')] : null,
         ef === 'done' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
-      {w.length ? <div className="info warn">{`Status breaks ${w.length === 1 ? 'a link' : w.length + ' links'}: ${w.map(l => `this is ${l.type[1] === 'S' ? 'started' : 'done'} but ${C.lbl[l.id]} has not ${l.type[0] === 'S' ? 'started' : 'finished'} (${l.type})`).join('; ')}.`}</div> : null}
+      {w ? <div className="info warn">{w}</div> : null}
       <DatesBox C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;

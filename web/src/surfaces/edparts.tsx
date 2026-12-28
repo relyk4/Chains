@@ -46,6 +46,12 @@ const goBtns = (C: Computed, list: string[], cls: string) => list.map((d, i) => 
 export const lateTxt = (C: Computed, id: string): ReactNode[] => lateHeld(C, id) ? [<br />, <span className="ltc">Held up by overdue:</span>, ' ', goBtns(C, C.lateUp[id]!, 'lnk inl late')] : [];
 export const heldTxt = (C: Computed, list: string[]): ReactNode[] => list.length ? [<br />, 'Held up by: ', goBtns(C, list, 'lnk inl bad')] : [];
 
+/** Which links an item's status breaks, in words; '' when none. */
+export function linkWarn(C: Computed, id: string): string {
+  const w = C.warn[id] ?? [];
+  return w.length ? `Status breaks ${w.length === 1 ? 'a link' : w.length + ' links'}: ${w.map(l => `this is ${l.type[1] === 'S' ? 'started' : 'done'} but ${C.lbl[l.id]} has not ${l.type[0] === 'S' ? 'started' : 'finished'} (${l.type})`).join('; ')}.` : '';
+}
+
 /** An objective's or feature's tasks' span and flags under its own dates (#557). */
 function grpLines(C: Computed, g: GrpDates): ReactNode[][] {
   const l: ReactNode[][] = [], s = spanTxt(g), n = g.rk?.length ?? 0;

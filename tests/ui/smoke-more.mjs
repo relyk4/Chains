@@ -115,6 +115,21 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         await typeIn(cell('X2', 'startBy'), '2020-03-02'); await panel('X2'); ok(cell('X2', 'startBy').textContent === 'Mar 2' && $('#dr #f-startBy').value === '2020-03-02', 'a target start typed on an external\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
         const na = cell('M1', 'startBy').querySelector('.gna'); cell('M1', 'startBy').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
         ok(na?.dataset.tip === 'Milestones have one date: Target end' && !$('#gridv td.editing'), 'a cell that doesn\'t apply to its kind says why and doesn\'t open (#565)')}
+      // #565: a worked-out cell opens what it comes from; a change there shows in the cell and in the items' own rows
+      {const f = '1.2', at = (c, k) => cell(c, k), pop = () => $('#gsp'), openSrc = async (c, k) => {at(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle()}, shut = async () => {press('Escape', w.document.activeElement); await settle()};
+        const kids = $$('#gridv td[data-k=name] .gcd').map(e => e.textContent).filter(c => c.startsWith(f + '.')), before = (await saved(), JSON.stringify((await mplan()).data.items));
+        const undoAll = async n => {for (let i = 0; i < n; i++) {$('#undo').click(); await settle()}}, sel = pick;
+        ok(at(f, 'status').classList.contains('src') && at(f, 'status').dataset.tip.startsWith('Worked out from its tasks'), 'a worked-out cell is marked and its tip says so (#565)');
+        await openSrc(f, 'status'); ok(kids.some(c => at(c, 'status').textContent !== 'Done') && pop()?.querySelectorAll('[data-src]').length === kids.length, 'a feature\'s Status lists its tasks');
+        await sel($('#gs-all'), 'done'); ok(pop() && at(f, 'status').textContent === `${kids.length} of ${kids.length} done` && kids.every(c => at(c, 'status').textContent === 'Done'), 'Set all open tasks to… changes each task and the cell, and stays open'); await shut();
+        ok(!pop() && w.document.activeElement === $('#gridv') && !!$('#gridv td.gsel'), 'Esc closes it and goes back to the cell'); await undoAll(1);
+        await openSrc(f, 'sp'); for (const c of kids) {const i = pop().querySelector(`[data-src="${at(c, 'name').dataset.id}"]`); commit(i, '4.5'); await settle()}
+        ok(at(f, 'sp').textContent === String(4.5 * kids.length) && at(kids[0], 'sp').textContent === '4.5' && $('.gsp-t').textContent.includes(String(4.5 * kids.length)), 'story points set in a feature\'s popover add up in its cell'); await shut(); await undoAll(kids.length);
+        await openSrc(f, 'step'); const step = c => parseInt(at(c, 'step').textContent), was = kids.map(step); pop().querySelector('[data-shift="1"]').click(); await settle();
+        ok(kids.every((c, i) => step(c) === was[i] + 1), 'a feature\'s tasks move a step later together: ' + kids.map(step).join()); await shut(); await undoAll(1); ok(kids.every((c, i) => step(c) === was[i]), 'and one Undo puts them back');
+        await openSrc(kids[0], 'flags'); ok($('#gs-due') && pop().querySelector('[data-src]'), 'Flags opens the item\'s status and target end'); await sel(pop().querySelector('[data-src]'), 'blocked'); ok(/Blocked/.test(at(kids[0], 'flags').textContent) && $('#gs-blocker'), 'Blocked from there shows its flag and asks what blocks it'); await shut(); await undoAll(1);
+        await openSrc('M1', 'check'); typeTo($('#gs-ckadd'), 'Sign off'); press('Enter', $('#gs-ckadd')); await settle(); ok(at('M1', 'check').textContent === '0/1', 'a checklist step added from the Grid shows in its cell'); await shut(); await undoAll(1);
+        await saved(); ok(JSON.stringify((await mplan()).data.items) === before, 'and Undo has put the plan back as it was')}
       // #594: typing starts the edit in a date or list cell as in a text cell, and Priority refuses a decimal as Step does.
       cell('1.1.3', 'due').click(); await settle(); key('2'); await settle();
       {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}

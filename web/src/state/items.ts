@@ -1,7 +1,7 @@
 // Item actions from actions.js that the editor, the map and other views trigger: moveTo, moveGate, moveRelGate,
 // placeItem, del, move, prioMove, go and reveal. Each edit goes through mutate().
-import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeItem as place, placeMark, prioAt, prioPut, stepPin, stepPins } from '../model/items';
-import { inTop } from '../model/compute';
+import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeItem as place, placeMark, prioAt, prioPut, shiftPins, stepPin, stepPins } from '../model/items';
+import { inTop, tasksUnder } from '../model/compute';
 import { mk, nid } from '../model/core';
 import type { Computed, Item, ItemType, Plan } from '../model/types';
 import { editView, gReveal, mutate, setView, store, toast } from './store';
@@ -44,6 +44,17 @@ export function moveSteps(ids: readonly string[], tgt: number) {
   const got = new Set(ch.map(([id]) => id)), all = [...to].filter(([id, p]) => got.has(id) || C.step[id] !== p.at);
   const sn = all.filter(([, p]) => p.snap).length, mv = all.length - sn;
   toast([mv && `${mv} moved to step ${tgt}`, sn && `${sn} snapped to ${sn === 1 ? 'its' : 'their'} earliest step`].filter(Boolean).join('; ') + '.');
+}
+/** The first and last step a feature's or objective's tasks run at; null without tasks. */
+export function groupSteps(C: Computed, it: Item): [number, number] | null {
+  const ss = tasksUnder(C, it).map(t => C.step[t.id]!); return ss.length ? [Math.min(...ss), Math.max(...ss)] : null;
+}
+/** Moves a group's tasks d steps together, as one edit (#565). */
+export function shiftSteps(ids: readonly string[], d: number) {
+  const { S, C } = st(), was = new Map(ids.map(id => [id, C.step[id]])), to = shiftPins(S, C, ids, d), ch = setPins(C, [...to]);
+  const now = st().C, mv = ids.filter(id => now.step[id] !== was.get(id)).length, sn = [...to.values()].filter(p => p.snap).length;
+  const way = `1 step ${d < 0 ? 'earlier' : 'later'}`;
+  toast(ch.length || mv ? `${mv} of ${ids.length} moved ${way}${sn ? `; ${sn} ${sn === 1 ? 'is' : 'are'} at the earliest step ${sn === 1 ? 'its' : 'their'} links allow` : ''}.` : `None can move ${way}: each is at the earliest step its links allow.`);
 }
 /** Unpins several items in one edit: each back to the earliest its links allow. */
 export function unpinSteps(ids: readonly string[]) {
