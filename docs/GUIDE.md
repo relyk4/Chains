@@ -750,6 +750,11 @@ a list you set.
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
+- The first sync gives the items you made by hand their ticket keys, by name:
+  a task under its own feature, a feature under its objective. Where the
+  tracker or the plan has two of a name in one place, nothing is guessed: the
+  issues come in as new items, the sync says which of yours it left without a
+  key, and *Send changes* makes no issue for those or the tasks under them.
 
 ## Audit log
 

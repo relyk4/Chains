@@ -458,9 +458,9 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
 }
 
 /** amb: the imported items that could be more than one of the plan's (Several match): nothing is done with them. skip:
- * those, and what would be added under them. clash: the imported items left unmatched whose ticket key is on another kind
+ * those, and what would be added under them. maybe: the plan's items they could be. clash: the imported items left unmatched whose ticket key is on another kind
  * of item in the plan (#663), with that item. */
-export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; skip: Set<string>; clash: Map<string, Item> }
+export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; skip: Set<string>; maybe: Set<Item>; clash: Map<string, Item> }
 /** An item's labels as the import compares them: one with a comma in it is two in a file. */
 const labKeys = (ls: string[] | undefined) => normLabels((ls ?? []).flatMap(l => l.split(','))).map(labKey).join();
 /** An item's ticket key as matching compares it. */
@@ -505,11 +505,10 @@ function theSame(rs: readonly ImpItem[], es: readonly Item[], n: number, free: (
 // once among its siblings in the file and in the plan; else theSame(); else nothing is done with the row, and the dialog
 // says Several match. A file doesn't say where a milestone or external sits, so all of the plan's are its siblings. An
 // objective or feature whose name is nowhere among its siblings is the plan's only one of that name, wherever it is, when
-// the file has it once too (#239). A row whose key the plan doesn't have is not matched by name when several of the plan's
-// items have that name. The whole file is matched, also when only some rows are picked. A ctx item only places what's
-// under it: matched, it isn't updated.
+// the file has it once too (#239). The whole file is matched, also when only some rows are picked. A ctx item only
+// places what's under it: matched, it isn't updated.
 function impMatch(P: Plan, b: Built): Matched {
-  const file = b.all ?? b.items, to = new Map<string, Item>(), taken = new Set<Item>(), amb = new Set<string>(), skip = new Set<string>(), k = keyOf;
+  const file = b.all ?? b.items, to = new Map<string, Item>(), taken = new Set<Item>(), amb = new Set<string>(), skip = new Set<string>(), maybe = new Set<Item>(), k = keyOf;
   const nm = (i: Item) => i.name.trim().toLowerCase(), kind = (i: Item) => `${i.type}\n${nm(i)}`;
   // Lists in plan order, by id, key and name: a search of the whole plan for every row takes too long (#655).
   const list = <T,>(xs: readonly T[], f: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of xs) { const q = f(x); if (!q) continue; const l = m.get(q); if (l) l.push(x); else m.set(q, [x]) } return m };
@@ -523,17 +522,17 @@ function impMatch(P: Plan, b: Built): Matched {
   for (const t of ['obj', 'feat', 'task', 'ms', 'ext'] as const) {
     const its = file.filter(i => i.type === t), ok = (e: Item) => e.type === t && !taken.has(e);
     for (const it of its) { const i = it.rid ? byId.get(it.rid) : undefined, e = i && ok(i) ? i : k(it) ? byKey.get(k(it))?.find(ok) : undefined; if (e) pair(it, e) }
-    const left: ImpItem[] = [], fresh = (it: ImpItem) => !!k(it) && (byKind.get(kind(it))?.length ?? 0) > 1;
+    const left: ImpItem[] = [];
     for (const [q, all] of list(its, i => sib(i, up(i)))) {
       const rs = all.filter(it => !to.has(it.id)), es = planSib.get(q) ?? [], may = rs.filter(it => es.some(e => free(it, e)));
       left.push(...rs.filter(it => !may.includes(it))); if (!may.length) continue;
-      if (all.length === 1 && es.length === 1 && !fresh(may[0]!)) { pair(may[0]!, es[0]!); continue }
+      if (all.length === 1 && es.length === 1) { pair(may[0]!, es[0]!); continue }
       for (const [it, e] of theSame(may, es, all.length, free, e => calc().code[e.id], T ??= texts(P, b, calc), linked())) pair(it, e);
-      for (const it of may) if (!to.has(it.id)) amb.add(it.id);
+      for (const it of may) if (!to.has(it.id)) { amb.add(it.id); for (const e of es) if (free(it, e)) maybe.add(e) }
     }
     if (t === 'feat') for (const it of left) {
       const es = byKind.get(kind(it)) ?? [], could = es.filter(e => free(it, e));
-      if (could.length && es.length === 1 && fileKind.get(kind(it))!.length === 1) pair(it, could[0]!); else if (could.length) amb.add(it.id);
+      if (could.length && es.length === 1 && fileKind.get(kind(it))!.length === 1) pair(it, could[0]!); else if (could.length) { amb.add(it.id); for (const e of could) maybe.add(e) }
     }
     for (const it of its) if (!b.live && !to.has(it.id) && (amb.has(it.id) || (it.parent && skip.has(it.parent)))) skip.add(it.id);
   }
@@ -544,7 +543,8 @@ function impMatch(P: Plan, b: Built): Matched {
     if (!it.ctx && k(it)) { const o = byKey.get(k(it))?.find(e => e.type !== it.type); if (o) clash.set(it.id, o) }
   }
   for (const t of ['feat', 'obj']) { const has = new Set(add.map(i => i.parent)); add = add.filter(i => !((i.auto || i.ctx) && i.type === t && !has.has(i.id))) }
-  return { idm, upd, add, amb, skip, clash };
+  for (const e of taken) maybe.delete(e);
+  return { idm, upd, add, amb, skip, maybe, clash };
 }
 /** links: the file's links the import adds, each with the item that gains it (one of the plan's, or one of add). loop:
  * those left out because, with the plan's own links and the ones before them, they would make a loop (#659). found: how
