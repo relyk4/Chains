@@ -13,20 +13,34 @@ export const RENAMED = 'Sprint renamed';
 /** What a sprint's name back at `since` (epoch seconds) is now, by the renames in `rows` (newest first) since. */
 export function sprintNow(rows: readonly LogRow[], since: number): (name: string) => string {
   const now = new Map<string, string>();
-  for (const r of rows) {
-    if (r.ts < since) break;
-    if (r.field === RENAMED) renamed(now, r);
+  for (const r of together(rows)) {
+    if (r[0]!.ts < since) break;
+    if (r[0]!.field === RENAMED) renamed(now, r);
   }
   return n => now.get(n) ?? n;
 }
-/** Goes back past one rename: before it the sprint had r.old, and r.new was no name of it. */
-function renamed(now: Map<string, string>, r: LogRow) { const to = now.get(r.new) ?? r.new; now.delete(r.new); now.set(r.old, to) }
+/** The rows one by one, but sprints renamed in one save together: two may have swapped names. */
+function together(rows: readonly LogRow[]): LogRow[][] {
+  const out: LogRow[][] = [];
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (last && r.field === RENAMED && last[0]!.field === RENAMED && last[0]!.ts === r.ts) last.push(r); else out.push([r]);
+  }
+  return out;
+}
+/** Goes back past one save's renames: before it each sprint had r.old, and r.new was no name of it. */
+function renamed(now: Map<string, string>, rs: LogRow[]) {
+  const to = rs.map(r => now.get(r.new) ?? r.new);
+  for (const r of rs) now.delete(r.new);
+  rs.forEach((r, i) => now.set(r.old, to[i]!));
+}
 /** The rows with every sprint under its name now, and the base's items from before them all. */
 function followed(rows: readonly LogRow[], base: readonly Item[]): { rows: readonly LogRow[]; base: readonly Item[] } {
   if (!rows.some(r => r.field === RENAMED)) return { rows, base };
   const now = new Map<string, string>(), is = (n: string) => now.get(n) ?? n, out: LogRow[] = [];
-  for (const r of rows) {
-    if (r.field === RENAMED) renamed(now, r);
+  for (const rs of together(rows)) {
+    const r = rs[0]!;
+    if (r.field === RENAMED) renamed(now, rs);
     else out.push(r.field === 'Sprint' ? { ...r, old: is(r.old), new: is(r.new) } : r);
   }
   return { rows: out, base: base.map(n => (n.sprint && now.has(n.sprint) ? { ...n, sprint: is(n.sprint) } : n)) };

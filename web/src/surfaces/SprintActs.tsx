@@ -6,7 +6,7 @@ import { monDay, today } from '../../../shared/dates';
 import { pastEnd, stateOf } from '../../../shared/sprintstate';
 import { cell } from '../state/cell';
 import { reloadCal } from '../state/planCal';
-import { closeSprint, reopenSprint, sprintTitle, startSprint, type Sprint } from '../state/sprints';
+import { closeSprint, reopenSprint, sprintNow, sprintTitle, startSprint, type Sprint } from '../state/sprints';
 import { toast } from '../state/store';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
@@ -46,7 +46,7 @@ export function StateButton({ s, x }: { s: Sprint; x: SprintCtx }) {
 export function ReopenItem({ s, x }: { s: Sprint; x: SprintCtx }) {
   if (!x.canEdit || !stated(s, x) || s.state !== 'closed') return null;
   const other = x.all.find(y => y.state === 'active');
-  const go = () => { reopenSprint(s).then(note => { reloadCal(); toast(`${s.name} is active again.${note ? ' ' + note : ''}`) }, (e: Error) => toast(e.message)) };
+  const go = () => { reopenSprint(s).then(note => { reloadCal(); if (note !== null) toast(`${s.name} is active again.${note ? ' ' + note : ''}`) }, (e: Error) => toast(e.message)) };
   return <MItem data-sprint-act="reopen" disabled={!!other} tip={other ? `Close ${other.name} first` : from(s) || undefined} onSelect={go}><Ico n="undo" />Reopen sprint</MItem>;
 }
 
@@ -57,11 +57,21 @@ export function SprintAsk() {
   return a.kind === 'start' ? <StartDlg key={a.s.id} s={a.s} /> : <CloseDlg key={a.s.id} s={a.s} all={a.all} />;
 }
 
+/** Refused because someone else changed the sprint first, the dialog stays open with what was typed, on the sprint as it is
+ * now, so pressing again works. */
 function useSend(done: string) {
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const send = async (f: () => Promise<unknown>) => {
+  const send = async (f: () => Promise<boolean>) => {
     setBusy(true); setErr('');
-    try { await f(); reloadCal(); asking.set(null); toast(done) } catch (e) { setErr((e as Error).message); setBusy(false) }
+    try {
+      const saved = await f();
+      reloadCal();
+      if (saved) { asking.set(null); toast(done); return }
+      const a = asking.get();
+      if (a) asking.set({ ...a, s: await sprintNow(a.s.id) });
+      setErr('Someone changed this sprint just now, so nothing was saved. Check it and try again.');
+    } catch (e) { setErr((e as Error).message) }
+    setBusy(false);
   };
   return { err, setErr, busy, send };
 }

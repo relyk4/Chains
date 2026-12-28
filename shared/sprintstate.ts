@@ -5,6 +5,8 @@
 export type SprintState = "planned" | "active" | "closed";
 /** A sprint as sent: state is missing only on one from before it was sent, whose dates then say. */
 export interface Stated { start: string; end: string; state?: SprintState }
+/** With when it closed (Unix seconds) and who closed it, if someone here did. */
+export interface Closed extends Stated { closed?: number | null; closed_by?: string | null }
 
 /** By its dates: over the day after its end, under way from its first day. */
 export const dateState = (s: { start: string; end: string }, day: string): SprintState => (s.end < day ? "closed" : s.start <= day ? "active" : "planned");

@@ -304,6 +304,26 @@ describe("SprintRenameTest", () => {
       expect((await get(a)).rev).toBe(was.rev);
     },
 
+    async test_2b_a_new_sprint_cant_take_a_name_either() {
+      const body = { name: "SPRINT 1", start: "2039-01-03", end: "2039-01-14" };
+      expect(await call(PAT, "POST", "/api/sprints", body)).toMatchObject([400, { error: expect.stringMatching(/^SPRINT 1 is already a sprint's name/) }]);
+    },
+
+    async test_2c_a_plan_whose_tasks_have_left_the_sprint_still_notes_its_new_name() {
+      const p = await as(ADA, "POST", "/api/plans", { name: "Left", data: { title: "Left", items: items("Sprint 2") } });
+      await as(ADA, "PATCH", `/api/plans/${p.id}`, { team });
+      const was = await get(p.id);
+      await as(ADA, "PUT", `/api/plans/${p.id}`, { data: { ...was.data, items: items("Sprint 3") }, base_rev: was.rev });
+      const s = await sprint("Sprint 2");
+      const r = await as(PAT, "PATCH", `/api/sprints/${s.id}`, { name: "Old two", rev: s.rev });
+      const [top] = await as(ADA, "GET", `/api/plans/${p.id}/changes?limit=1`);
+      expect([top.field, top.old, top.new]).toEqual(["Sprint renamed", "Sprint 2", "Old two"]);
+      expect(names(await get(p.id))[2]).toBe("Sprint 3");
+      await as(PAT, "PATCH", `/api/sprints/${s.id}`, { name: "Sprint 2", rev: r.rev });
+      await as(ADA, "PATCH", `/api/plans/${p.id}`, { archived: true });
+      await as(ADA, "DELETE", `/api/plans/${p.id}`);
+    },
+
     async test_3_one_plan_that_cant_be_saved_rolls_everything_back() {
       const s = await sprint("27.3.1"), was = [await get(a), await get(b)];
       const con = new Database(join(tmp, "planner.db"));

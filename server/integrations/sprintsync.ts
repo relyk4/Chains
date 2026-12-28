@@ -8,7 +8,7 @@
 // (synced, synced_sp). A sync changes a value only while it is still what the tracker sent before (or empty);
 // otherwise the difference is listed as pending and the PM accepts it, or not.
 import type { Database } from "bun:sqlite";
-import { renameSprint } from "../sprintrename";
+import { renameSprints, sprintNames } from "../sprintrename";
 import { can, canSee, type Person } from "../access";
 import { logTeamChange } from "../changes";
 import { CFG } from "../config";
@@ -102,7 +102,7 @@ function apply(con: Database, src: SprintSrc, team: number, board: string, list:
       out.trimmed.push({ sprint: j.name, end: j.end });
     }
   });
-  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[];
+  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[], names = sprintNames(con, team);
   const match = (d: Done) => people.find(p => (d.email && lower(p.login) === lower(d.email)) || (d.name && lower(display(p)) === lower(d.name)));
   for (const j of list) {
     let s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as SprintRow | null;
@@ -144,7 +144,6 @@ function apply(con: Database, src: SprintSrc, team: number, board: string, list:
     if (follow) setState(con, s.id, j);
     if (FIELDS.some(f => next[f] !== s[f]) || s.board_id !== board || follow) {
       con.query('UPDATE sprints SET name=?, start=?, "end"=?, board_id=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, board, ts, s.id);
-      renameSprint(con, by, team, s.name, next.name, src.label);
       if (FIELDS.some(f => next[f] !== s[f]) || follow) out.updated++;
       logTeamChange(con, by, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
     }
@@ -170,6 +169,8 @@ function apply(con: Database, src: SprintSrc, team: number, board: string, list:
       }
     }
   }
+  // Together, once every sprint has its name: in a renumbering each new name was still the next sprint's.
+  renameSprints(con, by, team, names, src.label);
   return out;
 }
 
@@ -281,8 +282,9 @@ function accept(con: Database, src: SprintSrc, team: number, me: Person, b: Dict
   const clash = overlap(con, team, next.start, next.end, s.id);
   if (clash) return clash;
   if (next[f] === s[f]) return null;
+  const names = sprintNames(con, team);
   con.query('UPDATE sprints SET name=?, start=?, "end"=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, ts, s.id);
-  renameSprint(con, me, team, s.name, next.name);
+  renameSprints(con, me, team, names);
   logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
   return null;
 }

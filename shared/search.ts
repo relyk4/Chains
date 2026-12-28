@@ -50,14 +50,20 @@ function term(key: string | undefined, op: string | undefined, val: string, raw:
 }
 /** A query's pieces: a parenthesis, key-operator-value (quoted or not), a quoted phrase or a word. */
 const PIECES = /([()])|(\w+)(<=|>=|<|>|=|:)(?:"([^"]*)"?|([^\s()]*))|"([^"]*)"?|([^\s()]+)/g;
-/** The query with its sprint:"from" filters naming `to` (#746), whatever the case; as it was when `to` can't be written
- * in a query or the query would then be too long to run. A filter on part of a name stays: it wasn't this sprint's. */
-export function renameInQuery(q: string, from: string, to: string): string {
-  if (to.includes('"')) return q;
-  const f = from.trim().toLowerCase();
-  const out = q.replace(PIECES, (m, _p, key?: string, op?: string, quoted?: string, bare?: string) =>
-    key?.toLowerCase() === "sprint" && op === ":" && (quoted ?? bare ?? "").trim().toLowerCase() === f ? `${key}:"${to}"` : m);
-  return out.length > MAX_Q ? q : out;
+/** The query with its sprint:"old" filters naming the new (#746), by `names` of old to new, whatever the case; as it was
+ * when a new name can't be written in a query or the query would then be too long to run. A filter on part of a name
+ * stays: it wasn't this sprint's. `hit` hears each old name changed. */
+export function renameInQuery(q: string, names: ReadonlyMap<string, string>, hit?: (from: string) => void): string {
+  const by = new Map([...names].filter(([, to]) => !to.includes('"')).map(n => [n[0].trim().toLowerCase(), n])), was: string[] = [];
+  const out = q.replace(PIECES, (m, _p, key?: string, op?: string, quoted?: string, bare?: string) => {
+    const n = key?.toLowerCase() === "sprint" && op === ":" ? by.get((quoted ?? bare ?? "").trim().toLowerCase()) : undefined;
+    if (!n) return m;
+    was.push(n[0]);
+    return `${key}:"${n[1]}"`;
+  });
+  if (out.length > MAX_Q) return q;
+  if (hit) was.forEach(hit);
+  return out;
 }
 function lex(s: string, bad: string[]): Tok[] {
   const out: Tok[] = [];

@@ -3,10 +3,10 @@
 // and the layout in pixels: entries stacked clear of each other unless placed by hand (#554), lines, and the arrows
 // between entries. surfaces/RoadmapChart.tsx draws from these.
 import { isoDay } from '../../../shared/dates';
-import { dn, fd, fr, RST, uNext, uStart, XSL } from './core';
+import { dn, dObj, fd, fr, RST, uNext, uStart, XSL } from './core';
 import { lateHeld, tasksUnder, tlDates } from './compute';
 import { grpOrderOk, grpSet, isGrp } from './grpDates';
-import { isKey, isMark, MIN_LANE, RM_SIZE } from './roadmap';
+import { isKey, isMark, MIN_LANE, RM_LINE_Y, RM_SIZE } from './roadmap';
 import { tlUnits, type TlUnit } from './timeline';
 import type { Rag } from './report';
 import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry, RmFill, RmKind, RmLabelAt, RmSymShape, RmView, RmZoom, Roadmap } from './types';
@@ -258,7 +258,7 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
 /** Sizes: label column (narrower on a phone), header, a bar's height and the gap between rows, lane padding, a folded
  * lane, the width a character of small text takes on average (to keep labels from overlapping without measuring
  * them), a lane's least height, a label line's height and the text size labels are measured in. */
-export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
+export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 46, FOLD_NARROW: 80, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
 export const RM_PPD: Record<RmZoom, number> = { day: 24, week: 6, month: 3.4, quarter: 1.3, year: 0.45 };
 /** A label's room after a bar or symbol it sits beside. */
@@ -319,12 +319,45 @@ function barBox(e: RmShown, c: Ctx): Box {
     at: top => ({ e, x: x0, w, y: top, h, lx: 0, cut, inside: lp === 'in', lp }) };
 }
 
+/** How much room a bar's name has: in the bar, after its RAG dot and before its point; else to the chart's right end
+ * (span) from where it starts. */
+export function nameRoom(lp: RmLabelAt, b: { x: number; w: number; h: number; shape: RmShown['shape'] }, span: number): number {
+  const room = lp === 'in' ? b.w - 24 - Math.max(6, barTip(b.shape, b.h, b.w) - 4) : lp === 'right' ? span - b.x - b.w - LBL_OUT : span - b.x - 2;
+  return room / labelScale(b.h);
+}
+/** Splits text by what a reader sees as one character, so an emoji is never cut in half. */
+const CHARS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** A name w wide cut to its room, with an ellipsis; nothing when not even a letter fits. */
+export function fitName(s: string, w: number, room: number): string {
+  if (w <= room) return s;
+  const cs = [...CHARS.segment(s)], n = Math.floor(cs.length * room / w) - 1;
+  return n < 1 ? '' : s.slice(0, cs[n]!.index).trimEnd() + '…';
+}
+/** A time frame in words, always with its year: "Jan 1 – Jun 30, 2027", "Dec 17, 2026 – Dec 17, 2027". */
+export function frameSay(a: number, b: number): string {
+  const y = dObj(a).getUTCFullYear(), z = dObj(b).getUTCFullYear();
+  return y === z ? `${fr(a, b)}, ${y}` : `${fd(a)}, ${y} – ${fd(b)}, ${z}`;
+}
+/** Where a chart that scrolls sideways goes when its scale or first day changes, or null to stay: opened or rescaled, to
+ * Time now (tx) when that lies out of sight; with only the first day moved, it keeps the days in view. view: the
+ * visible width of the time axis. */
+export function chartScroll(was: { lo: number; ppd: number } | null, now: { lo: number; ppd: number }, left: number, view: number, tx: number | null): number | null {
+  if (was?.ppd === now.ppd) return was.lo === now.lo ? null : left + (was.lo - now.lo) * now.ppd;
+  return tx === null || tx <= view ? 0 : tx - view / 3;
+}
+/** A new line's height in its lane: under everything there, so it isn't drawn on a bar. */
+export const lineSpot = (l: RmLaneLaid) => l.placed.length ? l.auto - RMS.PAD + RMS.GAP : RM_LINE_Y;
+
+/** Does a label w wide and h tall fit in a symbol s wide? Its shape is narrower than its box. */
+export const markFits = (w: number, h: number, s: number) => w <= s * 0.7 && h <= s * 0.7;
+
 /** A marker's or symbol's room: its label (with a marker's second line and the dates) where it is set (under it in a
- * Status report saved before #571, which says nothing), moved to stay inside the chart and off the Time now line: one
+ * Status report saved before #571, which says nothing; beside it when set in a symbol too small to hold it, #603), moved to stay inside the chart and off the Time now line: one
  * above or below slides along, one beside goes to the left when the right has no room for it. */
 function markBox(e: RmShown, c: Ctx): Box {
-  const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, lp = e.lp ?? 'below', sub = subLine(e), n = 1 + (sub ? 1 : 0) + (e.dates ? 1 : 0);
+  const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, sub = subLine(e), n = 1 + (sub ? 1 : 0) + (e.dates ? 1 : 0);
   const t = Math.max(c.tw(chartName(e)), sub ? c.tw(sub) : 0, e.dates ? c.tw(rmWhen(e)) : 0), block = n * RMS.LH + 4;
+  const lp: RmLabelAt = e.lp === 'in' && !markFits(t, n * RMS.LH, s) ? 'right' : e.lp ?? 'below';
   let lx = 0, left = cx - s / 2, right = cx + s / 2, flip = false, tall = 0;
   if (lp === 'above' || lp === 'below') {
     const half = Math.max(s / 2, t / 2 + 4);
@@ -342,7 +375,7 @@ function markBox(e: RmShown, c: Ctx): Box {
     if (flip) left = back - t; else right = from + t;
     // Lines taller than the shape take their room from the rows above and below.
     tall = Math.max(0, (n * RMS.LH - s) / 2);
-  } else if (lp === 'in') { left = Math.min(left, cx - t / 2); right = Math.max(right, cx + t / 2) }
+  }
   return { left, right, above: lp === 'above' ? block : tall, h: s, below: lp === 'below' ? block : tall,
     at: top => ({ e, x: cx, w: 0, y: top, h: s, lx, cut: false, inside: false, lp, ...(flip ? { flip: true as const } : {}) }) };
 }
@@ -375,7 +408,7 @@ function layLane(lane: RmLaneShown, y: number, c: Ctx, FOLD: number): RmLaneLaid
   let bottom = 0;
   for (const e of [...inR].sort((a, b) => a.a! - b.a!)) {
     if (e.kind === 'line') {
-      const y1 = e.y ?? 12, y2 = e.y2 ?? y1, w = e.h ?? RM_SIZE.line[2];
+      const y1 = e.y ?? RM_LINE_Y, y2 = e.y2 ?? y1, w = e.h ?? RM_SIZE.line[2];
       placed.push({ e, x: c.x(e.a!) + c.ppd / 2, w: 0, y: y + y1, h: w, lx: 0, cut: false, inside: false, lp: 'none', x2: c.x(e.b ?? e.a!) + c.ppd / 2, y2: y + y2 });
       bottom = Math.max(bottom, y1 + w, y2 + w);
       continue;
@@ -472,13 +505,13 @@ function shapeOf(p: RmPlaced): [number, number, number, number] {
 const meet = (a: readonly number[], b: readonly number[]) => a[0]! < b[2]! && b[0]! < a[2]! && a[1]! < b[3]! && b[1]! < a[3]!;
 
 /** The arrows whose ends are both drawn (not folded, out of range or lines); a leg moved by hand stands mid-day on its
- * day. */
-function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[], c: Pick<Ctx, 'x' | 'ppd'>): RmArrowLaid[] {
+ * day, or on the first or last day shown when its own is outside the time frame, where it can still be dragged. */
+function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[], c: Pick<Ctx, 'x' | 'ppd' | 'lo' | 'hi'>): RmArrowLaid[] {
   if (!arrows?.length) return [];
   const at = new Map(lanes.flatMap(l => l.placed.map(p => [p.e.id, p] as const))), out: RmArrowLaid[] = [];
   for (const a of arrows) {
     const p = at.get(a.from), q = at.get(a.to), leg = a.leg ? dn(a.leg) : null;
-    if (p && q && p.e.kind !== 'line' && q.e.kind !== 'line') out.push({ a, ...arrowPath(p, q, a.route ?? 'elbow', leg === null ? undefined : c.x(leg) + c.ppd / 2) });
+    if (p && q && p.e.kind !== 'line' && q.e.kind !== 'line') out.push({ a, ...arrowPath(p, q, a.route ?? 'elbow', leg === null ? undefined : c.x(Math.max(c.lo, Math.min(c.hi - 1, leg))) + c.ppd / 2) });
   }
   return out;
 }

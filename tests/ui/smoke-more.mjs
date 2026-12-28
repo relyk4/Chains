@@ -1538,7 +1538,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#rm-undo').click(); await settle(); await saved();
       ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
-    $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle(); $('#rm-done').click(); await settle(); await saved();
+    $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle();
+    $('#rm-dlg [data-dlink]').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok($('#rm-dlg') && !$('#rm-dlg [data-dlink]') && d.activeElement === $('#rm-link'), 'Esc in the Link items list closes the list and leaves the entry\'s editor open (#605)');
+    const px = async v => {typeTo($('#rm-px'), v); $('#rm-px').blur(); await settle(); return $('#rm-px').value};
+    ok([await px('-5'), await px('-5'), await px('')].join() === '12,12,12', 'the size box shows the size used after a number out of range, twice over, and after being emptied (#605)');
+    $('#rm-done').click(); await settle(); await saved();
     const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');
     lel.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
     ok(!$('#rm-gd-dlg') && (await mplan()).data.roadmap.entries.find(e => e.id === lk.id).start === lk.start && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') === t0, 'the arrow keys leave a bar linked to items with no dates where the plan puts it');
@@ -1575,12 +1580,45 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.app.fullmap #rm-exit') && !$('#rm-in .rm-tools') && $('#rm-in .rm-cap')?.textContent.includes('Overall:'), 'Present hides the sidebar, header and lane tools, and captions the roadmap with the plan, the day and the overall status');
     $('#rm-exit').click(); await settle();
     ok(!$('.app.fullmap') && $('#rm-in .rm-tools'), 'Exit brings them back');
+    // The SVG download is drawn from plain shapes, so programs other than a browser show it (#577; its colours and text are unit-tested; jsdom lays nothing out, so here it is empty)
+    {const got = {}, co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
+      w.Range.prototype.getClientRects = () => ({length: 0, item: () => null}); // jsdom has none
+      w.URL.createObjectURL = b => {got.blob = b; return 'blob:smoke'}; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
+      $('#rm-exp-btn').click(); await settle(); $('#rm-svg').click(); await until(() => got.name, 'the roadmap SVG download');
+      w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
+      const svg = new w.DOMParser().parseFromString(await new Promise(done => {const r = new w.FileReader(); r.onload = () => done(r.result); r.readAsText(got.blob)}), 'image/svg+xml');
+      ok(/-roadmap\.svg$/.test(got.name) && svg.documentElement.tagName === 'svg' && !svg.querySelector('foreignObject, style, [class], [style]') && !d.querySelector('.rm-shot'),
+        'Download SVG saves an SVG file with no page inside it, and leaves no copy of the roadmap behind (#577)')}
+    // Undo on the toast works while the Lanes dialog is open (#599)
+    $('#rm-lanes-btn').click(); await settle(); await saved();
+    const r0 = (await mplan()).data.roadmap;
+    $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
+    const asks = !!$(`[data-rm-lr="${lane.id}"]`) && $(`[data-rm-ldel="${lane.id}"]`).textContent === 'Click again to delete';
+    $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
+    const seen = asks && !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
+    $('#toast-act').dispatchEvent(new w.MouseEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); $('#toast-act').click(); await settle(); await saved();
+    const r1 = (await mplan()).data.roadmap;
+    ok(seen && $('#rm-lanes') && $(`[data-rm-lr="${lane.id}"]`) && r1.lanes.length === r0.lanes.length && r1.entries.length === r0.entries.length,
+      'deleting a lane in the Lanes dialog asks for a second click (#605), then offers an Undo that isn\'t hidden under the dialog; it puts the lane and its entries back and the dialog stays (#599)');
+    $('#rm-lanes-done').click(); await settle();
     // The arrow keys take a bar into the next lane, as dragging does (#602)
     {$('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle();
       for (let i = 0; i < 30; i++) {$(`.rm-bar[data-rm="${bar.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle()}
       await saved();
       const r = (await mplan()).data.roadmap, to = r.entries.find(e => e.id === bar.id).lane;
       ok(r.lanes.at(-1).id !== lane.id && to === r.lanes.at(-1).id, 'the down arrow takes a bar out of its lane into the next one, and it belongs there')}
+    // A new line goes under its lane's bars where the chart draws them (#605): with letters this wide a name goes above its bar
+    {w.OffscreenCanvas = class {getContext() {return {measureText: t => ({width: t.length * 30})}}};
+      const add = async (l, k) => {$(`[data-rm-la="${l}"]`).click(); await settle(); $(`#rm-la-${l} [data-rm-add=${k}]`).click(); await settle()};
+      $('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle(); await saved();
+      const l = (await mplan()).data.roadmap.lanes.at(-1).id;
+      for (let i = 0; i < 4; i++) {await add(l, 'bar'); typeTo($('#rm-label'), 'Pilot'); d.activeElement.blur(); await settle(); $('#rm-done').click(); await settle()}
+      await add(l, 'line'); $('#rm-done').click(); await settle(); await saved();
+      const es = (await mplan()).data.roadmap.entries.filter(e => e.lane === l), y = b => parseFloat($(`.rm-bar[data-rm="${b.id}"]`).getAttribute('transform').split(',')[1]);
+      const line = $(`.rm-line[data-rm="${es.find(e => e.kind === 'line').id}"] line, .rm-line[data-rm="${es.find(e => e.kind === 'line').id}"] path`), ly = +(line.getAttribute('y1') ?? /M[^,]+,([\d.]+)/.exec(line.getAttribute('d'))?.[1]);
+      const foot = Math.max(...es.filter(e => e.kind === 'bar').map(y)) + 24;
+      ok(es.length === 5 && ly > foot, `a new line is drawn under every bar in its lane, not on one (line at ${ly}, bars down to ${foot})`);
+      delete w.OffscreenCanvas}
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}
