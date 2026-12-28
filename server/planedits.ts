@@ -3,6 +3,7 @@
 // normalisation, automation rules and repeating tasks. All or nothing: the first edit refused stops the request, which
 // names it. History, versions, watchers and live updates come from savePlan(), as for any save.
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import { clampLag, link, mk, nid, okd, okSp, okUrl, psName, REPEAT_KEYS, replacedVia, stampStatus, XS } from "../web/src/model/core";
 import { compute, downOf, linkBase } from "../web/src/model/compute";
 import { delApply, delPlan, placeItem } from "../web/src/model/items";
@@ -34,7 +35,6 @@ const TYPE_NAME: Record<ItemType, string> = { obj: "an objective", feat: "a feat
 const PARENTS: Record<ItemType, (ItemType | null)[]> = { obj: [null], feat: ["obj"], task: ["feat"], ms: [null, "obj", "feat"], ext: [null, "obj", "feat"] };
 const PLACE: Record<ItemType, string> = { obj: "An objective sits at the top level", feat: "A feature goes under an objective", task: "A task goes under a feature",
   ms: "A milestone goes at the top level or under an objective or feature", ext: "An external goes at the top level or under an objective or feature" };
-const ID = /^[\w-]{1,64}$/;
 const EXT_STATUS = XS.map(x => x[0]);
 
 /** A refusal of edit n (from 0), named as "Edit 3: …". */

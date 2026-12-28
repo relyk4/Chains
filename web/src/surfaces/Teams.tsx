@@ -53,7 +53,7 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
     </div>
     <Members t={t} data={data} onAdd={() => setAdding(true)} back={back} onLeft={onClose} />
     <div className="btns">
-      {canDelete ? <button className="btn quiet danger" id="pt-del-ask" disabled={busy} onClick={ask}><Ico n="trash" />Delete team…</button> : null}
+      {canDelete ? <button className="btn quiet danger" id="pt-del-ask" onClick={() => { if (!busy) ask() }}><Ico n="trash" />Delete team…</button> : null}
       <span className="grow"></span><button className="btn pri" id="pt-team-close" onClick={onClose}>Done</button>
     </div></>}
     {asking ? <Confirm id="pt-del" title={`Delete ${asking.name}?`} icon="trash" ok="Delete team" danger run={() => del(asking)} onClose={() => setAsking(null)}><p>{teamGoes(asking)}</p></Confirm> : null}

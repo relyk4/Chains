@@ -12,7 +12,7 @@
 import type { Database } from "bun:sqlite";
 import type { Person } from "./access";
 import { endRoom } from "./chat";
-import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
+import { get, head, isDict, loads, newId, now, txt, type Dict } from "./compat";
 import { lockedChange, normLocks } from "../shared/locks";
 import { signinOn } from "./config";
 import { display, personById } from "./people";
@@ -123,7 +123,6 @@ export function loadPokerArchive(con: Database) {
 }
 /** The clock poker reads; the unit test swaps it to run a timer out without waiting. */
 export const clock = { now };
-const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
 /** The session is over: it goes, and its chat (#863) with it. */
 function drop(s: Session) { sessions.delete(s.id); endRoom(`poker:${s.id}`) }
@@ -281,9 +280,6 @@ function tick(con: Database, user: string, s: Session, t: number): boolean {
   s.rev++;
   return true;
 }
-
-/** Text from the body, trimmed and cut to n characters; "" when absent. */
-const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
 
 const listJson = (t: number) => {
   const live = [...sessions.values()].sort((a, b) => b.created - a.created);

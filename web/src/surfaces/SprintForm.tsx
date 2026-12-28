@@ -97,7 +97,7 @@ export function SprintForm({ sprint, team, all, pis, ours, cadence, today, onClo
       <FieldErr id="sp-days-err" msg={daysErr} />
       {err ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
       <div className="btns">
-        {sprint ? <button type="button" className="btn danger" id="sp-del" disabled={busy} onClick={() => void ask(sprint)}><Ico n="trash" />Delete</button> : null}
+        {sprint ? <button type="button" className="btn danger" id="sp-del" onClick={() => { if (!busy) void ask(sprint) }}><Ico n="trash" />Delete</button> : null}
         <span className="grow"></span>
         <button type="button" className="btn" id="sp-cancel" onClick={onClose}>Cancel</button>
         <button type="submit" className="btn pri" id="sp-save" disabled={busy}>{sprint ? 'Save' : 'Add'}</button>
