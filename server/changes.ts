@@ -131,11 +131,18 @@ const KINDS: Record<string, Kind> = {
     if (!a) return `${who} deleted ${String(b.name)} (${span({ start: b.start, end: b.end })})`;
     const parts: string[] = [];
     if (a.name !== b.name) parts.push(`renamed ${String(b.name)} to ${String(a.name)}`);
-    if (a.start !== b.start || a.end !== b.end) parts.push(`moved ${String(a.name)} to ${span({ start: a.start, end: a.end })}`);
+    // Started, closed and reopened by hand or by a tracker (#745); older rows have none of these.
+    const on = (x: Dict, k: string) => (x[k] ?? null) !== null;
+    if (on(a, "closed") && !on(b, "closed")) parts.push(`closed ${String(a.name)}${a.end === b.end ? "" : ` early, on ${span({ start: a.end, end: a.end })}`}`);
+    else if (!on(a, "closed") && on(b, "closed")) parts.push(`reopened ${String(a.name)}${a.end === b.end ? "" : `, to end ${span({ start: a.end, end: a.end })}`}`);
+    else if (on(a, "started") && !on(b, "started")) parts.push(`started ${String(a.name)}`);
+    if (on(a, "closed") === on(b, "closed") && (a.start !== b.start || a.end !== b.end)) parts.push(`moved ${String(a.name)} to ${span({ start: a.start, end: a.end })}`);
     // Goals (#381): older rows have none.
     if ((a.goal ?? null) !== (b.goal ?? null)) parts.push(a.goal ? `set ${String(a.name)}'s goal to "${typeof a.goal === "string" ? a.goal : ""}"` : `cleared ${String(a.name)}'s goal`);
     return `${who} ${parts.join(" and ") || `changed ${String(a.name)}`}`;
   } },
+  // "Pat set the team's sprints to start and close by hand" (#745)
+  sprint_mode: { directory: false, describe: (who, _b, a) => `${who} set the team's sprints to start and close ${a?.by_hand ? "by hand" : "by their dates"}` },
   // "Pat set 2-week sprints from Jan 5, 2027, named Sprint {n}, 3 ahead"; "Pat stopped repeating sprints"
   cadence: { directory: false, describe: (who, _b, a) => {
     if (!a) return `${who} stopped repeating sprints`;

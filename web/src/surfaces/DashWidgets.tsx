@@ -1,5 +1,6 @@
 // The dashboard's widget bodies (#410, #486): each chart computed by the page from the plan or the team's sprints, as
 // where it comes from (Capacity, Metrics, the plan summary), with one loading, empty and error look for all of them.
+import { activeSprint, stateOf } from '../../../shared/sprintstate';
 import { useEffect, useMemo, useState } from 'react';
 import { today as todayOf } from '../../../shared/dates';
 import { lateCount, planCalc, taskCounts } from '../model/compute';
@@ -73,10 +74,10 @@ function PlanChart({ w, team, name }: { w: Widget; team: number; name: string })
   return <Progress S={g.S} />;
 }
 
-/** The team's sprint running today (else its last started one), burned down in this plan. */
+/** The team's active sprint (else its last started one), burned down in this plan. */
 function Burn({ id, name, rev, items, team, unit }: { id: string; name: string; rev: number; items: Item[]; team: number; unit: 'sp' | 'count' }) {
   const sp = useSprints(team), l = sp.l, day = todayOf();
-  const s = l ? l.sprints.find(x => x.start <= day && day <= x.end) ?? l.sprints.filter(x => x.start <= day).at(-1) ?? null : null;
+  const s = l ? activeSprint(l.sprints, day) ?? l.sprints.filter(x => stateOf(x, day) !== 'planned').at(-1) ?? null : null;
   const ref = useMemo(() => ({ id, rev, items }), [id, rev, items]);
   const b = useBurn(s, day, unit, ref);
   if (sp.err) return <ErrorRetry onRetry={sp.retry}>{`Couldn't load the team's sprints: ${sp.err}`}</ErrorRetry>;

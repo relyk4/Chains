@@ -2,6 +2,7 @@
 // server's export (as an admin) restores into a fresh server behind a sign-in proxy, then again into one that already
 // has it, where records match and update instead of doubling; only admins export or restore team data.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { dayNum, isoDay } from "../../shared/dates";
 import { inOrder, removeDir, request, startServer, stopServer, tempDir, today, type Json, type Server } from "./helpers";
 
 const ADA = "ada@demo.example", MO = "mo@demo.example", PAT = "pat@demo.example", ROOT = "root@corp.example";
@@ -111,6 +112,43 @@ describe("TeamDataTest", () => {
       td.sprints[0].end = td.sprints[0].start;
       const s = await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { ooo: [td.ooo[0]], sprints: [td.sprints[0]] } }));
       expect([s.summary, s.skipped]).toEqual(["Nothing new; 2 skipped", 2]);
+    },
+
+    async test_3_1_sprints_started_and_closed_by_hand_come_back() {
+      const td = (sprint: Json, team: Json = {}) => ({ teams: [{ name: "Hands", ext_id: null, ...team }], sprints: [{ team: "Hands", name: "H1", start: "2031-05-05", end: "2031-05-16", ...sprint }] });
+      const back = async () => { const t = (await ok(onFresh(ROOT, "GET", "/api/teams"))).find((x: Json) => x.name === "Hands"), r = await ok(onFresh(ROOT, "GET", `/api/sprints?team=${t.id}`)); return [r.by_hand, r.sprints.map((s: Json) => [s.name, s.end, s.state, s.closed_by, s.planned_end])] };
+      // A file from before #745 says neither: by dates, as it was.
+      await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: td({}) }));
+      expect(await back()).toEqual([false, [["H1", "2031-05-16", "planned", null, null]]]);
+      // One closed early in the file is the same sprint here, by the end it was planned to have.
+      const closed = { end: "2031-05-09", planned_end: "2031-05-16", started: 1935748800, started_by: ROOT, closed: 1936094400, closed_by: ROOT };
+      await ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: td(closed, { sprint_mode: "hand" }) }));
+      expect(await back()).toEqual([true, [["H1", "2031-05-09", "closed", expect.stringMatching(/^root/), "2031-05-16"]]]);
+      const out = (await ok(onFresh(ROOT, "GET", "/api/export"))).team_data;
+      expect(out.teams.find((t: Json) => t.name === "Hands").sprint_mode).toBe("hand");
+      expect(out.sprints.find((x: Json) => x.name === "H1")).toMatchObject(closed);
+    },
+
+    async test_3_2_a_by_hand_team_keeps_its_past_sprints_closed() {
+      const day = today(), on = (n: number) => isoDay(dayNum(day)! + n);
+      const sp = (name: string, start: number, extra: Json = {}) => ({ team: "Past", name, start: on(start), end: on(start + 11), ...extra });
+      const none = { started: null, closed: null, planned_end: null, started_by: null, closed_by: null };
+      const put = (sprints: Json[], team: Json = {}) => ok(onFresh(ROOT, "POST", "/api/team/restore", { team_data: { teams: [{ name: "Past", ext_id: null, ...team }], sprints } }));
+      const id = (await ok(onFresh(ROOT, "POST", "/api/teams", { name: "Past" }))).id;
+      const states = async () => (await ok(onFresh(ROOT, "GET", `/api/sprints?team=${id}`))).sprints.map((s: Json) => s.state);
+      // A backup from before #745, into a team that starts them by hand because it is new.
+      await put([sp("P1", -40), sp("P2", -5), sp("P3", 20)]);
+      expect(await states()).toEqual(["closed", "active", "planned"]);
+      // One made while the team went by dates says nothing of its sprints: they stay as they are here.
+      const s2 = (await ok(onFresh(ROOT, "GET", `/api/sprints?team=${id}`))).sprints[1];
+      await ok(onFresh(ROOT, "POST", `/api/sprints/${s2.id}/close`, { rev: s2.rev }));
+      await put([sp("P1", -40, none), sp("P3", 20, none), sp("P0", -60, none)]);
+      expect(await states()).toEqual(["closed", "closed", "closed", "planned"]);
+      // One from a by-hand team switches a team that goes by dates here; its sprints the file hasn't got stay closed.
+      await ok(onFresh(ROOT, "PUT", "/api/sprints/mode", { team_id: id, by_hand: false }));
+      await ok(onFresh(ROOT, "POST", "/api/sprints", { team_id: id, name: "P00", start: on(-80), end: on(-69) }));
+      await put([sp("P3", 20, none)], { sprint_mode: "hand" });
+      expect(await states()).toEqual(["closed", "closed", "closed", "closed", "planned"]);
     },
 
     async test_3a_an_older_file_keeps_types() {

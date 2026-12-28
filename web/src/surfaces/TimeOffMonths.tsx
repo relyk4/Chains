@@ -5,7 +5,7 @@
 // person's cell lists the days behind it by type, and clicking it opens their month in the Month view. Part-day OOO
 // never counts. The numbers come from /api/timeoff's `months` (shared/timeoff.ts monthsOff); hours are worked out
 // here, so the setting shows at once.
-import { MON, dayNum, monDay } from '../../../shared/dates';
+import { MON, dayNum, bareDay } from '../../../shared/dates';
 import { offIn, type MonthOff, type OffDay } from '../../../shared/timeoff';
 import { MONTHS } from '../model/core';
 import { amount, average, cellLines } from '../model/timeOffFigures';
@@ -23,10 +23,10 @@ function dates(ds: readonly OffDay[]): string {
   const out: string[] = [];
   for (let i = 0; i < ds.length; i++) {
     const a = ds[i]!;
-    if (a.half) { out.push(`${monDay(a.day)} (half)`); continue }
+    if (a.half) { out.push(`${bareDay(a.day)} (half)`); continue }
     let j = i;
     while (j + 1 < ds.length && !ds[j + 1]!.half && dayNum(ds[j + 1]!.day)! === dayNum(ds[j]!.day)! + 1) j++;
-    out.push(j > i ? `${monDay(a.day)}–${+ds[j]!.day.slice(8)}` : monDay(a.day));
+    out.push(j > i ? `${bareDay(a.day)}–${+ds[j]!.day.slice(8)}` : bareDay(a.day));
     i = j;
   }
   return out.join(', ');
