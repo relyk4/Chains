@@ -1267,7 +1267,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(kept && !ks(), '? in the sheet\'s search box is typed, and elsewhere in the sheet closes it')}
     {const was = $('[role=tab][id^=tab-][aria-selected=true]').id; back.focus(); key('g'); key('g', {repeat: true}); key('g', {repeat: true}); await settle();
       ok($('[role=tab][id^=tab-][aria-selected=true]').id === was, `a held G goes nowhere (${was})`)}
-    back.focus(); key('g'); key('g'); await settle();
+    key('g'); await settle();
     ok(tab('grid'), 'G then G goes to the Grid');
     back.focus(); key('п', {code: 'KeyG'}); key('ь', {code: 'KeyM'}); await settle(); const ru = tab('map');
     back.focus(); key('п', {code: 'KeyG'}); key('п', {code: 'KeyG'}); await settle();
