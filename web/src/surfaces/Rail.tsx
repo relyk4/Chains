@@ -47,7 +47,8 @@ function PageRow({ id, on, tip, icon, name, trail, go }: { id: string; on: boole
 /** The open plan's own pages, each while its module is on (#330, #328, #332, #397). */
 function PlanPages({ page }: { page: Page }) {
   const decOn = useDecOn(), raidOn = useRaidOn(), repOn = useRepOn(), rmOn = useRmOn(), cur = useStore(s => s.cur) !== null;
-  const decs = useStore(s => s.plan.S.decisions), raid = useStore(s => s.plan.S.raid), nd = live(decs).length, nr = live(raid).filter(r => r.status === 'open').length;
+  // The counts themselves: an entry is edited in place, so its list is the same one before and after (#638).
+  const nd = useStore(s => live(s.plan.S.decisions).length), nr = useStore(s => live(s.plan.S.raid).filter(r => r.status === 'open').length);
   if (!cur || !(decOn || raidOn || repOn || rmOn)) return null;
   return <RailSec id="rail-pages" ls={K.pagesRail} summary={<span>This plan</span>}>
     <div className="rail-grp" role="group" aria-label="This plan's pages">

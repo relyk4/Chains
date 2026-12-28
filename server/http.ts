@@ -15,7 +15,7 @@ import { dumps, head, isDict, loads, lower, lstripChars, parseQs, strftime, stri
 import { feedFor } from "./feed";
 import { REFUSED, tokenAuth, tokenRefused, type TokenUse } from "./tokens";
 import { mcp } from "./mcp/index";
-import { route, type Reply } from "./routes";
+import { notable, route, type Reply } from "./routes";
 import { blocked, refreshCsp } from "./security";
 import { disposition, FileBody } from "./attachments";
 import { contentType, type StaticFiles } from "./static";
@@ -170,6 +170,9 @@ function target(url: string): string {
 export function makeHandler(files: StaticFiles) {
   /** Replies the log skips: Scrum poker, Retrospectives, Standup, Health check and Ideas polls with nothing new. */
   const quiet = new WeakSet<Response>();
+  /** Meeting chat (#863) leaves no trace of who talked when, however its request ends, so its path says it. Only an error
+   * of the server's own, or a request that also changed the meeting (loud), is logged. */
+  const CHAT = /^\/+(?:ext\/+)?api\/+chat(?:[/?#]|$)/, loud = new WeakSet<Response>();
 
   return async function handle(req: Request, server: Server<unknown>): Promise<Response> {
     const method = req.method;
@@ -177,7 +180,7 @@ export function makeHandler(files: StaticFiles) {
     const res = await handleAny(req, server, method, path);
     // Scrum poker's once-a-second session polls (#157) would flood the log: those that found nothing new are left out.
     // One that changed something (a timer reveal can save a plan through auto-point) is logged.
-    if (quiet.has(res)) return res;
+    if (quiet.has(res) || CHAT.test(path) && res.status < 500 && !loud.has(res)) return res;
     // A feed address is its own password (#205): keep it out of the log.
     log(`"${method} ${path.startsWith("/feed/") ? "/feed/…" : path} HTTP/1.1" ${res.status} -`);
     return res;
@@ -321,7 +324,7 @@ export function makeHandler(files: StaticFiles) {
       }
     } catch (e) {
       // A stored blob that doesn't parse is a 400 with the parse error, as before.
-      if (e instanceof BadValue || e instanceof SyntaxError) res = [{ error: e.message }, 400];
+      if (e instanceof BadValue || e instanceof SyntaxError) res = [{ error: e.message, ...(e instanceof BadValue && e.field ? { field: e.field } : {}) }, 400];
       else { // keep the server up; details go to the log, not the client
         log(`error: ${e instanceof Error ? `${e.constructor.name}(${JSON.stringify(e.message)})` : String(e)}`);
         res = [{ error: "Server error" }, 500];
@@ -336,6 +339,7 @@ export function makeHandler(files: StaticFiles) {
     const out = sendJson(res[0], res[1]);
     if (setCookie) out.headers.append("Set-Cookie", setCookie);
     if (method === "GET" && (parts[1] === "poker" || parts[1] === "retros" || parts[1] === "standups" || parts[1] === "pulse" || parts[1] === "ideas") && res[1] === 200 && (res[0] as { unchanged?: unknown }).unchanged === true) quiet.add(out);
+    if (notable.has(res)) loud.add(out);
     return out;
   }
 }
