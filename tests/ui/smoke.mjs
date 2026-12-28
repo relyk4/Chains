@@ -969,7 +969,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await undo();
     ok(['2.1.1', '2.1.2', '2.1.3'].map(c => barOf(c).classList.contains('blocked')).join() === blk0 && cnt() === '3 selected', 'one Undo takes the bulk status back on all three, keeping the selection');
     const P0 = await pdata();
-    $('#bulk-ow-btn').click(); await settle(); typeTo($('#bulk-ow-in'), 'Bulk owner'); $('#bulk-ow-go').click(); await settle();
+    $('#bulk-ow-btn').click(); await settle(); ok(d.activeElement === $('#bulk-ow-in'), 'the bulk bar\'s Owner opens with the focus in its field'); typeTo($('#bulk-ow-in'), 'Bulk owner'); $('#bulk-ow-go').click(); await settle();
     $('#bulk-rel-btn').click(); await settle(); $('#bulk-rel [data-rel="-"]').click(); await settle();
     $('#bulk-dt-btn').click(); await settle(); typeTo($('#bulk-dt-in'), '7'); $('#bulk-dt-late').click(); await settle();
     let P = await pdata();
