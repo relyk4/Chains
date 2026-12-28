@@ -122,7 +122,8 @@ export function row(o: Opened, n: Item): Dict {
   if (n.owner) out.owner = n.owner;
   if (C.step[n.id] !== undefined) out.step = C.step[n.id];
   for (const [k, f] of [["start", "startBy"], ["due", "due"], ["started", "startedOn"], ["done_on", "doneOn"]] as const) if (n[f]) out[k] = n[f];
-  const rel = S.releases.find(r => r.id === C.relOf[n.id]); if (rel) out.release = rel.name;
+  // relOf covers tasks, which take their feature's; a milestone's or external's is its own (#565).
+  const rel = S.releases.find(r => r.id === (n.type === "task" ? C.relOf[n.id] : n.rel)); if (rel) out.release = rel.name;
   const flag = C.done(n.id) ? "" : flagT(C, C.df[n.id] ?? {}); if (flag) out.flag = flag;
   if (held(C, n.id) && eff !== "blocked") out.held_up = true;
   if (lateHeld(C, n.id)) out.held_up_by_overdue = true;

@@ -78,7 +78,7 @@ export function jiraCsv(S: Plan, C: Computed) {
     // A description with no notes of its own would start with the marker's "-", which csvQ guards with a ' that Jira
     // keeps as text (#661): a line break first leaves the cell as it is, and it is trimmed away on import.
     const m = more(n), note = linksText(n.notes, S, C).trim();
-    out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : n.type === 'feat' ? rn(n.rel) : '',
+    out.push([num[n.id]!, (n.type === 'feat' || n.type === 'task') && num[n.parent!] || '', ({ obj: 'Initiative', feat: 'Epic' } as Record<string, string>)[n.type] || 'Task', n.name, status(n)!, n.owner, n.startBy || '', n.due || '', n.type === 'task' ? rn(C.relOf[n.id]!) : rn(n.rel),
       ...pad(lab(n), nl), ...pad(blocks[n.id] || [], nb), [note, m.length ? (note ? '' : '\n') + JMARK + '\n' + m.join('\n') : ''].filter(Boolean).join('\n\n'), n.key || '', n.id,
       n.type === 'task' ? stOf(L, n).name : '', n.sprint || '', n.pi || '', n.type === 'task' ? n.startedOn || '' : '', n.type === 'task' ? n.doneOn || '' : '', ...fs.map(f => cfText(n, f))]);
   }
