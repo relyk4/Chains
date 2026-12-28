@@ -9,6 +9,7 @@ import { DATE_NEEDED, dateWhy, readDate } from '../model/dateText';
 import { isoDay, today, weekday as wd, yearDay, ymdNum } from '../../../shared/dates';
 import { FieldErr } from './fields';
 import { Ico } from './Icon';
+import { cx } from './cx';
 import { PopBody } from './menus';
 import { Tip } from './Tip';
 
@@ -153,8 +154,8 @@ function Calendar({ value, min, max, onPick }: { value: string; min?: string; ma
     <table ref={grid} role="grid" aria-labelledby="dcal-l" onKeyDown={key}>
       <thead><tr>{DOW.map(d => <th key={d} scope="col" abbr={d}>{d.slice(0, 2)}</th>)}</tr></thead>
       <tbody>{weeks.map(wk => <tr key={wk[0]}>{wk.map(n => {
-        const v = isoDay(n), cls = [dObj(n).getUTCMonth() !== m && 'out', n === tdy && 'tdy'].filter(Boolean).join(' ');
-        return <td key={n} data-date={v} className={cls || undefined} tabIndex={n === focus ? 0 : -1} aria-selected={v === value} aria-current={n === tdy ? 'date' : undefined}
+        const v = isoDay(n), cls = cx(dObj(n).getUTCMonth() !== m && 'out', n === tdy && 'tdy');
+        return <td key={n} data-date={v} className={cls} tabIndex={n === focus ? 0 : -1} aria-selected={v === value} aria-current={n === tdy ? 'date' : undefined}
           aria-disabled={off(n) || undefined} aria-label={longDate(n)} onClick={() => { if (!off(n)) onPick(v) }}>{dObj(n).getUTCDate()}</td>;
       })}</tr>)}</tbody>
     </table>

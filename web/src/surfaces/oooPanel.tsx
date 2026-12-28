@@ -2,10 +2,10 @@
 // off in the days shown, with a button hiding or showing them, then the types shown.
 import { useState, type ReactNode } from 'react';
 import type { DayType } from '../../../shared/timeoff';
+import { whoColor } from '../model/compute';
 import type { CalData } from '../state/ooo';
 import { K, LS } from '../state/prefs';
 import { CheckRow } from '../ui/controls';
-import { whoColor } from './OooMonth';
 import { TYPE_NAME } from './oooTypes';
 
 export type Show = Record<'hol' | DayType, boolean>;

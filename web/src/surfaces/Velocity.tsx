@@ -11,6 +11,7 @@ import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Empty, SectionHead } from '../ui/parts';
+import { cx } from '../ui/cx';
 
 const SERIES = [['planned_sp', 'Planned', 'vel-planned'], ['available_sp', 'Available', 'vel-avail'], ['completed_sp', 'Completed', 'vel-done']] as const;
 // The chart is drawn at its box's width in pixels, so its text stays the small-text size on a phone: margins for the
@@ -77,7 +78,7 @@ function PerPerson({ data }: { data: TeamVelocity }) {
         return <tr key={p.person_id} data-person={p.person_id}>
           <th scope="row" className="cap-who"><span className="cap-nm" data-tip={p.name} data-tipcut>{p.name}</span></th>
           {p.sprints.map((x, i) => <td key={data.sprints[i]!.id} data-l={data.sprints[i]!.name} data-tip={x.counted ? undefined : 'Not counted in the team\'s velocity'}
-            className={[x.completed_sp !== null && x.planned_sp !== null && x.completed_sp < x.planned_sp && 'vel-under', !x.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined}>{sp(x.completed_sp)} / {sp(x.planned_sp)}</td>)}
+            className={cx(x.completed_sp !== null && x.planned_sp !== null && x.completed_sp < x.planned_sp && 'vel-under', !x.counted && 'cap-nc')}>{sp(x.completed_sp)} / {sp(x.planned_sp)}</td>)}
           <td data-l="Total">{round1(done)} / {round1(plan)}</td>
         </tr>;
       })}</tbody>
