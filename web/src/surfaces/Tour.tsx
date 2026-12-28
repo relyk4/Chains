@@ -14,10 +14,12 @@ import { useNews } from './newsMine';
 import { NewsPicture } from './NewsPicture';
 
 export function Tour({ page }: { page: Page }) {
-  const at = tour.use(), { mine } = useNews(), m = at && mine.find(x => x.entry.id === at.id);
-  if (!m) return null;
-  const n = Math.min(at.step, m.steps.length - 1), step = m.steps[n]!;
-  return <Stop key={`${at.id}:${n}`} step={step} n={n} of={m.steps.length} page={page} pic={step.pic === undefined ? undefined : m.entry.pictures[step.pic]} go={i => goStep(at.id, m.steps, i, page)} />;
+  const at = tour.use(), { mine } = useNews(), m = at && mine.find(x => x.entry.id === at.id), n = m ? m.steps.findIndex(s => s.id === at.step) : -1, step = m?.steps[n];
+  // Rights or a module taken away meanwhile: it ends, and doesn't come back by itself when they return.
+  const over = !!at && !step;
+  useEffect(() => { if (over) endTour(false) }, [over]);
+  if (!m || !step) return null;
+  return <Stop key={`${at.id}:${step.id}`} step={step} n={n} of={m.steps.length} page={page} pic={step.pic === undefined ? undefined : m.entry.pictures[step.pic]} go={i => goStep(at.id, m.steps, i, page)} />;
 }
 
 interface Box { x: number; y: number; w: number; h: number }
@@ -27,7 +29,7 @@ const ASK = 120, ASKS = 15;
 /** For how many looks after it is first seen a view may still be drawing itself. */
 const SETTLE = 12;
 /** Scrolls to it. The Map, Grid and Gantt go sideways by a scroller of their own. */
-const bring = (e: HTMLElement, go: Step['go']) => { e.scrollIntoView?.({ block: 'center' }); if (go === 'map' || go === 'grid' || go === 'gantt') hsReveal(go, e) };
+const bring = (e: HTMLElement, go: Step['go']) => { e.scrollIntoView?.({ block: e.offsetHeight > innerHeight / 2 ? 'start' : 'center' }); if (go === 'map' || go === 'grid' || go === 'gantt') hsReveal(go, e) };
 /** Is its middle in the window, with nothing over it? */
 const clear = (e: HTMLElement, r: DOMRect) => { const top = document.elementFromPoint?.(r.x + r.width / 2, r.y + r.height / 2); return !!top && (e.contains(top) || top.contains(e)) };
 
@@ -59,19 +61,20 @@ function Stop({ step, n, of, page, pic, go }: { step: Step; n: number; of: numbe
   const view = useStore(s => s.v.view), here = isPlace(step.go, page, view), box = useBox(step, here), been = useRef(false), next = useRef<HTMLButtonElement>(null), last = n === of - 1;
   // Going somewhere else is leaving the tour: it doesn't follow or pull back, and keeps its place.
   useEffect(() => { if (here) been.current = true; else if (been.current) endTour(false) }, [here]);
-  /** Focus goes to the control it was about, or to the page when that can't take it. */
+  /** Focus stays where the reader put it, or goes to the control, a map box's row (it takes none itself), or the page. */
   const end = (done: boolean) => {
-    const e = shown(step.at); endTour(done);
-    e?.focus({ preventScroll: true }); if (!e || document.activeElement !== e) document.querySelector<HTMLElement>('#views, main[tabindex]')?.focus({ preventScroll: true });
+    const was = document.activeElement, e = shown(step.at), row = e?.dataset.id; endTour(done);
+    if (was && was !== document.body && !was.closest('#tour')) return;
+    for (const to of [e, row ? shown(`.lr[data-id="${row}"]`) : null, shown('#views, main[tabindex]')]) { to?.focus({ preventScroll: true }); if (to && document.activeElement === to) return }
   };
   if (box === undefined) return null;
-  return <PopAt at={<span className={'tour-ring' + (box ? '' : ' none')} aria-hidden="true" style={box ? { left: box.x, top: box.y, width: box.w, height: box.h } : undefined} />}
-    id="tour" className="menu tour" aria-labelledby="tour-t" aria-describedby="tour-p" sideOffset={12} sticky="always" data-found={!!box}
-      onOpenAutoFocus={e => { e.preventDefault(); next.current?.focus({ preventScroll: true }) }} onCloseAutoFocus={e => e.preventDefault()}
-      onEscapeKeyDown={e => { e.preventDefault(); end(false) }} onInteractOutside={e => e.preventDefault()}>
+  // Beside the top of a tall control, so there is room for the box under it.
+  return <PopAt at={<span className={'tour-at' + (box ? '' : ' none')} aria-hidden="true" style={box ? { left: box.x, top: box.y, width: box.w, height: Math.min(box.h, innerHeight / 4) } : undefined}>{box ? <span className="tour-ring" style={{ height: box.h }} /> : null}</span>}
+    id="tour" className="menu tour" aria-labelledby="tour-t" aria-describedby="tour-p" side={step.above ? 'top' : 'bottom'} sideOffset={12} sticky="always" data-found={!!box}
+    onOpenAutoFocus={e => { e.preventDefault(); next.current?.focus({ preventScroll: true }) }} onCloseAutoFocus={e => e.preventDefault()}
+    onEscapeKeyDown={e => { e.preventDefault(); end(false) }} onInteractOutside={e => e.preventDefault()}>
     <div className="tour-hd"><h2 id="tour-t">{step.title}</h2><IconButton icon="x" className="sm" id="tour-x" label="Close the tour" onClick={() => end(false)} /></div>
-    <p id="tour-p">{step.text}</p>
-    {pic && (!box || pic.moves) ? <NewsPicture pic={pic} /> : null}
+    <div className="tour-mid"><p id="tour-p">{step.text}</p>{pic && (!box || pic.moves) ? <NewsPicture pic={pic} /> : null}</div>
     <div className="btns">
       {of > 1 ? <span className="meta" role="status">{`${n + 1} of ${of}`}</span> : null}<span className="grow" />
       {n ? <button type="button" className="btn sm" id="tour-back" onClick={() => go(n - 1)}>Back</button> : null}

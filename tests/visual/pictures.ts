@@ -10,15 +10,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type * as PW from 'playwright-core';
-import type { Page } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import { ENTRIES } from '../../web/src/model/news';
 import { animated, type Frame } from './webp';
 
 const ROOT = join(import.meta.dir, '..', '..'), OUT = join(ROOT, 'web', 'pictures');
 const { chromium } = createRequire(join(ROOT, 'web', 'package.json'))('playwright-core') as typeof PW;
-const { values: o } = parseArgs({ options: { only: { type: 'string', default: '' }, port: { type: 'string', default: '8739' }, out: { type: 'string', default: OUT } } });
+const { values: o } = parseArgs({ options: { only: { type: 'string', default: '' }, out: { type: 'string', default: OUT } } });
 /** A picture's size in dots: sharp on any screen at the 480 by 300 it is shown at. */
-const DOTS = [960, 600] as const, PAT = 'pat@demo.example', URL0 = `http://127.0.0.1:${o.port}/`;
+const DOTS = [960, 600] as const, PAT = 'pat@demo.example', PORT = freePort(), URL0 = `http://127.0.0.1:${PORT}/`;
+function freePort() { const s = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() }), p = s.port!; void s.stop(true); return p }
 
 async function api<T>(path: string, method = 'GET', body?: unknown, who = PAT): Promise<T> {
   const r = await fetch(URL0 + 'api/' + path, { method, headers: { 'Content-Type': 'application/json', 'X-Demo-User': who }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -127,10 +128,12 @@ const SCENES: Record<string, Scene> = {
   } },
   'undo-stays': { w: 600, async run(s) {
     await tab(s.p, 'grid', 1100, 760); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
+    const say = async (t: string, enter = true) => { await s.p.keyboard.type(t, { delay: 30 }); await s.p.waitForTimeout(400); if (enter) await s.p.keyboard.press('Enter'); await s.p.waitForTimeout(400) };
     for (const [what, act, to] of [['take pay', 'Change owner', 'Tom'], ['test on', 'Move to sprint', 'Sprint 10']] as const) {
-      for (const say of [what, act, to]) { await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(300); await s.p.keyboard.type(say, { delay: 30 }); await s.p.waitForTimeout(400); if (say !== what) { await s.p.keyboard.press('Enter'); await s.p.waitForTimeout(400) } }
+      await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(300); await say(what, false);
+      await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(300); await say(act); await say(to);
     }
-    const b = await s.box('.toasts'); s.at = { x: 500, y: Math.round(b.y + b.height - s.h) };
+    await s.p.screenshot({ path: '/tmp/dt/u.png' }); const b = await s.box('.toasts'); s.at = { x: Math.round(b.x + b.width / 2 - s.w / 2), y: Math.round(b.y + b.height - s.h) };
   } },
   'roadmap-export': { w: 680, async run(s) {
     await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
@@ -173,10 +176,17 @@ async function encode(blank: Page, frames: Shot['frames']): Promise<Frame[]> {
 }
 
 const data = mkdtempSync(join(tmpdir(), 'chains-pictures-'));
-const server = Bun.spawn(['bun', 'run', 'server/main.ts', '--port', o.port, '--data', data, '--demo-users'], { cwd: ROOT, stdout: 'ignore', stderr: 'ignore' });
-const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' });
+const server = Bun.spawn(['bun', 'run', 'server/main.ts', '--port', String(PORT), '--data', data, '--demo-users'], { cwd: ROOT, stdout: 'pipe', stderr: 'inherit' });
+let b: Browser | undefined;
+/** Its own word that it runs: an answer on the port could come from another server, whose people this would rename. */
+async function started() {
+  const out = server.stdout.getReader();
+  for (let said = ''; !said.includes('running at');) { const { done, value } = await out.read(); if (done) throw new Error('the server for the pictures did not start'); said += Buffer.from(value).toString() }
+  out.releaseLock();
+}
 try {
-  for (let i = 0; ; i++) { try { await fetch(URL0); break } catch (e) { if (i > 600) throw e; await Bun.sleep(100) } }
+  await started();
+  b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' });
   const teams = await api<{ id: number }[]>('teams'), team = teams[0]!.id;
   for (const x of await api<{ id: number; login: string; rev: number }[]>('people')) if (NAMES[x.login]) await api('people/' + x.id, 'PATCH', { name: NAMES[x.login], rev: x.rev }, 'ada@demo.example');
   const room = 'chat/standup:' + team, ADA = 'ada@demo.example', MO = 'mo@demo.example', SAM = 'sam@demo.example';
@@ -222,4 +232,4 @@ try {
     console.log(said);
     await ctx.close();
   }
-} finally { await b.close(); server.kill(); await server.exited; rmSync(data, { recursive: true, force: true }) }
+} finally { await b?.close(); server.kill(); await server.exited; rmSync(data, { recursive: true, force: true }) }
