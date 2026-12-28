@@ -8,32 +8,40 @@ import type { Dict } from "./compat";
 import { optionOn, refused } from "./modules";
 import { signed } from "./people";
 import { openSession } from "./poker";
-import { err, type Reply } from "./routes";
+import { err, notable, type Reply } from "./routes";
 
 /** A meeting `me` may be in: its room, and whether they are in charge of it. */
 interface Meeting { key: string; lead: boolean }
-interface Kind { module: string; boss: string; open(con: Database, me: Person, id: string): Meeting | Reply }
+/** changed: called when asking for the meeting changed it (an open poker round that was due reveals). */
+interface Kind { module: string; boss: string; open(con: Database, me: Person, id: string, changed: () => void): Meeting | Reply }
 
 const KINDS: Record<string, Kind> = {
   poker: { module: "poker", boss: "whoever started the session",
-    open(con, me, id) { const s = openSession(con, id); return Array.isArray(s) ? s : { key: `poker:${s.id}`, lead: s.by === me.id } } },
+    open(con, me, id, changed) { const s = openSession(con, id, changed); return Array.isArray(s) ? s : { key: `poker:${s.id}`, lead: s.by === me.id } } },
 };
 
 /** /api/chat/…: null for other paths. */
 export function routeChat(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
   if (p[0] !== "chat") return null;
+  sweep();
   const m = /^([a-z]+):(.+)$/.exec(p[1] ?? ""), kind = m && Object.hasOwn(KINDS, m[1]!) ? KINDS[m[1]!]! : null;
   if (!m || !kind || !optionOn(con, kind.module, "chat")) return err(404, "Unknown endpoint");
   if (!me) return err(404, "Chat needs a sign-in proxy (--trust-user-header)");
   const no = refused(con, me, kind.module, method);
   if (no) return no;
-  sweep();
-  const at = kind.open(con, me, m[2]!);
-  if (Array.isArray(at)) return at;
-  const who = { id: me.id, name: signed(me), lead: at.lead || me.role === "admin" };
-  if (p.length === 2 && method === "GET") return readRoom(at.key, q.get("rev"), who);
-  if (p.length === 2 && method === "POST") return postMessage(at.key, b.text, who);
-  if (p.length === 3 && method === "DELETE") return deleteMessage(at.key, p[2]!, who, kind.boss);
-  if (p.length === 4 && method === "POST" && p[3] === "reactions") return react(at.key, p[2]!, b, who);
+  let changed = false;
+  const at = kind.open(con, me, m[2]!, () => { changed = true });
+  const out = Array.isArray(at) ? at : act(method, p, q, b, me, kind, at);
+  // Chat isn't logged, but a request that changed the meeting is, as the meeting's own polls are.
+  if (changed) notable.add(out);
+  return out;
+}
+
+function act(method: string, p: string[], q: Map<string, string>, b: Dict, me: Person, kind: Kind, at: Meeting): Reply {
+  const rev = q.get("rev"), who = { id: me.id, name: signed(me), lead: at.lead || me.role === "admin" };
+  if (p.length === 2 && method === "GET") return readRoom(at.key, rev, who);
+  if (p.length === 2 && method === "POST") return postMessage(at.key, b.text, who, rev);
+  if (p.length === 3 && method === "DELETE") return deleteMessage(at.key, p[2]!, who, kind.boss, rev);
+  if (p.length === 4 && method === "POST" && p[3] === "reactions") return react(at.key, p[2]!, b, who, rev);
   return err(404, "Unknown endpoint");
 }

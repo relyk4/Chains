@@ -268,6 +268,12 @@ describe("TimeOffTest", () => {
       // The Calendar's Holiday bank agrees.
       const bank = (await as(PAT, "GET", "/api/ooo?from=2026-01-01&to=2026-01-31")).bank.people.find((b: Json) => b.person_id === id[SAM]);
       expect([bank.size, bank.federal.length]).toEqual([sam.holiday.size, fed.length]);
+      // Nor do its days (#828): each federal holiday before the start date is named, for Sam only, and can't be marked worked.
+      const cal = await as(MO, "GET", "/api/ooo?from=2025-12-01&to=2026-05-31");
+      expect(cal.before_start).toEqual(["2025-12-25", "2026-01-01", "2026-01-19", "2026-02-16"].map(day => ({ person_id: id[SAM], day })));
+      expect(await refused(SAM, "POST", "/api/ooo/worked", { day: "2026-02-16" }, 400)).toMatch(/^Washington's Birthday is before Sam Member's start date/);
+      expect((await as(SAM, "POST", "/api/ooo/worked", { day: "2026-05-25" })).worked).toBe(true);
+      await as(SAM, "DELETE", "/api/ooo/worked", { day: "2026-05-25" });
       const before = await row(PAT, SAM, 2025);
       expect([before.months.every((x: Json) => x.federal === 0 && !x.days.length), before.holiday.federal]).toEqual([true, []]);
     },

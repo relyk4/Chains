@@ -141,7 +141,7 @@ function close(con: Database, s: Session, t: number) {
 
 /** Drop sessions nobody has been in for IDLE_S, keeping the ones with stories in the archive. Runs on every poker
  * request, which is the only way to see them. */
-function sweep(con: Database, t: number) {
+function sweep(con: Database, t: number, changed?: () => void) {
   // An open round's session waits for its reveal time before the idle clock starts.
   for (const s of sessions.values()) {
     // An open round that's due reveals (and auto-points) first, so nobody has to open it, and the lobby never shows
@@ -152,10 +152,12 @@ function sweep(con: Database, t: number) {
       s.seen = t;
       s.rev++;
       keep(con, s);
+      changed?.();
     }
     if (t - Math.max(s.seen, s.opts.reveal_at ?? 0) <= IDLE_S) continue;
     if (s.stories.length) close(con, s, s.seen); else drop(s);
     keep(con, s);
+    changed?.();
   }
 }
 
@@ -463,9 +465,10 @@ function optionsArg(con: Database, me: Person, b: Dict, o: Options, custom: Cust
   return { o: n, custom };
 }
 
-/** The live session `id`, or the answer for one that isn't there: the session's own routes and its chat (#863) ask here. */
-export function openSession(con: Database, id: string): Session | Reply {
-  sweep(con, clock.now());
+/** The live session `id`, or the answer for one that isn't there: the session's own routes and its chat (#863) ask here.
+ * changed: called when a session was due to reveal or end, and did. */
+export function openSession(con: Database, id: string, changed?: () => void): Session | Reply {
+  sweep(con, clock.now(), changed);
   return sessions.get(id) ?? err(404, "Session not found");
 }
 
