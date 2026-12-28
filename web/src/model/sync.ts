@@ -82,6 +82,25 @@ function owned(it: Item, r: SyncRec, own: Set<string>) {
 const few = (ks: string[]) => ks.slice(0, 5).join(', ') + (ks.length > 5 ? ` and ${ks.length - 5} more` : '');
 /** A task whose Blocked was set in the plan, not brought by the tracker (#667): a pull keeps it and Send leaves it out. */
 const ownBlocked = (it: Item) => it.type === 'task' && it.status === 'blocked' && it.synced?.blocked !== true;
+const OWN: [string, string][] = [['name', 'names'], ['status', 'status'], ['owner', 'assignee'], ['due', 'due dates'], ['startBy', 'start dates'], ['labels', 'labels'], ['sp', 'story points'], ['sprint', 'sprints']];
+const list = (xs: string[]) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+/** Live sync's paragraph for one tracker (kind), from the fields its pulls own: what it decides here, and what Send changes writes. */
+export function ownsSay(kind: string, label: string, owns: readonly string[]): { pull: string; send: string } {
+  const jira = kind === 'jira', gh = kind === 'github';
+  return {
+    pull: `${label} decides ${list(OWN.filter(([k]) => owns.includes(k)).map(([, w]) => w))}${gh ? '; its issues have no dates or Blocks links, so those are the plan\'s own' : ' (and adds Blocks links)'}. `
+      + "Blocked is the plan's own: a task you mark Blocked here stays so until you change its status here or the issue is done. "
+      + (jira ? 'It fills notes from the description and mapped custom fields, but never over your own edits. ' : '')
+      + 'The plan keeps its steps, link types and lag, pins and where items sit. ',
+    send: gh ? "whether this plan's tasks are done (closed) or not (open), and their assignee" : `this plan's status, assignee, due dates${jira ? ', Blocks links and writable custom fields' : ' and Blocks links'}`,
+  };
+}
+/** The toast after Send changes, in issues like the dialog that sent them: one with any field refused counts as failed. */
+export function sentSay(label: string, total: number, results: readonly { ok: boolean; item_id?: unknown; key?: string; field: string; error: string }[]): string {
+  const bad = results.filter(x => !x.ok), n = new Set(bad.map(x => x.item_id ?? x.key)).size;
+  if (!n) return `Sent ${total} ${total === 1 ? 'change' : 'changes'} to ${label}.`;
+  return `Sent ${total - n} of ${total} to ${label}. ${n} failed: ${bad.slice(0, 2).map(x => `${x.key || 'new issue'} ${x.field}: ${x.error}`).join('; ')}`;
+}
 /** What Send changes says about the tasks it leaves Blocked in the plan only; '' when there is none. */
 export const heldSay = (keys: string[], label: string) => keys.length ? `Blocked is not sent: it is this plan's own mark, and ${label} keeps its status for ${few(keys)}.` : '';
 /** Applies a pull to plan P. Fields the tracker owns (st.owns) follow it even when it blanked them; plan-only things
@@ -95,7 +114,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   const say: string[] = [], mapped = syncFields(P, st, say);
   const was = new Map(P.items.map(i => [i.id, { notes: i.notes, custom: i.custom && { ...i.custom }, own: ownBlocked(i) ? { said: i.synced?.blocked === 'plan', st: i.st, startedOn: i.startedOn, doneOn: i.doneOn } : null }]));
   // A pull makes only the links between the issues it holds, as before #862.
-  const b = { ...buildImport(syncRows(st, mapped, P.fields ?? [])), refs: [] }, x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
+  const b = { ...buildImport(syncRows(st, mapped, P.fields ?? [])), refs: [], live: true }, x = impApply(P, b), by = new Map(st.records.map(r => [r.key.toLowerCase(), r])), own = new Set(st.owns || []);
   const rec = (it: Item) => by.get(String(it.key || '').trim().toLowerCase());
   const desc: string[] = [], kept: string[] = [], held: string[] = [];
   /** tb: the tracker itself says Blocked (the import read its status so). */

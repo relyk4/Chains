@@ -168,7 +168,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
         {rm ? <CheckRow cls="ckf" id="rpt-rm" checked={withRm} onChange={on => keep({ rm: on })}
           inner={<span>High-level roadmap<span className="hint">The plan's roadmap for stakeholders, read only.</span></span>} /> : null}
         <label className="field">Summary
-          <LinkTextArea id="rpt-sum" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={s => keep({ summary: s })} /></label>
+          <LinkTextArea id="rpt-sum" aria-label="Summary" value={summary} placeholder="Where the plan stands, in a few sentences for leadership. Type # to link an item" onType={s => keep({ summary: s })} /></label>
         {mayChange ? <div className="rpt-act">{edit ? <button className="btn pri" id="rpt-save" disabled={!data || busy} onClick={() => void save()}><Ico n="check" />Save report</button> : null}
           <span className="hint">Saved, it stays as it is now, even after the plan changes.</span></div>
           : <p className="hint" id="rpt-ro">Only PMs and admins save reports. You can print this one.</p>}

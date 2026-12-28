@@ -1,6 +1,6 @@
 // The page: the rail, the main column, the side panels and every dialog, with the ids and classes the styles and tests
 // select on (web/ARCHITECTURE.md).
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
 import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
 import { download } from './state/api';
@@ -8,7 +8,8 @@ import { fileSafe } from './model/fileName';
 import { exportText } from './model/export';
 import type { Delta } from './model/conflict';
 import { openSettings, useSettingsRoute } from './state/route';
-import { usePage } from './state/page';
+import { usePage, type Page } from './state/page';
+import { setFull } from './state/actions';
 import { Calendar } from './surfaces/Calendar';
 import { Poker } from './surfaces/Poker';
 import { Decisions } from './surfaces/Decisions';
@@ -34,6 +35,7 @@ import { SignIn } from './surfaces/SignIn';
 import { Shortcuts } from './surfaces/Find';
 import { HitBar, QuickFind } from './surfaces/Search';
 import { History, SaveVersion } from './surfaces/History';
+import { DeletePlan } from './surfaces/DeletePlan';
 import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
@@ -115,8 +117,9 @@ function SaveAlert() {
 
 function Toast() {
   const t = useStore(s => s.toast);
-  // The live region is always there, so a toast that appears is announced; only the box inside it hides.
-  return <div role="status"><div id="toast" className="toast" hidden={!t}>{t?.msg}
+  // The live region is always there, so a toast that appears is announced; only the box inside it hides. An open dialog
+  // hides the rest of the page from screen readers, but not what says aria-live (#599).
+  return <div role="status" aria-live="polite"><div id="toast" className="toast" hidden={!t}>{t?.msg}
     {t?.act ? <button className="btn sm toast-act" id="toast-act" onClick={() => { const run = t.act!.run; toastClear(); run() }}>{t.act.label}</button> : null}</div></div>;
 }
 
@@ -142,10 +145,24 @@ function SkipLink() {
   return <a className="skip" href={'#' + to} onClick={go}>Skip to main content</a>;
 }
 
+/** Each page in the browser tab's words; the plan's own views are just the plan. */
+const PAGE_NAME: Record<Page, string> = { plan: '', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard',
+  pio: 'Objectives', calendar: 'Calendar', decisions: 'Decision log', raid: 'Risks & issues', report: 'Status report', roadmap: 'High-level roadmap', portfolio: 'Portfolio' };
+/** The browser tab, its bookmarks and history say which plan and page this is (#642): "Decision log · Q1 · Relyk Chains". */
+function useTabTitle(page: Page, gated: boolean) {
+  const plan = useStore(s => s.cur ? s.plan.S.title.trim() || 'Untitled plan' : '');
+  const about = page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
+  const t = [...gated ? ['Sign in'] : [PAGE_NAME[page], about ? plan : ''], 'Relyk Chains'].filter(Boolean).join(' · ');
+  useEffect(() => { document.title = t }, [t]);
+}
+
 export function App() {
   const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading), none = useStore(s => s.noPlans);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
+  useTabTitle(page, gated);
+  // Full screen belongs to the page it was turned on in, the only one with the button that ends it (#687).
+  useLayoutEffect(() => () => { if (store.get().v.full) setFull(false) }, [page]);
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
   if (gated) return <SignIn />;
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
@@ -156,7 +173,7 @@ export function App() {
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
       {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
     </div>
-    <Editor openSettings={() => openSettings()} />
+    <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
     <PanelEdge pw="drw" controls="dr" label="Editor width" />
     {/* History and its width handle share one landmark while open (the handle must stay the panel's next sibling). */}
@@ -169,6 +186,7 @@ export function App() {
     <ContextMenus />
     <Import />
     <SaveVersion />
+    <DeletePlan />
     <QuickFind />
     <Shortcuts />
     <Keys />

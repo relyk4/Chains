@@ -123,7 +123,7 @@ describe("McpTest", () => {
       const stale = await tool(MO, "calendar_change_time_off", { id: add.entry.id, note: "Late", rev: 1 });
       expect([stale.isError, stale.current.rev, stale.summary.startsWith("Someone changed this entry")]).toEqual([true, 2, true]);
       // The page's own rules and words: overlaps, whose time off, half days, the Holiday bank.
-      expect(await tool(MO, "calendar_add_time_off", { start: "2030-12-31", end: "2031-01-02" })).toMatchObject({ isError: true, summary: "That overlaps OOO already marked from 2030-12-30 to 2030-12-31" });
+      expect(await tool(MO, "calendar_add_time_off", { start: "2030-12-31", end: "2031-01-02" })).toMatchObject({ isError: true, summary: "That overlaps time off already booked, Dec 30 to Dec 31, 2030" });
       expect(await tool(MO, "calendar_add_time_off", { person_id: id[SAM], start: "2031-03-03", end: "2031-03-03" })).toMatchObject({ isError: true, summary: "Only an admin, the team's PM or the person themselves can change their OOO" });
       expect(await tool(MO, "calendar_add_time_off", { start: "2031-03-03", end: "2031-03-03", half: "am" })).toMatchObject({ isError: true, summary: "Half-day PTO is turned off on this server. Book whole days, or ask an admin to allow half days." });
       const bank = await tool(MO, "calendar_add_time_off", { start: "2031-02-03", end: "2031-03-14", type: "holiday" });

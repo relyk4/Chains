@@ -1,6 +1,8 @@
 // Quick edit (decision 53): a plain click on a task, milestone or external opens a small popover next to it with the
 // fields people change most; its header button swaps it for the drawer. Cmd/Ctrl+click, the Full panel preference
-// (Settings > Map), features, objectives and a phone-width window open the drawer directly, as a click did before.
+// (Settings > Map), features, objectives and a phone-width window open the drawer directly, as a click did before. On
+// the Backlog a click opens neither but the panel docked beside the list (state/dock.ts, #743), or the drawer in a window
+// with no room for it.
 // The item stays v.sel, so the dependency chain highlight and Esc work as with the drawer; v.qe marks it as quick.
 // It opens on the side that covers least of that chain (qePlace.ts); its header drags it anywhere (v.qePos) and
 // collapses it to the header (v.qeMin), both until it closes (#179).
@@ -10,6 +12,7 @@ import { KIND, XS } from '../model/core';
 import { itemDateWhy, type DateKey } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import type { Computed, Item, Plan } from '../model/types';
+import { dockOpen } from '../state/dock';
 import { usePlan, useStore } from '../state/hooks';
 import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
@@ -38,11 +41,13 @@ export const clickOpensQuick = () => LS.get(K.clickOpens) !== 'panel';
  */
 export function openItem(id: string, o: { full?: boolean; el?: Element | null; toggle?: boolean; key?: boolean } = {}) {
   const v = store.get().v, n = store.get().plan.C.map[id];
+  const bk = v.view === 'backlog';
   if (o.toggle && v.sel === id && v.drShut !== id && !(o.full && v.qe === id)) { setView({ sel: null, selRel: null }); return }
-  const q = !o.full && !!n && !!QUICK[n.type] && clickOpensQuick() && innerWidth > NARROW;
+  const q = !o.full && !bk && !!n && !!QUICK[n.type] && clickOpensQuick() && innerWidth > NARROW;
   anchor = o.el instanceof HTMLElement ? o.el : null;
-  setView({ sel: id, selRel: null, calOpen: false, qe: q ? id : null, drShut: null, ...(v.msel.length ? { msel: [] } : {}) });
-  if (!q && o.key) requestAnimationFrame(() => document.getElementById('f-name')?.focus());
+  setView({ sel: id, selRel: null, calOpen: false, qe: q ? id : null, drShut: null, drFull: o.full && bk ? id : null, ...(v.msel.length ? { msel: [] } : {}) });
+  // The Backlog's panel follows the list, so focus stays on the row.
+  if (!q && o.key && !dockOpen()) requestAnimationFrame(() => document.getElementById('f-name')?.focus());
 }
 /** The item's element in the view on screen: where it was clicked, else its bar, row or Grid name cell. */
 function anchorOf(id: string): Element | null {
@@ -50,6 +55,8 @@ function anchorOf(id: string): Element | null {
   return [...document.querySelectorAll(`[data-id="${id}"],[data-open="${id}"]`)].find(e => !e.closest('[hidden],#dr,.menu')) ?? null;
 }
 const close = () => setView({ sel: null, selRel: null });
+/** Esc: as in the side panel, the item stays selected, so the arrows go on from it; Esc again clears it (#687). */
+const shut = (id: string) => setView({ sel: id, selRel: null, qe: null, drShut: id });
 const toPanel = (id: string) => { setView({ sel: id, qe: null, drShut: null }); requestAnimationFrame(() => document.getElementById('f-name')?.focus()) };
 
 /**
@@ -80,7 +87,7 @@ export function QuickEdit() {
   const vref = useMemo(() => ({ current: { getBoundingClientRect: () => pos ? new DOMRect(pos.x, pos.y, 0, 0) : (id && anchorOf(id)?.getBoundingClientRect()) || new DOMRect() } }), [id, pos]);
   const [placed, setPlaced] = useState<{ id: string; side: Side } | null>(null), side = placed?.id === id ? placed.side : 'bottom';
   const at = pos ? { side: 'bottom', sideOffset: 0, avoidCollisions: false } as const : { side, sideOffset: GAP, collisionPadding: PAD, sticky: 'always' } as const;
-  return <PO.Root open={!!it} onOpenChange={o => { if (!o) close() }}>
+  return <PO.Root open={!!it} onOpenChange={o => { if (!o && id) shut(id) }}>
     <PO.Anchor virtualRef={vref} />
     <PO.Portal>
       {it ? <PO.Content key={it.id} id="qe" className={'menu qe' + (min ? ' min' : '')} aria-labelledby="qe-h" align="start" {...at}
@@ -89,7 +96,7 @@ export function QuickEdit() {
         // A press outside is the page's: the views switch or close it on their click, the outside click closes it after a
         // press that didn't drag (Editor.tsx useOutsideClose), so a drag on a bar leaves it open.
         onInteractOutside={e => e.preventDefault()}
-        onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if (!v.sel && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
+        onCloseAutoFocus={e => { e.preventDefault(); const v = store.get().v; if ((!v.sel || v.drShut === it.id) && (!document.activeElement || document.activeElement === document.body)) edBack(v, it.id, null, false) }}>
         <div className="panel-hd" onPointerDown={dragFrom}><h2 id="qe-h" data-tip="Drag to move it out of the way">{`${KIND[it.type]} ${C.lbl[it.id] || ''}`}</h2>
           <IconButton icon={min ? 'chev-down' : 'chev-up'} id="qe-min" label={min ? 'Expand quick edit' : 'Collapse quick edit'} tip={min ? 'Expand' : 'Collapse to this bar'} aria-expanded={!min} onClick={() => setView({ qeMin: !min })} />
           <IconButton icon="panel" id="qe-full" label="Open in panel" tip={`Open in the side panel (${kl('Mod click')}, ${kl('Shift Enter')})`} onClick={() => toPanel(it.id)} />

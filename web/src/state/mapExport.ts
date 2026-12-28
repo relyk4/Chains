@@ -34,7 +34,7 @@ function cssText() {
 
 /** The tokens and inherited text styles of the theme the image uses, as an inline style; bg reads the background with
  * that theme on. */
-function themeStyle(light: boolean, bg: (root: CSSStyleDeclaration) => string) {
+export function themeStyle(light: boolean, bg: (root: CSSStyleDeclaration) => string) {
   const root = document.documentElement, was = root.dataset.theme;
   // Switching the theme and back before the next paint shows nothing on screen.
   if (light) root.dataset.theme = 'light';

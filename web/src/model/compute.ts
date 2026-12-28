@@ -200,10 +200,16 @@ export function viewCalc(S: Plan, base: Computed, v: ViewCtx): Recalced {
 }
 
 export const FST: [string, string][] = [['ready', 'Ready to start'], ['waiting', 'To do, waiting on a link'], ['doing', 'In progress'], ['blocked', 'Blocked'], ['done', 'Done']];
+/** The filter without releases and features gone from the plan since they were picked (#744): they no longer narrow, so
+ * nothing should count or name them. */
+export function liveFlt(S: Plan, flt: Flt): Flt {
+ const rels = flt.rels?.filter(id => !id || S.releases.some(r => r.id === id)), feats = flt.feats?.filter(id => S.items.some(i => i.id === id));
+ return rels?.length === flt.rels?.length && feats?.length === flt.feats?.length ? flt : { ...flt, rels, feats };
+}
 /** How many parts of the filter apply: each hidden state, Owner out, the owners, the teams, My work (#333), the labels,
- * statuses, query and sprints. Teams and the signed-in My work need People & teams (who). */
+ * statuses, query, sprints, releases and features (#744). Teams and the signed-in My work need People & teams (who). */
 export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
- return flt.hide.length + (flt.owner && ooOn ? 1 : 0) + (flt.owners?.length ? 1 : 0) + (flt.teams?.length && who ? 1 : 0) + (mineOn(flt, who) ? 1 : 0) + (flt.labels?.length ? 1 : 0) + (flt.sts?.length ? 1 : 0) + (flt.q?.trim() ? 1 : 0) + (flt.sprints?.length ? 1 : 0);
+ return flt.hide.length + (flt.owner && ooOn ? 1 : 0) + (flt.owners?.length ? 1 : 0) + (flt.teams?.length && who ? 1 : 0) + (mineOn(flt, who) ? 1 : 0) + (flt.labels?.length ? 1 : 0) + (flt.sts?.length ? 1 : 0) + (flt.q?.trim() ? 1 : 0) + (flt.sprints?.length ? 1 : 0) + (flt.rels?.length ? 1 : 0) + (flt.feats?.length ? 1 : 0);
 }
 export const fltOn = (flt: Flt, ooOn = false, who: Who | null = null) => fltN(flt, ooOn, who) > 0;
 const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof flt.mine === 'string';
@@ -213,18 +219,19 @@ export const ownKey = (o: string) => o.trim().toLowerCase();
 /** A name's initials for an avatar: the first letter of its first two words (a login splits at @ . _ -). */
 /** Every owner the plan's tasks name, then `extra` (people, saved filter picks), once each in any case as first
  * written, by name. */
-export function planOwners(C: Pick<Computed, 'order'>, extra: readonly string[] = []): string[] {
+export function planOwners(C: { order: readonly Item[] }, extra: readonly string[] = []): string[] {
   const m = new Map<string, string>();
   for (const n of [...C.order.map(t => t.owner), ...extra]) { const k = ownKey(n); if (k && !m.has(k)) m.set(k, n.trim()) }
   return [...m.values()].sort((a, b) => a.localeCompare(b));
 }
+/** The first letter or digit of the first two words that have one; a name with none gives none. */
+export const initials = (s: string) => s.split(/[\s@._-]+/).flatMap(w => /[\p{L}\p{N}]/u.exec(w)?.[0] ?? []).slice(0, 2).join('').toUpperCase();
 /** Every team the items name, once each in any case as first written (as the Gantt's By team), by name. */
 export function planTeams(items: readonly Pick<Item, 'team'>[]): { key: string; name: string }[] {
   const m = new Map<string, string>();
   for (const n of items) { const k = ownKey(n.team); if (k && !m.has(k)) m.set(k, n.team.trim()) }
   return [...m].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
-export const initials = (s: string) => s.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
  return mine === true ? !!who && ownerOf(it, [who.me])?.id === who.me.id : ownKey(it.owner) === ownKey(mine);
 }
@@ -240,7 +247,7 @@ export function mineSet(C: Computed, mine: true | string, who: Who | null): Set<
 }
 /** The ids the filter shows, or null with it off. The open item and the open release's work always show. */
 function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' | 'oo' | 'ooOn' | 'who'>): Set<string> | null {
- const who = v.who ?? null, f = v.flt;
+ const who = v.who ?? null, f = liveFlt(S, v.flt);
  if (!fltOn(f, v.ooOn, who)) return null;
  const s = new Set<string>(), h = new Set(f.hide), hd = h.has('done'), sel = v.sel;
  const rx = v.selRel ? C.rel.find(x => x.r.id === v.selRel) : undefined;
@@ -252,7 +259,8 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  const mn = f.mine !== undefined && mineOn(f, who) ? mineSet(C, f.mine, who) : null;
  // Sprints (#552): a task's own sprint only, as the Grid's Sprint filter, not its feature's.
  const sp = f.sprints?.length ? new Set(f.sprints) : null;
- const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb)) && (!sl || sl.has(stOf(SL, t).id)) && (!qk || qk(t)) && (!sp || sp.has(t.sprint || ''));
+ const rl = f.rels?.length ? new Set(f.rels) : null, fe = f.feats?.length ? new Set(f.feats) : null;
+ const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb)) && (!sl || sl.has(stOf(SL, t).id)) && (!qk || qk(t)) && (!sp || sp.has(t.sprint || '')) && (!rl || rl.has(C.relOf[t.id]!)) && (!fe || fe.has(t.parent!));
  for (const t of C.order) if (!h.has(C.eff[t.id]!) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
  for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) && (!qk || qk(n)) || n.id === sel) s.add(n.id);
  // A group stays visible while any task or placed milestone/external under it is.

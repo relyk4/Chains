@@ -3,15 +3,15 @@
    .sm (compact). aria-pressed=true shows a toggle as on; data-armed is the "click again to confirm" state (arm()). */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--ctl);padding:0 var(--s4);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-medium);line-height:1.2;white-space:nowrap;cursor:pointer;text-decoration:none}
 @media(hover:hover){.btn:hover{background:var(--chrome)}}
-.btn:disabled{opacity:.4;cursor:not-allowed;background:var(--bg)}
+.btn:is(:disabled,[aria-disabled=true]){opacity:.4;cursor:not-allowed;background:var(--bg)}
 .btn.pri{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
 @media(hover:hover){.btn.pri:hover{background:var(--solid-hover)}}
 .btn.pri{--press:var(--press-solid)}
 .btn.quiet{border-color:transparent;background:none;padding:0 var(--s3)}
 @media(hover:hover){.btn.quiet:hover{background:var(--hover)}}
-.btn.quiet:disabled{background:none}
+.btn.quiet:is(:disabled,[aria-disabled=true]){background:none}
 /* A main action that can't run yet looks like any off button, not a faded accent (#514). */
-.btn.pri:disabled{background:var(--bg);border-color:var(--hair);color:var(--ink)}
+.btn.pri:is(:disabled,[aria-disabled=true]){background:var(--bg);border-color:var(--hair);color:var(--ink)}
 .btn[aria-pressed=true]{background:var(--pick);color:var(--accent);border-color:var(--pick-line)}
 .btn.danger{color:var(--red)}
 @media(hover:hover){.btn.danger:hover{background:var(--red-soft);border-color:var(--red)}}
@@ -88,6 +88,7 @@
    70% of the window, and never wider than the window. */
 .panel,.drh,.board,.pk-body,.toolbar,.appbar{--pw:min(100%,max(var(--dr-min),min(var(--drw,var(--dr-min)),70vw)))}
 .panel.aux,.panel.aux+.drh{--pw:min(100%,max(var(--dr-min),min(var(--hpw,var(--dr-min)),70vw)))}
+.panel.docked{--pw:max(var(--bk-min),min(var(--bkw,var(--bk-min)),50vw))}
 .panel{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-panel);width:var(--pw);overflow:auto;padding:0 var(--s5) 40px;background:var(--bg);border-left:1px solid var(--rim);transform:translateX(105%);visibility:hidden;transition:transform var(--dur) ease-out,visibility 0s var(--dur);container-type:inline-size}
 .panel.aux{z-index:var(--z-panel-aux)}
 .panel.open{transform:none;visibility:visible;box-shadow:var(--e3);transition:transform var(--dur) ease-out}
@@ -234,6 +235,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .lt-o.on{background:var(--accent-soft);box-shadow:var(--sel-bar)}
 .lt-cd,.lt-ty{flex:none;color:var(--mute);font-size:var(--t-xs)}
 .lt-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-o>.ico{align-self:center;color:var(--mute)}
+.lt-who{color:var(--accent);font-weight:var(--w-medium)}
 .lt-none{margin:0;padding:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
 :where(.sel){display:flex;align-items:center;padding-right:calc(var(--s3) + var(--ico-md) + var(--s2));background:var(--chev) no-repeat right var(--s3) center/var(--ico-md) var(--bg);text-align:left;white-space:nowrap;cursor:pointer}
 :where(.sel)>span{overflow:hidden;text-overflow:ellipsis}
@@ -345,7 +348,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .kpi.bad b{color:var(--red)}
 
 /* Toast: a short message at the bottom, gone after a few seconds. */
-.toast{position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);z-index:var(--z-toast);max-width:min(560px,92vw);overflow-wrap:anywhere;padding:var(--s3) var(--s5);border-radius:var(--r-2);background:var(--mark);color:var(--bg);box-shadow:var(--e2)}
+/* An open dialog turns the pointer off for the page under it; a toast lies over the dialog, so its Undo stays clickable (#599). */
+.toast{pointer-events:auto;position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);z-index:var(--z-toast);max-width:min(560px,92vw);overflow-wrap:anywhere;padding:var(--s3) var(--s5);border-radius:var(--r-2);background:var(--mark);color:var(--bg);box-shadow:var(--e2)}
 .toast[hidden]{display:none}
 .toast-act{margin-left:var(--s3)}
 /* Saving failed (#618): a lasting toast at the top, over the panels that cover the save dot. */
