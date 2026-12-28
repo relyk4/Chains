@@ -439,7 +439,7 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
   const last = vs[vs.length - 1]!, gw = LW + X0 + ex[NC]! + Math.max([...C.mss, ...C.exts].some(n => step(n.id) >= last) ? 120 : 28, RL.some(x => x.at >= last) ? 160 : 28) * zf;
   let RR: ReactNode = null;
   if (RL.length) {
-    const x0 = LW + X0, TW2 = 18 * zf, TG = 3 * zf, gs = [...rgs].sort((a, b) => a[0] - b[0]).map(([k, xs]) => { const w = xs.length * TW2 + (xs.length - 1) * TG; return { xs, gx: x0 + k, l: x0 + k - w / 2, w } });
+    const x0 = LW + X0, TW2 = 18 * zf, TG = Math.max(6 * zf, 24 - TW2), gs = [...rgs].sort((a, b) => a[0] - b[0]).map(([k, xs]) => { const w = xs.length * TW2 + (xs.length - 1) * TG; return { xs, gx: x0 + k, l: x0 + k - w / 2, w } });
     const nm = (x: RelStat) => x.r.name || 'Untitled release', st = (x: RelStat) => x.r.status === 'released' ? 'Released' : x.od ? `Overdue ${x.od}d` : x.rk ? 'At risk' : x.due != null ? 'Due ' + fd(x.due) : RST[x.r.status]!;
     const why = (x: RelStat) => [x.after!.length ? `${x.after!.map(t => C.lbl[t.id]).join(', ')} due after the release date` : '', x.xlate!.length ? `waits on ${x.xlate!.map(d => C.lbl[d]).join(', ')}, expected after it` : ''].filter(Boolean).join('; ');
     const tip = (x: RelStat) => `${nm(x)}: ${RST[x.r.status]}${x.due != null ? `, due ${fd(x.due)}` : ''}${x.od ? `. Overdue by ${days(x.od)}` : ''}${x.rk ? `. At risk: ${why(x)}` : ''}. ${x.done} of ${x.ts.length} tasks done. ${relLeft(x).map(p => p.t).join(', ') || 'Nothing left to do'}. Last task lands in step ${x.land}${x.at > x.land ? `; pinned to ${gateTxt(x.at)}` : ''}. Click to show what it still needs on the map, drag to move it`;

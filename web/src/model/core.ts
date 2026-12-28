@@ -212,8 +212,21 @@ export const DST: Record<DecStatus, string> = { proposed: 'Proposed', decided: '
  * stop there too, and what is shown is what is kept. */
 export const LOG_MAX = { title: 200, by: 200, owner: 200, decision: 10000, why: 10000, options: 10000, notes: 10000 } as const;
 const MAX_DEC = 1000, txt = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
+/** Breaks each loop of replaced decisions (#881): a whole-plan save can store one, where every decision in it is
+ * superseded and none is in force. The last link of a loop, followed from its first decision in the list, goes. */
+function breakLoops(ds: readonly Decision[]): void {
+  const by = new Map(ds.map(d => [d.id, d])), done = new Set<string>();
+  for (const d of ds) {
+    const path = new Set<string>();
+    for (let at: Decision | undefined = d; at && !done.has(at.id); at = at.supersededBy ? by.get(at.supersededBy) : undefined) {
+      path.add(at.id);
+      if (at.supersededBy && path.has(at.supersededBy)) delete at.supersededBy;
+    }
+    for (const id of path) done.add(id);
+  }
+}
 /** The stored decisions made whole: ids kept to [\w-]{1,64} (as sid renames them), links only to items the plan holds,
- * and a replacement only when it names another decision. */
+ * and a replacement only when it names another decision and closes no loop. */
 export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id: string) => boolean): Decision[] {
   const seen = new Set<string>(), out: Decision[] = [];
   for (const d of Array.isArray(ds) ? ds : []) {
@@ -228,6 +241,7 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
     if (out.length === MAX_DEC) break;
   }
   for (const o of out) if (o.supersededBy && (o.status !== 'superseded' || o.supersededBy === o.id || !seen.has(o.supersededBy))) delete o.supersededBy;
+  breakLoops(out);
   return out;
 }
 /** The decisions `id` replaces, directly or through others (#633): naming any of them as its replacement would close a
@@ -310,7 +324,7 @@ export function norm(s: any): Plan | null {
    const c = i.custom && normCustom(fid(i.custom), fields); if (c) i.custom = c; else delete i.custom;
    // Hashes of the last pull's values (#360), for fields the plan still has.
    const raw = i.synced as Record<string, unknown> | undefined; delete i.synced;
-   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if (o.notes !== undefined || o.custom) i.synced = o }
+   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if ((raw.blocked === true || raw.blocked === 'plan') && i.type === 'task' && i.status === 'blocked') o.blocked = raw.blocked; if (o.notes !== undefined || o.custom || o.blocked) i.synced = o }
  }
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];
@@ -318,13 +332,18 @@ export function norm(s: any): Plan | null {
  return { title: String(s.title || 'Untitled plan'), view: ['map', 'grid', 'gantt', 'rel', 'board', 'backlog', 'metrics', 'story'].includes(s.view) ? s.view : 'map', relOpen: s.relOpen !== false, sample: !!s.sample, msCollapsed: !!s.msCollapsed, extCollapsed: !!s.extCollapsed, relCollapsed: !!s.relCollapsed, itemIds: s.itemIds === 'key' ? 'key' : 'outline', ticketUrl: String(s.ticketUrl ?? '').trim(), stepW, taskW, taskLabel: s.taskLabel === 'key' ? 'key' : 'full', cal, tl, releases, prio, sync, items, ...(s.starter === true ? { starter: true as const } : {}), ...(s.ownerOut === false ? { ownerOut: false as const } : {}), ...(gridViews.length ? { gridViews } : {}), ...(decisions.length ? { decisions } : {}), ...(raid.length ? { raid } : {}), ...(roadmap ? { roadmap } : {}), ...(rmView ? { rmView } : {}), ...(fields.length ? { fields } : {}), ...(board ? { board } : {}), ...(story ? { story } : {}), ...(rules ? { rules } : {}), ...(statuses ? { statuses } : {}), ...(filters.length ? { filters } : {}), ...(score ? { score } : {}) };
 }
 
+/** Who set a task's Blocked (synced.blocked, #667): a status picked in the plan is the plan's, whatever a pull brought. */
+function markBlocked(it: Item) {
+  if (it.status === 'blocked' && it.key?.trim()) { (it.synced ??= {}).blocked = 'plan'; return }
+  if (it.synced) { delete it.synced.blocked; if (!Object.keys(it.synced).length) delete it.synced }
+}
 /** Sets an item's status and the dates it implies. A task's v is one of the plan's statuses (L, #389) or a category. td:
  * the day the dates take, today here; the server passes its own (#717). */
 export function stampStatus(it: Item, v: string, L: readonly PStatus[] = DEF_ST, td = today()) {
   const ps = it.type === 'task' ? L.find(s => s.id === v) : undefined; if (ps) v = ps.cat;
   if (it.xref) return;
   it.status = v; if (v === 'done') it.blocker = '';
-  if (it.type === 'task') { if (ps) it.st = ps.id; else delete it.st; tidySt(L, it) }
+  if (it.type === 'task') { if (ps) it.st = ps.id; else delete it.st; tidySt(L, it); markBlocked(it) }
   if (it.type === 'ext') { if (v === 'delivered') { if (!it.doneOn) it.doneOn = td } else it.doneOn = '' }
   if (it.type === 'task') { if (v === 'doing') { if (!it.startedOn) it.startedOn = td; it.doneOn = '' } else if (v === 'done') { if (!it.startedOn) it.startedOn = td; if (!it.doneOn) it.doneOn = td } else if (v === 'todo') { it.startedOn = ''; it.doneOn = '' } else it.doneOn = '' }
 }

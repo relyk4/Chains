@@ -96,16 +96,16 @@ function RangePop({ range, T }: { range: { from: string; to: string } | null; T:
   const say2 = range ? frameSay(dn(range.from)!, dn(range.to)!) : 'Fit to entries', pick = quick(T).find(([, , a, b]) => range?.from === isoDay(a) && range.to === isoDay(b));
   const face = pick?.[1] ?? say2, tip = pick ? `Time frame: ${face}, ${say2}` : `Time frame: ${face}`;
   return <Pop id="rm-range" label="Time frame" className="menu rm-rangep" trigger={<button className="btn sm" id="rm-range-btn" aria-label={tip} data-tip={tip}><Ico n="calendar" /><span className="bl">{face}</span></button>}>
-    <div className="rm-rangef">
+    <form className="rm-rangef" onSubmit={e => { e.preventDefault(); setRange({ from, to }) }}>
       <div className="rm-quick" role="group" aria-label="Quick picks">{quick(T).map(([k, l, a, b]) => {
         const on = range?.from === isoDay(a) && range.to === isoDay(b);
         return <button key={k} type="button" className="btn sm" data-rm-tf={k} aria-pressed={on} onClick={() => show(isoDay(a), isoDay(b))}>{l}</button> })}</div>
       <DateField label="From" id="rm-from" value={from} onChange={setFrom} />
       <DateField label="To" id="rm-to" value={to} onChange={setTo} />
       {say ? <p className="hint" role="alert" id="rm-range-say">{say}</p> : null}
-      <div className="btns"><button className="btn sm" id="rm-fit" disabled={!range} onClick={() => { setRange(null); setFrom(''); setTo('') }}>Fit to entries</button>
-        <span className="grow" /><button className="btn sm pri" id="rm-range-set" disabled={!ok} onClick={() => setRange({ from, to })}>Show these dates</button></div>
-    </div>
+      <div className="btns"><button type="button" className="btn sm" id="rm-fit" disabled={!range} onClick={() => { setRange(null); setFrom(''); setTo('') }}>Fit to entries</button>
+        <span className="grow" /><button className="btn sm pri" id="rm-range-set" disabled={!ok}>Show these dates</button></div>
+    </form>
   </Pop>;
 }
 
@@ -120,7 +120,7 @@ export function Roadmap() {
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
   return <ToolPage id="rm" className="rm" bodyClass="rm-body" icon="gantt" title="High-level roadmap" titleId="rm-h" search={false}
-    bar={<><span className="log-pn muted">{S.title}</span>{v ? <RagMenu rag={v.rag} auto={v.auto} edit={edit} /> : null}</>}
+    bar={<><span className="log-pn muted" data-tip={S.title} data-tipcut="">{S.title}</span>{v ? <RagMenu rag={v.rag} auto={v.auto} edit={edit} /> : null}</>}
     end={v && lanes ? <Toolbar label="Roadmap" className="rm-tbar">
       {/* Scale and range are view state: anyone may change them, and they make no revision. */}
       <Segmented id="rm-zoom" aria-label="Time scale" attr="data-rm-z" value={view?.zoom ?? 'month'} onPick={setZoom} choices={ZOOMS} />

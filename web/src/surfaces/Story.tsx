@@ -99,7 +99,7 @@ function Body() {
         <CheckRow cls="ckf sm-dense" checked={dense} onChange={on => setStory({ dense: on || undefined })} inner={<span>Compact cards</span>} />
       </Pop>
     </div>
-    <SortableGroups groups={groups} onMove={onMove} name={id => C.map[id]?.name || 'Untitled'} groupName={cellName}
+    <SortableGroups groups={groups} onMove={onMove} aim name={id => C.map[id]?.name || 'Untitled'} groupName={cellName}
       overlay={id => <div className="drag-card"><Ico n="grip" />{C.map[id]?.name || 'Untitled'}</div>}>
       <div className={'sm-scroll' + (dense ? ' dense' : '') + (edit ? ' edit' : '')} role="table" aria-label="Story map" style={{ ['--sm-cols' as string]: M.cols.length }}>
         <div className="sm-row sm-objs" role="row"><span className="sm-rh sm-corner" role="columnheader">Activities</span>

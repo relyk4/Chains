@@ -114,7 +114,7 @@ function Chart({ plans, lo: lo0, hi: hi0 }: { plans: PfPlan[]; lo: number | null
       </span></div>
     {plans.map(p => <div key={p.id} className="pf-plan" role="rowgroup" data-pf-plan={p.id}>
       <div className="pf-row pf-ph" role="row">
-        <span className="pf-name" role="rowheader"><b>{p.name}</b></span>
+        <span className="pf-name" role="rowheader"><b data-tip={p.name} data-tipcut="">{p.name}</b></span>
         <span className="pf-num" role="cell"><Tip tip={`${p.done} of ${pl(p.total, 'task')} done`}><span className="pf-pct" tabIndex={0}>
           <Meter className="pf-meter" value={p.done} max={p.total} label={`${p.name}: ${p.done} of ${p.total} done`} />{`${p.pct}%`}</span></Tip></span>
         <span className="pf-flag" role="cell"><LateFlag od={p.od} ls={p.ls} rk={p.rk} /></span>

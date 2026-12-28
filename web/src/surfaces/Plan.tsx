@@ -9,7 +9,7 @@ import { bands, diff, load, piTotal, planDays, tally, type Plan } from '../model
 import { round1, velocity } from '../model/velocity';
 import { api } from '../state/api';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { showView, type CalData } from '../state/ooo';
+import { fedOf, showView, type CalData } from '../state/ooo';
 import { planCap, showPlan } from '../state/plan';
 import { addPi, deletePi, editPi, sprintTitle, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
@@ -72,7 +72,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
   const starts = new Set(bs.slice(1).map(b => b.first));
   const cls = (n: number) => [weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy', starts.has(n) && 'sps'].filter(Boolean).join(' ') || undefined;
   const workedOf = (id: number) => new Set(data.worked.filter(w => w.person_id === id).map(w => w.day));
-  const offOf = (id: number) => daysOff(data.ooo.filter(o => o.person_id === id), fed, workedOf(id), plan.from, plan.to);
+  const offOf = (id: number) => daysOff(data.ooo.filter(o => o.person_id === id), fedOf(data, id, fed), workedOf(id), plan.from, plan.to);
   const tables = cap?.tables ?? [], tableOf = (s: Sprint) => tables.find(t => t.sprint.id === s.id);
   const avg = velocity(list.sprints, data.today).average;
   // The capacity rows: everyone in the grid, then anyone else with SP in these sprints (they moved team).
@@ -120,7 +120,7 @@ export function PlanView({ data, list, plan, weekends, drag, setDrag, open, meId
             <Tip tip={`Days off in the ${totLabel}: PTO, Holiday, and federal holidays not worked`}><th scope="col" className="ooo-off" aria-label={`Days off in the ${totLabel}`}>Days off</th></Tip>
           </tr>
         </thead>
-        <tbody>{data.people.map(p => <Row key={p.id} p={p} you={p.id === meId} bank={data.bank.people.find(b => b.person_id === p.id)} days={days} cls={cls} hol={hol} fed={fed} worked={workedOf(p.id)}
+        <tbody>{data.people.map(p => <Row key={p.id} p={p} you={p.id === meId} bank={data.bank.people.find(b => b.person_id === p.id)} days={days} cls={cls} hol={hol} fed={fedOf(data, p.id, fed)} worked={workedOf(p.id)}
           ooo={data.ooo.filter(o => o.person_id === p.id)} drag={drag?.person === p.id ? drag : null} setDrag={setDrag} open={open} />)}</tbody>
         <tbody className="plan-cap" id="plan-cap">
           <tr className="plan-caph">
