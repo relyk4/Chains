@@ -3,6 +3,7 @@
 // surfaces/ToolPage.tsx: it needs the app bar.
 import { useId, type HTMLAttributes, type ReactNode } from 'react';
 import { Count, IconButton } from './controls';
+import { cx } from './cx';
 import { Ico } from './Icon';
 import { Menu } from './menus';
 
@@ -10,7 +11,6 @@ type Data = Partial<Record<`data-${string}` | `aria-${string}`, string>>;
 /** What every part passes through to its outer element. */
 type Pass = { id?: string; className?: string; role?: string } & Data;
 type Level = 2 | 3 | 4;
-const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ');
 
 /** A row of controls over a list: filters, segmented choices, sort, then (after a .grow) the page's actions. With a
  *  label it is a named group, so a screen reader hears what the controls act on. */

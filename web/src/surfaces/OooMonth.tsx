@@ -7,6 +7,7 @@
 import { Fragment, useEffect, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { bareDay, dayNum, holidays, isoDay, MON, monDay, observed, weekday } from '../../../shared/dates';
 import { offCount } from '../../../shared/timeoff';
+import { whoColor } from '../model/compute';
 import { DOW, pl } from '../model/core';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { calPick, fedCount, monthWeeks, weekMonday, weekOrder, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
@@ -14,13 +15,12 @@ import { people } from '../state/team';
 import { K, LS } from '../state/prefs';
 import { DayPop, PopClose } from '../ui/menus';
 import { Ico } from '../ui/Icon';
+import { cx } from '../ui/cx';
 import { addMonth, dayRange, type Form } from './Ooo';
 import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
 import { PeoplePanel, stored, usePanel } from './oooPanel';
 import { daysLabel, TypeSegs } from './oooTypes';
 
-/** A person's colour, the same wherever the Calendar shows them: a --who-N token by id. */
-export const whoColor = (id: number) => `var(--who-${(id - 1) % 9 + 1})`;
 /** Bar lanes shown in a week before the rest count as "+N more". */
 const LANES = 3;
 const monthDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-month .om-day[data-date]')], true);
@@ -98,7 +98,7 @@ export function OooMonth({ data, month, meId, adder, drag, setDrag, open }: {
 
   function day(n: number, col: number, more: number) {
     const d = isoDay(n), name = show.hol ? hol.get(d) : undefined, inMonth = d.startsWith(month), first = d.endsWith('-01');
-    const cls = ['om-day', !inMonth && 'out', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', d >= da && d <= db && 'drag'].filter(Boolean).join(' ');
+    const cls = cx('om-day', !inMonth && 'out', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', d >= da && d <= db && 'drag');
     const out = outOn(d), fh = name && fed.has(d) ? fedCount(data, seen, d) : null;
     const lbl = `${DOW[weekday(n)]}, ${monDay(d)}${d === data.today ? ', today' : ''}${name ? ', ' + name : ''}${out.length ? `, ${out.length} out` : ''}${adder !== null ? '. Enter adds time off' : ''}`;
     // Mouse only, as in the Team view: on touch the page scrolls, and Add time off is the way in.
