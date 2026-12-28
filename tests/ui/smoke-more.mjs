@@ -857,6 +857,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(d.activeElement === $('#f-pick') && !$('#f-q'), 'Close link search returns focus to its button');
     $('#f-pick').click(); await settle(); key('Escape', {}, $('#f-q')); await settle();
     ok(d.activeElement === $('#f-pick') && !$('#f-q') && $('#dr.open'), 'Esc in the link search closes only the search (#677)');
+    $('#f-labels').focus(); setv($('#f-labels'), 'half'); await settle(); key('Escape', {}, $('#f-labels')); await settle();
+    ok($('#dr.open') && !$('#f-labels').value && !$$('#dr [data-rmlab=half]').length, 'Esc in the label box drops the typed label and keeps the editor open (#616)');
+    setv($('#f-ckadd'), 'step'); await settle(); $('#dr [data-act=ck-add]').click(); await settle();
+    {const s = $('#dr .ckl li input:not([type=checkbox])'); s.focus(); setv(s, ''); await settle(); s.blur(); await settle()}
+    ok(!$('#dr .ckl li'), 'a checklist step emptied of its words goes (#616)');
     {const t = $(`#dlo-${lid}`), body = () => $('#dlk-' + lid);
       ok(body().hidden && t.getAttribute('aria-expanded') === 'false', 'a link is one compact row until edited');
       t.click(); await settle();
