@@ -1,13 +1,13 @@
 // The Grid view (grid.js): the plan as a spreadsheet. Arrow keys and Tab move the selected cell (Tab leaves the Grid
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
-import { checkTxt, dn, fd, KIND, XS, XSL } from '../model/core';
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { checkTxt, dn, fd, KIND, tkUrl, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
 import { scoreOf } from '../model/score';
 import { FOLLOWED_KEYS } from '../../../shared/xref';
 import { spSum } from '../model/sp';
-import { groupOf, heldUp, idk, isBlocked, lateHeld, lvlOf, ROOT, tasksUnder } from '../model/compute';
+import { groupOf, idk, lvlOf, ROOT, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Plan, Row } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
@@ -43,14 +43,19 @@ import { askType, nameNext, stepRow } from '../state/rowEdits';
 import { useRowDrag } from './gridDrag';
 import { SourcePop } from './GridSource';
 import { cfOfKey } from '../model/fields';
+import { flagChips, rowLook, widest } from '../model/gridText';
 import { viewRows, type GHead, type ViewRows } from '../model/gridView';
+import { shownRows } from '../state/shownRows';
+import { useRows, type RowList } from '../ui/useRows';
+import { WHOLE } from '../ui/useWindow';
 import { clearGridFilters, editGridView, gridViewNow, useGridView } from '../state/gridViews';
 import { addRow } from '../state/items';
 import { pinOf } from '../model/items';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { gridEl, gridTable, sortBy, useGridMove, useHeaderDrag, type Col, type Rng, type Sel } from './gridNav';
+import { textMeter } from '../state/textMeter';
 import { compared } from '../state/baseline';
-import { ChangeCell } from './Baseline';
+import { ChangeCell, changeParts } from './Baseline';
 import { CommentBadge } from './ItemComments';
 import { LabelChips } from './Labels';
 import { GRP_ORDER, grpActTxt, grpEnd, grpFlagT, grpLate, grpRisk, grpSay, isGrp } from '../model/grpDates';
@@ -122,13 +127,7 @@ export function Flags({ C, it }: { C: Computed; it: Item }) {
     return <>{rf ? <RaidFlag f={rf} /> : null}{rf && fl ? ' ' : null}{fl}</>;
   }
   if (!['task', 'ms', 'ext'].includes(it.type)) return rf ? <RaidFlag f={rf} /> : null;
-  const f = C.df[it.id] || {}, o: [string, string][] = [];
-  if (isBlocked(it)) o.push(['chip late bad', 'Blocked']);
-  else if (heldUp(C, it)) o.push(['chip late bad', 'Held by blocker']);
-  if (f.od) o.push(['chip late', `Overdue ${f.od}d`]); else if (f.ls) o.push(['chip late', `Late start ${f.ls}d`]);
-  if (f.rk && !f.od) o.push(['chip late rk', 'At risk']);
-  if (lateHeld(C, it.id) && !f.od) o.push(['chip late rk', 'Held by overdue']);
-  if (C.warn[it.id]) o.push(['chip late bad', 'Link conflict']);
+  const o = flagChips(C, it);
   return <>{rf ? <><RaidFlag f={rf} />{o.length || oot ? ' ' : null}</> : null}{o.map(([c, t], i) => <Fragment key={c + t}>{i ? ' ' : null}<i className={c}>{t}</i></Fragment>)}{oot ? <>{o.length ? ' ' : null}<OwnerOut tip={oot} /></> : null}</>;
 }
 
@@ -224,7 +223,7 @@ const isItem = (r: GRow): r is Item => !('add' in r) && !('gh' in r) && r.type !
 /** Whether id is one of several selected rows. */
 const manySel = (id: string) => { const m = store.get().v.msel; return m.length > 1 && m.includes(id) };
 /** The selected rows the Grid shows: an edit to several leaves the ones collapsed or filtered away alone, and says so. */
-const shownSel = () => { const on = new Set([...gridEl()?.querySelectorAll<HTMLElement>('td.rn[data-open]') ?? []].map(r => r.dataset.open)); return store.get().v.msel.filter(id => on.has(id)) };
+const shownSel = () => { const on = new Set(shownRows.grid?.ids); return store.get().v.msel.filter(id => on.has(id)) };
 const hiddenSay = () => { const n = store.get().v.msel.length - shownSel().length; return n ? [n === 1 ? '1 selected row isn\'t shown, so it stays as it is.' : `${n} selected rows aren't shown, so they stay as they are.`] : [] };
 /** Columns that say which item a row is: an edit to them stays on its own row, however many are selected. */
 const OWN = new Set(['name', 'key']);
@@ -356,7 +355,7 @@ function SortBtn({ c, sort }: { c: Col; sort: Sort }) {
 }
 const ariaSort = (sort: Sort, k: string) => sort[0]?.k === k ? (sort[0].dir === 'asc' ? 'ascending' : 'descending') : undefined;
 function gridHead(cols: Col[], sort: Sort, nw: number, W: number, wrap: boolean) {
-  return <thead><tr><th className="rn">#</th>{cols.map((c, i) => c.k === 'name'
+  return <thead><tr aria-rowindex={1}><th className="rn">#</th>{cols.map((c, i) => c.k === 'name'
     ? <th key={c.k} className="nmc" aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><NameEdge w={nw} W={W} /></th>
     : c.k === 'notes' ? <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} />{' '}<button data-tip={wrap ? 'Show the first line of each note' : 'Show every note in full'} className="lnk bare gwrapb" data-gwrap="" aria-pressed={wrap}>Wrap</button><EdgeTwin cols={cols} i={i} /><ColEdge c={c} /></th>
     : c.k === CHG.k ? <th key={c.k} className="gchg" style={{ minWidth: c.w + 'px' }}>{c.l}<EdgeTwin cols={cols} i={i} /></th>
@@ -392,35 +391,60 @@ const cellAria = (id: string, k: string, sel: boolean, can: boolean, inr: boolea
 type RowArgs = { S: Plan; C: Computed; cols: Col[]; flat: boolean; shut: ReadonlySet<string>; msel: string[]; gwrap: boolean; ro: boolean; drag: boolean };
 /** The selected cell and the open editor, on the rows that have them. */
 type Hot = { gsel: Sel | null; ed: Ed | null; done: (s: Sel) => (mv: [number, number] | null) => void; rng: Rng | null };
-/** One row; n is an item's row number. */
-function gridRow({ S, C, cols, flat, shut, msel, gwrap, ro, drag }: RowArgs, r: GRow, n: number, hot?: Hot) {
+/** One row, the list's i-th; n is an item's row number. hot: only on a row the selection or the editor is on, so that the
+ * others aren't drawn again as these move. */
+const GridRow = memo(function GridRow({ args: { S, C, cols, flat, shut, msel, gwrap, ro, drag }, r, i, n, hot, measure }: { args: RowArgs; r: GRow; i: number; n: number; hot?: Hot; measure?: (el: HTMLElement | null) => void }) {
+  const tr = { 'aria-rowindex': i + 2, 'data-index': i, ref: measure };
   // Rows without values still get a cell per column, so the column lines (#176) run through them; a lane's Add link
   // takes Ticket and Type, wide enough for it.
   const blank = (from: number) => cols.slice(from).map(c => <td key={c.k}></td>);
-  if ('add' in r) { const lab = { task: 'Add task', feat: 'Add feature', obj: 'Add objective', ms: 'Add milestone', ext: 'Add external item' }[r.add]; return <tr key={`a${r.add}:${r.parent || ''}`} className="addr"><td className="rn"></td><td className="nmc" data-add={r.add} data-p={r.parent || ''} style={{ paddingLeft: gridPad(r.lvl, true) + 'px' }}><button type="button" className="lnk bare gaddb"><Ico n="plus" />{' ' + lab}</button></td>{blank(1)}</tr> }
-  if ('gh' in r) { const open = !shut.has(r.gh); return <tr key={'g:' + r.gh} className="lane gh"><td className="rn"></td><td className="nmc"><button className="lnk bare ghb" data-gh={r.gh} aria-expanded={open}><span className="gcar"><Ico n={open ? 'chev-down' : 'chev-right'} /></span>{r.label}</button><span className="ghn">{String(r.n)}</span></td>{blank(1)}</tr> }
-  if (r.type === 'msh' || r.type === 'exth') { const ms = r.type === 'msh', off = cols[1]?.k === CHG.k ? 1 : 0; return <tr key={r.id} data-row={r.id} className="lane"><td className="rn"></td><td className="nmc" data-tog={r.id}><button type="button" className="lnk bare ghb" aria-expanded={!(ms ? S.msCollapsed : S.extCollapsed)}><span className="gcar"><Ico n={(ms ? S.msCollapsed : S.extCollapsed) ? 'chev-right' : 'chev-down'} /></span>{ms ? 'Milestones' : 'External items'}</button></td>{off ? <td></td> : null}<td colSpan={2}>{ro ? null : <button className="lnk bare accent" data-gadd={ms ? 'ms' : 'ext'}><Ico n="plus" />{`Add ${ms ? 'milestone' : 'external item'}`}</button>}</td>{blank(3 + off)}</tr> }
-  if (r.type === 'nph') return <tr key={r.id} data-row={r.id} className="lane np"><td className="rn"></td><td className="nmc"><span className="gcar"></span>Not prioritised</td>{blank(1)}</tr>;
+  if ('add' in r) { const lab = { task: 'Add task', feat: 'Add feature', obj: 'Add objective', ms: 'Add milestone', ext: 'Add external item' }[r.add]; return <tr {...tr} className="addr"><td className="rn"></td><td className="nmc" data-add={r.add} data-p={r.parent || ''} style={{ paddingLeft: gridPad(r.lvl, true) + 'px' }}><button type="button" className="lnk bare gaddb"><Ico n="plus" />{' ' + lab}</button></td>{blank(1)}</tr> }
+  if ('gh' in r) { const open = !shut.has(r.gh); return <tr {...tr} className="lane gh"><td className="rn"></td><td className="nmc"><button className="lnk bare ghb" data-gh={r.gh} aria-expanded={open}><span className="gcar"><Ico n={open ? 'chev-down' : 'chev-right'} /></span>{r.label}</button><span className="ghn">{String(r.n)}</span></td>{blank(1)}</tr> }
+  if (r.type === 'msh' || r.type === 'exth') { const ms = r.type === 'msh', off = cols[1]?.k === CHG.k ? 1 : 0; return <tr {...tr} data-row={r.id} className="lane"><td className="rn"></td><td className="nmc" data-tog={r.id}><button type="button" className="lnk bare ghb" aria-expanded={!(ms ? S.msCollapsed : S.extCollapsed)}><span className="gcar"><Ico n={(ms ? S.msCollapsed : S.extCollapsed) ? 'chev-right' : 'chev-down'} /></span>{ms ? 'Milestones' : 'External items'}</button></td>{off ? <td></td> : null}<td colSpan={2}>{ro ? null : <button className="lnk bare accent" data-gadd={ms ? 'ms' : 'ext'}><Ico n="plus" />{`Add ${ms ? 'milestone' : 'external item'}`}</button>}</td>{blank(3 + off)}</tr> }
+  if (r.type === 'nph') return <tr {...tr} data-row={r.id} className="lane np"><td className="rn"></td><td className="nmc"><span className="gcar"></span>Not prioritised</td>{blank(1)}</tr>;
   const { gsel = null, ed = null, rng = null } = hot ?? {}, it = r as Item, lvl = flat ? 0 : lvlOf(C, it), inRow = !!rng?.rows.includes(it.id);
-  return <tr key={it.id} data-row={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip={drag ? 'Open in side panel. Drag to move the row' : 'Open in side panel'} className="rn" data-open={it.id}>{drag ? <span className="ggrip"><Ico n="grip" /></span> : null}{n}</td>{cols.map((c, ci) => {
+  return <tr {...tr} data-row={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip={drag ? 'Open in side panel. Drag to move the row' : 'Open in side panel'} className="rn" data-open={it.id}>{drag ? <span className="ggrip"><Ico n="grip" /></span> : null}{n}</td>{cols.map((c, ci) => {
     const can = cellEditable(it, c.k, ro), src = cellOpens(it, c.k, ro), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k, inr = inRow && rng!.cols.includes(c.k);
     const body = editing && !src ? <Editor S={S} C={C} it={it} ed={ed} done={hot!.done(ed)} /> : null;
     if (ci === 0) return <td key={c.k} className={'nmc' + (ro ? '' : ' ed') + (isSel ? ' gsel' : '') + (inr ? ' grng' : '') + (editing ? ' editing' : '')} {...cellAria(it.id, c.k, isSel, can, inr)} data-id={it.id} data-k="name" data-tip={editing ? undefined : it.name} data-tipcut="" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
       <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <button type="button" className="lnk bare gcar" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${C.lbl[it.id] ?? ''} ${it.name}`}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span><CommentBadge id={it.id} />{it.name || <span className="muted">Untitled</span>}{ro ? null : <IconButton icon="more" className="quiet sm gmore" data-gmore="" tabIndex={-1} label={`Actions for ${C.lbl[it.id]} ${it.name}`} tip="Row actions" />}</>}</td>;
     return <td key={c.k} className={(can ? 'ed' : src ? 'ro src' : 'ro') + (isSel ? ' gsel' : '') + (inr ? ' grng' : '') + (editing && !src ? ' editing' : '')} {...cellAria(it.id, c.k, isSel, can, inr)} aria-haspopup={src ? 'dialog' : undefined} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : c.k === 'kind' ? kindTxt(it) : src ? srcTip(it.type, c.k) || undefined : undefined} data-tipcut={c.k === 'notes' || c.k === 'kind' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}{editing && src ? <SourcePop S={S} C={C} it={it} k={c.k} close={() => hot!.done(ed)(null)} /> : null}</td>;
   })}</tr>;
-}
+});
 
-/** The rows. Only those with the selected cell or the open editor are drawn again as these move: the rest are the same
- * elements as before, which React skips. */
-function Rows({ args, rows, hot }: { args: RowArgs; rows: GRow[]; hot: Hot }) {
-  const still = useMemo(() => { let n = 0; return rows.map(r => gridRow(args, r, isItem(r) ? ++n : 0)) }, [args, rows]);
-  const ids = new Set([hot.gsel?.id, hot.ed?.id, ...hot.rng?.rows ?? []]); let n = 0;
-  return <>{still.map((el, i) => { const r = rows[i]!; if (!isItem(r)) return el; n++; return ids.has(r.id) ? gridRow(args, r, n, hot) : el })}</>;
+const rowKey = (r: GRow) => 'add' in r ? `a${r.add}:${r.parent || ''}` : 'gh' in r ? 'g:' + r.gh : r.id;
+/** A row's height before one like it is drawn (lists.css). */
+const guess = (kind: string) => { const n = +kind.slice(1); return kind[0] === 'L' ? Math.max(36, 22 * n) : kind[0] === 'N' ? Math.max(36, 20 * n + 5) : 32 };
+/** How wide text is in a cell, in px; an objective's or feature's is in --w-medium. */
+let meters: ReturnType<typeof textMeter>[] | null = null;
+const px = (t: string, bold: boolean) => (meters ??= [textMeter(document.body, 400), textMeter(document.body, 600)])[bold ? 1 : 0]?.(t) ?? 0;
+/** The table's rows, the ones near the window when there are many. pins: rows to keep drawn wherever the page is. */
+function Rows({ args, rows, hot, pins, look }: { args: RowArgs; rows: GRow[]; hot: Hot; pins: readonly (string | undefined)[]; look: string }) {
+  const box = useRef<HTMLTableSectionElement>(null), cur = useStore(s => s.cur?.id), { S, C, cols, flat, gwrap } = args;
+  // Each item's row number, and the list as useRows() takes it.
+  const nos = useMemo(() => { let n = 0; return rows.map(r => isItem(r) ? ++n : 0) }, [rows]);
+  const list = useMemo((): RowList => ({
+    ids: rows.map(rowKey),
+    kind: i => { const r = rows[i]!; return 'add' in r ? 'add' : 'gh' in r ? 'group' : !isItem(r) ? r.type : rowLook(r, cols, gwrap) },
+    // A heading's arrow, an Add button or a ticket's link.
+    stop: i => { const r = rows[i]!; return !isItem(r) || !flat && (r.type === 'obj' || r.type === 'feat') || !!tkUrl(S, r) },
+  }), [rows, cols, gwrap, flat, S]);
+  const chg = compared.use(), big = rows.length > WHOLE;
+  const wide = useMemo(() => big ? widest(S, C, rows.filter(isItem), cols, px, id => { const d = chg?.byId[id]; return d ? changeParts(d).map(p => p.short) : [] }) : [], [big, S, C, rows, cols, chg]);
+  const { on, parts, measure, shown } = useRows(list, box, { look, pins: [...pins, ...wide], guess, place: 'grid ' + cur, under: () => box.current?.closest('table')?.tHead?.querySelector('th')?.getBoundingClientRect().bottom ?? 0 });
+  useLayoutEffect(() => { shownRows.grid = shown; return () => { delete shownRows.grid } }, [shown]);
+  // Rows drawn while the view is scrolled sideways: their pinned cells follow.
+  useLayoutEffect(() => { if (on) hsFit('grid') });
+  const ids = new Set([hot.gsel?.id, hot.ed?.id, ...hot.rng?.rows ?? []]);
+  return <tbody ref={box} className={on ? 'win' : undefined}>{parts.map(p => {
+    if ('gap' in p) return <tr key={p.k} aria-hidden="true" className="gap"><td colSpan={cols.length + 1} style={{ height: p.gap + 'px' }}></td></tr>;
+    const r = rows[p.row]!;
+    return <GridRow key={rowKey(r)} args={args} r={r} i={p.row} n={nos[p.row]!} measure={measure} hot={isItem(r) && ids.has(r.id) ? hot : undefined} />;
+  })}</tbody>;
 }
 
 export function Grid() {
-  const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel), ro = !useCanEdit();
+  const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel), qe = useStore(s => s.v.qe), ro = !useCanEdit();
   const [picked, setGsel] = useState<Sel | null>(null), [opened, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
   // A view may still list a custom field the plan has since removed: its column is skipped.
   const { V } = useGridView(), cmpOn = !!compared.use();
@@ -526,7 +550,7 @@ export function Grid() {
     if (rowDrag.dragged()) return;
     const gm = c('[data-gmore]'); if (gm) { rowMenu(gm); return }
     const op = c('[data-open]');
-    if (op && e.shiftKey) { mselRange([...gridEl()!.querySelectorAll<HTMLElement>('[data-open]')].map(r => r.dataset.open!), op.dataset.open!); return }
+    if (op && e.shiftKey) { mselRange(items.map(i => i.id), op.dataset.open!); return }
     if (op) { openItem(op.dataset.open!, { full: e.metaKey || e.ctrlKey, el: op }); return }
     const td = c('td[data-k]'); if (!td) return;
     // A ticket link opens in a new tab on its own, without selecting the cell.
@@ -577,8 +601,7 @@ export function Grid() {
   return <div id="gridv" className="gridv" style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onCopy={onCopy} onPaste={onPaste}
       onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}
       onFocusCapture={() => { going.current = false }} onBlurCapture={e => { going.current = !!e.relatedTarget }}>
-    {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}
-      <tbody><Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} /></tbody></table> : null}
+    {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-rowcount={rows.length + 1} aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}<Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} pins={[gsel?.id, corner?.id, ed?.id, qe ?? undefined]} look={(V.dense ? 'dense' : '') + (gwrap ? 'wrap' : '')} /></table> : null}
     <Hsb />
   </div>;
 }
