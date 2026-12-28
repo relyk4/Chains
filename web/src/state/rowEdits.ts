@@ -25,7 +25,8 @@ export function stepRow(id: string, dir: number) {
   const { S, C } = now(), it = C.map[id]; if (!it) return;
   if (C.isP(id) || moveSib(S, C, id, dir)) { move(id, dir); return }
   const to = stepOut(C, id, dir); if (!to) return;
-  mutate((S, C) => { placeItem(S, C, id, to.p, to.ref, to.after); C.map[to.p]!.collapsed = false });
+  // A field lock's message stays when it refuses the move (#421).
+  if (!mutate((S, C) => { placeItem(S, C, id, to.p, to.ref, to.after); C.map[to.p]!.collapsed = false; return true })) return;
   toast(`Moved to ${C.lbl[to.p]} ${C.map[to.p]!.name}.`);
 }
 export function duplicateAll(ids: readonly string[]) {

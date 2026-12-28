@@ -127,6 +127,20 @@ try {
   await A.as(SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
   await A.as(MO);
+  // What the open plan follows in another plan is shown as each person may see it: its state and dates too (#831).
+  {const back = $('#plans .rli.on[data-plan]').dataset.plan, it = o => ({parent: null, deps: [], ...o});
+    const hush = await api(MO, 'POST', 'plans', {name: 'Hush', data: {title: 'Hush', items: [it({id: 'o1', type: 'obj', name: 'O'}), it({id: 'f1', type: 'feat', parent: 'o1', name: 'F'}), it({id: 't1', type: 'task', parent: 'f1', name: 'Theirs', status: 'done', due: '2031-01-15', doneOn: '2031-01-14'})]}});
+    await api(MO, 'PUT', `plans/${hush.id}/access`, {restricted: true, grants: []});
+    const fol = await api(MO, 'POST', 'plans', {name: 'Follower', data: {title: 'Follower', items: [it({id: 'x1', type: 'ext', name: 'Their work', status: 'pending', due: '2030-03-04', xref: {plan: hush.id, item: 't1'}})]}});
+    await A.refresh(); $(`#plans [data-plan="${fol.id}"]`).click(); await until(() => $('#ttl')?.value === 'Follower', 'the plan that follows'); await saved();
+    const says = () => $('#grid .xk[data-id=x1]')?.dataset.tip ?? '';
+    const mo = says(); await A.as(SAM); await until(() => /Broken link/.test(says()), 'Sam\'s view of the followed item');
+    const sam = says(), quiet = !/Updated with/.test($('#toast')?.textContent ?? '');
+    await A.as(MO); await until(() => !/Broken link/.test(says()), 'Mo\'s view again');
+    ok(/: Delivered/.test(mo) && !/Jan/.test(sam) && says() === mo && quiet, `switching person shows a followed item as that person sees it, date and state, and says nothing changed (${mo} | ${sam} | ${says()})`);
+    $(`#plans [data-plan="${back}"]`).click(); await until(() => $('#ttl')?.value === 'Sample plan', 'the sample plan again'); await saved();
+    for (const x of [fol, hush]) {await api(MO, 'PATCH', 'plans/' + x.id, {archived: true}); await api(MO, 'DELETE', 'plans/' + x.id)}
+    await A.refresh()}
   $('#app-set').click(); await settle();
   ok($('#ap-team') && !$('#pt-people') && $('#apd .setp-idx [data-api=people]'), 'People & teams is a row in Settings and the index, leading to its own page');
   ok(!$('#ap-audit'), 'the Audit log section is for admins only (#420)');
@@ -719,6 +733,7 @@ try {
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
     ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team') && !$('#pio-level') && !$('#pio-list .pio-in'), 'Mo sees the objective at the current PI but can\'t add one, change the level or type a BV, and picks no team');
+    ok($('#pio-who')?.textContent === 'Everyone on the team sees your vote with your name.', 'before anyone votes, the card says the vote is seen with your name (#816)');
     // Its chat (#863): a member who only reads the objectives still talks.
     $('#chat-btn').click(); await live(() => $('#chat-none'), 'the objectives\' chat');
     A.typeTo($('#chat-in'), 'Is search in?'); $('#chat-send').click(); await live(() => B.$('#chat-btn .cnt')?.textContent === '1', 'Mo\'s message counted on Pat\'s page');
@@ -933,10 +948,11 @@ try {
       C.$('#pt-team-close').click(); await C.refresh();
       (await until(() => C.$(`#pt-teams [data-team="${tmp.id}"] .pt-mo`), 'the new team')).click(); await settle();
       C.$('#pt-del-ask').click(); await until(() => C.$('#pt-del-dlg'), 'the Delete team question');
-      ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. This can\'t be undone.',
+      ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. Afterwards only admins can open its retrospectives and poker decks, nobody can open its health checks, and people see only their own standup notes. This can\'t be undone.',
         'a team with one sprint and nobody on it says just that');
+      ok(C.d.activeElement?.textContent === 'Cancel', 'the question opens with Cancel focused, so Enter doesn\'t delete (#816)');
       C.$('#pt-del-dlg [data-del]').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
-      ok(!C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
+      ok(C.$('#toast').textContent === 'Team "QA tmp" deleted.' && !C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
         'Delete team in the question deletes the team with its sprint, then both dialogs close');
       [...C.$$('#pt-teams [data-team]')].find(r => r.dataset.team === String(t0.id)).querySelector('.pt-mo').click(); await settle()}
     // #489: an admin takes Sam off the team from its Members, adds him back with Add people, then does both in bulk.
@@ -1865,10 +1881,10 @@ try {
     E.close()}
 
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
-  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05'}];
-    const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items}});
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05', custom: {n1: 5}}, {id: 'f2', type: 'feat', parent: 'o1', name: 'Later'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items, fields: [{id: 'n1', name: 'Reach', type: 'number'}], score: {model: 'custom', w: {n1: 2}}}});
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
-    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates']});
+    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates', 'structure']});
     const E = await page(SAM, html), card = () => E.$('#kanv .kn-card[data-id="t1"]'), say = () => E.$('#toast')?.textContent ?? '';
     E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=board]').click(); await until(card, 'the Board');
     // Shift+Right takes the same placeCard() as a drop on another column
@@ -1878,6 +1894,14 @@ try {
     E.ptr(bar(), 'pointerdown', {clientX: 300, clientY: 5}); E.ptr(E.w, 'pointermove', {clientX: 400, clientY: 5}); await settle(); E.ptr(E.w, 'pointerup', {clientX: 400, clientY: 5}); await settle();
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1');
     ok(/^Planned dates are locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    // #565: so does moving a feature's tasks from its Step in the Grid
+    const cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c), open = async (c, k) => {cell(c, k).dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle()};
+    E.$('[data-view=grid]').click(); await until(() => cell('1.1', 'step'), 'the Grid'); await open('1.1', 'step'); E.$('#gsp [data-shift="1"]').click(); await settle();
+    ok(/^Planned dates are locked on this plan/.test(say()), 'moving a feature\'s Step the Planned dates lock refuses says the lock: ' + say()); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    const s0 = cell('1.1.1', 'score').textContent; await open('1.1.1', 'score'); E.commit(E.$('#gsp [data-src=n1]'), 'abc'); await settle();
+    ok(s0 === '10' && say() === 'Reach takes a number.' && cell('1.1.1', 'score').textContent === s0, 'a Score input that isn\'t a number says so: ' + say() + ' ' + s0); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    cell('1.1.1', 'name').click(); await settle(); E.$('#gridv .gt').dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(/locked on this plan/.test(say()) && !/^Moved/.test(say()) && cell('1.1.1', 'name').textContent.includes('Wire validation'), 'Alt+Down past a feature\'s end, refused by a lock, says the lock, not that it moved: ' + say());
     E.close()}
 
   // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made

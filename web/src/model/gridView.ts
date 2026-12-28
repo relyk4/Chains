@@ -11,7 +11,7 @@ import { scoreOf } from './score';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
-import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible, tasksUnder } from './compute';
+import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible, tasksUnder, taskState } from './compute';
 import { spSum } from './sp';
 import { rollup, timeOf } from './time';
 import { grpLate, grpRisk, grpSet, isGrp, isLate } from './grpDates';
@@ -24,7 +24,7 @@ const numColl = new Intl.Collator(undefined, { numeric: true }), coll = new Intl
 
 // ------------------------------------------------------------------ what an item is, for filters, sorting and groups
 const isDated = (it: Item) => it.type === 'task' || it.type === 'ms' || it.type === 'ext';
-const stKey = (C: Computed, it: Item) => it.type === 'task' ? C.eff[it.id] || '' : it.type === 'ms' ? (C.done(it.id) ? 'reached' : 'open') : it.type === 'ext' ? it.status : '';
+const stKey = (C: Computed, it: Item) => it.type === 'task' ? taskState(C, it) : it.type === 'ms' ? (C.done(it.id) ? 'reached' : 'open') : it.type === 'ext' ? it.status : '';
 /** The release an item is in: its own, or for a task its feature's; '' for none. */
 const relKey = (C: Computed, it: Item) => it.type === 'task' ? (it.rel === '-' ? '' : it.rel || C.relOf[it.id] || '') : it.rel || '';
 function flagKeys(C: Computed, it: Item): string[] {

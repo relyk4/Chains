@@ -255,8 +255,8 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     </Sec>
     {S('finished', 'Finished', d.finished, 'Finished', 'Nothing finished since.')}
     {S('slipped', 'Slipped', d.slipped, 'What moved', 'Nothing moved later.')}
-    {S('ms', 'Late and at-risk milestones', d.milestones, 'Why', 'No milestone is late or at risk.')}
-    {S('ext', 'Late and at-risk externals', d.externals, 'Why', 'No external is late or at risk.')}
+    {S('ms', 'Late, at-risk and held-up milestones', d.milestones, 'Why', 'No milestone is late, at risk or held up by late work.')}
+    {S('ext', 'Late, at-risk and held-up externals', d.externals, 'Why', 'No external is late, at risk or held up by late work.')}
     {d.groups ? S('grp', 'Late and at-risk objectives and features', d.groups, 'Why', 'No objective or feature is late or at risk.') : null}
     {S('added', 'Added', d.added, 'Kind', 'Nothing added.')}
     {S('removed', 'Removed', d.removed, 'Kind', 'Nothing removed.')}
