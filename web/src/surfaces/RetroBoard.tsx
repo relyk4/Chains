@@ -196,7 +196,7 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
   const remove = () => { if (n) setRm(true); else void removeColumn(col.id) };
   const drop = (e: DragEvent) => {
     e.preventDefault(); setOver(false);
-    const c = b.cards.find(x => x.id === drag.take());
+    const id = drag.take(), c = b.cards.find(x => x.id === id);
     if (c && (c.col !== col.id || c.group)) void editCard(c.id, { col: col.id });
   };
   const tone = toneOf(col), grab = !ro && b.can_facilitate && naming === null;
