@@ -12,6 +12,7 @@ const OFF_SAY = 'Turning a module off hides it for everyone. Its data is kept, a
 const OPT_HINT: Record<string, string> = {
   half_day_pto: 'A PTO day can be a morning or an afternoon: 4 h of PTO and half a day (0.5 SP) off capacity. Holidays stay whole days.',
   week_monday: 'The Week, Month and Year views start each week on Monday instead of Sunday. Sprints, the Team grid and the PI plan always run on Monday-to-Friday work weeks.',
+  chat: 'A Chat button in the live meeting: short messages between the people in it. Messages last as long as the meeting and are never saved.',
   owner_out: 'Tasks due or in progress while their owner has PTO or a Holiday show Owner out on the map, the grid and the Gantt. Each plan can turn it off in Plan settings.',
 };
 const ACCESS_SAY: Record<Access, string> = { all: 'Everyone', view: 'Members view only', pm: 'PMs and admins only' };
@@ -43,8 +44,8 @@ function Row({ m, admin, onSay, all }: { m: Module; admin: boolean; onSay: (s: s
       <Checkbox role="switch" className="tgl" id={'ap-mon-' + m.id} data-mon="" checked={m.on} disabled={!admin || m.locked || blocked} onChange={flip} /></SetRow>
     {m.locked ? <p className="hint apmod-note">Turned off on this server.</p> : blocked ? <p className="hint apmod-note" data-needs={base.id}>{`Needs the ${base.name}, which is off.`}</p> : null}
     {/* A module's own settings show only while it is on (#250). */}
-    {m.on ? m.options.map(o => <SetRow key={o.id} label={o.name} htmlFor={'ap-mopt-' + o.id} help={OPT_HINT[o.id]} data-mrow={o.id}>
-      <Checkbox role="switch" className="tgl" id={'ap-mopt-' + o.id} data-mopt={o.id} checked={o.on} disabled={!admin}
+    {m.on ? m.options.map(o => <SetRow key={o.id} label={o.name} htmlFor={`ap-mopt-${m.id}-${o.id}`} help={OPT_HINT[o.id]} data-mrow={o.id}>
+      <Checkbox role="switch" className="tgl" id={`ap-mopt-${m.id}-${o.id}`} data-mopt={o.id} checked={o.on} disabled={!admin}
         onChange={on => { onSay(''); setModuleOption(m.id, o.id, on).catch((e: Error) => onSay(`Couldn't change "${o.name}": ${e.message}`)) }} /></SetRow>) : null}
   </div>;
 }

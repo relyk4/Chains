@@ -8,6 +8,8 @@ import { toast } from './store';
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly body: Record<string, unknown>) { super(message) }
 }
+/** A request that got no answer, in plain words: the browser's own ("Failed to fetch") say nothing (#623). */
+const unreachable = (e: unknown) => new ApiError((e as Error).name === 'AbortError' ? (e as Error).message : 'cannot reach the server', 0, {});
 /** Behind a sign-in proxy (--trust-user-header) the server's name for this browser; null otherwise. */
 let signinWho: string | null = null;
 export const setSignin = (who: string | null) => { signinWho = who };
@@ -23,7 +25,7 @@ export async function api<T = Record<string, unknown>>(method: string, url: stri
   let r: Response;
   try {
     r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}), ...hdr }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal });
-  } catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  } catch (e) { throw unreachable(e) }
   let j: Record<string, unknown> = {};
   try { j = await r.json() as Record<string, unknown> } catch { /* empty or non-JSON body */ }
   // The session ended, or a temporary password must be changed first: reload to the sign-in surface, nothing to toast.
@@ -76,7 +78,7 @@ export const auth = {
 export async function apiBlob(url: string): Promise<Blob> {
   let r: Response;
   try { r = await fetch(url, { headers: { 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}) }, cache: 'no-store' }) }
-  catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  catch (e) { throw unreachable(e) }
   if (!r.ok) { let j: Record<string, unknown> = {}; try { j = await r.json() as Record<string, unknown> } catch { /* not JSON */ } throw new ApiError(typeof j.error === 'string' ? j.error : 'HTTP ' + r.status, r.status, j) }
   return await r.blob();
 }
