@@ -7,6 +7,7 @@ import type { Person } from "../access";
 import type { Reply } from "../routes";
 import { MAX_DAYS } from "../sprints";
 import { dayNum } from "../../shared/dates";
+import type { SprintState } from "../../shared/sprintstate";
 import { isDict, lower, urlencode, BadValue, type Dict } from "../compat";
 import { allow, day, INT_PAGES, needAllow } from "./common";
 import { IntError, type IntCfg } from "./http";
@@ -14,6 +15,8 @@ import { agile, spField } from "./jira";
 import { KEEP, routeSprintSync, setTeamLink, syncAll, teamLinks, type Done, type ExtSprint, type SprintSrc } from "./sprintsync";
 
 const BOARD_RE = /^\d{1,18}$/;
+
+const STATES: Record<string, SprintState> = { future: "planned", active: "active", closed: "closed" };
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -35,10 +38,15 @@ async function fetchBoard(cfg: IntCfg, board: string): Promise<ExtSprint[]> {
     if (page.isLast !== false || !page.values.length) break;
   }
   const list = raw.map(s => ({ id: String(s.id), name: Array.from(text(s.name).trim()).slice(0, 80).join(""), state: text(s.state),
-    start: day(s.startDate), end: day(s.endDate), done: null as Map<string, Done> | null }))
+    start: day(s.startDate), end: day(s.endDate), complete: day(s.completeDate), done: null as Map<string, Done> | null }))
     .filter(s => BOARD_RE.test(s.id) && s.name && s.start && s.end && s.end >= s.start && dayNum(s.end)! - dayNum(s.start)! < MAX_DAYS)
     .sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0)).slice(-KEEP);
-  for (const s of list) {
+  const out: ExtSprint[] = list.map(s => {
+    // Completed before its end (#745): it ended that day, as closing early does here, and its end was only planned.
+    const closed = s.state === "closed" && s.complete ? s.complete : null, early = closed !== null && closed >= s.start && closed < s.end;
+    return { id: s.id, name: s.name, start: s.start, end: early ? closed : s.end, done: null, closed, planned_end: early ? s.end : null, state: STATES[s.state] };
+  });
+  for (const s of out) {
     if (s.state !== "active" && s.state !== "closed") continue;
     const done = new Map<string, Done>();
     let seen = 0;
@@ -62,7 +70,7 @@ async function fetchBoard(cfg: IntCfg, board: string): Promise<ExtSprint[]> {
     }
     s.done = done;
   }
-  return list;
+  return out;
 }
 
 const JIRA: SprintSrc = {

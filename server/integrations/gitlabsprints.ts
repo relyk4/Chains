@@ -8,6 +8,7 @@ import type { Person } from "../access";
 import type { Reply } from "../routes";
 import { MAX_DAYS } from "../sprints";
 import { dayNum } from "../../shared/dates";
+import type { SprintState } from "../../shared/sprintstate";
 import { isDict, lower, stripChars, urlencode, BadValue, type Dict, type JsonVal } from "../compat";
 import { allow, day, gitKeyOk, iterName, needAllow, pages } from "./common";
 import { call, keyOf } from "./gitlab";
@@ -38,8 +39,8 @@ function groupAllowed(cfg: IntCfg, group: string): void {
 }
 
 
-/** Started or over: GitLab's REST sends state 2 (current) or 3 (closed); newer ones may send the word. */
-const begun = (v: unknown) => v === 2 || v === 3 || v === "current" || v === "started" || v === "closed";
+/** GitLab's REST sends an iteration's state as 1 (upcoming), 2 (current) or 3 (closed); newer ones may send the word. */
+const stateOf = (v: unknown): SprintState | undefined => v === 1 || v === "upcoming" ? "planned" : v === 2 || v === "current" || v === "started" ? "active" : v === 3 || v === "closed" ? "closed" : undefined;
 
 async function fetchIterations(cfg: IntCfg, scope: string): Promise<ExtSprint[] | string> {
   const parsed = parseScope(scope);
@@ -72,12 +73,12 @@ async function fetchIterations(cfg: IntCfg, scope: string): Promise<ExtSprint[] 
   const list = its.filter(it => !cadence || String(it.iteration_cadence_id) === cadence)
     .map(it => {
       const start = day(it.start_date), end = day(it.due_date);
-      return { id: "gl:" + String(it.id), raw: String(it.id), name: iterName(it), begun: begun(it.state), start, end, done: null as Map<string, Done> | null };
+      return { id: "gl:" + String(it.id), raw: String(it.id), name: iterName(it), state: stateOf(it.state), start, end, done: null as Map<string, Done> | null };
     })
     .filter(s => ID_RE.test(s.raw) && s.start && s.end && s.end >= s.start && dayNum(s.end)! - dayNum(s.start)! < MAX_DAYS)
     .sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0)).slice(-KEEP);
   for (const s of list) {
-    if (!s.begun) continue;
+    if (s.state !== "active" && s.state !== "closed") continue;
     const issues = await pages(page => call(cfg, "GET", `groups/${gid}/issues?` + urlencode([["iteration_id", s.raw], ["state", "closed"],
       ["scope", "all"], ["per_page", 100], ["page", page]])), "GitLab answered an iteration's issues with something other than a list", isDict);
     const done = new Map<string, Done>();
