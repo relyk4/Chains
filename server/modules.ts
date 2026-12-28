@@ -6,11 +6,15 @@
 import type { Database } from "bun:sqlite";
 import { audit } from "./audit";
 import { logTeamChange } from "./changes";
+import { endRooms } from "./chat";
 import { now, type Dict } from "./compat";
 import { CFG } from "./config";
 import { setting } from "./groups";
 import type { Person } from "./access";
 import { err, type Reply } from "./routes";
+
+/** Meeting chat (#863): on each module that holds a meeting, on until an admin turns it off. */
+const CHAT = { id: "chat", name: "Chat in the meeting", on: true };
 
 /** Who may use a module (#429). all: everyone; view: everyone sees it, only PMs and admins change it; pm: only PMs
  * and admins see it. */
@@ -52,13 +56,13 @@ export const MODULES: Module[] = [
     // Fixed (#429): members see the Team, Week, Month and Year tabs; Time off and velocity refuse them per endpoint.
     levels: ["all"] },
   { id: "poker", name: "Scrum poker", description: "Live estimating sessions anyone signed in can join; agreed points land on plan tasks.",
-    paths: ["poker"], kinds: [], options: [], levels: ["all", "pm"] },
+    paths: ["poker"], kinds: [], options: [CHAT], levels: ["all", "pm"] },
   { id: "retros", name: "Retrospectives", description: "Live retro boards per team and sprint; actions become plan tasks and finished retros are kept.",
-    paths: ["retros"], kinds: [], options: [], levels: ["all", "pm"] },
+    paths: ["retros"], kinds: [], options: [CHAT], levels: ["all", "pm"] },
   // Its changes were always the team's PM's and admins' (objectives.ts), so `view` is how it always was: members read
   // and cast their confidence votes, the team's own. No `all`: members editing objectives was never allowed.
   { id: "objectives", name: "Objectives", description: "Each team's objectives for a PI, sprint, quarter or year, with business value and predictability, and a live confidence vote.",
-    paths: ["objectives"], kinds: ["objective", "objective_vote", "objective_level"], options: [], needs: "calendar",
+    paths: ["objectives"], kinds: ["objective", "objective_vote", "objective_level"], options: [CHAT], needs: "calendar",
     levels: ["view", "pm"], guarded: true },
   // Plan data (#330): no paths of its own. Off, the page hides the log and Search leaves decisions out; plans keep them.
   // pm hides it from members in the page and Search, but the plan JSON still carries it, so `view` isn't offered.
@@ -74,7 +78,7 @@ export const MODULES: Module[] = [
   { id: "roadmap", name: "High-level roadmap", description: "Each plan's roadmap for stakeholders: swimlanes of phase bars and markers on a time axis, linked to the plan or typed in.",
     paths: [], kinds: [], options: [], levels: ["all", "pm"] },
   { id: "standup", name: "Standup", description: "A daily check-in per person: yesterday, today, blockers and mood, seen by the team; blockers can become issues.",
-    paths: ["standups"], kinds: [], options: [], levels: ["all", "pm"] },
+    paths: ["standups"], kinds: [], options: [CHAT], levels: ["all", "pm"] },
   // Off until an admin turns it on (#405): a survey of how people feel is the team's choice to make.
   { id: "health", name: "Health check", description: "A recurring pulse survey per team, a few questions scored 1 to 5, with the trend per sprint.",
     paths: ["pulse"], kinds: [], options: [], off: true, levels: ["all", "pm"] },
@@ -110,8 +114,15 @@ export function setOption(con: Database, me: Person, id: string, opt: string, on
   put(con, `${id}.${opt}`, on);
   logTeamChange(con, me, "module_option", `${id}.${opt}`, null, { name: o.name, module: m.name, on: !on }, { name: o.name, module: m.name, on }, ts);
   audit(con, me, "module_option", `${m.name}: ${o.name}`, on ? "Off" : "On", on ? "On" : "Off");
+  endChats(con);
   return true;
 }
+
+/** A kind of chat room (chatRoutes.ts) and the module it belongs to. */
+const CHAT_ROOMS: Record<string, string> = { poker: "poker", retro: "retros", standup: "standup", objectives: "objectives" };
+/** End the chats of every module that is off, or whose chat is (#863): what was said goes, rather than wait for it to be
+ * turned on again. */
+function endChats(con: Database) { for (const [kind, id] of Object.entries(CHAT_ROOMS)) if (!optionOn(con, id, "chat")) endRooms(kind) }
 
 export function moduleOn(con: Database, id: string): boolean {
   const needs = MODULES.find(m => m.id === id)?.needs;
@@ -190,6 +201,7 @@ export function routeModules(method: string, p: string[], b: Dict, con: Database
   const was = !switchedOff(con, m.id);
   if (was !== b.on) {
     put(con, m.id, b.on);
+    endChats(con);
     logTeamChange(con, me, "module", m.id, null, { name: m.name, on: was }, { name: m.name, on: b.on }, now());
     audit(con, me, "module", m.name, was ? "On" : "Off", b.on ? "On" : "Off");
   }
