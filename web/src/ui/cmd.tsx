@@ -6,7 +6,7 @@
 // - Home and End move the caret, and Page Up and Page Down go between groups;
 // - only the box's keys drive the list: other controls inside it go in a CmdAside.
 import { Command, useCommandState } from 'cmdk';
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useState, type ComponentProps, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useState, type ComponentProps, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 const Base = createContext(''), Active = createContext<string | undefined>(undefined);
 // A key can hold any text, spaces too, which an id can't.
@@ -22,7 +22,7 @@ export function Cmd({ label, groups, reset, start, onKeyDown, children, ...rest 
 }) {
   const base = useId(), [at, setAt] = useState<string | null>(null), [was, setWas] = useState(reset);
   if (was !== reset) { setWas(reset); setAt(null) }
-  const keys = useMemo(() => new Set(groups.flat()), [groups]), first = groups.find(g => g.length)?.[0], sel = [at, start].find(k => k != null && keys.has(k)) ?? first;
+  const sel = [at, start].find(k => k != null && groups.some(g => g.includes(k))) ?? groups.find(g => g.length)?.[0];
   const active = sel === undefined ? undefined : rowId(base, sel);
   useLayoutEffect(() => {
     const el = active && document.getElementById(active); if (!el) return;
