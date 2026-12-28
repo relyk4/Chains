@@ -15,16 +15,20 @@ import { showNews } from '../state/news';
 import { addRaid, showRaid } from '../state/raid';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
+import { sprints } from '../state/sprints';
+import { moduleOn, people } from '../state/team';
 import { canEdit, canRedo, canUndo, redo, setLines, setTags, setView, store, toast, undo, VIEW_ONLY } from '../state/store';
 import { mselAll } from './Bulk';
 import { openItem } from './QuickEdit';
 
 /** The item Delete asks about, from the Delete key. */
 export const delAsk = cell<string | null>(null);
+/** The item search was opened on: the one with focus, the selected one, or the one whose page it is. */
+export const findItem = cell<string | null>(null);
 /** The shortcuts sheet open (Find.tsx shows it). */
 export const keysOpen = cell(false);
 
-const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !s.v.portfolio && !inSettings() && !onItemPage() };
+export const planShown = () => { const s = store.get(); return !!s.cur && !s.v.calendar && !s.v.poker && !s.v.retro && s.v.tool === null && !s.v.pio && !s.v.decisions && !s.v.raid && !s.v.report && !s.v.roadmap && !s.v.portfolio && !inSettings() && !onItemPage() };
 
 export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;
@@ -60,9 +64,9 @@ function focusItem() {
 }
 /** What the item keys act on: the item with focus, before one that was only left selected (#610). */
 export const selItem = () => { const s = store.get(), id = focusItem() ?? s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
-export function editSel() { const id = selItem(); if (id) openItem(id, { full: true, key: true }) }
-export function openSel() {
-  const id = selItem(); if (!id) return;
+export function editSel(id = selItem()) { if (id) openItem(id, { full: true, key: true }) }
+export function openSel(id = selItem()) {
+  if (!id) return;
   openItem(id, { el: document.querySelector(`[data-id="${id}"]`), key: true });
 }
 export function linkSel() {
@@ -118,50 +122,77 @@ export const CAL: Record<string, () => void> = { t: () => click('cal-today'), '[
 export const toggleLines = () => { const v = store.get().v; if (planShown() && v.view === 'map') setLines(!v.linesOn) };
 export const toggleTags = () => { const v = store.get().v; if (planShown() && v.view !== 'rel' && v.linesOn) setTags(!v.tagsOn) };
 
-interface Cmd { id: string; name: string; icon: string; key?: string; on: () => boolean; run: () => void }
+/** The palette's groups of actions, in order. */
+export const CMD_GROUPS = [['sel', 'Selection'], ['new', 'Create'], ['cal', 'Calendar'], ['go', 'Go to'], ['set', 'Settings'], ['view', 'Change'], ['help', 'Help']] as const;
+/** words: what else it is found by. */
+interface Cmd { id: string; g: (typeof CMD_GROUPS)[number][0]; words?: string; name: string; icon: string; key?: string; on: () => boolean; run: () => void }
 const hasPlan = () => !!store.get().cur;
 /** The open plan is yours to edit: what only changes it isn't offered to a viewer. */
 const can = () => hasPlan() && canEdit(store.get());
+/** Opens a panel of the open plan, from whatever page is up. */
+const onPlan = (p: Parameters<typeof setView>[0]) => { if (!leaveSettings()) return; goView(store.get().v.view); setView(p) };
+const there = (id: string) => () => !!document.getElementById(id);
+const CAL_PAGES = [['team', 'Team', 'users'], ['week', 'Week', 'calendar'], ['month', 'Month', 'calendar'], ['year', 'Year', 'calendar'], ['timeoff', 'Time off', 'calendar'], ['cap', 'Capacity', 'chart'], ['work', 'Workload', 'chart']] as const;
+/** The Calendar's tabs this person has (Calendar.tsx). */
+const calPage = (v: (typeof CAL_PAGES)[number][0]) => people.get()?.me.role !== 'member' || v !== 'timeoff' && (v !== 'cap' || !!sprints.get()?.can_edit);
+const signedIn = () => store.get().signin !== null;
+/** The Settings page's sections (Settings.tsx), what is in each, and who has it. */
+const SECTIONS: [string, string, string, () => boolean][] = [
+  ['gen', 'General', 'your name theme dark light single-key shortcuts', () => true],
+  ['map', 'Map', 'dependency lines link tags side panel clicking an item quick edit sizes zoom reset', () => true],
+  ['plans', 'Plans and storage', 'server backup starter sample plan', () => true],
+  ['mod', 'Modules', 'turn on off calendar poker retrospectives', signedIn],
+  ['int', 'Integrations', 'jira github gitlab calendar webhook', () => true],
+  ['people', 'People & teams', 'roles members activity', signedIn],
+  ['tok', 'Access tokens', 'script ai assistant mcp', () => signedIn() && moduleOn(people.get(), 'tokens')],
+  ['audit', 'Audit log', 'who changed', () => signedIn() && people.get()?.me.role === 'admin'],
+];
 /** The command palette's actions, by name. Each is offered only where it would do something. */
 export const COMMANDS: Cmd[] = [
-  { id: 'new-task', name: 'New task', icon: 'plus', key: KEY.newTask, on: () => planShown() && can(), run: newTask },
-  { id: 'go-map', name: 'Go to Dependency map', icon: 'map', key: KEY.map, on: hasPlan, run: () => goView('map') },
-  { id: 'go-grid', name: 'Go to Grid', icon: 'grid', key: KEY.grid, on: hasPlan, run: () => goView('grid') },
-  { id: 'go-gantt', name: 'Go to Gantt', icon: 'gantt', key: KEY.gantt, on: hasPlan, run: () => goView('gantt') },
-  { id: 'go-rel', name: 'Go to Releases', icon: 'flag', key: KEY.rel, on: hasPlan, run: () => goView('rel') },
-  { id: 'go-board', name: 'Go to Board', icon: 'board', key: KEY.board, on: hasPlan, run: () => goView('board') },
-  { id: 'go-backlog', name: 'Go to Backlog', icon: 'rank', key: KEY.backlog, on: hasPlan, run: () => goView('backlog') },
-  { id: 'go-story', name: 'Go to Story map', icon: 'storymap', key: KEY.story, on: hasPlan, run: () => goView('story') },
-  { id: 'go-metrics', name: 'Go to Metrics', icon: 'chart', key: KEY.metrics, on: hasPlan, run: () => goView('metrics') },
-  { id: 'go-cal', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
-  { id: 'go-poker', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
-  { id: 'go-retros', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
-  { id: 'go-standup', name: 'Go to Standup', icon: 'coffee', on: () => !!document.getElementById('su-btn'), run: goStandup },
-  { id: 'go-health', name: 'Go to Health check', icon: 'status', on: () => !!document.getElementById('hc-btn'), run: goHealth },
-  { id: 'go-ideas', name: 'Go to Ideas', icon: 'help', on: () => !!document.getElementById('id-btn'), run: goIdeas },
-  { id: 'go-objectives', name: 'Go to Objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
-  { id: 'go-decisions', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
-  { id: 'new-decision', name: 'New decision', icon: 'plus', on: () => can() && !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
-  { id: 'go-raid', name: 'Go to Risks & issues', icon: 'alert', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) showRaid() } },
-  { id: 'new-raid', name: 'New risk or issue', icon: 'plus', on: () => can() && !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) addRaid() } },
-  { id: 'go-roadmap', name: 'Go to the High-level roadmap', icon: 'gantt', on: () => !!document.getElementById('rm-btn'), run: () => { if (leaveSettings()) showRoadmap() } },
-  { id: 'go-report', name: 'Go to the Status report', icon: 'list-checks', on: () => !!document.getElementById('rpt-btn'), run: () => { if (leaveSettings()) showReport() } },
-  { id: 'go-news', name: 'Go to What\'s new', icon: 'megaphone', on: () => true, run: () => { if (leaveSettings()) showNews() } },
-  { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
-  { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => can() && canUndo(), run: undo },
-  { id: 'redo', name: 'Redo', icon: 'redo', key: KEY.redo, on: () => can() && canRedo(), run: redo },
-  { id: 'open', name: 'Open the selection', icon: 'pencil', key: 'Enter', on: () => !!selItem(), run: openSel },
-  { id: 'edit', name: 'Edit the selection', icon: 'panel', key: KEY.edit, on: () => !!selItem(), run: editSel },
-  { id: 'link', name: 'Add a link to the selection', icon: 'link', key: KEY.link, on: () => can() && !!selItem(), run: () => { linkSel() } },
-  { id: 'del', name: 'Delete the selection', icon: 'trash', key: KEY.del, on: () => can() && !!selItem(), run: delSel },
-  { id: 'sel-all', name: 'Select all tasks, milestones and external items', icon: 'check', key: KEY.selAll, on: planShown, run: () => { mselAll() } },
-  { id: 'lines', name: 'Dependency lines on or off', icon: 'link', key: KEY.lines, on: () => planShown() && store.get().v.view === 'map', run: toggleLines },
-  { id: 'tags', name: 'Link tags on or off', icon: 'link', key: KEY.tags, on: () => planShown() && store.get().v.view !== 'rel' && store.get().v.linesOn, run: toggleTags },
-  { id: 'cal-today', name: 'Calendar: today', icon: 'calendar', key: KEY.today, on: onCal('cal-today'), run: CAL.t! },
-  { id: 'cal-prev', name: 'Calendar: previous', icon: 'chev-left', key: KEY.prev, on: onCal('cal-prev'), run: CAL['[']! },
-  { id: 'cal-next', name: 'Calendar: next', icon: 'chev-right', key: KEY.next, on: onCal('cal-next'), run: CAL[']']! },
-  { id: 'cal-week', name: 'Calendar: week', icon: 'calendar', key: KEY.week, on: onCal(), run: CAL.w! },
-  { id: 'cal-month', name: 'Calendar: month', icon: 'calendar', key: KEY.month, on: onCal(), run: CAL.m! },
-  { id: 'cal-year', name: 'Calendar: year', icon: 'calendar', key: KEY.year, on: onCal(), run: CAL.y! },
-  { id: 'keys', name: 'Keyboard shortcuts', icon: 'help', key: KEY.sheet, on: () => true, run: () => keysOpen.set(true) },
+  { id: 'new-task', g: 'new', name: 'New task', icon: 'plus', key: KEY.newTask, on: () => planShown() && can(), run: newTask },
+  { id: 'new-plan', g: 'new', name: 'New plan', icon: 'plus', on: there('new-plan'), run: () => { press('new-plan') } },
+  { id: 'new-import', g: 'new', name: 'Import a plan or a list', words: 'csv excel jira backup file', icon: 'upload', on: there('imp-file'), run: () => { press('imp-file') } },
+  { id: 'go-map', g: 'go', name: 'Go to Dependency map', icon: 'map', key: KEY.map, on: hasPlan, run: () => goView('map') },
+  { id: 'go-grid', g: 'go', name: 'Go to Grid', icon: 'grid', key: KEY.grid, on: hasPlan, run: () => goView('grid') },
+  { id: 'go-gantt', g: 'go', name: 'Go to Gantt', icon: 'gantt', key: KEY.gantt, on: hasPlan, run: () => goView('gantt') },
+  { id: 'go-rel', g: 'go', name: 'Go to Releases', icon: 'flag', key: KEY.rel, on: hasPlan, run: () => goView('rel') },
+  { id: 'go-board', g: 'go', name: 'Go to Board', icon: 'board', key: KEY.board, on: hasPlan, run: () => goView('board') },
+  { id: 'go-backlog', g: 'go', name: 'Go to Backlog', icon: 'rank', key: KEY.backlog, on: hasPlan, run: () => goView('backlog') },
+  { id: 'go-story', g: 'go', name: 'Go to Story map', icon: 'storymap', key: KEY.story, on: hasPlan, run: () => goView('story') },
+  { id: 'go-metrics', g: 'go', name: 'Go to Metrics', icon: 'chart', key: KEY.metrics, on: hasPlan, run: () => goView('metrics') },
+  { id: 'go-cal', g: 'go', name: 'Go to Calendar', icon: 'calendar', key: KEY.cal, on: () => !!document.getElementById('cal-btn'), run: goCalendar },
+  { id: 'go-poker', g: 'go', name: 'Go to Scrum poker', icon: 'cards', key: KEY.poker, on: () => !!document.getElementById('pk-btn'), run: goPoker },
+  { id: 'go-retros', g: 'go', name: 'Go to Retrospectives', icon: 'note', on: () => !!document.getElementById('rt-btn'), run: goRetros },
+  { id: 'go-standup', g: 'go', name: 'Go to Standup', icon: 'coffee', on: () => !!document.getElementById('su-btn'), run: goStandup },
+  { id: 'go-health', g: 'go', name: 'Go to Health check', icon: 'status', on: () => !!document.getElementById('hc-btn'), run: goHealth },
+  { id: 'go-ideas', g: 'go', name: 'Go to Ideas', icon: 'help', on: () => !!document.getElementById('id-btn'), run: goIdeas },
+  { id: 'go-objectives', g: 'go', name: 'Go to Objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
+  { id: 'go-decisions', g: 'go', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
+  { id: 'new-decision', g: 'new', name: 'New decision', icon: 'plus', on: () => can() && !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
+  { id: 'go-raid', g: 'go', name: 'Go to Risks & issues', icon: 'alert', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) showRaid() } },
+  { id: 'new-raid', g: 'new', name: 'New risk or issue', icon: 'plus', on: () => can() && !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) addRaid() } },
+  { id: 'go-roadmap', g: 'go', name: 'Go to the High-level roadmap', icon: 'gantt', on: () => !!document.getElementById('rm-btn'), run: () => { if (leaveSettings()) showRoadmap() } },
+  { id: 'go-report', g: 'go', name: 'Go to the Status report', icon: 'list-checks', on: () => !!document.getElementById('rpt-btn'), run: () => { if (leaveSettings()) showReport() } },
+  { id: 'go-portfolio', g: 'go', name: 'Go to Portfolio', icon: 'gantt', on: there('pf-btn'), run: () => { press('pf-btn') } },
+  { id: 'go-dashboard', g: 'go', name: 'Go to Dashboard', icon: 'chart', on: there('db-btn'), run: () => { press('db-btn') } },
+  ...CAL_PAGES.map(([v, l, icon]): Cmd => ({ id: 'go-cal-' + v, g: 'go', name: `Go to Calendar: ${l}`, icon, on: () => !!document.getElementById('cal-btn') && calPage(v), run: () => { goCalendar(); showView(v) } })),
+  { id: 'go-inbox', g: 'go', name: 'Go to Inbox', icon: 'bell', on: there('inbox-btn'), run: () => { press('inbox-btn') } },
+  { id: 'go-hist', g: 'go', name: 'Go to History', words: 'versions change log', icon: 'history', on: () => !!store.get().cur, run: () => onPlan({ histOpen: true, sel: null, selRel: null, calOpen: false }) },
+  { id: 'go-news', g: 'go', name: 'Go to What\'s new', icon: 'megaphone', on: () => true, run: () => { if (leaveSettings()) showNews() } },
+  { id: 'go-set', g: 'go', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
+  { id: 'set-plan', g: 'set', name: 'Plan settings', words: 'status date item ids ticket link address team scoring rules statuses fields step widths task box owner out live sync', icon: 'settings', on: hasPlan,
+    run: () => onPlan({ calOpen: true, sel: null, selRel: null, histOpen: false }) },
+  ...SECTIONS.map(([k, l, words, on]): Cmd => ({ id: 'set-' + k, g: 'set', name: `Settings: ${l}`, words, icon: 'settings', on, run: () => openSettings(k) })),
+  { id: 'undo', g: 'view', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => can() && canUndo(), run: undo },
+  { id: 'redo', g: 'view', name: 'Redo', icon: 'redo', key: KEY.redo, on: () => can() && canRedo(), run: redo },
+  { id: 'sel-all', g: 'view', name: 'Select all tasks, milestones and external items', icon: 'check', key: KEY.selAll, on: planShown, run: () => { mselAll() } },
+  { id: 'lines', g: 'view', name: 'Dependency lines on or off', icon: 'link', key: KEY.lines, on: () => planShown() && store.get().v.view === 'map', run: toggleLines },
+  { id: 'tags', g: 'view', name: 'Link tags on or off', icon: 'link', key: KEY.tags, on: () => planShown() && store.get().v.view !== 'rel' && store.get().v.linesOn, run: toggleTags },
+  { id: 'cal-today', g: 'cal', name: 'Calendar: today', icon: 'calendar', key: KEY.today, on: onCal('cal-today'), run: CAL.t! },
+  { id: 'cal-prev', g: 'cal', name: 'Calendar: previous', icon: 'chev-left', key: KEY.prev, on: onCal('cal-prev'), run: CAL['[']! },
+  { id: 'cal-next', g: 'cal', name: 'Calendar: next', icon: 'chev-right', key: KEY.next, on: onCal('cal-next'), run: CAL[']']! },
+  { id: 'cal-week', g: 'cal', name: 'Calendar: week', icon: 'calendar', key: KEY.week, on: onCal(), run: CAL.w! },
+  { id: 'cal-month', g: 'cal', name: 'Calendar: month', icon: 'calendar', key: KEY.month, on: onCal(), run: CAL.m! },
+  { id: 'cal-year', g: 'cal', name: 'Calendar: year', icon: 'calendar', key: KEY.year, on: onCal(), run: CAL.y! },
+  { id: 'keys', g: 'help', name: 'Keyboard shortcuts', icon: 'help', key: KEY.sheet, on: () => true, run: () => keysOpen.set(true) },
 ];

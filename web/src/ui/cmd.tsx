@@ -16,16 +16,17 @@ const Base = createContext(''), Active = createContext<string | undefined>(undef
 const rowId = (base: string, key: string) => base + encodeURIComponent(key);
 const all = () => 1;
 
-/** groups: each group's row keys, in the order drawn. reset: marks the first row again when it changes (what is typed). */
-export function Cmd({ label, groups, reset, onKeyDown, children, ...rest }: {
-  label: string; groups: readonly (readonly string[])[]; reset: string; className?: string; children: ReactNode;
+/** groups: each group's row keys, in the order drawn. reset: marks the first row again when it changes (what is typed). start:
+ * the row marked until the mark is moved (the value now); null for none, so Enter does nothing; left out, the first. */
+export function Cmd({ label, groups, reset, start, onKeyDown, children, ...rest }: {
+  label: string; groups: readonly (readonly string[])[]; reset: string; start?: string | null | undefined; className?: string; children: ReactNode;
   /** The box's keys, before the list's own; marked is the marked row's key. */
   onKeyDown?: (e: KeyboardEvent, marked: string | undefined) => void;
 }) {
   const base = useId(), [at, setAt] = useState<{ k: string; head: string; i: number } | null>(null), [was, setWas] = useState(reset);
   if (was !== reset) { setWas(reset); setAt(null) }
   const mark = (k: string) => { if (k === at?.k) return; const g = groups.find(g => g.includes(k)); if (g) setAt({ k, head: g[0]!, i: g.indexOf(k) }) };
-  const held = at && (groups.some(g => g.includes(at.k)) ? at.k : groups.find(g => g[0] === at.head)?.[at.i]), sel = held ?? groups.find(g => g.length)?.[0];
+  const held = at && (groups.some(g => g.includes(at.k)) ? at.k : groups.find(g => g[0] === at.head)?.[at.i]), sel = held ?? (start === null ? undefined : start !== undefined && groups.some(g => g.includes(start)) ? start : groups.find(g => g.length)?.[0]);
   // True while cmdk answers an arrow key.
   const byKey = useRef(false);
   // cmdk has already moved its own mark when it asks, and reads ours again only when the text differs: a space it trims.
@@ -46,7 +47,7 @@ export function Cmd({ label, groups, reset, onKeyDown, children, ...rest }: {
     e.preventDefault();
     // The first row of the next (Page Up: previous) group that has any.
     const gs = groups.filter(g => g.length), i = gs.findIndex(g => g.includes(sel!));
-    if (i >= 0) mark(gs[(i + (e.key === 'PageUp' ? -1 : 1) + gs.length) % gs.length]![0]!);
+    if (gs.length) mark(gs[i < 0 ? 0 : (i + (e.key === 'PageUp' ? -1 : 1) + gs.length) % gs.length]![0]!);
   };
   return <Base value={base}><Active value={active}><Mark value={mark}>
     <Command {...rest} label={label} value={(sel ?? '') + (again ? ' ' : '')} onValueChange={v => { if (byKey.current) mark(v); else setAgain(x => !x) }} shouldFilter={false} filter={all} loop disablePointerSelection vimBindings={false} onKeyDown={key}>{children}</Command>

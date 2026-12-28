@@ -19,12 +19,14 @@ import { KEY } from '../state/shortcuts';
 import { setView } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { useBack } from '../ui/back';
-import { Cmd, CmdAside, CmdGroup, CmdInput, CmdItem, CmdList } from '../ui/cmd';
+import { Cmd, CmdAside, CmdGroup, CmdInput, CmdItem, CmdList, useMarked } from '../ui/cmd';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { Empty } from '../ui/parts';
 import { openFind } from './Find';
+import { itemGroups, itemName, selRows, STEP_HINT, stepTitle, type At } from './searchItem';
+import { findItem } from './commands';
 import { buildGroups, PAGE, type Ctx, type Opt } from './searchGroups';
 
 /** Where focus was when the dialog opened: an action run from it starts there, so a dialog it opens returns there. */
@@ -85,8 +87,14 @@ function Row({ o, words, more }: { o: Opt; words: string[]; more?: boolean }) {
   return <CmdItem k={o.key} className={'qf-o' + (more ? ' qf-more' : '')} aria-label={o.label} onPick={o.run}>
     {o.icon}{o.code !== undefined ? <span className="qf-cd">{o.code}</span> : null}
     <span className="qf-tx"><span className="qf-nm">{hi(o.name, words)}</span>{o.snip ? <span className="qf-sn">{hi(o.snip, words)}</span> : null}</span>
-    {o.sub ? <span className="qf-ow">{hi(o.sub, words)}</span> : null}{o.kbd ? <kbd className="vkb">{o.kbd}</kbd> : o.st ? <span className="qf-st">{o.st}</span> : null}
+    {o.sub ? <span className="qf-ow">{hi(o.sub, words)}</span> : null}{o.st ? <span className="qf-st">{o.st}</span> : null}{o.kbd ? <kbd className="vkb">{o.kbd}</kbd> : null}{o.next ? <Ico n="chev-right" c="qf-nx" /> : o.on ? <Ico n="check" c="qf-now" /> : null}
   </CmdItem>;
+}
+
+/** The marked item's actions, as a button for people who don't know the key. */
+function ItemActs({ has, open }: { has: (k: string) => boolean; open: (k: string) => void }) {
+  const k = useMarked();
+  return has(k) ? <button type="button" className="btn quiet qf-onmap" id="qf-acts" onClick={() => open(k)}><Ico n="more" />Actions<kbd>{KEY.find}</kbd></button> : null;
 }
 
 const shut = () => setView({ findOpen: false });
@@ -106,24 +114,38 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
   const planNames = useMemo(() => plans.map(p => p.name), [plans]);
   const [q, setQRaw] = useState(''), [more, setMore] = useState<ReadonlyMap<string, number>>(new Map()), list = useRef<HTMLDivElement>(null);
   const setQ = (s: string) => { setQRaw(s); setMore(new Map()) };
-  const query = useMemo(() => parseQuery(q), [q]), [remote, remoteErr] = useRemote(q, cur);
+  // The item whose actions are up, and which of its values is being picked; null: the search itself.
+  const [step, setStep] = useState<At | null>(null), n = step ? C.map[step.id] : undefined, to = (at: At | null) => { setStep(at); setQ('') };
+  const target = findItem.use(), T = target ? C.map[target] : undefined;
+  const query = useMemo(() => parseQuery(q), [q]), [remote, remoteErr] = useRemote(n ? '' : q, cur);
   const runCmd = (run: () => void) => { const from = findFrom; close(); setTimeout(() => { if (from?.isConnected) from.focus(); run() }) };
   const grow = (k: string) => setMore(m => new Map(m).set(k, (m.get(k) ?? 0) + PAGE));
-  const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, q, query, S, cur, remote, remoteErr, more, close, setQ, grow, runCmd };
-  const { groups, planHits } = buildGroups(ctx, { ...rec, picks: freshPicks(rec.picks, plans, cur, p => nameIn(S, C, p)) });
+  const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, q, query, S, cur, remote, remoteErr, more, close, setQ, grow, runCmd,
+    sel: T ? { name: itemName(C, T), rows: selRows(runCmd, C, T, s => to({ id: T.id, step: s, direct: true })) } : null };
+  const { groups, planHits } = step && n ? { groups: itemGroups(ctx, C, S, step, to), planHits: [] } : buildGroups(ctx, { ...rec, picks: freshPicks(rec.picks, plans, cur, p => nameIn(S, C, p)) });
   const onMap = () => { if (!planHits.length) return; close(); showHits(q, planHits.map(h => h.id)) };
+  const back = () => to(step?.step && !step.direct ? { id: step.id } : null);
+  const rows = new Map(groups.flatMap(g => g.rows.map(o => [o.key, o.item] as const))), acts = (k: string | undefined) => { const id = k === undefined ? undefined : rows.get(k); if (id && C.map[id]) to({ id }) };
   // A long group is drawn a part at a time: the next part as the list nears the end of this one.
   const scrolled = () => {
     const box = list.current, end = box?.querySelector<HTMLElement>('[data-grow]'); if (!box || !end) return;
     if (end.getBoundingClientRect().top < box.getBoundingClientRect().bottom + NEAR) grow(end.dataset.grow!);
   };
-  return <Cmd label={LABEL} groups={groups.map(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => o.key))} reset={q} className="qf-cmd"
-    onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onMap() } }}>
-    <CmdInput ref={input} className="qf-q" placeholder="Search, or type a filter like owner:" value={q} onValueChange={setQ} />
-    <Chips q={q} setQ={setQ} />
+  return <Cmd label={step && n ? stepTitle(C, n, step.step) : LABEL} groups={groups.map(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => o.key))} start={step?.step && n && !q ? groups[0]?.rows.find(o => o.on)?.key ?? null : undefined} reset={`${step?.id ?? ''}/${step?.step ?? ''}/${q}`} className="qf-cmd"
+    onKeyDown={(e, marked) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'Enter' && mod) { e.preventDefault(); onMap() }
+      else if (e.key.toLowerCase() === 'k' && mod) { e.preventDefault(); acts(marked) }
+      else if (e.key === 'Backspace' && n && !q && !e.repeat) { e.preventDefault(); back() }
+    }}>
+    {step && n ? <CmdAside className="qf-step"><IconButton icon="chev-left" id="qf-back" className="sm quiet" label="Back" tip="Back (Backspace)" onClick={() => { back(); input.current?.focus() }} /><span className="qf-step-n">{stepTitle(C, n, step.step)}</span></CmdAside> : null}
+    {/* Focus stays in the box from step to step, so where it leads is said. */}
+    <p className="vh" role="status">{step && n ? `${stepTitle(C, n, step.step)}. Backspace goes back.` : ''}</p>
+    <CmdInput ref={input} className="qf-q" placeholder={!step || !n ? 'Search, or type a filter like owner:' : step.step ? STEP_HINT[step.step] : 'What do you want to do?'} value={q} onValueChange={setQ} />
+    {n ? null : <Chips q={q} setQ={setQ} />}
     <div id="qf-list" className="qf-list" ref={list} onMouseDown={e => e.preventDefault()} onScroll={scrolled}>
       <CmdList label="Results">
-        {groups.map(g => <CmdGroup key={g.key} data-g={g.key} id={'qf-g-' + g.key} title={g.total ? `${g.title} · ${g.total}` : g.title}>
+        {groups.map(g => <CmdGroup key={g.key} data-g={g.key} id={'qf-g-' + g.key} title={g.total && !n ? `${g.title} · ${g.total}` : g.title}>
           {g.note ? <Empty className="qf-none" role="presentation">{g.note}</Empty> : null}
           {g.rows.map(o => <Row key={o.key} o={o} words={query.words} />)}
           {g.more ? <Row o={g.more} words={[]} more /> : null}
@@ -132,7 +154,8 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
         {!groups.length ? <Empty className="qf-none" role="presentation" icon="search">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</Empty> : null}
       </CmdList>
     </div>
-    <CmdAside className="qf-foot"><span className="qf-hint"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' group · '}</span><kbd>Enter</kbd>{' open · '}<kbd>Esc</kbd>{' close'}</span>
+    <CmdAside className="qf-foot"><span className="qf-hint"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' group · '}</span><kbd>Enter</kbd>{n ? ' pick · ' : ' open · '}{n ? <><kbd>Backspace</kbd>{' back'}</> : <><kbd>Esc</kbd>{' close'}</>}</span>
+      {n ? null : <ItemActs has={k => rows.get(k) !== undefined} open={k => { acts(k); input.current?.focus() }} />}
       {planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>{KEY.onMap}</kbd></button> : null}</CmdAside>
   </Cmd>;
 }

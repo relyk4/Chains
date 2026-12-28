@@ -1268,17 +1268,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!dlg() && tab('map'), 'Enter on an action runs it');
     // #242: the visible search box, notes, filters, plans and Find on map
     $('#srch-box').click(); await settle();
-    ok(dlg() && d.activeElement === $('#qf .qf-q') && $('#qf-g-rc, #qf-g-cmd'), 'the app bar\'s search box opens search, with recent picks or actions while it is empty');
+    ok(dlg() && d.activeElement === $('#qf .qf-q') && $('#qf-g-rc, #qf-list [data-g^=cmd]'), 'the app bar\'s search box opens search, with recent picks or actions while it is empty');
     const noted = S.items.find(i => i.type === 'task' && /\w{6,}/.test(i.notes || '')), nw = noted && (noted.notes.match(/\w{6,}/g) || []).find(x => !noted.name.toLowerCase().includes(x.toLowerCase()));
     if (nw) {setv($('#qf .qf-q'), nw); await settle();
       ok($$('#qf-list [role=option] .qf-sn mark').some(m => m.textContent.toLowerCase() === nw.toLowerCase()), 'a word only in an item\'s notes finds it, with a notes snippet')}
-    setv($('#qf .qf-q'), 'ing'); await settle(); const qfg = () => $$('#qf-list [id^=qf-g-]').map(g => g.id).filter(g => g === 'qf-g-tp' || g === 'qf-g-cmd').join();
+    setv($('#qf .qf-q'), 'ing'); await settle(); const qfg = () => [...new Set($$('#qf-list [data-g]').map(g => g.dataset.g.split('-')[0]).filter(g => g === 'tp' || g === 'cmd'))].join();
     // #993: the box names the marked row to a screen reader after every key, and a group's rows past the first 8 stay a key away.
-    const mark = () => {const o = $('#qf-list [role=option][aria-selected=true]'); return o && $('#qf .qf-q').getAttribute('aria-activedescendant') === o.id && $$('#qf-list [aria-selected=true]').length === 1 ? o.closest('[data-g]').dataset.g : 'none'}, marks = [mark()];
+    const mark = () => {const o = $('#qf-list [role=option][aria-selected=true]'); return o && $('#qf .qf-q').getAttribute('aria-activedescendant') === o.id && $$('#qf-list [aria-selected=true]').length === 1 ? o.closest('[data-g]').dataset.g.split('-')[0] : 'none'}, marks = [mark()];
     for (const k of ['PageDown', 'ArrowUp', 'PageUp', 'ArrowDown']) {key(k, {}, $('#qf .qf-q')); await settle(); marks.push(mark())}
     ok(marks[0] === 'tp' && marks[1] === 'cmd' && !marks.includes('none'), `Page Down goes to the next group, and the search box always names the marked row (${marks})`);
     const itemsFirst = qfg(); setv($('#qf .qf-q'), '>sett'); await settle();
-    ok(itemsFirst === 'qf-g-tp,qf-g-cmd' && qfg() === 'qf-g-cmd', 'Quick find lists plan items above actions, unless the search starts with >');
+    ok(itemsFirst === 'tp,cmd' && qfg() === 'cmd', 'Quick find lists plan items above actions, unless the search starts with >');
     setv($('#qf .qf-q'), 'type:task'); await settle();
     const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
     ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[data-g=tp] .qf-ic .dot').length === 8 && $('[data-g=tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
@@ -1293,7 +1293,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     setv($('#qf .qf-q'), 'zq '.repeat(11)); await settle();
     ok(/at most 200 characters and 10 words/.test($('[data-g=op]')?.textContent || ''), 'a search past 10 words says so instead of asking the server');
     // #685: a search past 200 characters, a bad date and a day that doesn't exist say why, not show the start screen
-    const qe = () => [$('[data-g=qe] .qf-none')?.textContent || '', $$('#qf-list [role=group]').length, !!$('#qf-g-rc, #qf-g-rq, #qf-g-cmd')];
+    const qe = () => [$('[data-g=qe] .qf-none')?.textContent || '', $$('#qf-list [role=group]').length, !!$('#qf-g-rc, #qf-g-rq, #qf-list [data-g^=cmd]')];
     setv($('#qf .qf-q'), 'connector framework '.repeat(11)); await settle();
     ok(qe()[0] === 'A search can be at most 200 characters and 10 words' && qe()[1] === 1 && !qe()[2], 'a search past 200 characters says so, not the start screen');
     setv($('#qf .qf-q'), 'due<banana'); await settle();
@@ -1303,6 +1303,46 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     setv($('#qf .qf-q'), $('#ttl').value); await until(() => $('#qf-g-pl'), 'the Plans group');
     ok(/Plans · \d/.test($('#qf-g-pl').textContent), 'search finds plans by name, from the server');
     setv($('#qf .qf-q'), 'type:task'); await settle();
+    // #994: an item's actions are a second step, its values a third; Backspace on an empty box goes back, and a pick is one Undo step.
+    {const me = ts.find(i => i.name !== 'New task' && ts.filter(x => x.name.includes(i.name)).length === 1), name = me.name, box = () => $('#qf .qf-q'), row = t => $$('#qf-list [role=option]').find(o => o.querySelector('.qf-nm').textContent === t), head = () => $('.qf-step-n')?.textContent ?? '', task = async id => (await saved(), (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.find(i => i.id === id));
+      setv(box(), name); await settle(); key('k', {ctrlKey: true}, box()); await settle();
+      const l2 = head(), names = $$('#qf-list .qf-nm').map(e => e.textContent), other = me.status === 'doing' ? ['Done', 'done'] : ['In progress', 'doing'];
+      ok(l2.startsWith('Actions for') && l2.endsWith(name) && ['Open', 'Change status…', 'Change owner…', 'Move to sprint…', 'Add a link…'].every(x => names.includes(x)) && names.some(x => x.startsWith('Delete ')), `Ctrl+K on a found item lists what you can do with it (${names})`);
+      row('Change status…').click(); await settle();
+      const l3 = head(); key('Backspace', {}, box()); await settle(); const up = head(); key('Backspace', {}, box()); await settle();
+      ok(l3.startsWith('Status of') && up === l2 && !head() && $('.qf-chips') && d.activeElement === box(), 'Backspace on an empty box goes back a step at a time, to the search');
+      setv(box(), name); await settle(); $('#qf-acts').click(); await settle(); row('Change status…').click(); await settle(); setv(box(), other[0]); await settle(); key('Enter', {}, box()); await settle();
+      const say = $('#toast')?.textContent ?? '', got = (await task(me.id)).status;
+      ok(!dlg() && got === other[1] && say.includes(other[0]), `picking a status there sets it and says so (${got}: ${say})`);
+      $('#undo').click(); await settle(); ok((await task(me.id)).status === me.status, 'and Undo puts it back');
+      // Typing to reach a step: a second Enter takes the value it has now, a held one takes nothing, and a new link waits for a choice.
+      {const to = async w => {$('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); setv(box(), w); await settle(); key('Enter', {}, box()); await settle()}, now = async () => {const t = await task(me.id); return JSON.stringify([t.status, t.owner, t.sprint, t.deps])}, was = await now(), left = [];
+        for (const w of ['owner', 'status', 'sprint', 'link']) {await to(w); key('Enter', {repeat: true}, box()); await settle(); const held = !!dlg(); key('Enter', {}, box()); await settle(); left.push([w, held, !!dlg(), await now() === was]); if (dlg()) {key('Escape', {}, box()); await settle()}}
+        ok(left.every(([w, held, open, same]) => held && same && open === (w === 'link')), `typing to reach a step, a second Enter changes nothing, nor does a held one (${JSON.stringify(left)})`)}
+      // The rows under Selected act on the item the heading names, however search was opened.
+      {const [a, b] = ts.filter(t => $(`#grid .lr[data-id="${t.id}"]`)).slice(-2), pick = async t => {$(`#grid .lr[data-id="${t.id}"]`).click(); await settle()}, sel = () => $('#qf-g-cmd-sel')?.textContent ?? '', code = t => $(`#grid .lr[data-id="${t.id}"] .cd`)?.textContent ?? '';
+        await pick(a); key('k', {ctrlKey: true}, d.body); await settle(); const one = sel(); key('Escape', {}, box()); await settle();
+        await pick(b); $('#vw-btn').click(); await settle(); $('#vw-find').click(); await settle(); const two = sel();
+        setv(box(), '>delete the selection'); await settle(); key('Enter', {}, box()); await until(() => $('#del-h'), 'the Delete question');
+        ok(one.includes(a.name) && two.includes(b.name) && one !== two && $('#del-h').textContent.includes(two.match(/Selected: (\S+)/)[1] + '?'), `View > Find an item acts on the item selected now (${one}; ${two}; ${$('#del-h').textContent})`);
+        $('#del-no').click(); await settle()}
+      // Go to History and Plan settings from an open item panel, and from an item's page.
+      {const go = async t => {$('#srch-box').click(); await settle(); setv(box(), '>' + t); await settle(); key('Enter', {}, box()); await settle(); await settle()}, id = me.id, seen = [];
+        const open = async () => {$(`#grid .lr[data-id="${id}"]`).dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true})); await until(isOpen, 'the side panel')};
+        await open(); await go('history'); seen.push(!!$('#hist-btn[aria-pressed=true]') && !$('#f-name'));
+        await open(); await go('plan settings'); seen.push(!$('#f-name') && isOpen());
+        for (const [t, there] of [['history', () => $('#hist-btn[aria-pressed=true]')], ['plan settings', () => isOpen() && !$('#f-name')], ['go to grid', () => $('#tab-grid[aria-selected=true]')]]) {
+          $('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); row('Open its page').click(); await until(() => $('#itemp'), 'the item\'s page');
+          await go(t); await until(() => !$('#itemp'), t + ' from the page'); seen.push(!!there())}
+        await go('go to dependency map');
+        ok(seen.every(Boolean), `Go to History and Plan settings take the place of an open item, in the panel or on its page (${seen})`);
+        key('Escape', {}, d.body); await settle(); key('Escape', {}, d.body); await settle()}
+      // Go to every settings section there is (commands.ts keeps their names).
+      $('#srch-box').click(); await settle(); setv(box(), '>settings:'); await settle(); $('#qf-list [data-g=cmd-set] .qf-more')?.click(); await settle();
+      const go = $$('#qf-list [data-g=cmd-set] .qf-nm').map(e => e.textContent.replace('Settings: ', ''));
+      row('Settings: Integrations').click(); await settle(); await until(() => $('#apd'), 'Settings');
+      ok(w.location.hash === '#settings/int' && go.join() === $$('#apd [data-api] .rln').map(e => e.textContent).join(), `search goes to every section Settings has (${go})`);
+      $('#ap-x').click(); await until(() => !$('#apd'), 'the plan'); await settle(); $('#srch-box').click(); await settle(); setv(box(), 'type:task'); await settle()}
     // #275: the Gantt's own collapsed rows open for the current match when it shows, and as ‹ › step
     const gtogs = () => $$('#ganttv .tll [data-gtog]:not([data-gtog^="__"])'), hitAt = () => $('#hitbar').previousElementSibling.textContent.match(/\[data-id="([\w-]+)"\]\{outline:var\(--hit-ring-at\)/)[1];
     key('Escape', {}, $('#qf .qf-q')); await settle(); $('[data-view=gantt]').click(); await settle();
