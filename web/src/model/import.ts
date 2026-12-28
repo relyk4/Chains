@@ -153,27 +153,28 @@ function hasWord(h: string, a: string) {
 /** A heading as lower-case words: split at a change of case and at _ . and -, so "TaskName", "ParentID" and "start_date"
  * read as "Task Name", "Parent ID" and "start date" do (#858). */
 const words = (h: string) => h.replace(/([a-z0-9])(?=[A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$2 ').replace(/[\s_.-]+/g, ' ').trim().toLowerCase();
-/** Headings of a key or id that is another item's, not the row's own: its parent's always; one of these when it repeats. */
-const OF_PARENT = /\bparent\b/, OF_GROUP = /\b(epic|feature|initiative|objective|sprint|project|release|owner|assignee)\b/;
+/** A heading of a key or id that is another item's, not the row's own. */
+const OF_PARENT = /\bparent\b/;
 /**
  * Each field's column, guessed from the headers: one that is a field's alias, else one that is when its words are run
  * together ("StartDate", "duedate", #858), else one holding an alias as whole words. With the file's rows, a date field
  * takes a column found the second or third way only when the column holds a date that can be read (or nothing), so a
  * yes/no column headed "Done?" isn't an actual end (#660). Name comes last: a column that is plainly another field's
- * ("SprintName"), or the ticket key's, is read as Name only when nothing else can be.
+ * ("SprintName"), or the ticket key's, is read as Name only when nothing else can be. A longer heading that holds "key"
+ * or "id" ("UserId") is the ticket key only when no value repeats: a row with a repeated key makes nothing.
  */
 export function guessMap(head: string[], rows?: Rows): FieldMap {
   const hs = head.map(h => String(h).trim()), lh = hs.map(h => h.toLowerCase()), ws = hs.map(words), run = (s: string) => s.replace(/[\s_.-]+/g, ''), flat = lh.map(run), m: FieldMap = {};
   const vals = (i: number) => (rows ?? []).map(r => String(r[i] ?? '').trim()).filter(Boolean);
   const dated = (i: number) => { const v = vals(i); return !v.length || v.some(x => pdate(x)) };
-  const others = (i: number) => { if (OF_PARENT.test(ws[i]!)) return true; if (!OF_GROUP.test(ws[i]!)) return false; const v = vals(i); return new Set(v).size < v.length };
+  const others = (i: number) => { if (OF_PARENT.test(ws[i]!)) return true; const v = vals(i); return new Set(v).size < v.length };
   const first = (alts: string[], hit: (a: string, c: number) => boolean) => { for (const a of alts) { const i = lh.findIndex((_, c) => hit(a, c)); if (i >= 0) return i } return -1 };
   const is = (a: string, c: number) => lh[c] === a, isRun = (a: string, c: number) => flat[c] === run(a), holds = (a: string, c: number) => hasWord(lh[c]!, a) || hasWord(ws[c]!, a);
   const nameOf = IFIELDS[0]![3], rest = IFIELDS.slice(1), claimed = lh.map((_, c) => rest.some(([, , , alts]) => alts.some(a => isRun(a, c))));
   m.name = -1;
   for (const [f, , , alts] of rest) {
-    const ok = (c: number) => DATE_F.includes(f) ? dated(c) : f !== 'key' || !others(c);
-    let i = first(alts, is); if (i < 0) i = first(alts, (a, c) => isRun(a, c) && ok(c)); if (i < 0) i = first(alts, (a, c) => holds(a, c) && ok(c));
+    const ok = (c: number) => !DATE_F.includes(f) || dated(c);
+    let i = first(alts, is); if (i < 0) i = first(alts, (a, c) => isRun(a, c) && ok(c)); if (i < 0) i = first(alts, (a, c) => holds(a, c) && ok(c) && (f !== 'key' || !others(c)));
     m[f] = i;
   }
   // Beside the app's own status column, Status holds the category.
