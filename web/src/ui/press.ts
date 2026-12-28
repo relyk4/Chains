@@ -2,7 +2,7 @@
 // roadmap, time off in the Calendar, column and panel edges. A list's items go through dnd.tsx instead. press() follows
 // the one pointer that went down: a drag starts after SLOP pixels, moves at most once a frame, keeps going while it is held
 // by an edge that scrolls, and ends once, as let go or as called off (Esc, the system taking the pointer, the window
-// losing focus). The click that comes with its end never reaches the page. Where things land, and what is drawn on the
+// losing focus, its view leaving the page). The click that comes with its end never reaches the page. Where things land, and what is drawn on the
 // way, stays with each caller.
 import type { PointerEvent as RPointerEvent } from 'react';
 
@@ -37,16 +37,29 @@ export const dragging = () => !!live?.on;
 /** Whether a sideways swipe must leave the pointer alone: it is dragging something, or may be about to. */
 export const pressed = () => !!live && (live.on || live.axis !== 'y');
 
-/** Call from a pointerdown. Returns a way to call the drag off, for when what is dragged goes away. */
-export function press(e: PointerEvent | RPointerEvent, o: Drag): () => void {
+/** Calls off what is being dragged, or may be about to be, whatever began it: something else has taken over. */
+export const letGo = () => live?.stop();
+
+/** The view a press is in, and whether it has gone since: another one is up, or its panel shut. What is dragged can't
+ * answer, as it may be drawn anew on the way (a block carried to another day). */
+function goneFrom(el: Element): () => boolean {
+  const home = el.closest('[role=tabpanel],[role=dialog],main') ?? el, id = home.id;
+  // checkVisibility: jsdom has none.
+  return () => !home.isConnected || home.id !== id || !!home.closest('[hidden]') || home.checkVisibility?.() === false;
+}
+
+/** Call from a pointerdown; letGo() calls it off. */
+export function press(e: PointerEvent | RPointerEvent, o: Drag): void {
   const pid = e.pointerId, x0 = e.clientX, y0 = e.clientY, el = o.el ?? e.currentTarget as Element, slop = o.slop ?? SLOP;
-  if (live && live.pid !== pid) return () => {}; // a second finger
+  if (live && live.pid !== pid) return; // a second finger
   live?.stop(); // its release was never seen
   const off = new AbortController(), cap = { signal: off.signal, capture: true };
+  const gone = goneFrom(el);
   let x = x0, y = y0, raf = 0, due = false;
   const at = (): At => ({ x, y, dx: x - x0, dy: y - y0 });
   const draw = () => {
     due = false;
+    if (gone()) { me.stop(); return }
     const more = o.move(at()) === true;
     if (live !== me) return;
     raf = requestAnimationFrame(() => { raf = 0; if (more || due) draw() });
@@ -54,6 +67,7 @@ export function press(e: PointerEvent | RPointerEvent, o: Drag): () => void {
   /** held: the button is still down. */
   const finish = (ok: boolean, held: boolean) => {
     if (live !== me) return;
+    ok &&= !gone();
     off.abort(); cancelAnimationFrame(raf);
     if (ok && due) o.move(at());
     live = null;
@@ -70,6 +84,8 @@ export function press(e: PointerEvent | RPointerEvent, o: Drag): () => void {
   live = me;
   window.addEventListener('pointermove', ev => {
     if (ev.pointerId !== pid) return;
+    // Its release was never seen. A finger that moves is always down.
+    if (!ev.buttons && (ev.pointerType === 'mouse' || ev.pointerType === 'pen')) { finish(false, false); return }
     x = ev.clientX; y = ev.clientY;
     if (me.on) { if (raf) due = true; else draw() }
     else if ((o.axis === 'x' ? Math.abs(x - x0) : o.axis === 'y' ? Math.abs(y - y0) : Math.hypot(x - x0, y - y0)) >= slop) begin();
@@ -80,7 +96,6 @@ export function press(e: PointerEvent | RPointerEvent, o: Drag): () => void {
   // From window's capture phase, so Esc calls the drag off before it closes a panel or a dialog.
   window.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); me.stop() } }, cap);
   if (!slop) begin();
-  return me.stop;
 }
 
 let eating: AbortController | null = null;

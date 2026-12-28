@@ -153,6 +153,20 @@ export const ENTRIES: readonly Entry[] = [
       { id: 'export', go: 'roadmap', at: '#rm-exp-btn', title: 'Export', pic: 0,
         text: 'Choose PNG or SVG for a picture, or Print for paper or a PDF. It comes out as the roadmap looks now, once there is something on it.' },
     ] },
+  { id: 'search-actions', kind: 'update', date: '2026-12-28', title: 'Change things from search', need: { edit: true, items: true },
+    text: 'Find an item in search, then change its status, owner or sprint, or add a link, without opening it. Search goes to every page and setting too.',
+    pictures: [{ name: 'search-actions', alt: 'Search showing what can be done to one task: open it, change its status, owner or sprint, add a link, delete it' }],
+    steps: [
+      { id: 'change', go: 'map', at: '#srch-box', title: 'Find it, then change it', pic: 0,
+        text: 'Open search and type part of a task\'s name. With it marked, press Ctrl+K (Cmd+K on a Mac) or choose Actions, and pick what to do.' },
+    ] },
+  { id: 'undo-stays', kind: 'update', date: '2026-12-28', title: 'Undo stays until its time is up', need: { edit: true, items: true },
+    text: 'Delete something, and the message with Undo no longer goes when the next one comes. Its time stands still while you point at it.',
+    pictures: [{ name: 'undo-stays', alt: 'Two messages at the foot of the roadmap, one for each thing deleted, and each with its own Undo' }],
+    steps: [
+      { id: 'undo', go: 'map', at: '#undo', title: 'Two ways back', pic: 0,
+        text: 'Undo in a message at the bottom takes back what it says; F8 goes to the newest one. When it has gone, this button goes back one edit at a time.' },
+    ] },
 ];
 
 const can = (n: Need, s: Seat) => (!n.edit || s.edit) && (!n.items || s.items) && (!n.team || s.team) && (!n.mouse || s.mouse) && (!n.calendar || s.module('calendar'));

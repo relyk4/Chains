@@ -245,7 +245,7 @@ the Calendar, a panel's width) aren't list items: their drags go through `press(
 
 - Call `press(e, { start, move, end })` from a `pointerdown`. It owns the start distance, the pointer, one `move` a frame,
   Esc, a cancelled pointer, a window that loses focus, a second finger, and swallowing the click that follows. `end(ok)`
-  runs once per drag that began: save when `ok`, else put everything back. It returns a way to call the drag off.
+  runs once per drag that began: save when `ok`, else put everything back. Leaving the view calls the drag off too, as Undo and Redo do; `letGo()` does it from anywhere.
 - To scroll by an edge, call `edgeScroll()` in `move` and return what it says, so it goes on while the pointer rests there.
 - A resize edge is `<Resizer>` (`src/ui/Resizer.tsx`): dragging, arrow keys, a double press to reset, and its size for a
   screen reader. It takes the size now and what to do with a new one.

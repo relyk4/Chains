@@ -65,7 +65,7 @@ async function page(who, html, at = '') {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
     w.Element.prototype.scrollIntoView = () => {}; w.scrollTo = () => {}; w.scrollBy = () => {};
     w.Element.prototype.hasPointerCapture = () => false; w.Element.prototype.releasePointerCapture = () => {};
-    w.PointerEvent = class extends w.MouseEvent {constructor(t, o = {}) {super(t, o); this.pointerType = o.pointerType ?? 'mouse'; this.pointerId = o.pointerId ?? 1}};
+    w.PointerEvent = class extends w.MouseEvent {constructor(t, o = {}) {super(t, {buttons: t === 'pointermove' ? 1 : 0, ...o}); this.pointerType = o.pointerType ?? 'mouse'; this.pointerId = o.pointerId ?? 1}};
     // jsdom lays nothing out: the Team grid's day columns get boxes 30 px wide from x = 100, so a drag can find its day.
     const gbr = w.Element.prototype.getBoundingClientRect;
     w.Element.prototype.getBoundingClientRect = function () {
@@ -587,6 +587,11 @@ try {
       A.ptr(col(wed), 'pointerdown', {clientX: cx(), clientY: y(14)}); wptr('pointermove', {clientX: cx(), clientY: y(16)}); await settle();
       const marked = !!$('#ooo-week .wk-add'); stop(); wptr('pointerup', {clientX: cx(), clientY: y(16)}); await settle();
       ok(marked && !$('#ooo-week .wk-add') && !$('#ooo-dlg'), `and ${how} while marking hours opens no form`)}
+    // So does leaving the view with the button still down: letting go on another one saves nothing.
+    A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
+    $('#cal-tab-month').click(); await settle(); wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle(); const left = (await st()).rev === e.rev;
+    $('#cal-tab-week').click(); await settle();
+    ok(left && blk()?.textContent.startsWith('Mo10a–12p'), 'leaving the Week view while dragging a block saves nothing');
     // Three from the steps above are up, and the next would wait for a place.
     for (const x of $$('.toast-x')) x.click();
     A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
