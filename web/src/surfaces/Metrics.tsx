@@ -7,6 +7,7 @@ import { dayNum, isoDay, monDay, today } from '../../../shared/dates';
 import { stateOf } from '../../../shared/sprintstate';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
+import { ownKey, planTeams } from '../model/compute';
 import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, throughput, type FlowCounts, type FlowTask } from '../model/flow';
 import type { Item } from '../model/types';
 import { usePlanHistory, type PlanRef } from '../state/burndown';
@@ -44,8 +45,8 @@ function Body() {
   const [from, setFrom] = useState(''), [to, setTo] = useState('');
   const sf = names.includes(from) ? from : names[Math.max(0, names.length - 3)] ?? '', st = names.indexOf(to) >= Math.max(0, names.indexOf(sf)) ? to : names[names.length - 1] ?? '';
   const [start, end] = rangeOf(range === 'sprints' ? [cal?.spans[sf], cal?.spans[st]] : +range, day);
-  const teams = useMemo(() => [...new Set(S.items.filter(n => n.type === 'task' && n.team).map(n => n.team))].sort(), [S.items]);
-  const keep = useMemo(() => (team === ALL ? () => true : (s: { team: string }) => s.team === (team === NONE ? '' : team)), [team]);
+  const teams = useMemo(() => planTeams(S.items.filter(n => n.type === 'task')), [S.items]);
+  const keep = useMemo(() => (team === ALL ? () => true : (s: { team: string }) => ownKey(s.team) === (team === NONE ? '' : team)), [team]);
   const m = useMemo(() => {
     if (!log) return null;
     const days = dayRange(start, end), cfd = cumulativeFlow(S.items, log.rows, days, localStart, keep, log.base);
@@ -62,7 +63,7 @@ function Body() {
         <label className="kn-f"><span>To</span><Select id="met-to" aria-label="To sprint" value={st} options={sprintOpts.filter(o => names.indexOf(o.v) >= names.indexOf(sf))} onChange={setTo} /></label>
       </> : null}
       {teams.length ? <label className="kn-f"><span>Team</span><Select id="met-team" aria-label="Team" value={team} onChange={setTeam}
-        options={[{ v: ALL, l: 'All teams' }, ...teams.map(t => ({ v: t, l: t })), { v: NONE, l: 'No team' }]} /></label> : null}
+        options={[{ v: ALL, l: 'All teams' }, ...teams.map(t => ({ v: t.key, l: t.name })), { v: NONE, l: 'No team' }]} /></label> : null}
       <span className="grow"></span>
       <span className="hint" id="met-span">{`${monDay(start)} to ${monDay(end)}`}</span>
     </Toolbar>

@@ -1160,7 +1160,8 @@ shape the golden tests pin against the classic model, which has no such dates.
 - `comparePlans(base, now)` is pure: it runs `planCalc()` on both plans
   (steps are computed, never stored) and returns `items` (one `ItemDiff` per
   added, removed or changed item: `step {from, to, delta}` with `delta > 0`
-  later, changed `dates`, `owner`, `status`, `parent`, `itemType`,
+  later, `unplaced` (the step a milestone or external had, now that it waits
+  on nothing and has none; never also a `step`), changed `dates`, `owner`, `status`, `parent`, `itemType`,
   `linksAdded`/`linksRemoved`),
   `byId`, `spans` (the baseline span of each item whose dates moved, for the
   Gantt) and
