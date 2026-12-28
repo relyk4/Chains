@@ -35,6 +35,8 @@ export interface Summary {
 interface List { live: number; boards: Summary[]; finished: Summary[]; archived: Summary[] }
 
 export const retroList = cell<List | null>(null);
+/** Why the boards can't be listed, when they never loaded; '' otherwise. */
+export const retroErr = cell('');
 /** The board you're in, and when it arrived (performance.now()), so the timer counts on between changes. */
 export const retroBoard = cell<{ b: Board; at: number } | null>(null);
 
@@ -56,6 +58,7 @@ function later() {
 }
 async function poll() {
   clearTimeout(pollT);
+  if (!on()) return;
   const n = ++asked, cur = retroBoard.get();
   try {
     if (cur && cur.b.finished === null && store.get().v.retro) {
@@ -66,14 +69,16 @@ async function poll() {
     if (!cur || !store.get().v.retro || performance.now() - listAt > POLL_MS) {
       const r = await api<List>('GET', '/api/retros');
       listAt = performance.now();
-      if (n === asked) retroList.set(r);
+      if (n === asked) { retroList.set(r); retroErr.set('') }
     }
   } catch (e) {
     if (cur && e instanceof ApiError && e.status === 404 && retroBoard.get()?.b.id === cur.b.id) { gone(); toast('That retro is gone.') }
-    // Other failures: the plans' poll shows the connection state; try again on the next tick.
+    // With no list to show the page says why. Else the plans' poll shows the connection state; the next tick tries again.
+    else if (n === asked && !retroList.get()) retroErr.set((e as Error).message);
   }
   later();
 }
+export const retryRetros = () => { retroErr.set(''); void poll() };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 
 /** A change on the board: the reply is the board as it is now. Errors are shown here; false when it failed. */

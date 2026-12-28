@@ -6,7 +6,7 @@
 import {
   closestCenter, closestCorners, DndContext, DragOverlay, KeyboardSensor, pointerWithin, PointerSensor, TouchSensor,
   useDroppable, useSensor, useSensors, type Announcements, type CollisionDetection, type DragEndEvent,
-  type DragOverEvent, type Modifier, type UniqueIdentifier,
+  type DragOverEvent, type KeyboardCoordinateGetter, type Modifier, type UniqueIdentifier,
 } from '@dnd-kit/core';
 import {
   arrayMove, horizontalListSortingStrategy, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable,
@@ -26,13 +26,24 @@ const INSTRUCTIONS = {
   draggable: 'To pick up an item, press Space or Enter. While dragging, use the arrow keys to move it. Press Space or Enter again to drop it in its new place, or Escape to cancel.',
 };
 
-function useDndSensors() {
+const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+/** Arrow keys in a wrapping grid (#684): one place later or earlier. By the places on screen, cards of different widths
+ * sent the moved one the wrong way. The moved card is centred on the place, which closestCenter() then picks. */
+export const gridKeys: KeyboardCoordinateGetter = (e, { context: { active, over, collisionRect, droppableRects } }) => {
+  const d = STEP[e.code], items = (active?.data.current?.['sortable'] as { items: UniqueIdentifier[] } | undefined)?.items;
+  if (!d || !active || !items || !collisionRect) return;
+  e.preventDefault();
+  const to = items[items.indexOf((over ?? active).id) + d], r = to === undefined ? undefined : droppableRects.get(to);
+  return r && { x: r.left + (r.width - collisionRect.width) / 2, y: r.top + (r.height - collisionRect.height) / 2 };
+};
+
+function useDndSensors(keys: KeyboardCoordinateGetter = sortableKeyboardCoordinates) {
   return useSensors(
     // A few pixels of travel before a drag starts, so a click on the grip is still a click.
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     // A short press before a touch drag, so a swipe still scrolls.
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: keys }),
   );
 }
 
@@ -104,7 +115,7 @@ export function SortableList({ ids, onMove, axis = 'y', name, overlay, children 
   /** 'grid': items wrap in rows and columns (a dashboard), so the drag moves freely. */
   axis?: 'x' | 'y' | 'grid';
 }) {
-  const sensors = useDndSensors(), [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0);
+  const sensors = useDndSensors(axis === 'grid' ? gridKeys : undefined), [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0);
   const end = ({ active: a, over }: DragEndEvent) => {
     setActive(null);
     if (!over || a.id === over.id) return;

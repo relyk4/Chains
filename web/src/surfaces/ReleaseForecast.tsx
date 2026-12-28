@@ -82,8 +82,8 @@ function FcChart({ f, shown, fin, due, T }: { f: Forecast; shown: readonly FcPoi
     <svg className="vel-svg" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Remaining ${UNIT_NAME[f.unit]} per week, with the projected finish`}>
       <Axis w={w} ticks={ticks} y={y} labels={labels.map(p => ({ x: x(dayNum(p.at)!), t: monDay(p.at) }))} />
       {due !== null ? <g><line className="relfc-due" x1={x(due)} x2={x(due)} y1={TOP} y2={H - BOTTOM} /><text className="vel-ax" x={x(due) + (x(due) < LEFT * 4 ? 4 : -4)} y={TOP - 4} textAnchor={x(due) < LEFT * 4 ? 'start' : 'end'}>{`Due ${monDay(isoDay(due))}`}</text></g> : null}
-      <path className="burn-left" d={pts.map(([d, v], k) => `${k ? 'L' : 'M'}${x(d)},${y(v)}`).join('')}><title>Remaining</title></path>
-      {now[1] ? <g><path className="burn-ideal" d={`M${x(now[0])},${y(now[1])}L${x(fin)},${y(0)}`}><title>Projection</title></path>
+      <path className="burn-left" d={pts.map(([d, v], k) => `${k ? 'L' : 'M'}${x(d)},${y(v)}`).join('')} data-tip="Remaining" data-tipat="" />
+      {now[1] ? <g><path className="burn-ideal" d={`M${x(now[0])},${y(now[1])}L${x(fin)},${y(0)}`} data-tip="Projection" data-tipat="" />
         <circle className="relfc-fin" cx={x(fin)} cy={y(0)} r="4" />
         {/* Near the right edge the finish date moves down to the date row and reads leftwards, clear of the projection. */}
         {x(fin) > w - LEFT * 2 ? <text className="vel-ax" x={x(fin) + 4} y={H - 8} textAnchor="end">{monDay(isoDay(fin))}</text>

@@ -1,6 +1,6 @@
 // What every tool file shares (#711): the types a tool is made of, and helpers for its arguments and answers.
 import type { Database } from "bun:sqlite";
-import type { Person, Role } from "../access";
+import type { Person, Priv, Role } from "../access";
 import type { Dict, JsonVal } from "../compat";
 
 /** An /api reply as a tool sees it: the status and the parsed body. */
@@ -28,6 +28,8 @@ export interface Tool {
   module?: string;
   /** The least role it needs; a member isn't offered a PM's tool. */
   role?: Role;
+  /** A privilege (#748) that offers it to someone without that role. */
+  priv?: Priv;
   /** It changes something: needs the module's change access too (#429), and apps ask before running it. */
   writes?: boolean;
   /** A change the module lets its viewers make (a member's confidence vote under `view`): offered without change access. */

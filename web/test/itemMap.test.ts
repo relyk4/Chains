@@ -6,7 +6,7 @@ import type { ViewCtx } from '../src/model/types';
 
 const V: ViewCtx = { sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null };
 const S = norm(sample())!, { C } = recalc(S, V), by = (l: string) => S.items.find(i => C.lbl[i.id] === l)!;
-const got = (l: string, whole: boolean, all = true) => { const r = itemRows(S, C, by(l), whole, all); return { ...r, rows: r.rows.map(n => C.lbl[n.id]!) } };
+const got = (l: string, whole: boolean, all = true) => { const r = itemRows(S, C, by(l), whole, all ? Infinity : MAP_ROWS); return { ...r, rows: r.rows.map(n => C.lbl[n.id]!) } };
 
 test('direct links are the item, what it waits on and what waits on it, in the map\'s order', () => {
   const r = got('1.3.2', false);
@@ -36,14 +36,21 @@ test('a long chain is cut to the item and its direct links first, and says how m
   expect(cut.more).toBe(all.rows.length - MAP_ROWS);
   for (const x of got('1.3.2', false).rows) expect(cut.rows).toContain(x);
 });
+test('a feature with more tasks than fit still shows what it is linked to, and the tasks that link to it', () => {
+  const S4 = structuredClone(S), f = by('1.3').id, t = S4.items.find(i => i.id === by('1.3.1').id)!;
+  for (let k = 0; k < 16; k++) S4.items.splice(S4.items.indexOf(t), 0, { ...structuredClone(t), id: 'x' + k, name: 'Extra ' + k, deps: [] });
+  const { C: C4 } = recalc(S4, V), r = itemRows(S4, C4, S4.items.find(i => i.id === f)!, false, MAP_ROWS), ids = r.rows.map(n => n.id);
+  expect(ids).toHaveLength(MAP_ROWS);
+  for (const l of ['X3', '1.2.2', '1.3.2', '1.3.3', 'M3']) expect(ids).toContain(by(l).id);
+});
 test('a filter or collapsed row on the plan\'s map hides nothing here', () => {
   const S2 = structuredClone(S); for (const i of S2.items) if (i.type === 'feat' || i.type === 'obj') i.collapsed = true; S2.msCollapsed = true;
   const { C: C2 } = recalc(S2, { ...V, flt: { hide: ['todo', 'doing', 'done'], compact: true } });
-  expect(itemRows(S2, C2, S2.items.find(i => i.id === by('1.3.2').id)!, false, true).rows.map(n => n.id)).toEqual(itemRows(S, C, by('1.3.2'), false, true).rows.map(n => n.id));
+  expect(itemRows(S2, C2, S2.items.find(i => i.id === by('1.3.2').id)!, false, Infinity).rows.map(n => n.id)).toEqual(itemRows(S, C, by('1.3.2'), false, Infinity).rows.map(n => n.id));
 });
 test('an item with no links is its own row', () => {
   const S3 = structuredClone(S), t = S3.items.find(i => i.id === by('1.3.2').id)!; for (const i of S3.items) i.deps = [];
-  const { C: C3 } = recalc(S3, V), r = itemRows(S3, C3, t, true, false);
+  const { C: C3 } = recalc(S3, V), r = itemRows(S3, C3, t, true, MAP_ROWS);
   expect(r).toMatchObject({ rows: [t], more: 0, up: 0, down: 0 });
   expect(r.steps).toHaveLength(1);
 });

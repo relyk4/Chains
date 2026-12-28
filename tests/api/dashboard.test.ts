@@ -26,6 +26,11 @@ describe("DashboardTest", () => {
       const d = await as(PAT, "PUT", "/api/dashboard", { pins: [{ kind: "velocity", plan: open }, { kind: "burndown", plan: open }] });
       expect(d.pins.map((p: Json) => [p.kind, p.plan, p.plan_name])).toEqual([["velocity", null, null], ["burndown", open, "Open"]]);
       expect(new Set(d.pins.map((p: Json) => p.id)).size).toBe(2);
+      // each with its size and settings (#684): the usual ones when left out, and nothing a widget doesn't have
+      expect(d.pins.map((p: Json) => [p.w, p.tall])).toEqual([[2, false], [2, false]]);
+      const [, b] = d.pins, set = await as(PAT, "PUT", "/api/dashboard", { pins: [d.pins[0], { ...b, w: 3, tall: true, title: "Left to do", unit: "count", weeks: 12, x: 1 }] });
+      expect((await as(SAM, "GET", "/api/dashboard")).pins).toEqual(set.pins);
+      expect(set.pins[1]).toEqual({ id: b.id, kind: "burndown", plan: open, plan_name: "Open", w: 3, tall: true, title: "Left to do", unit: "count" });
     },
 
     async test_3_a_hidden_plans_pin_is_neither_shown_nor_lost() {

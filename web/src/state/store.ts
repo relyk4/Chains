@@ -10,7 +10,7 @@ import { itemAddr } from '../model/itemAddr';
 import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
-import { spText } from '../model/poker';
+import { NAMELESS, pulledSay } from '../model/pulledSay';
 import { planDelta, type Delta } from '../model/conflict';
 import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
@@ -228,6 +228,14 @@ export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   commit(S);
   return r;
 }
+/** What mutate(fn) would do, on a copy: fn's result, and why the edit would be refused (null: it wouldn't). For an action
+ * that changes something else first. */
+export function rehearse<T>(fn: (S: Plan, C: Computed) => T): { r: T; no: string | null } {
+  const before = JSON.stringify(state.plan.S), S = JSON.parse(before) as Plan, r = fn(S, state.plan.C);
+  if (JSON.stringify(S) === before) return { r, no: null };
+  const locks = locksOn(state), n = locks && lockedChange(state.plan.S, S, locks);
+  return { r, no: !canEdit(state) ? VIEW_ONLY : n ? lockedSay(n) + '.' : null };
+}
 export function undo() {
   const h = hist.at(-1); if (!h || stepLocked(h)) return;
   hist.pop(); histSaved = Math.min(histSaved, hist.length); histSending = Math.min(histSending, hist.length); fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan);
@@ -420,8 +428,6 @@ async function lockArrived(id: string, keep: boolean): Promise<'put back' | 'don
 }
 // The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
 let clash: Record<string, unknown> = {};
-/** Who a save is by when nobody gave a name: the page's own stand-in, the server's, or none. */
-const NAMELESS: ReadonlySet<string> = new Set(['me', 'unknown', '']);
 /** Opens the conflict dialog for a 409's body. Also used by Save version. */
 export function conflict(b: Record<string, unknown>) {
   conflicted = true; clash = b;
@@ -625,6 +631,15 @@ const typing = () => { const a = document.activeElement; return !!a && !!a.close
 const unview = (s: Plan) => { const o: Record<string, unknown> = { ...s }; for (const k of VIEW_KEYS) delete o[k]; o.items = s.items.map(({ collapsed: _, ...i }) => i); return JSON.stringify(o) };
 /** Unsaved edits beyond view state. */
 const edited = () => { const s = JSON.stringify(state.plan.S); return s !== lastSaved && unview(state.plan.S) !== unview(JSON.parse(lastSaved) as Plan) };
+/** Saves this page's edits and takes in what others changed, the plan's locks too; false when some edits are still unsaved. */
+export async function upToDate(): Promise<boolean> {
+  await flush();
+  if (conflicted || edited()) return false;
+  // A check already running may have asked before the latest change.
+  if (pollP) await pollP;
+  await poll();
+  return true;
+}
 // Drags in progress (map, sizes) register here, so a version never loads under one.
 const dragging: (() => boolean)[] = [];
 export const pollBusyWhen = (f: () => boolean) => { dragging.push(f) };
@@ -678,12 +693,8 @@ function pullIn(p: PlanDoc) {
   lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
-  // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
-  const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
-  const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
-  if (pk && sp.length === 1) { toast(sp[0]!.sp === undefined ? `${pk[1]} cleared the points via Scrum poker` : `${pk[1]} set ${spText(sp[0]!.sp)} SP via Scrum poker`); return }
-  const who = !NAMELESS.has(p.updated_by ?? '') ? p.updated_by + "'s" : "someone else's";
-  toast(`Updated with ${who} changes (${tmFmt(p.updated || Date.now() / 1000)})`);
+  const say = pulledSay(mine, n, p.updated_by, tmFmt(p.updated || Date.now() / 1000));
+  if (say) toast(say);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 // Leaving a plan field loads a version that waited for it.
