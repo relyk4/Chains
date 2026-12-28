@@ -4,6 +4,7 @@
 // click a block to change or delete it. The server decides who may
 // change what (`can_edit`). On a phone the grid scrolls sideways under the names. Floating holidays (#149): Holiday days use
 // them; each row shows what's left this year, and from 1 November a reminder names who still has days to use.
+import { whoColor } from '../model/compute';
 import { withKey } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import { dayNum, dayPair, holidays, isoDay, monDay, observed, weekday, yearDay, yearPair } from '../../../shared/dates';
@@ -25,9 +26,10 @@ import { Select } from '../ui/fields';
 import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
+import { cx } from '../ui/cx';
 import { DOW, MONTHS, pl } from '../model/core';
 import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
-import { OooMonth, whoColor } from './OooMonth';
+import { OooMonth } from './OooMonth';
 import { OooYear } from './OooYear';
 import { OooWeek, useWeekDays } from './OooWeek';
 import { dayName, daysFrom, daysLabel, hours, NO_WORK, TypeLegend, TypeSegs, TYPE_NAME, TYPE_TIP, usesText } from './oooTypes';
@@ -180,7 +182,7 @@ function Grid({ data, month, drag, setDrag, open, meId }: { data: CalData; month
   const ov = overridesOf(holidayYears.use()), hol = new Map(holidays(+month.slice(0, 4), ov).map(h => [h.date, h.name]));
   // Federal holidays (#208) are booked as Holiday on each row and can be marked worked; closure days can't.
   const fedOff = new Set(ov.off ?? []), fed = new Set(observed(+month.slice(0, 4)).map(h => h.date).filter(d => !fedOff.has(d)));
-  const cls = (n: number) => [weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy'].filter(Boolean).join(' ') || undefined;
+  const cls = (n: number) => cx(weekday(n) > 4 && 'wk', hol.has(isoDay(n)) && 'hol', isoDay(n) === data.today && 'tdy');
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => showToday(scroller.current, 'thead th.tdy'), [month]);
   return <div className="ooo-scroll" ref={scroller}>
@@ -225,7 +227,7 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
     const n = days[i]!, d = isoDay(n), o = shown.find(x => x.start <= d && x.end >= d);
     // A federal holiday inside a block keeps its chip, over the block (#589).
     const chip = o && fed.has(d) && !worked.has(d) ? <FedChip p={p} day={d} name={hol.get(d)!} worked={false} bank={bank} inside /> : null, booked = chip ? 'booked' : undefined;
-    if (n <= under) { cells.push(<td key={n} className={[cls(n), chip && 'fed'].filter(Boolean).join(' ') || undefined} data-date={d} data-tip={hol.get(d)} data-fed={booked}>{chip}</td>); continue }
+    if (n <= under) { cells.push(<td key={n} className={cx(cls(n), chip && 'fed')} data-date={d} data-tip={hol.get(d)} data-fed={booked}>{chip}</td>); continue }
     if (o) {
       let j = i;
       while (j + 1 < days.length && days[j + 1]! <= dayNum(o.end)!) j++;
@@ -248,7 +250,7 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
       continue;
     }
     if (fed.has(d)) { cells.push(<FedCell key={n} p={p} day={d} name={hol.get(d)!} worked={worked.has(d)} bank={bank} cls={cls(n)} />); continue }
-    const c = [cls(n), drag && d >= da && d <= db && 'drag'].filter(Boolean).join(' ') || undefined;
+    const c = cx(cls(n), drag && d >= da && d <= db && 'drag');
     // A holiday names itself on hover in every row (the shared data-tip layer: a month has a hundred or more cells).
     cells.push(<td key={n} className={c} data-date={d} data-tip={hol.get(d)} onPointerDown={down(d)} onPointerEnter={() => { if (drag) setDrag({ person: p.id, a: drag.a, b: d }) }}></td>);
   }
