@@ -560,7 +560,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // Put back by someone else meanwhile: refused, and the question stays with the reason.
     const arch = archived => api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived})});
     await arch(false); $('#pdel-yes').click(); await until(() => $('#pdel-err'), 'the refusal');
-    ok($('#pdel-yes') && /Could not delete the plan/.test($('#pdel-err').textContent), 'a delete that fails keeps the question open and says why');
+    ok($('#pdel-yes') && /Could not delete the plan/.test($('#pdel-err').textContent) && d.activeElement === $('#pdel-no'), 'a delete that fails keeps the question open, says why, and puts the focus on Cancel');
     await arch(true);
     $('#pdel-yes').click(); await until(() => !$('#pdel-yes') && $('#ttl').value !== 'Throwaway', 'the plan to go');
     ok(!(await api('plans?archived=1')).some(p => p.id === x.id) && !$('#arch-badge') && !$(`#plans [data-plan="${x.id}"]`), 'Delete for good removes it, and another plan opens');

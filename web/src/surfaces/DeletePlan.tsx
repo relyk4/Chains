@@ -13,7 +13,12 @@ export const planDelAsk = cell<{ id: string; name: string } | null>(null);
 export function DeletePlan() {
   const p = planDelAsk.use(), no = useRef<HTMLButtonElement>(null), back = useBack(() => no.current), [busy, setBusy] = useState(false), [bad, setBad] = useState('');
   const close = () => { setBad(''); planDelAsk.set(null) };
-  const del = async () => { if (!p) return; setBusy(true); setBad(''); const no = await deletePlan(p.id, p.name); setBusy(false); if (no) setBad(no); else close() };
+  const del = async () => {
+    if (!p) return;
+    setBusy(true); setBad(''); const why = await deletePlan(p.id, p.name); setBusy(false);
+    // The pressed button was off meanwhile and lost the focus: it goes to Cancel, as when the question opened.
+    if (why) { setBad(why); no.current?.focus() } else close();
+  };
   return <DialogShell open={!!p} onClose={close} id="pdel-dlg" labelledBy="pdel-h" describedBy="pdel-p" dismiss="backdrop" className="sm"
     onOpenAutoFocus={back.onOpenAutoFocus} onCloseAutoFocus={back.onCloseAutoFocus}>
     <h2 id="pdel-h">{`Delete “${p?.name ?? ''}” for good?`}</h2>
