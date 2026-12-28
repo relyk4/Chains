@@ -455,7 +455,7 @@ can type in.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
   *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
   puts a heading over each one. Both work in saved Grid views.
-- The toolbar's *Filter* has *Sprint* too, for the map, Gantt, Releases,
+- The toolbar's *Filter* has *Sprint* too, for the map, Gantt,
   Board and Backlog: tick one or more sprints (*No sprint* finds the tasks
   without one). With the plan's team on the Calendar, *Current sprint* and
   *Current + next* pick for you. A task counts by its own Sprint, not its
@@ -537,7 +537,7 @@ The search box and every view's *Filter* share one query language.
   (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
   by AND.
 - In the toolbar's *Filter* (and the Grid's Default view), *Query* narrows the
-  map, Grid, Gantt, Releases and Board to the tasks, milestones and external
+  map, Grid, Gantt and Board to the tasks, milestones and external
   items that match; objectives and features stay while anything under them
   shows. A saved Grid view keeps its own query in its *Filter*.
 - **Saved filters:** type a name under the query and *Save*. Tick *Share* to
@@ -581,7 +581,7 @@ everywhere.
 - The Grid has a *Labels* column you can type in (labels separated by
   commas). Its *Filter* has *Label*, and *Group* > *Label* puts a heading over
   each one; an item with several labels goes under its first.
-- The toolbar's *Filter* has *Label* too, so the map, Gantt, Releases and
+- The toolbar's *Filter* has *Label* too, so the map, Gantt and
   Board show only the tasks with the labels you tick (*No label* finds the
   tasks without one).
 - Search takes `label:backend`. The Board shows labels on its cards and has
@@ -794,8 +794,9 @@ happened since History began.
   and 95th percentiles. A task that skipped *In progress*, or that existed
   before History began, has no dot. Tasks the plan was created or imported
   with have no creation time, so they have no lead time.
-- **Throughput** shows how many tasks were finished each whole week, from
-  the first Monday in the range.
+- **Throughput** shows how many tasks were finished each week, from the first
+  Monday in the range. A week that isn't over, or that the range cuts short,
+  has a dashed bar and is left out of the average.
 
 ## Custom fields
 
