@@ -1,25 +1,25 @@
 // Every pointer interaction on the map (drag.js, the map parts of sizes.js and handlers.js): dragging bars and markers
 // between steps and rows, reordering Work breakdown rows, drawing links, nudging lines, panning, Space-pan, the link
 // handles and tag hovers, resizing the Work breakdown column, steps and the timeline, Ctrl/Cmd+wheel and pinch zoom,
-// and the board's clicks and Enter/Space. Previews move the drawn elements straight in the DOM, at most once a frame;
-// the store changes once, when a drag ends. Auto-scroll by an edge keeps going on animation frames. installMap() wires it all to #board and returns the cleanup.
+// and the board's clicks and Enter/Space. What a drag is comes from ui/press.ts; what it draws and where it may land are here.
+// Previews move the drawn elements straight in the DOM; the store changes once, when a drag ends. installMap() wires it all to #board and returns the cleanup.
 import { TOGK, TYPES, link } from '../model/core';
 import { downOf, lvlOf, rowsVisible } from '../model/compute';
 import { gateTxt } from '../model/items';
 import { rowNo, rowPut, rowSlotAt, rowUnder, slotsFor, slotTxt, type Slot, type Slots } from '../model/rowDrop';
 import type { Computed, LinkType, Nudge } from '../model/types';
 import { addItem } from '../state/actions';
-import { hsBusyWhen, hsGet, hsSet } from '../state/hscroll';
+import { hsGet, hsSet } from '../state/hscroll';
 import { edLk, go, moveGate, moveRelGate, moveTo } from '../state/items';
 import { relShow } from '../state/releases';
 import { setLbW, setStDef, setStLive, setTlH, sizes, stMin } from '../state/sizes';
-import { canEdit, clearFlt, editView, mutate, pollBusyWhen, setView, store, toast, zClamp } from '../state/store';
+import { canEdit, clearFlt, editView, mutate, setView, store, toast, zClamp } from '../state/store';
 import { openItem } from './QuickEdit';
 import { mselToggle } from './Bulk';
 import { zoomTo } from '../state/actions';
 import type { Geo, GeoLine } from './mapLayout';
 import { rowPad } from './mapLayout';
-import { tdActive } from './Timeline';
+import { edgeScroll, pageY, press, held, twice, type At, type Scroller } from '../ui/press';
 
 interface MapCtx {
   board: HTMLElement;
@@ -33,39 +33,20 @@ interface MapCtx {
    * opens no editor. */
   item?: { hs: Scroller; z: () => number };
 }
-/** The map's sideways scroll. */
-interface Scroller { get: () => number; set: (x: number) => void }
 const st = () => store.get().plan, vw = () => store.get().v;
 const q = <T extends Element = HTMLElement>(c: ParentNode, s: string) => c.querySelector<T>(s);
 
-// ------------------------------------------------------------------ shared drag state
-interface BarBase { id: string; rel?: boolean; el: HTMLElement; gt: boolean; l0: number; t0: number; x0: number; y0: number; sx: number; sy: number; from: number; min: number; pid: number; tgt: number; raf: number }
-/** A bar or marker drag once the pointer has moved 6px: its ghost and, when it can change rows, row. */
-type BarLive = BarBase & { on: true; cx: number; cy: number; gh: HTMLElement; row: RowM | null };
-type BarDrag = (BarBase & { on: false }) | BarLive;
+// ------------------------------------------------------------------ what each drag carries
+interface BarDrag { id: string; rel?: boolean; el: HTMLElement; gt: boolean; l0: number; t0: number; from: number; min: number }
+/** A bar or marker once it's dragged: where the page was, the step it would land in, its ghost and, when it can change rows, row. */
+interface BarLive { sx: number; sy: number; tgt: number; gh: HTMLElement; row: RowM | null }
 /** ln: the drop line in the labels and in the chart. */
 interface RowM extends Slots { i: number; lo: number; hi: number; x: number; pr: boolean; ln: [HTMLElement, HTMLElement]; tgt?: Slot | false | null }
 /** A Work breakdown row drag. For a milestone (#175) the pointer's x picks the level: p0 is level 0's indent, ls one level. */
-interface RowMvBase { id: string; el: HTMLElement; lab: HTMLElement; y0: number; cx: number; cy: number; pid: number; raf: number }
-interface RowMvLive extends RowMvBase, Slots { on: true; blk: HTMLElement[]; lo: number; hi: number; ly0: number; pr: boolean; p0: number; ls: number; x: number; ln: HTMLElement; tgt: Slot | null }
-type RowMv = (RowMvBase & { on: false }) | RowMvLive;
-let drag: BarDrag | null = null, rowMv: RowMv | null = null, noClick = false, spaceOn = false;
-let ld: { id: string; side: string; el: HTMLElement; x0: number; y0: number; sx: number; sy: number; on: boolean; hit: Hit | null; svg?: SVGSVGElement; edge?: HTMLElement; lab?: HTMLElement } | null = null;
-let lnd: { g: GeoLine; k: string; el: Element; v: boolean; x0: number; y0: number; pid: number; on: boolean; n0: Nudge; nz: Nudge | null } | null = null;
-let pan: { x0: number; y0: number; sl: number; st: number; pid: number; on: boolean } | null = null;
-let lb: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null;
-let stD: { x0: number; ci: number; k: number; all: boolean; own: boolean; mb: number; a: number; sl: number; cw: number; w0: number; gw: number; prev: number | null; w: number | null; on: boolean } | null = null;
-let tz: { y0: number; h0: number; h: number; prev: number | null; on: boolean } | null = null;
-/** Any map drag or resize in progress (zoom and touch swipes wait for it). */
-const mapBusy = () => !!(drag || ld || lnd?.on || pan?.on || lb || stD || tz || rowMv?.on || tdActive());
-pollBusyWhen(mapBusy);
-hsBusyWhen(() => !!(drag || ld || lnd || pan || lb || stD || rowMv?.on || tdActive()));
-/** The click that ends a drag is swallowed. After Esc the button is still down, so the click after its release too. */
-function dragNoClick(esc?: boolean) {
-  noClick = true; if (!esc) { setTimeout(() => { noClick = false }, 0); return }
-  const off = () => { removeEventListener('pointerup', off); removeEventListener('pointercancel', off); setTimeout(() => { noClick = false }, 0) }; addEventListener('pointerup', off); addEventListener('pointercancel', off);
-}
-const swallow = () => { noClick = true; setTimeout(() => { noClick = false }, 0) };
+interface RowMv extends Slots { blk: HTMLElement[]; lo: number; hi: number; ly0: number; pr: boolean; p0: number; ls: number; x: number; ln: HTMLElement; tgt: Slot | null }
+let spaceOn = false;
+/** The drag under way, for the cleanup when the map goes. */
+let off = () => {};
 
 // ------------------------------------------------------------------ link handles, hovers
 type Hit = { id: string; side: string; type: LinkType; x: number; y: number; h: number; why: { tag: string; msg: string } | null };
@@ -80,7 +61,7 @@ interface K { x: MapCtx; board: HTMLElement; on: <E extends Event>(t: EventTarge
 function kit(x: MapCtx, ac: AbortController): K {
   const { board, grid, geo } = x, on = <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o: AddEventListenerOptions = {}) => t.addEventListener(type, f as EventListener, { ...o, signal: ac.signal });
   return { x, board, on, geo, grid, hdrBottom: () => (x.item ? q(document.body, '.appbar') : q(grid(), '.hdr'))?.getBoundingClientRect().bottom ?? 0,
-    bot: () => x.item ? innerHeight : Math.min(board.getBoundingClientRect().bottom, innerHeight), hs: x.item?.hs ?? { get: () => hsGet('map'), set: v => hsSet('map', v) }, z: x.item?.z ?? (() => vw().mapZ) };
+    bot: () => x.item ? innerHeight : Math.min(board.getBoundingClientRect().bottom, innerHeight), hs: x.item?.hs ?? { at: () => hsGet('map'), to: v => { hsSet('map', v) } }, z: x.item?.z ?? (() => vw().mapZ) };
 }
 
 // ---------------------------------------------------------------- bar and marker drags (#48)
@@ -90,15 +71,18 @@ function barDrags(kx: K) {
     if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const t0 = e.target as Element;
     const rk = t0.closest<HTMLElement>('.rmk');
-    if (rk) { const { C } = st(), r = e.button === 0 && C.rel.find(x => x.r.id === rk.dataset.rmk); if (r && r.land) drag = { id: r.r.id, rel: true, el: rk, gt: true, l0: parseFloat(rk.style.left) || 0, t0: 0, x0: e.clientX, y0: e.clientY, sx: hs.get(), sy: scrollY, on: false, from: r.at, min: r.land, pid: e.pointerId, tgt: r.at, raf: 0 }; return }
+    if (rk) { const { C } = st(), r = e.button === 0 && C.rel.find(x => x.r.id === rk.dataset.rmk); if (r && r.land) dragBar(e, { id: r.r.id, rel: true, el: rk, gt: true, l0: parseFloat(rk.style.left) || 0, t0: 0, from: r.at, min: r.land }); return }
     const b = t0.closest<HTMLElement>('.b,.mk,.xk'); if (!b || e.button !== 0) return; const { C } = st(), t = C.map[b.dataset.id!]; if (!t) return;
-    drag = { id: t.id, el: b, gt: t.type !== 'task', l0: parseFloat(b.style.left) || 0, t0: parseFloat(b.style.top) || 0, x0: e.clientX, y0: e.clientY, sx: hs.get(), sy: scrollY, on: false, from: C.step[t.id]!, min: C.minOf(t.id), pid: e.pointerId, tgt: C.step[t.id]!, raf: 0 };
+    dragBar(e, { id: t.id, el: b, gt: t.type !== 'task', l0: parseFloat(b.style.left) || 0, t0: parseFloat(b.style.top) || 0, from: C.step[t.id]!, min: C.minOf(t.id) });
   });
-  function dragStart(d: BarBase): BarLive {
-    try { d.el.setPointerCapture(d.pid) } catch { /* the pointer is gone */ }
+  function dragBar(e: PointerEvent, d: BarDrag) {
+    let a: BarLive;
+    off = press(e, { el: d.el, start: () => { a = dragStart(d) }, move: at => dragAt(d, a, at), end: ok => dragEnd(d, a, ok) });
+  }
+  function dragStart(d: BarDrag): BarLive {
     const g = grid(), G = geo(); d.el.classList.add('drag'); g.classList.add('dragging'); g.style.width = (parseFloat(g.style.width) + G.CW) + 'px';
     const ch = q(g, '.chart')!, gh = document.createElement('div'); gh.className = 'ghost'; gh.appendChild(document.createElement('span')); ch.appendChild(gh);
-    const a: BarLive = { ...d, on: true, cx: d.x0, cy: d.y0, gh, row: null }; drag = a;
+    const a: BarLive = { sx: hs.at(), sy: scrollY, tgt: d.from, gh, row: null };
     const { S, C } = st(), v = vw(), it = !d.rel && !x.item ? C.map[d.id] : undefined, rows = it && rowsVisible(S, C, { prio: v.prioRows }), i = rows ? rows.findIndex(r => r.id === d.id) : -1;
     if (!it || !rows || i < 0 || v.prioRows && it.type !== 'task') return a;
     const row = { i, lo: -i * G.RH, hi: (rows.length - 1 - i) * G.RH, x: rowPad(v.prioRows ? 0 : lvlOf(C, it), G.W, v.mapZ), pr: v.prioRows, ...slotsFor(S, C, it, rows, G.RH, v.prioRows, lv => rowPad(lv, G.W, v.mapZ)) };
@@ -106,46 +90,34 @@ function barDrags(kx: K) {
     a.row = { ...row, ln: [rdl(q(g, '.labels')!, true), rdl(ch, false)] };
     return a;
   }
-  function dragAt() {
-    const d = drag; if (!d || !d.on) return; d.raf = 0;
-    const G = geo(), r = board.getBoundingClientRect(), sx = hs.get(), sy = scrollY, top = hdrBottom(), bot = Math.min(r.bottom, innerHeight), { C } = st();
-    if (d.cx > r.right - 48) hs.set(sx + 16); else if (d.cx < r.left + G.LW + 48) hs.set(sx - 16);
-    if (d.row && r.height) { if (d.cy > bot - 36) scrollBy(0, 14); else if (d.cy < top + 36) scrollBy(0, -14) }
-    const dx = d.cx - d.x0 + (hs.get() - d.sx), vs = G.vs, last = vs[vs.length - 1] || 0, E = G.ex; let c = 0, tgt: number;
+  function dragAt(d: BarDrag, a: BarLive, p: At) {
+    const G = geo(), r = board.getBoundingClientRect(), { C } = st(), R = a.row;
+    const sideways = edgeScroll(p.x, p.dx, r.left + G.LW, r.right, hs), down = !!R && edgeScroll(p.y, p.dy, hdrBottom(), Math.min(r.bottom, innerHeight), pageY);
+    const dx = p.dx + (hs.at() - a.sx), vs = G.vs, last = vs[vs.length - 1] || 0, E = G.ex; let c = 0, tgt: number;
     if (d.gt) { const k0 = vs.filter(s => s <= d.from).length, xx = E[k0]! + dx; for (let i = 1; i <= vs.length + 1; i++) if (Math.abs(E[i]! - xx) < Math.abs(E[c]! - xx)) c = i; if (d.rel && c > vs.length) c = vs.length; tgt = c === k0 ? d.from : c === 0 ? (vs[0] || 1) - 1 : c <= vs.length ? vs[c - 1]! : last + 1 }
-    else { const p = G.pt[d.id], xx = (p ? (p.l + p.r) / 2 : E[Math.max(0, vs.indexOf(d.from))]!) + dx; for (let i = 1; i <= vs.length; i++) if (E[i]! <= xx) c = i; tgt = x.item && xx < E[0]! ? Math.max(1, vs[0]! - 1) : c < vs.length ? vs[c]! : Math.min(G.N + 1, last + 1) }
-    d.tgt = tgt;
-    const R = d.row, dy = R ? Math.max(R.lo, Math.min(R.hi, d.cy - d.y0 + (scrollY - d.sy))) : 0, s = R && Math.abs(dy) > G.RH / 2 ? rowSlotAt(R, (R.i + .5) * G.RH + dy, G.RH) || false : null;
+    else { const at = G.pt[d.id], xx = (at ? (at.l + at.r) / 2 : E[Math.max(0, vs.indexOf(d.from))]!) + dx; for (let i = 1; i <= vs.length; i++) if (E[i]! <= xx) c = i; tgt = x.item && xx < E[0]! ? Math.max(1, vs[0]! - 1) : c < vs.length ? vs[c]! : Math.min(G.N + 1, last + 1) }
+    a.tgt = tgt;
+    const dy = R ? Math.max(R.lo, Math.min(R.hi, p.dy + (scrollY - a.sy))) : 0, s = R && Math.abs(dy) > G.RH / 2 ? rowSlotAt(R, (R.i + .5) * G.RH + dy, G.RH) || false : null;
     if (R) R.tgt = s;
     if (d.gt) { d.el.style.left = (d.l0 + dx) + 'px'; if (R) d.el.style.top = (d.t0 + dy) + 'px' } else d.el.style.transform = `translate(${dx}px,${dy}px)`;
     const bad = tgt < d.min, moved = tgt !== d.from;
-    d.gh.className = 'ghost' + (d.gt ? ' gl' : '') + (bad ? ' bad' : ''); d.gh.style.cssText = d.gt ? `left:${E[c]! - 1}px;height:${G.H}px` : `left:${E[c]! + 3}px;width:${E[c + 1]! - E[c]! - 6}px;height:${G.H}px`;
+    a.gh.className = 'ghost' + (d.gt ? ' gl' : '') + (bad ? ' bad' : ''); a.gh.style.cssText = d.gt ? `left:${E[c]! - 1}px;height:${G.H}px` : `left:${E[c]! + 3}px;width:${E[c + 1]! - E[c]! - 6}px;height:${G.H}px`;
     const stx = d.gt ? (bad ? (d.rel ? `Too early. Its last task lands in step ${d.min}` : `Too early. Snaps to ${gateTxt(d.min)}`) : moved ? `Move to ${gateTxt(tgt)}` : 'No change') : bad ? `Too early. The earliest is step ${d.min}` : moved ? `Move to step ${tgt}` : `Step ${tgt} (no change)`;
-    d.gh.firstChild!.textContent = stx;
+    a.gh.firstChild!.textContent = stx;
     if (R) {
       const [lw, lc] = R.ln, sp = s && !s.same && (s.ph ?? ('at' in s && s.at !== undefined ? (s.at === null ? 'off the priority list' : `priority ${s.at + 1}`) : s.ref ? `${s.after ? 'after' : 'before'} ${C.lbl[s.ref]}` : `into ${C.lbl[s.p!]}`));
       const rw = s === false ? (R.pr ? "Can't drop here. Drop it between tasks, or under Not prioritised" : rowNo(C.map[d.id]!)) : sp && !(bad || moved) ? s.txt || (s.ref ? 'Move to ' + sp : 'Move ' + sp) : sp;
       lw.hidden = s === null; lc.hidden = !s; lw.className = 'rdl' + (s ? '' : ' bad'); lw.style.cssText = `top:${s ? s.y : (R.i + .5) * G.RH + dy}px;left:${(s ? s.x : undefined) ?? R.x}px`; if (s) lc.style.cssText = `top:${s.y}px;left:0`;
       lw.firstChild!.textContent = bad || moved ? stx + (rw ? ' · ' + rw : '') : rw || 'No change';
     }
-    if (hs.get() !== sx || scrollY !== sy) d.raf = requestAnimationFrame(dragAt);
+    return sideways || down;
   }
-  function dragEnd(cancel: boolean, esc?: boolean) {
-    const d = drag; if (!d) return; drag = null; if (!d.on) return;
-    cancelAnimationFrame(d.raf); dragNoClick(esc); x.redraw();
-    if (cancel) return;
-    const s = d.row?.tgt, also = s && !s.same ? rowPut(d.id, s) : undefined;
-    if (d.rel) moveRelGate(d.id, d.tgt); else (d.gt ? moveGate : moveTo)(d.id, d.tgt, also);
+  function dragEnd(d: BarDrag, a: BarLive, ok: boolean) {
+    x.redraw();
+    if (!ok) return;
+    const s = a.row?.tgt, also = s && !s.same ? rowPut(d.id, s) : undefined;
+    if (d.rel) moveRelGate(d.id, a.tgt); else (d.gt ? moveGate : moveTo)(d.id, a.tgt, also);
   }
-  on(window, 'pointermove', (e: PointerEvent) => {
-    let d = drag; if (!d || e.pointerId !== d.pid) return;
-    if (!d.on) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; d = dragStart(d) }
-    e.preventDefault(); d.cx = e.clientX; d.cy = e.clientY; cancelAnimationFrame(d.raf); dragAt();
-  }, { passive: false });
-  on(window, 'pointerup', () => dragEnd(false));
-  on(window, 'pointercancel', () => dragEnd(true));
-
-  return dragEnd;
 }
 
 // ---------------------------------------------------------------- row reorder in the Work breakdown
@@ -155,45 +127,31 @@ function rowReorder(kx: K) {
     if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const t = e.target as Element; if (e.button !== 0 || !t.isConnected) return;
     const el = t.closest<HTMLElement>('.labels>.lr[data-id]'), { C } = st(); if (!el || !C.map[el.dataset.id!] || vw().prioRows && C.map[el.dataset.id!]!.type !== 'task') return;
-    rowMv = { id: el.dataset.id!, el, lab: el.parentNode as HTMLElement, y0: e.clientY, cx: e.clientX, cy: e.clientY, pid: e.pointerId, on: false, raf: 0 };
+    const id = el.dataset.id!, lab = el.parentNode as HTMLElement; let m: RowMv | null;
+    off = press(e, { el, axis: 'y', start: () => { m = rowMvStart(id, lab, e.clientY); return !!m }, move: at => rowMvAt(id, lab, m!, at), end: ok => rowMvEnd(id, m!, ok) });
   });
-  function rowMvStart(m: RowMvBase): RowMvLive | null {
-    const { S, C } = st(), v = vw(), G = geo(), it = C.map[m.id]!, rows = rowsVisible(S, C, { prio: v.prioRows }), i = rows.findIndex(r => r.id === m.id), els = [...m.lab.children].filter(c => c.classList.contains('lr')) as HTMLElement[];
-    if (i < 0 || els.length !== rows.length) return rowMv = null;
+  function rowMvStart(id: string, lab: HTMLElement, y0: number): RowMv | null {
+    const { S, C } = st(), v = vw(), G = geo(), it = C.map[id]!, rows = rowsVisible(S, C, { prio: v.prioRows }), i = rows.findIndex(r => r.id === id), els = [...lab.children].filter(c => c.classList.contains('lr')) as HTMLElement[];
+    if (i < 0 || els.length !== rows.length) return null;
     let j = i; while (j + 1 < rows.length && rowUnder(C, rows[j + 1]!, it)) j++;
-    try { m.el.setPointerCapture(m.pid) } catch { /* gone */ }
     const blk = els.slice(i, j + 1); blk.forEach(r => r.classList.add('rmv'));
-    const pr = v.prioRows, p0 = rowPad(0, G.W, v.mapZ), ly0 = m.y0 - m.lab.getBoundingClientRect().top;
-    const ln = document.createElement('div'); ln.appendChild(document.createElement('span')); m.lab.appendChild(ln);
-    const a: RowMvLive = { ...m, on: true, blk, lo: -i * G.RH, hi: (rows.length - j - 1) * G.RH, ly0, pr, ...slotsFor(S, C, it, rows, G.RH, pr, lv => rowPad(lv, G.W, v.mapZ)), x: rowPad(pr ? 0 : lvlOf(C, it), G.W, v.mapZ), p0, ls: rowPad(1, G.W, v.mapZ) - p0, ln, tgt: null };
-    rowMv = a; grid().classList.add('rowdrag'); lkHide();
-    return a;
+    const pr = v.prioRows, p0 = rowPad(0, G.W, v.mapZ), ly0 = y0 - lab.getBoundingClientRect().top;
+    const ln = document.createElement('div'); ln.appendChild(document.createElement('span')); lab.appendChild(ln);
+    grid().classList.add('rowdrag'); lkHide();
+    return { blk, lo: -i * G.RH, hi: (rows.length - j - 1) * G.RH, ly0, pr, ...slotsFor(S, C, it, rows, G.RH, pr, lv => rowPad(lv, G.W, v.mapZ)), x: rowPad(pr ? 0 : lvlOf(C, it), G.W, v.mapZ), p0, ls: rowPad(1, G.W, v.mapZ) - p0, ln, tgt: null };
   }
-  function rowMvAt() {
-    const m = rowMv; if (!m || !m.on) return; m.raf = 0;
-    const r = board.getBoundingClientRect(), top = hdrBottom(), bot = Math.min(r.bottom, innerHeight), sy = scrollY, { C } = st();
-    const vv = r.height ? (m.cy > bot - 36 ? 1 : m.cy < top + 36 ? -1 : 0) : 0; if (vv) scrollBy(0, vv * 14);
-    const lb = m.lab.getBoundingClientRect(), y = m.cy - lb.top, dy = Math.max(m.lo, Math.min(m.hi, y - m.ly0)); m.blk.forEach(el => el.style.transform = `translateY(${dy}px)`);
-    const s = rowSlotAt(m, y, RH(), Math.round((m.cx - lb.left - m.p0) / m.ls));
+  function rowMvAt(id: string, lab: HTMLElement, m: RowMv, at: At) {
+    const r = board.getBoundingClientRect(), { C } = st(), more = edgeScroll(at.y, at.dy, hdrBottom(), Math.min(r.bottom, innerHeight), pageY);
+    const lb = lab.getBoundingClientRect(), y = at.y - lb.top, dy = Math.max(m.lo, Math.min(m.hi, y - m.ly0)); m.blk.forEach(el => el.style.transform = `translateY(${dy}px)`);
+    const s = rowSlotAt(m, y, RH(), Math.round((at.x - lb.left - m.p0) / m.ls));
     m.tgt = s; m.ln.className = 'rdl' + (s ? '' : ' bad'); m.ln.style.cssText = `top:${s ? s.y : y}px;left:${s?.x ?? m.x}px`;
-    m.ln.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : m.pr ? "Can't drop here. Drop it between tasks, or under Not prioritised" : rowNo(C.map[m.id]!);
-    if (vv && scrollY !== sy) m.raf = requestAnimationFrame(rowMvAt);
+    m.ln.firstChild!.textContent = s ? (s.same ? 'No change' : slotTxt(C, s)) : m.pr ? "Can't drop here. Drop it between tasks, or under Not prioritised" : rowNo(C.map[id]!);
+    return more;
   }
-  function rowMvEnd(cancel: boolean, esc?: boolean) {
-    const m = rowMv; if (!m) return; rowMv = null; if (!m.on) return;
-    cancelAnimationFrame(m.raf); dragNoClick(esc); x.redraw();
-    const s = m.tgt; if (cancel || !s || s.same || !st().C.map[m.id]) return;
-    mutate(rowPut(m.id, s));
+  function rowMvEnd(id: string, m: RowMv, ok: boolean) {
+    x.redraw();
+    const s = m.tgt; if (ok && s && !s.same && st().C.map[id]) mutate(rowPut(id, s));
   }
-  on(window, 'pointermove', (e: PointerEvent) => {
-    let m = rowMv; if (!m || e.pointerId !== m.pid) return;
-    if (!m.on) { if (Math.abs(e.clientY - m.y0) < 6) return; m = rowMvStart(m); if (!m) return }
-    e.preventDefault(); m.cx = e.clientX; m.cy = e.clientY; cancelAnimationFrame(m.raf); rowMvAt();
-  }, { passive: false });
-  on(window, 'pointerup', () => rowMvEnd(false));
-  on(window, 'pointercancel', () => rowMvEnd(true));
-
-  return rowMvEnd;
 }
 
 // ---------------------------------------------------------------- drawing links, hovers
@@ -206,70 +164,65 @@ function linkDraw(kx: K) {
     lkHov = { id, els: ['S', 'F'].map(s => { const h = document.createElement('i'); h.className = 'lkh'; h.dataset.side = s; h.title = `Drag from the ${s === 'S' ? 'start' : 'end'} of ${C.lbl[id]} onto another item to link them`; h.style.left = (s === 'S' ? p.l : p.r) + 'px'; h.style.top = p.y + 'px'; ch.appendChild(h); return h }) };
   }
   const lkWhy = (C: Computed, a: string, b: string) => C.map[b]!.deps.some(l => l.id === a) ? { tag: 'Already linked', msg: `${C.lbl[b]} already depends on ${C.lbl[a]}. Change that link in ${C.lbl[b]}'s editor` } : downOf(C, [b]).has(a) ? { tag: 'Would make a loop', msg: `${C.lbl[a]} already waits on ${C.lbl[b]}, so the link would make a loop` } : null;
-  function lkHit(xx: number, y: number): Hit | null {
+  function lkHit(from: string, fs: string, xx: number, y: number): Hit | null {
     const G = geo(), row = Math.floor(y / G.RH); let id: string | null = null, bd = 1e9;
-    for (const k in G.pt) { const p = G.pt[k]!; if (p.row !== row || k === ld!.id || xx < p.l - 8 || xx > p.r + 8) continue; const d = Math.abs(xx - (p.l + p.r) / 2); if (d < bd) { bd = d; id = k } }
+    for (const k in G.pt) { const p = G.pt[k]!; if (p.row !== row || k === from || xx < p.l - 8 || xx > p.r + 8) continue; const d = Math.abs(xx - (p.l + p.r) / 2); if (d < bd) { bd = d; id = k } }
     if (!id) return null; const p = G.pt[id]!, side = xx < (p.l + p.r) / 2 ? 'S' : 'F';
-    return { id, side, type: (ld!.side + side) as LinkType, x: side === 'S' ? p.l : p.r, y: p.y, h: p.h, why: lkWhy(st().C, ld!.id, id) };
+    return { id, side, type: (fs + side) as LinkType, x: side === 'S' ? p.l : p.r, y: p.y, h: p.h, why: lkWhy(st().C, from, id) };
   }
   on(board, 'pointerdown', (e: PointerEvent) => {
     if (!canEdit(store.get())) return; // a viewer's map doesn't drag (#375)
     const h = (e.target as Element).closest<HTMLElement>('.lkh'); if (!h || e.button !== 0 || !lkHov) return; const p = geo().pt[lkHov.id], s = h.dataset.side!; if (!p) return;
-    e.preventDefault(); lkHov.els.forEach(el => { if (el !== h) el.remove() });
-    ld = { id: lkHov.id, side: s, el: h, x0: e.clientX, y0: e.clientY, sx: s === 'S' ? p.l : p.r, sy: p.y, on: false, hit: null }; lkHov = null;
-    try { h.setPointerCapture(e.pointerId) } catch { /* gone */ }
+    e.preventDefault(); drawLink(e, h, lkHov, s, s === 'S' ? p.l : p.r, p.y);
   });
   const SVGNS = 'http://www.w3.org/2000/svg';
-  on(window, 'pointermove', (e: PointerEvent) => {
-    if (!ld) return;
-    const ch = q(grid(), '.chart'); if (!ch || !ld.el.isConnected) { lkEnd(true); return }
-    const z = zNow();
-    if (!ld.on) {
-      if (Math.abs(e.clientX - ld.x0) + Math.abs(e.clientY - ld.y0) < 5) return; ld.on = true;
-      grid().classList.add('linking'); ld.el.classList.add('on');
-      const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'lkd idle'); svg.setAttribute('aria-hidden', 'true');
+  /** Draws a link from the side s of item `from`, at (sx, sy) in the chart. */
+  function drawLink(e: PointerEvent, h: HTMLElement, from: NonNullable<typeof lkHov>, s: string, sx: number, sy: number) {
+    const id = from.id, svg = document.createElementNS(SVGNS, 'svg'), edge = document.createElement('i'), lab = document.createElement('span'); let g: HTMLElement, hit: Hit | null = null;
+    const start = () => {
+      const ch = q(grid(), '.chart'); if (!ch || !h.isConnected) return false;
+      from.els.forEach(el => { if (el !== h) el.remove() }); lkHov = null;
+      g = grid(); g.classList.add('linking'); h.classList.add('on');
+      svg.setAttribute('class', 'lkd idle'); svg.setAttribute('aria-hidden', 'true');
       const defs = document.createElementNS(SVGNS, 'defs'), mk = document.createElementNS(SVGNS, 'marker');
       for (const [k, val] of [['id', 'mlkd'], ['viewBox', '0 0 8 8'], ['refX', '8'], ['refY', '4'], ['markerWidth', '9'], ['markerHeight', '9'], ['markerUnits', 'userSpaceOnUse'], ['orient', 'auto']]) mk.setAttribute(k!, val!);
       const ah = document.createElementNS(SVGNS, 'path'); ah.setAttribute('class', 'ah'); ah.setAttribute('d', 'M0,0L8,4L0,8z'); mk.appendChild(ah); defs.appendChild(mk); svg.appendChild(defs);
       const pth = document.createElementNS(SVGNS, 'path'); pth.setAttribute('class', 'e'); pth.setAttribute('marker-end', 'url(#mlkd)'); svg.appendChild(pth);
-      const edge = document.createElement('i'); edge.className = 'lke'; edge.hidden = true; const lab = document.createElement('span'); lab.className = 'lkt'; lab.hidden = true;
-      ch.append(svg, edge, lab); ld.svg = svg; ld.edge = edge; ld.lab = lab;
-    }
-    e.preventDefault();
-    const b = board.getBoundingClientRect(), sx = hs.get(), top = hdrBottom();
-    if (e.clientX > b.right - 48) hs.set(sx + 16); else if (e.clientX < b.left + geo().LW + 48) hs.set(sx - 16);
-    if (e.clientY > bot() - 40) scrollBy(0, 16); else if (e.clientY < top + 40) scrollBy(0, -16);
-    const r = ch.getBoundingClientRect(), xx = e.clientX - r.left, y = e.clientY - r.top, hit = lkHit(xx, y); ld.hit = hit;
-    const ex = hit ? hit.x : xx, ey = hit ? hit.y : y, ds = ld.side === 'S' ? -1 : 1, de = hit ? (hit.side === 'S' ? -1 : 1) : 0, k = Math.max(28 * z, Math.abs(ex - ld.sx) / 3), cls = hit ? (hit.why ? 'bad' : hit.type) : 'idle';
-    ld.svg!.setAttribute('class', 'lkd ' + cls);
-    (ld.svg!.lastChild as Element).setAttribute('d', `M${ld.sx},${ld.sy}C${ld.sx + ds * k},${ld.sy} ${ex + de * k},${ey} ${ex},${ey}`);
-    ld.edge!.hidden = ld.lab!.hidden = !hit;
-    if (hit) {
-      ld.edge!.className = 'lke ' + cls; ld.edge!.style.cssText = `left:${hit.x}px;top:${hit.y}px;height:${hit.h + 8 * z}px`;
-      ld.lab!.className = 'lkt ' + cls; ld.lab!.style.cssText = `left:${hit.x}px;top:${hit.y - hit.h / 2 - 6 * z}px`;
-      ld.lab!.textContent = hit.why ? hit.why.tag : `${hit.type} · ${TYPES[hit.type]}`;
-    }
-  }, { passive: false });
-  function lkEnd(cancel: boolean) {
-    if (!ld) return; const l = ld; ld = null; grid().classList.remove('linking');
-    for (const el of [l.el, l.svg, l.edge, l.lab]) el?.remove();
-    if (!l.on) return;
-    swallow();
-    const { C } = st(); if (cancel || !C.map[l.id]) return;
-    const h = l.hit, a = C.lbl[l.id];
+      edge.className = 'lke'; edge.hidden = true; lab.className = 'lkt'; lab.hidden = true;
+      ch.append(svg, edge, lab); return true;
+    };
+    const move = (p: At) => {
+      const ch = q(grid(), '.chart'); if (!ch || !h.isConnected) { off(); return false }
+      const z = zNow(), b = board.getBoundingClientRect(), sideways = edgeScroll(p.x, p.dx, b.left + geo().LW, b.right, hs), down = edgeScroll(p.y, p.dy, hdrBottom(), bot(), pageY);
+      const r = ch.getBoundingClientRect(), xx = p.x - r.left, y = p.y - r.top; hit = lkHit(id, s, xx, y);
+      const ex = hit ? hit.x : xx, ey = hit ? hit.y : y, ds = s === 'S' ? -1 : 1, de = hit ? (hit.side === 'S' ? -1 : 1) : 0, k = Math.max(28 * z, Math.abs(ex - sx) / 3), cls = hit ? (hit.why ? 'bad' : hit.type) : 'idle';
+      svg.setAttribute('class', 'lkd ' + cls);
+      (svg.lastChild as Element).setAttribute('d', `M${sx},${sy}C${sx + ds * k},${sy} ${ex + de * k},${ey} ${ex},${ey}`);
+      edge.hidden = lab.hidden = !hit;
+      if (hit) {
+        edge.className = 'lke ' + cls; edge.style.cssText = `left:${hit.x}px;top:${hit.y}px;height:${hit.h + 8 * z}px`;
+        lab.className = 'lkt ' + cls; lab.style.cssText = `left:${hit.x}px;top:${hit.y - hit.h / 2 - 6 * z}px`;
+        lab.textContent = hit.why ? hit.why.tag : `${hit.type} · ${TYPES[hit.type]}`;
+      }
+      return sideways || down;
+    };
+    const end = (ok: boolean) => { g.classList.remove('linking'); for (const el of [h, svg, edge, lab]) el.remove(); if (ok) lkEnd(id, hit) };
+    off = press(e, { el: h, start, move, end });
+  }
+  function lkEnd(id: string, h: Hit | null) {
+    const { C } = st(); if (!C.map[id]) return;
+    const a = C.lbl[id];
     if (!h || !C.map[h.id]) { toast(`To link ${a}, drop the arrow on a task, milestone or external item.`); return }
     const bb = C.lbl[h.id];
     if (h.why) { toast(`Can't link ${a} to ${bb}: ${h.why.msg}.`); return }
     // Refused (a field lock): what mutate() said stays.
-    if (!mutate((_, C) => C.map[h.id]!.deps.push(link(l.id, h.type)))) return;
+    if (!mutate((_, C) => C.map[h.id]!.deps.push(link(id, h.type)))) return;
     const now = `${bb} now depends on ${a}: ${h.type}, ${TYPES[h.type]!.toLowerCase()}.`;
     if (x.item) { toast(`${now} Click its line to change the type or lag.`); return }
-    edLk.add(h.id + '>' + l.id); setView({ sel: h.id, selRel: null, calOpen: false, drShut: null });
-    requestAnimationFrame(() => { const c = document.getElementById('dep-' + l.id); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); document.getElementById('lt-' + l.id)?.focus({ preventScroll: true }) } });
+    edLk.add(h.id + '>' + id); setView({ sel: h.id, selRel: null, calOpen: false, drShut: null });
+    requestAnimationFrame(() => { const c = document.getElementById('dep-' + id); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); document.getElementById('lt-' + id)?.focus({ preventScroll: true }) } });
     toast(`${now} Change the type or lag in the editor.`);
   }
-  on(window, 'pointerup', () => lkEnd(false));
-  on(window, 'pointercancel', () => lkEnd(true));
   // Hovers: link handles on bars and markers, a release's gate line, and with tags off the tag of the line pointed at.
   // Through the board, not grid(): Chromium fires focusout when the redraw after a row drag removes the focused Work
   // breakdown row, and #grid's ref is already null then.
@@ -281,21 +234,19 @@ function linkDraw(kx: K) {
   }
   on(board, 'pointerover', (e: PointerEvent) => {
     const t = e.target as Element; if (!grid().contains(t)) return;
-    if (!(ld || drag || tdActive() || lnd?.on || t.closest('.lkh'))) { const it = t.closest<HTMLElement>('.chart .b,.chart .mk,.chart .xk'); if (it) lkShow(it.dataset.id!); else lkHide() }
+    if (!(held() || t.closest('.lkh'))) { const it = t.closest<HTMLElement>('.chart .b,.chart .mk,.chart .xk'); if (it) lkShow(it.dataset.id!); else lkHide() }
     relHov(t.closest<HTMLElement>('[data-rmk]')?.dataset.rmk ?? null);
-    if (!lnd?.on) tgShow(t.closest<HTMLElement>('.lnh,.lk.tgh')?.dataset.li ?? null);
+    if (!held()) tgShow(t.closest<HTMLElement>('.lnh,.lk.tgh')?.dataset.li ?? null);
   });
-  on(board, 'pointerleave', () => { if (!ld) lkHide(); relHov(null); if (!lnd?.on) tgHide() });
+  on(board, 'pointerleave', () => { relHov(null); if (!held()) { lkHide(); tgHide() } });
   on(board, 'focusin', (e: FocusEvent) => relHov((e.target as Element).closest<HTMLElement>('[data-rmk]')?.dataset.rmk ?? null));
   on(board, 'focusout', () => relHov(null));
-
-  return lkEnd;
 }
 
 // ---------------------------------------------------------------- nudging lines (#36)
 function lineNudge(kx: K) {
   const { x, board, on, geo, grid } = kx;
-  let lnTap: { id: string; ts: number; x: number; y: number } | null = null;
+  const tap = twice();
   const lnSet = (l: GeoLine['l'], nz: Nudge, lim: Record<string, unknown>) => { const o: Record<string, number> = {}; for (const k in nz) if (k in lim && (nz as Record<string, number>)[k]) o[k] = (nz as Record<string, number>)[k]!; if (Object.keys(o).length) l.nudge = o; else delete l.nudge };
   function lnDraw(g: GeoLine, nz: Nudge) {
     const [R, pa, pts] = g.draw(nz), t = g.tg && g.tg(pts);
@@ -311,30 +262,22 @@ function lineNudge(kx: K) {
     const tt = e.target as Element; if (e.button !== 0 || !tt.isConnected) return;
     const h = tt.closest<SVGLineElement>('.lnh'), g = h && geo().lines[+h.dataset.li!]; if (!h || !g) return;
     e.preventDefault(); lkHide();
-    const k = h.dataset.k!, id = g.n.id + '>' + g.l.id + ':' + k, t = lnTap;
-    if (t && t.id === id && e.timeStamp - t.ts < 500 && Math.abs(e.clientX - t.x) + Math.abs(e.clientY - t.y) < 6) { lnTap = null; if ((g.l.nudge as Record<string, number> | undefined)?.[k]) mutate(() => lnSet(g.l, { ...g.l.nudge, [k]: 0 }, g.R.lim)); return }
-    lnTap = { id, ts: e.timeStamp, x: e.clientX, y: e.clientY };
-    lnd = { g, k, el: h, v: 'xab'.includes(k), x0: e.clientX, y0: e.clientY, pid: e.pointerId, on: false, n0: g.l.nudge || {}, nz: null };
+    const k = h.dataset.k!, v = 'xab'.includes(k), n0 = g.l.nudge ?? {}; let nz: Nudge | null = null;
+    if (tap.hit(e, g.n.id + '>' + g.l.id + ':' + k)) { if ((n0 as Record<string, number>)[k]) mutate(() => lnSet(g.l, { ...n0, [k]: 0 }, g.R.lim)); return }
+    off = press(e, {
+      el: h, axis: v ? 'x' : 'y',
+      start: () => { tap.clear(); h.classList.add('on'); grid().classList.add(v ? 'lnx' : 'lny') },
+      move: at => {
+        const [v0, lo, hi] = g.R.lim[k]!, z = vw().mapZ, was = (n0 as Record<string, number>)[k] || 0, p = Math.max(lo, Math.min(hi, v0 + Math.round((was + (v ? at.dx : at.dy) / z) / 4) * 4 * z));
+        nz = { ...n0, [k]: Math.round((p - v0) / z) }; lnDraw(g, nz);
+      },
+      end: ok => {
+        x.redraw();
+        const sig = (n: Nudge | null) => JSON.stringify(n && Object.fromEntries(Object.entries(n).filter(([, v]) => v)));
+        if (ok && nz && sig(nz) !== sig(n0) && st().C.map[g.n.id]?.deps.includes(g.l)) mutate(() => lnSet(g.l, nz!, g.R.lim));
+      },
+    });
   });
-  on(window, 'pointermove', (e: PointerEvent) => {
-    const m = lnd; if (!m || e.pointerId !== m.pid) return;
-    const d = m.v ? e.clientX - m.x0 : e.clientY - m.y0;
-    if (!m.on) { if (Math.abs(d) < 6) return; m.on = true; lnTap = null; try { m.el.setPointerCapture(m.pid) } catch { /* gone */ } m.el.classList.add('on'); grid().classList.add(m.v ? 'lnx' : 'lny') }
-    e.preventDefault();
-    const [v0, lo, hi] = m.g.R.lim[m.k]!, z = vw().mapZ, n0 = (m.n0 as Record<string, number>)[m.k] || 0, p = Math.max(lo, Math.min(hi, v0 + Math.round((n0 + d / z) / 4) * 4 * z));
-    m.nz = { ...m.n0, [m.k]: Math.round((p - v0) / z) }; lnDraw(m.g, m.nz);
-  }, { passive: false });
-  function lnEnd(cancel: boolean) {
-    const m = lnd; if (!m) return; lnd = null; if (!m.on) return;
-    swallow(); const l = m.g.l, { C } = st(), sig = (n: Nudge | null) => JSON.stringify(n && Object.fromEntries(Object.entries(n).filter(([, v]) => v)));
-    x.redraw();
-    if (cancel || !m.nz || sig(m.nz) === sig(m.n0) || !C.map[m.g.n.id]?.deps.includes(l)) return;
-    mutate(() => lnSet(l, m.nz!, m.g.R.lim));
-  }
-  on(window, 'pointerup', () => lnEnd(false));
-  on(window, 'pointercancel', () => lnEnd(true));
-
-  return lnEnd;
 }
 
 // ---------------------------------------------------------------- panning and Space-pan
@@ -344,18 +287,10 @@ function panning(kx: K) {
     const t = e.target as Element;
     if (e.button !== 0 || e.pointerType === 'touch' || !grid().contains(t) || t.closest('button,input,select,textarea,a,label,summary')) return;
     if (!spaceOn && t.closest('[data-id],.lk,.lkh,.lnh,[data-tdrag],[data-tog],.hdr,.labels,.tl')) return;
-    pan = { x0: e.clientX, y0: e.clientY, sl: hsGet('map'), st: scrollY, pid: e.pointerId, on: false };
     if (spaceOn) { e.stopPropagation(); e.preventDefault() }
+    const sl = hsGet('map'), top = scrollY;
+    off = press(e, { el: board, start: () => { board.classList.add('panning'); lkHide() }, move: at => { hsSet('map', sl - at.dx); scrollTo(scrollX, top - at.dy) }, end: () => board.classList.remove('panning') });
   }, { capture: true });
-  on(window, 'pointermove', (e: PointerEvent) => {
-    if (!pan || e.pointerId !== pan.pid) return;
-    const dx = e.clientX - pan.x0, dy = e.clientY - pan.y0;
-    if (!pan.on) { if (Math.abs(dx) + Math.abs(dy) < 6) return; pan.on = true; try { board.setPointerCapture(pan.pid) } catch { /* gone */ } board.classList.add('panning'); lkHide() }
-    e.preventDefault(); hsSet('map', pan.sl - dx); scrollTo(scrollX, pan.st - dy);
-  }, { passive: false });
-  const panEnd = () => { if (!pan) return; const p = pan; pan = null; board.classList.remove('panning'); if (p.on) swallow() };
-  on(window, 'pointerup', panEnd); on(window, 'pointercancel', panEnd);
-  on(document, 'selectstart', (e: Event) => { if (pan || rowMv) e.preventDefault() });
   const spacePan = (o: boolean) => { if (spaceOn !== o) { spaceOn = o; board.classList.toggle('spacepan', o) } };
   on(document, 'keydown', (e: KeyboardEvent) => {
     if (e.code !== 'Space' || vw().view !== 'map' || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input,textarea,select,button,a,summary,[contenteditable],[role=button],[tabindex]')) return;
@@ -368,10 +303,9 @@ function panning(kx: K) {
 // ---------------------------------------------------------------- sizes: Work breakdown column, steps, timeline
 function sizing(kx: K) {
   const { x, board, on, geo, grid } = kx;
-  // Each edge is handled on #board and stopped there, so a press on it never reaches the other drags. A second press
-  // within 500ms is the double-click that resets it (counted here: touch never sends dblclick).
-  type Tap = { ts: number; x: number } | null;
-  let lbTap: Tap = null, stTap: Tap = null, tzTap: { ts: number; y: number } | null = null, lbRaf = 0, stRaf = 0, tzRaf = 0;
+  // Each edge is handled on #board and stopped there, so a press on it never reaches the other drags. A double press
+  // resets it.
+  const lbTap = twice(), stTap = twice(), tzTap = twice(), root = document.documentElement.classList;
   const lbSet = (w: number | null) => {
     const G = geo(), sl = hsGet('map'), u = G.cu(sl - G.X0);
     setLbW(w, board.clientWidth || 960); x.post(() => { if (sl > 0) hsSet('map', geo().X0 + geo().cx(u)) });
@@ -379,68 +313,49 @@ function sizing(kx: K) {
   const stSet = (w: number | null, u: number | null, a: number) => { setStDef(w); x.post(() => { if (u !== null) { const G = geo(); hsSet('map', G.LW + G.X0 + G.cx(u) - a) } }) };
   const stPut = (k: string, w: number | null) => { const o = { ...st().S.stepW }; if (w === null) { if (!(k in o)) return; delete o[k] } else o[k] = w; mutate(S => { S.stepW = o }) };
   const tlNow = () => q(grid(), '.tl .tlb')?.offsetHeight || geo().TBH;
+  /** A press on edge el, whose drag marks <html> with cls. */
+  const size = (e: PointerEvent, el: Element, axis: 'x' | 'y', cls: string, tap: ReturnType<typeof twice>, sizing: () => { to: (at: At) => void; end: (ok: boolean) => void }) => {
+    let s: ReturnType<typeof sizing>;
+    off = press(e, { el, axis, mute: true, start: () => { tap.clear(); root.add(cls); s = sizing() }, move: at => s.to(at), end: ok => { root.remove(cls); s.end(ok) } });
+  };
   on(board, 'pointerdown', (e: PointerEvent) => {
-    const t = e.target as Element, G = geo();
-    if (t.closest('.lbw')) {
-      e.stopPropagation(); if (e.button !== 0 || drag || tdActive() || ld) return; e.preventDefault();
-      const tp = lbTap, dbl = tp && e.timeStamp - tp.ts < 500 && Math.abs(e.clientX - tp.x) < 6; lbTap = dbl ? null : { ts: e.timeStamp, x: e.clientX };
-      if (dbl) lbSet(null);
-      lb = { x0: e.clientX, w0: dbl ? G.LW0 : G.LW0, w: G.LW0, prev: sizes().lbW, on: false }; return;
-    }
-    const h = t.closest<HTMLElement>('.stw');
-    if (h) {
-      e.stopPropagation(); if (e.button !== 0 || drag || tdActive() || ld || !canEdit(store.get())) return; e.preventDefault();
-      const ci = +h.dataset.ci!, k = G.vs[ci]!, all = e.shiftKey, at = () => geo().LW + geo().X0 + geo().ex[ci]! - hsGet('map'), S = st().S, stOwn = (s: number) => Math.max(0, +(S.stepW?.[s] ?? 0) || 0);
-      const tp = stTap, dbl = tp && e.timeStamp - tp.ts < 500 && Math.abs(e.clientX - tp.x) < 6; stTap = dbl ? null : { ts: e.timeStamp, x: e.clientX };
-      if (dbl) { if (all) stSet(null, ci, at()); else stPut(String(k), null) }
-      stD = { x0: e.clientX, ci, k, all, own: !!stOwn(k), mb: G.vs.slice(0, ci).filter(s => !stOwn(s)).length, a: at(), sl: hsGet('map'), cw: all ? G.CW : G.ex[ci + 1]! - G.ex[ci]!, w0: G.w0[ci]!, gw: parseFloat(grid().style.width), prev: sizes().stDef, w: null, on: false }; return;
-    }
-    if (t.closest('.tlrz')) {
-      e.stopPropagation(); if (e.button !== 0 || drag || tdActive() || ld) return; e.preventDefault();
-      const tp = tzTap, dbl = tp && e.timeStamp - tp.ts < 500 && Math.abs(e.clientY - tp.y) < 6; tzTap = dbl ? null : { ts: e.timeStamp, y: e.clientY };
-      if (dbl) setTlH(null);
-      const hh = tlNow(); tz = { y0: e.clientY, h0: hh, h: hh, prev: sizes().tlH, on: false };
+    const t = e.target as Element, lbw = t.closest('.lbw'), stw = t.closest<HTMLElement>('.stw'), rz = t.closest('.tlrz');
+    if (!lbw && !stw && !rz) return;
+    e.stopPropagation(); if (e.button !== 0 || held()) return;
+    if (lbw) {
+      e.preventDefault(); if (lbTap.hit(e)) lbSet(null);
+      size(e, lbw, 'x', 'lbdrag', lbTap, () => { const w0 = geo().LW0, was = sizes().lbW; return { to: at => lbSet(w0 + at.dx / vw().mapZ), end: ok => { if (!ok) lbSet(was) } } });
+    } else if (stw) {
+      if (!canEdit(store.get())) return; e.preventDefault();
+      const ci = +stw.dataset.ci!, all = e.shiftKey;
+      if (stTap.hit(e, String(ci))) { if (all) stSet(null, ci, stAt(ci)); else stPut(String(geo().vs[ci]), null) }
+      size(e, stw, 'x', 'stdrag', stTap, () => stSizing(ci, all));
+    } else if (rz) {
+      e.preventDefault(); if (tzTap.hit(e)) setTlH(null);
+      size(e, rz, 'y', 'tzdrag', tzTap, () => { const h0 = tlNow(), was = sizes().tlH; return { to: at => setTlH(h0 + at.dy), end: ok => { if (!ok) setTlH(was) } } });
     }
   }, { capture: true });
-  const stShow = (s: NonNullable<typeof stD>) => { if (s.all) stSet(s.w, s.own ? 0 : s.ci, s.own ? geo().LW + geo().X0 - s.sl : s.a); else setStLive({ k: s.k, w: s.w! }) };
-  on(window, 'pointermove', (e: PointerEvent) => {
-    const z = vw().mapZ;
-    if (lb) {
-      if (!lb.on) { if (Math.abs(e.clientX - lb.x0) < 3) return; lb.on = true; document.documentElement.classList.add('lbdrag') }
-      e.preventDefault(); lb.w = lb.w0 + (e.clientX - lb.x0) / z;
-      if (!lbRaf) lbRaf = requestAnimationFrame(() => { lbRaf = 0; if (lb) lbSet(lb.w) });
-    }
-    if (stD) {
-      const s = stD, dx = e.clientX - s.x0;
-      if (!s.on) { if (Math.abs(dx) < 3) return; s.on = true; document.documentElement.classList.add('stdrag'); grid().style.minWidth = s.gw + 'px' }
-      e.preventDefault();
-      if (!s.all) s.w = Math.max(stMin(st().S.taskW), Math.round((s.cw + dx) / z));
-      else { const n = s.mb + 1; s.w = (s.own ? s.cw + dx / Math.max(1, s.mb) : s.sl + s.mb * dx < 0 ? (n * s.cw - s.sl + dx) / n : s.cw + dx) / z }
-      if (!stRaf) stRaf = requestAnimationFrame(() => { stRaf = 0; if (stD) stShow(stD) });
-    }
-    if (tz) {
-      if (!tz.on) { if (Math.abs(e.clientY - tz.y0) < 3) return; tz.on = true; document.documentElement.classList.add('tzdrag') }
-      e.preventDefault(); tz.h = tz.h0 + e.clientY - tz.y0;
-      if (!tzRaf) tzRaf = requestAnimationFrame(() => { tzRaf = 0; if (tz) setTlH(tz.h) });
-    }
-  }, { passive: false });
-  function lbEnd(cancel: boolean) {
-    if (!lb) return; const l = lb; lb = null; cancelAnimationFrame(lbRaf); lbRaf = 0; swallow();
-    if (!l.on) return; lbTap = null; document.documentElement.classList.remove('lbdrag'); lbSet(cancel ? l.prev : l.w);
-  }
-  function stEnd(cancel: boolean) {
-    if (!stD) return; const s = stD; stD = null; cancelAnimationFrame(stRaf); stRaf = 0; swallow();
-    if (!s.on) return; stTap = null; document.documentElement.classList.remove('stdrag'); grid().style.minWidth = '';
-    if (s.all) { stShow(cancel ? { ...s, w: s.prev } : s); return }
-    setStLive(null);
-    if (!(cancel || s.w === null || s.w === s.w0)) stPut(String(s.k), s.w);
-  }
-  function tzEnd(cancel: boolean) {
-    if (!tz) return; const t = tz; tz = null; cancelAnimationFrame(tzRaf); tzRaf = 0; swallow();
-    if (!t.on) return; tzTap = null; document.documentElement.classList.remove('tzdrag'); setTlH(cancel ? t.prev : t.h);
-  }
-  on(window, 'pointerup', () => { lbEnd(false); stEnd(false); tzEnd(false) });
-  on(window, 'pointercancel', () => { lbEnd(true); stEnd(true); tzEnd(true) });
+  /** Where step ci's left edge is on screen. */
+  const stAt = (ci: number) => { const G = geo(); return G.LW + G.X0 + G.ex[ci]! - hsGet('map') };
+  /** One drag of the edge of step ci: that step's width, or with all every step's, keeping the edge under the pointer. */
+  const stSizing = (ci: number, all: boolean) => {
+    const G = geo(), g = grid(), k = G.vs[ci]!, stOwn = (s: number) => Math.max(0, +(st().S.stepW?.[s] ?? 0) || 0), own = !!stOwn(k), mb = G.vs.slice(0, ci).filter(s => !stOwn(s)).length;
+    const a = stAt(ci), sl = hsGet('map'), cw = all ? G.CW : G.ex[ci + 1]! - G.ex[ci]!, w0 = G.w0[ci]!, was = sizes().stDef; let w: number | null = null;
+    const show = (w: number | null) => stSet(w, own ? 0 : ci, own ? geo().LW + geo().X0 - sl : a);
+    g.style.minWidth = parseFloat(g.style.width) + 'px';
+    return {
+      to: ({ dx }: At) => {
+        const z = vw().mapZ, n = mb + 1;
+        if (!all) { w = Math.max(stMin(st().S.taskW), Math.round((cw + dx) / z)); setStLive({ k, w }); return }
+        show((own ? cw + dx / Math.max(1, mb) : sl + mb * dx < 0 ? (n * cw - sl + dx) / n : cw + dx) / z);
+      },
+      end: (ok: boolean) => {
+        g.style.minWidth = '';
+        if (all) { if (!ok) show(was); return }
+        setStLive(null); if (ok && w !== null && w !== w0) stPut(String(k), w);
+      },
+    };
+  };
   on(board, 'keydown', (e: KeyboardEvent) => {
     const t = e.target as HTMLElement, G = geo();
     // Alt with these is the browser's Back and Forward: never from an edge, whether or not it takes the key.
@@ -458,8 +373,6 @@ function sizing(kx: K) {
       x.post(() => q(grid(), '.tlrz')?.focus({ preventScroll: true }));
     }
   });
-
-  return { lbEnd, stEnd, tzEnd };
 }
 
 /** The drawn map's geometry while it's installed, for lineLink(). */
@@ -480,17 +393,7 @@ export function addLine(prev: string | null, next: string | null, lv: number, tx
 export function installMap(x: MapCtx): () => void {
   geoNow = x.geo;
   const ac = new AbortController(), kx = kit(x, ac), { board, on } = kx;
-  const dragEnd = barDrags(kx), rowMvEnd = rowReorder(kx), lkEnd = linkDraw(kx), lnEnd = lineNudge(kx);
-  panning(kx);
-  const { lbEnd, stEnd, tzEnd } = sizing(kx);
-
-  // ---------------------------------------------------------------- Esc cancels a drag first (capture: before the app's Esc chain)
-  on(document, 'keydown', (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    const stop = () => { e.preventDefault(); e.stopImmediatePropagation() };
-    if (ld) { stop(); lkEnd(true) } else if (lnd) { stop(); lnEnd(true) } else if (drag) { stop(); dragEnd(true, true) } else if (rowMv?.on) { stop(); rowMvEnd(true, true) }
-    else if (lb) { stop(); lbEnd(true) } else if (stD) { stop(); stEnd(true) } else if (tz) { stop(); tzEnd(true) }
-  }, { capture: true });
+  barDrags(kx); rowReorder(kx); linkDraw(kx); lineNudge(kx); panning(kx); sizing(kx);
 
   // ---------------------------------------------------------------- zoom: Ctrl/Cmd + wheel, pinch
   let gz: number | null = null;
@@ -506,7 +409,6 @@ export function installMap(x: MapCtx): () => void {
   // ---------------------------------------------------------------- clicks and Enter/Space (handlers.js)
   on(board, 'click', (e: MouseEvent) => {
     const t = e.target as Element; if (!t.isConnected || t.closest('.hsb')) return;
-    if (noClick) { noClick = false; return }
     if (t.closest('.lnh') || t.closest('a[href]') || t.closest('.tl')) return;
     const fp = t.closest('[data-fp]'); if (fp) { clearFlt(); return }
     const lk = t.closest<HTMLElement>('.lk'); if (lk) { go(lk.dataset.lk!, lk.dataset.from); return }
@@ -526,20 +428,15 @@ export function installMap(x: MapCtx): () => void {
     if (el.dataset.lk) { go(el.dataset.lk, el.dataset.from); requestAnimationFrame(() => document.getElementById('lt-' + el.dataset.from)?.focus()); return }
     openItem(el.dataset.id!, { full: e.shiftKey, el, key: true });
   });
-  return () => { geoNow = null; ac.abort(); lkHide(); tgHide(); drag = rowMv = ld = lnd = pan = lb = stD = tz = null };
+  return () => { geoNow = null; off(); ac.abort(); lkHide(); tgHide() };
 }
 /** Dragging bars and markers to a step and drawing links, for an item's own map (#754). Clicks, zoom and panning are its
- * own; a click that only ends a drag is told apart by dragClick(). */
+ * own. */
 export function installItemMap(x: MapCtx): () => void {
-  const ac = new AbortController(), kx = kit(x, ac), dragEnd = barDrags(kx), lkEnd = linkDraw(kx);
-  kx.on(document, 'keydown', (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !(ld || drag)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); if (ld) lkEnd(true); else dragEnd(true, true);
-  }, { capture: true });
-  return () => { ac.abort(); lkHide(); tgHide(); drag = ld = null };
+  const ac = new AbortController(), kx = kit(x, ac);
+  barDrags(kx); linkDraw(kx);
+  return () => { off(); ac.abort(); lkHide(); tgHide() };
 }
-/** Was the click under way only the end of a drag? */
-export const dragClick = () => { const n = noClick; noClick = false; return n };
 const toggle = (id: string) => editView((S, C) => { const k = (TOGK as Partial<Record<string, (typeof TOGK)[keyof typeof TOGK]>>)[id]; if (k) S[k] = !S[k]; else C.map[id]!.collapsed = !C.map[id]!.collapsed });
 
 // ------------------------------------------------------------------ zoom keeping the point under the pointer
@@ -548,7 +445,7 @@ let zPend: { z: number; cx?: number; cy?: number } | null = null, zRaf = 0;
 let zAnchor: { cx?: number; cy?: number } | null = null;
 export const zAnchorTake = () => { const a = zAnchor; zAnchor = null; return a };
 function zoomAt(z: number, cx?: number, cy?: number) {
-  if (vw().view !== 'map' || mapBusy()) return;
+  if (vw().view !== 'map' || held()) return;
   zPend = { z: zClamp(z), cx, cy };
   if (!zRaf) zRaf = requestAnimationFrame(() => { zRaf = 0; const p = zPend; zPend = null; if (!p || Math.abs(p.z - vw().mapZ) < 1e-4) return; zAnchor = { cx: p.cx, cy: p.cy }; zoomTo(p.z) });
 }

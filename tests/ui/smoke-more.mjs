@@ -326,7 +326,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     at(gbar(), 'pointerdown', 300, 5); at(w, 'pointermove', 363, 5); await settle(); at(w, 'pointerup', 363, 5); await settle(); await saved();
     f = await feat(); ok(f.startBy && f.due > f.startBy && $('#ganttv .tsband'), 'dragging the bar of a feature without target dates sets them from its tasks\' span (#594)');
     $('#undo').click(); await settle();
-    at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
+    at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); at(w, 'pointermove', 65, 5); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
     ok(!drew, 'a press on the empty part of a feature\'s row draws no dates while its tasks have some');
     $('[data-view=grid]').click(); await settle()}
   // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
@@ -1836,6 +1836,19 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await mplan()).data.roadmap.lanes.find(l => l.id === lane.id).h === h0 + 24 && lh() === h0 + 24, 'the down arrow on a lane\'s bottom edge makes it taller, by hand');
     $(`[data-rm-lrz="${lane.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle(); await saved();
     ok(!('h' in (await mplan()).data.roadmap.lanes.find(l => l.id === lane.id)) && lh() === h0, 'Delete on the edge puts the lane back to its entries\' height');
+    // Dragging by pointer (#1029): Esc puts an entry, an arrow and a lane's edge back; let go, an entry stays where it is put
+    {const was = JSON.stringify((await mplan()).data.roadmap), bar = () => $(`.rm-bar[data-rm="${lk.id}"]`), t1 = bar().getAttribute('transform'), dot = () => bar().querySelector('.rm-lk');
+      const esc = () => {d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}))};
+      const held = async (el, x, y) => {at(el, 'pointerdown', 100, 100); at(w, 'pointermove', 100 + x, 100 + y); await settle()};
+      d.elementFromPoint = () => $(`.rm-mk[data-rm="${sym.id}"]`);
+      await held(bar(), 0, 30); const moved = bar().getAttribute('transform') !== t1; esc(); await settle(); at(w, 'pointerup', 100, 130); await settle();
+      await held(dot(), 60, 0); const linking = !!$('.rm-linking'); esc(); await settle(); at(w, 'pointerup', 160, 100); await settle();
+      await held($(`[data-rm-lrz="${lane.id}"]`), 0, 40); const taller = lh() === h0 + 40; esc(); await settle(); at(w, 'pointerup', 100, 140); await settle(); await saved();
+      ok(moved && linking && taller && lh() === h0 && !$('.rm-linking') && bar().getAttribute('transform') === t1 && JSON.stringify((await mplan()).data.roadmap) === was, 'Esc stops a drag on the roadmap, and letting go after it changes nothing: ' + [moved, linking, taller]);
+      delete d.elementFromPoint;
+      await held(bar(), 0, 30); at(w, 'pointerup', 100, 130); bar().dispatchEvent(new w.MouseEvent('click', {bubbles: true})); await settle(); await saved();
+      ok((await mplan()).data.roadmap.entries.find(e => e.id === lk.id).y !== JSON.parse(was).entries.find(e => e.id === lk.id).y && !$('#rm-dlg'), 'an entry dragged down stays there, and letting go opens nothing');
+      $('#rm-undo').click(); await settle(); await saved()}
     // #571: the legend sits under the chart; Present hides the chrome (Build from the plan is unit-tested: this plan has no dated key dates to add)
     ok($('#rm-in .rm-leg [data-rm-lg]'), 'under the chart sits the legend of what it shows');
     $('#rm-present').click(); await settle();

@@ -18,13 +18,15 @@ import type { RmArrow } from '../model/types';
 import { addArrow, addEntry, askDates, deleteEntry, dropEntry, sayStays, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { textMeter } from '../state/textMeter';
 import { useChartWidth } from '../ui/chartWidth';
+import { press, type At } from '../ui/press';
+import { Resizer } from '../ui/Resizer';
 import { RoadmapFoot } from './RoadmapFoot';
 import { ArrowBody, BarBody, LineBody, MarkBody, markTip, TextBody, tone } from './RoadmapShapes';
 
 /** A drag in progress: which entry, which part (the whole, a bar's start, end or bottom edge, a line's start or end,
  * or its arrow dot), how far in pixels, and for an arrow the point it has reached and the entry under it. */
 type Part = 'move' | 'a' | 'b' | 'h' | 'p1' | 'p2' | 'link';
-interface Drag { id: string; part: Part; x0: number; y0: number; dx: number; dy: number; px: number; py: number; to: string | null }
+interface Drag { id: string; part: Part; dx: number; dy: number; px: number; py: number; to: string | null }
 
 /** A marker's state in words for the screen reader. */
 const STATE: Record<string, string> = { reached: 'reached', decided: 'decided', released: 'released', late: 'late', risk: 'at risk', open: 'open', active: 'in progress', gone: 'deleted' };
@@ -59,11 +61,11 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
   // A lane's bottom edge dragged (#554): its height so far, drawn live; set on release.
   const [laneDrag, setLaneDrag] = useState<LaneDrag | null>(null);
   // An arrow dragged sideways (#554): the day its upright leg is on so far, drawn live; set on release.
-  const [arrowDrag, setArrowDrag] = useState<{ id: string; x0: number; leg: string | null } | null>(null), arrowMoved = useRef(false);
+  const [arrowDrag, setArrowDrag] = useState<{ id: string; leg: string } | null>(null);
   const vv = useMemo(() => {
     let out = laneDrag ? { ...v, lanes: v.lanes.map(l => l.id === laneDrag.id ? { ...l, h: laneDrag.h } : l) } : v;
     const ad = arrowDrag, leg = ad?.leg;
-    if (ad && leg && out.arrows) out = { ...out, arrows: out.arrows.map(a => a.id === ad.id ? { ...a, leg } : a) };
+    if (leg && out.arrows) out = { ...out, arrows: out.arrows.map(a => a.id === ad.id ? { ...a, leg } : a) };
     return out;
   }, [v, laneDrag, arrowDrag]);
   const L = useMemo(() => rmLayout(vv, width, tw ? s => tw.get(s) ?? s.length * RMS.CH : undefined), [vv, width, tw]);
@@ -76,7 +78,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     seen.current = now;
     if (to !== null) scrollAcross(el, to);
   }, [box, v.lo, L.ppd, L.lw, L.tx]);
-  const [drag, setDrag] = useState<Drag | null>(null), moved = useRef(false);
+  const [drag, setDrag] = useState<Drag | null>(null);
   const laneOf = useMemo(() => new Map(L.lanes.flatMap(l => l.placed.map(p => [p.e.id, l] as const))), [L]);
   const { HEAD } = RMS, H = L.H + 26;
   // A linked bar over objectives and features (#557) is dated too, and a linked release, milestone or external (#571):
@@ -92,47 +94,31 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
    * more down than across, so placing it never asks to change its date. */
   const across = (p: RmPlaced, part: Part, dx: number, dy: number) => !canDate(p) || (inPlan(p) && part === 'move' && Math.abs(dy) > Math.abs(dx)) ? 0 : days(dx);
   // An arrow's leg stands on the day under the pointer; a click without a drag opens the entry it comes from.
-  const legAt = (clientX: number) => isoDay(Math.max(v.lo, Math.min(v.hi - 1, v.lo + Math.floor((clientX - (svg.current?.getBoundingClientRect().left ?? 0)) / L.ppd))));
-  const arrowDown = (id: string) => (ev: PointerEvent<SVGElement>) => {
+  const legAt = (on: SVGElement, clientX: number) => isoDay(Math.max(v.lo, Math.min(v.hi - 1, v.lo + Math.floor((clientX - on.ownerSVGElement!.getBoundingClientRect().left) / L.ppd))));
+  const arrowDown = (a: RmArrow) => (ev: PointerEvent<SVGElement>) => {
     if (ev.button !== 0) return;
-    ev.stopPropagation(); ev.currentTarget.setPointerCapture(ev.pointerId); arrowMoved.current = false;
-    setArrowDrag({ id, x0: ev.clientX, leg: null });
-  };
-  const arrowMove = (ev: PointerEvent<SVGElement>) => {
-    if (!arrowDrag) return;
-    if (Math.abs(ev.clientX - arrowDrag.x0) > 3) arrowMoved.current = true;
-    const leg = arrowMoved.current ? legAt(ev.clientX) : null;
-    if (leg && leg !== arrowDrag.leg) setArrowDrag({ ...arrowDrag, leg });
-  };
-  const arrowUp = (a: RmArrow) => () => {
-    const leg = arrowDrag?.leg;
-    setArrowDrag(null);
-    if (arrowMoved.current && leg) setArrow(a.id, x => { x.leg = leg }); else pick?.(a.from);
+    ev.stopPropagation(); const el = ev.currentTarget; let leg = '';
+    press(ev, {
+      axis: 'x', move: at => { leg = legAt(el, at.x); setArrowDrag({ id: a.id, leg }) },
+      end: ok => { setArrowDrag(null); if (ok) setArrow(a.id, x => { x.leg = leg }) },
+    });
   };
 
   const down = (p: RmPlaced, part: Part) => (ev: PointerEvent<SVGElement>) => {
     if (!can || ev.button !== 0) return;
     if ((part === 'a' || part === 'b') && !canDate(p)) return;
-    ev.stopPropagation(); ev.currentTarget.setPointerCapture(ev.pointerId); moved.current = false;
-    const r = svg.current?.getBoundingClientRect();
-    setDrag({ id: p.e.id, part, x0: ev.clientX, y0: ev.clientY, dx: 0, dy: 0, px: ev.clientX - (r?.left ?? 0), py: ev.clientY - (r?.top ?? 0), to: null });
+    ev.stopPropagation(); let to: string | null = null;
+    press(ev, {
+      move: ({ x, y, dx, dy }) => {
+        const r = svg.current?.getBoundingClientRect(), at = part === 'link' ? document.elementFromPoint(x, y)?.closest('[data-rm]')?.getAttribute('data-rm') : null;
+        to = at && at !== p.e.id ? at : null;
+        setDrag({ id: p.e.id, part, dx, dy, px: x - (r?.left ?? 0), py: y - (r?.top ?? 0), to });
+      },
+      end: (ok, at) => { setDrag(null); if (ok) dropped(p, part, at, to) },
+    });
   };
-  const move = (ev: PointerEvent<SVGElement>) => {
-    if (!drag) return;
-    const dx = ev.clientX - drag.x0, dy = ev.clientY - drag.y0, r = svg.current?.getBoundingClientRect();
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved.current = true;
-    let to: string | null = null;
-    if (drag.part === 'link') {
-      const at = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-rm]')?.getAttribute('data-rm') ?? null;
-      to = at && at !== drag.id ? at : null;
-    }
-    setDrag({ ...drag, dx, dy, px: ev.clientX - (r?.left ?? 0), py: ev.clientY - (r?.top ?? 0), to });
-  };
-  const up = (p: RmPlaced) => () => {
-    if (!drag) return;
-    const { id, part, dx, dy, to } = drag, l = laneOf.get(id);
-    setDrag(null);
-    if (!moved.current || !l) return;
+  const dropped = (p: RmPlaced, part: Part, { dx, dy }: At, to: string | null) => {
+    const id = p.e.id;
     const dd = across(p, part, dx, dy);
     if (part === 'move' && !canDate(p) && Math.abs(dx) > Math.abs(dy)) sayStays(p.e);
     if (part === 'link') { if (to) addArrow(id, to); return }
@@ -180,8 +166,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
   };
   /** tip: what the entry leaves off, shown on hover and on focus. */
   const common = (p: RmPlaced, tip?: string) => ({ 'data-tip': tip, ...(pick ? {
-    tabIndex: p.e.id === stop ? 0 : -1, onFocus: () => setAt(p.e.id), role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up(p), onPointerCancel: () => setDrag(null),
-    onClick: () => { if (!moved.current) pick(p.e.id); moved.current = false },
+    tabIndex: p.e.id === stop ? 0 : -1, onFocus: () => setAt(p.e.id), role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onClick: () => pick(p.e.id),
   } : { 'aria-label': says(p, false), role: 'img', 'data-rm': p.e.id }) });
   /** How far the drag has taken an entry so far: across by whole days (only one whose dates are its own), down freely. */
   const shift = (p: RmPlaced) => drag?.id === p.e.id ? { x: across(p, drag.part, drag.dx, drag.dy) * L.ppd, y: drag.dy, part: drag.part } : { x: 0, y: 0, part: 'move' as Part };
@@ -236,7 +221,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const id = a.a.id;
     layers.push([ARROW_Z, <g key={'a' + id} className={'rm-arw' + (arrowDrag?.id === id ? ' drag' : '')} data-rm-arrow={id} style={tone(a.a.color ?? 'var(--mark)')}>
       <ArrowBody a={a} />
-      {can ? <path className="rm-ahit" d={a.d} onPointerDown={arrowDown(id)} onPointerMove={arrowMove} onPointerUp={arrowUp(a.a)} onPointerCancel={() => setArrowDrag(null)}
+      {can ? <path className="rm-ahit" d={a.d} onPointerDown={arrowDown(a.a)} onClick={() => pick?.(a.a.from)}
         data-tip="Drag sideways to move this arrow; click to open the entry it comes from" data-tipat="" /> : null}
     </g>]);
   }
@@ -256,7 +241,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
           <span className="rm-ln"><span className="rm-lnm" {...clampName(l, L.lw < RMS.LW)}>{l.lane.name || 'Untitled lane'}</span>
             {l.off ? <span className="rm-off">{l.lane.folded ? `${l.off} folded` : `${l.off} out of range`}</span> : null}</span>
           {laneTools?.(l.lane, i)}
-          {can && !l.lane.folded ? <LaneEdge l={l} drag={laneDrag} setDrag={setLaneDrag} /> : null}
+          {can && !l.lane.folded ? <LaneEdge l={l} setDrag={setLaneDrag} /> : null}
         </div>)}
       </div>
       <svg ref={svg} className="rm-svg" width={L.span} height={H} aria-label="Roadmap time axis">
@@ -267,7 +252,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
             <text x={x + (c.u === 'day' ? 4 : 6)} y={y + (top || v.zoom !== 'year' ? HEAD / 4 : HEAD / 2)}>{say}</text>
           </g> })}
         {L.lanes.map((l, i) => <rect key={l.lane.id} className={'rm-lb' + (i % 2 ? ' odd' : '') + (l.lane.fill ? ' tint' : '')} style={l.lane.fill ? tone(l.lane.fill) : undefined} x={0} y={l.y} width={L.span} height={l.h}
-          onDoubleClick={can && !l.lane.folded ? ev => addEntry('bar', l.lane.id, legAt(ev.clientX)) : undefined} />)}
+          onDoubleClick={can && !l.lane.folded ? ev => addEntry('bar', l.lane.id, legAt(ev.currentTarget, ev.clientX)) : undefined} />)}
         {/* Every column's border runs from the header to the foot of the last lane, over the lanes' backgrounds; where a
             top-row unit (a month, a year) starts on a column's edge, the line is heavier. */}
         <g className="rm-gridg" aria-hidden="true">{L.units.filter(c => c.a > v.lo).map(c => <line key={c.cls + c.n} className={'rm-grid ' + c.cls} x1={L.x(c.a)} x2={L.x(c.a)}
@@ -292,24 +277,16 @@ function clampName(l: RmLaneLaid, narrow: boolean) {
   return { style: { WebkitLineClamp: n }, 'data-tip': l.lane.name.length > n * 10 ? l.lane.name : undefined };
 }
 
-/** A lane's bottom edge being dragged: from y0 (the pointer's start), at height h0 then, h now. */
-interface LaneDrag { id: string; y0: number; h0: number; h: number }
+/** A lane's bottom edge being dragged: its height so far. */
+interface LaneDrag { id: string; h: number }
 
 /** A lane's bottom edge, to drag for its height like a spreadsheet's row (#554): it can be made taller than its entries
  * need, never shorter, and it still grows to hold them. Its keyboard twin: the up and down arrows (Shift: a pixel);
  * Delete, or a double click, goes back to following the entries. */
-function LaneEdge({ l, drag, setDrag }: { l: RmLaneLaid; drag: LaneDrag | null; setDrag: (d: LaneDrag | null) => void }) {
-  const id = l.lane.id, name = l.lane.name || 'Untitled lane';
-  const key = (ev: KeyboardEvent) => {
-    const by = ev.shiftKey ? 1 : 8;
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); sizeLane(id, l.h + (ev.key === 'ArrowDown' ? by : -by), l.auto) }
-    else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); sizeLane(id, null) }
-  };
-  return <div className="rm-lrz rm-act" role="separator" aria-orientation="horizontal" tabIndex={0} data-rm-lrz={id}
-    aria-label={`Height of ${name}${l.lane.h ? ', set by hand' : ''}. Up and down arrows change it; Delete follows the entries again`}
-    aria-valuenow={Math.round(l.h)} aria-valuemin={Math.round(l.auto)} aria-valuemax={MAX_Y} onKeyDown={key} onDoubleClick={() => sizeLane(id, null)}
-    onPointerDown={(ev: PointerEvent<HTMLDivElement>) => { if (ev.button !== 0) return; ev.preventDefault(); ev.currentTarget.setPointerCapture(ev.pointerId); setDrag({ id, y0: ev.clientY, h0: l.h, h: l.h }) }}
-    onPointerMove={ev => { if (drag?.id === id) setDrag({ ...drag, h: Math.max(MIN_LANE, drag.h0 + ev.clientY - drag.y0) }) }}
-    onPointerUp={() => { if (drag?.id !== id) return; setDrag(null); if (Math.round(drag.h) !== Math.round(drag.h0)) sizeLane(id, drag.h, l.auto) }}
-    onPointerCancel={() => setDrag(null)} />;
+function LaneEdge({ l, setDrag }: { l: RmLaneLaid; setDrag: (d: LaneDrag | null) => void }) {
+  const id = l.lane.id;
+  return <Resizer className="rm-lrz rm-act" axis="y" data-rm-lrz={id} steps={[8, 1]} now={Math.round(l.h)} min={Math.round(l.auto)} max={MAX_Y}
+    label={`Height of ${l.lane.name || 'Untitled lane'}${l.lane.h ? ', set by hand' : ''}. Up and down arrows change it; Delete follows the entries again`}
+    onStep={n => sizeLane(id, n, l.auto)} onReset={() => sizeLane(id, null)}
+    sizing={() => { const from = l.h; let h = from; return { from, to: n => { h = Math.max(MIN_LANE, n); setDrag({ id, h }) }, end: ok => { setDrag(null); if (ok && Math.round(h) !== Math.round(from)) sizeLane(id, h, l.auto) } } }} />;
 }

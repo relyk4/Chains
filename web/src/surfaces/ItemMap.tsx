@@ -15,7 +15,8 @@ import { Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import type { PageItem } from './itemSections';
-import { dragClick, installItemMap } from './mapDrag';
+import { installItemMap } from './mapDrag';
+import { press } from '../ui/press';
 import { keyW, layoutMap, mapDraw, mapPre, mapRoutes, type Geo, type LinkV } from './mapLayout';
 
 const VIEWS = [{ v: 'near', label: 'Direct links' }, { v: 'whole', label: 'Whole chain' }] as const;
@@ -95,7 +96,7 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
   useEffect(() => {
     if (!edit) return;
     const b = box.current!;
-    return installItemMap({ board: b, grid: () => grid.current!, geo: () => geo.current!, redraw, post: f => { requestAnimationFrame(f) }, item: { hs: { get: () => b.scrollLeft, set: x => { b.scrollLeft = Math.max(0, Math.min(b.scrollWidth - b.clientWidth, x)) } }, z: itemZ.get } });
+    return installItemMap({ board: b, grid: () => grid.current!, geo: () => geo.current!, redraw, post: f => { requestAnimationFrame(f) }, item: { hs: { at: () => b.scrollLeft, to: x => { b.scrollLeft = Math.max(0, Math.min(b.scrollWidth - b.clientWidth, x)) } }, z: itemZ.get } });
   }, [edit]);
   // A zoom keeps the point under the pointer, else the middle, where it was; at first the item itself is brought into view.
   const at = useRef<{ z: number; x: number } | null>(null), cx = useRef<number | null>(null);
@@ -124,13 +125,14 @@ function Chart({ S, C, it, rows, steps, z }: { S: Plan; C: Computed; it: Item; r
     openItemPage(b.dataset.id!); return true;
   };
   // Dragging the empty chart pans it.
-  const pan = useRef<{ x: number; l: number } | null>(null), panned = useRef(false);
+  const pan = (e: RPointerEvent) => {
+    const b = box.current!, l = b.scrollLeft;
+    if (e.button === 0 && e.pointerType !== 'touch' && !(e.target as Element).closest('[data-id],.mhit,.lkh')) press(e, { move: at => { b.scrollLeft = l - at.dx }, end: () => {} });
+  };
   return <div className={edit ? 'board itm move' : 'board itm'} ref={box} {...litOn}
-    onClick={e => { if (dragClick()) return; if (panned.current) { panned.current = false; return } act(e) }}
+    onClick={act}
     onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && act(e)) e.preventDefault() }}
-    onPointerDown={e => { panned.current = false; if (e.button === 0 && e.pointerType !== 'touch' && !(e.target as Element).closest('[data-id],.mhit,.lkh')) pan.current = { x: e.clientX, l: box.current!.scrollLeft } }}
-    onPointerMove={e => { const p = pan.current; if (!p) return; const dx = e.clientX - p.x; if (!panned.current && Math.abs(dx) < 6) return; panned.current = true; e.currentTarget.setPointerCapture(e.pointerId); box.current!.scrollLeft = p.l - dx }}
-    onPointerUp={() => { pan.current = null }} onPointerCancel={() => { pan.current = null }}>
+    onPointerDown={pan}>
     <div key={nonce} ref={grid} className={lay.cls} style={lay.style}>{lay.body}</div>
   </div>;
 }

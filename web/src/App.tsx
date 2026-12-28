@@ -45,13 +45,15 @@ import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
 import { DialogShell } from './ui/Dialog';
 import { carrying } from './ui/dnd';
+import { dragging, pressed } from './ui/press';
+import { hsBusyWhen } from './state/hscroll';
 import { Empty, ErrorRetry, Skeleton } from './ui/parts';
 import { AppBarStart } from './surfaces/Main';
 import { Ico } from './ui/Icon';
 import { ToolPage } from './surfaces/ToolPage';
 import { TipLayer, TipProvider } from './ui/Tip';
 
-pollBusyWhen(carrying);
+pollBusyWhen(carrying); pollBusyWhen(dragging); hsBusyWhen(pressed);
 
 const SHOW = 6;
 /** One side's changes in the conflict dialog, the first few, then how many more. both: changes the other side made too. */
