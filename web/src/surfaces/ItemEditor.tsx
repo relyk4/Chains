@@ -7,9 +7,10 @@ import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, heldUp, linkBase, linkState, planTeams, prioPut, prioWhy, rkTxt, sayLink, stateSay, tasksUnder, taskState } from '../model/compute';
+import { featsOf, held, heldBy, heldUp, linkState, planTeams, prioPut, prioWhy, rkTxt, sayLink, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, parentsOf, placeMark, setParent } from '../model/items';
 import { setLink } from '../model/tlPick';
+import { linkChoices } from '../model/choices';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useCanEdit, useStore } from '../state/hooks';
@@ -177,8 +178,8 @@ function DepCard({ C, n, l, bump }: { C: Computed; n: Item; l: Link; bump: () =>
   </div>;
 }
 function PickList({ C, it, q }: { C: Computed; it: Item; q: string }) {
-  const base = linkBase(C, it), bs = new Set(base), down = downOf(C, base), ql = q.trim().toLowerCase();
-  const list = [...C.mss, ...C.exts, ...C.order].filter(t => t.id !== it.id && !bs.has(t.id) && (!ql || (C.lbl[t.id] + ' ' + C.code[t.id] + ' ' + t.name).toLowerCase().includes(ql)));
+  const { list: all, loops: down } = linkChoices(C, it), ql = q.trim().toLowerCase();
+  const list = all.filter(t => (!ql || (C.lbl[t.id] + ' ' + C.code[t.id] + ' ' + t.name).toLowerCase().includes(ql)));
   if (!list.length) return <p className="empty">Nothing matches.</p>;
   return <>{list.map(t => {
     const loop = down.has(t.id);

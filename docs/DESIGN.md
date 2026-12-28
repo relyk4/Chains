@@ -567,7 +567,8 @@ in a toast.
 ```
 
 Text helpers: `.muted` secondary text, `.hint` a field's help line, `.empty`
-an empty state ("No tasks yet. …"), `.dsay` a sentence in a panel.
+an empty state ("No tasks yet. …"), `.dsay` a sentence in a panel. A plain
+stacked list is `ul.stack`, or `ul.cards` with more room between its rows.
 
 ### Select `.sel`
 `<Select value options onChange>` from `ui/fields.tsx`, on

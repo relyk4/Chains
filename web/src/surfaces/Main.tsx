@@ -10,6 +10,7 @@ import { Grid } from './Grid';
 import { GridViewBar } from './GridViews';
 import { useGridView } from '../state/gridViews';
 import { FieldsHost } from './CustomFields';
+import { openFind } from './Find';
 import { TypeHost } from './TypeDialog';
 import { StatusesHost } from './Statuses';
 import { Releases } from './Releases';
@@ -290,7 +291,7 @@ function Toolbar({ C }: { C: Computed }) {
           <Item id="vw-zm-out" className="vw-zm" disabled={v.mapZ <= ZMIN + 1e-3} onSelect={() => zoomBy(-1)}><Ico n="zoom-out" />Zoom out</Item>
           <Item id="vw-zm-0" className="vw-zm" onSelect={() => zoomTo(1)}><Ico n="reset" />{`Reset zoom (${Math.round(v.mapZ * 100)}%)`}</Item></> : null}
         <Sep />
-        <Item id="vw-find" onSelect={() => setView({ findOpen: true })}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
+        <Item id="vw-find" onSelect={openFind}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
       </Menu>
       <ZoomButtons className="zmg" id="zm-grp" aria-label="Map zoom" hidden={!map} ids={['zm-out', 'zm-0', 'zm-in']} z={v.mapZ} min={ZMIN} max={ZMAX} onStep={zoomBy} onReset={() => zoomTo(1)}
         tips={[`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`, 'Map zoom. Click to reset to 100%', `Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`]} />

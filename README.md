@@ -125,7 +125,7 @@ can open it.
 ## Getting help
 
 - Press **?** in the app for the keyboard shortcuts, and **Ctrl+K** (**⌘K** on
-  a Mac) to search for any command.
+  a Mac) to search for any command, or for an item and what you can do with it.
 - Found a problem or want something new? Open an issue on
   [GitHub](https://github.com/relyk4/Chains/issues/new/choose), or ask whoever
   runs your server.
