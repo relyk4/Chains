@@ -1700,7 +1700,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     typeTo($('#rm-label'), 'Pick the reporting tool'); typeTo($('#rm-from'), 'Steering board'); d.activeElement.blur(); await settle();
     $('#rm-done').click(); await settle(); await saved();
     const p1 = (await mplan()).data, star = p1.roadmap.entries.find(e => e.kind === 'dec' && e.label === 'Pick the reporting tool');
-    ok(star?.dec === 'open' && star.from === 'Steering board' && $(`.rm-mk.k-dec.open[data-rm="${star.id}"]`)?.textContent.includes('Steering board'), 'a decision star saves open, with who it is needed from, and shows under the bars');
+    ok(star?.dec === 'open' && star.from === 'Steering board' && $(`.rm-mk.k-dec.open[data-rm="${star.id}"]`)?.getAttribute('data-tip') === 'Steering board', 'a decision star saves open, with who it is needed from, and says so in its tooltip');
     ok(p1.items.length === items0 && !p1.items.some(i => i.name === 'Pilot workshops'), 'roadmap-only entries add nothing to the plan\'s items');
     for (let i = 0; i < 3; i++) {press('z', d.body, {ctrlKey: true}); await settle()}
     await saved();
