@@ -129,6 +129,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .btn.dlg-x{position:absolute;top:var(--s3);right:var(--s3)}
 .dlg:has(>.dlg-x) :is(:not(.hol-hd)>h2:first-child,.hol-hd){padding-right:var(--ctl)}
 .dlg>p{margin:0 0 var(--s3);color:var(--mute)}
+/* A dialog's own error line keeps the error colour (#847). */
+.dlg>.ferr{color:var(--red)}
 .dlg textarea{height:min(46vh,360px);font:var(--t-sm)/1.4 var(--mono);background:var(--pane)}
 .dlg .panel-hd{position:static;margin:0;padding-left:var(--s5)}
 .dlg .panel-hd h2{color:var(--ink);font-size:var(--t-xl);font-weight:var(--w-bold)}
