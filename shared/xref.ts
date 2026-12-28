@@ -2,11 +2,11 @@
 // expected date, delivered date and status are that item's, read on the server each time the plan opens; the plan
 // stores none of them (they'd go stale, and would show another plan's dates to people who can't view it).
 
+import { ID } from "./dashboard";
+
 export interface Xref { plan: string; item: string }
 /** What an external shows of the item it follows. */
 export interface Followed { status: string; due: string; doneOn: string }
-
-const ID = /^[\w-]{1,64}$/;
 
 /** The item's link, when it is a well-formed one on an external; else null. */
 export function xrefOf(i: Record<string, unknown>): Xref | null {

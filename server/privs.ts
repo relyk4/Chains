@@ -3,6 +3,7 @@
 import type { Database } from "bun:sqlite";
 import { can, canPriv, canSee, PRIVS, type Grant, type Person, type Priv } from "./access";
 import { err, type Reply } from "./routes";
+import { teamName } from "./teamscope";
 
 export const PRIVS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS person_privs(
@@ -49,4 +50,4 @@ export function privsArg(con: Database, v: unknown, me: Person, person: number, 
 }
 
 /** "Manage sprints (Atlas)", for the audit log. */
-export const grantsText = (con: Database, l: readonly Grant[]) => l.map(g => `${LABEL[g.priv]} (${(con.query("SELECT name FROM teams WHERE id=?").get(g.team_id) as { name: string } | null)?.name ?? "Deleted team"})`).join(", ") || "None";
+export const grantsText = (con: Database, l: readonly Grant[]) => l.map(g => `${LABEL[g.priv]} (${teamName(con, g.team_id) ?? "Deleted team"})`).join(", ") || "None";
