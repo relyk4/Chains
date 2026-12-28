@@ -65,9 +65,7 @@
  .smry .asof{display:inline}
  /* The Gantt's own controls in two rows (#677): its tab names it, its axis says the dates, and two buttons lose a word. */
  .tlh.full{gap:var(--s2);padding:var(--s2)}.tlh.full>:is(b,.muted,.tlsp){display:none}
- .tl-w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .pb{flex:1 1 90px;width:auto;max-width:200px}
- .toolbar .tabs>button:not([aria-selected=true]) .tbl,.tabw>.btn.quiet .tbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .toolbar .tabs>button:not([aria-selected=true]),.toolbar .btn.quiet:has(.tbl){width:var(--ctl-sm);justify-content:center;padding:0}
  .toolbar .tsep,.toolbar .btn.quiet .cv{display:none}
  .tools{gap:0}
@@ -79,8 +77,8 @@
  .qf-st,.qf-fk,.qf-onmap kbd{display:none}
  .appbar .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}
  .srch-box .vkb{display:none}
- /* Its words stay as the button's name, only hidden from sight (as .vh). */
- .srch-box .srch-ph{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ /* These buttons' words stay as their names, only hidden from sight (as .vh). */
+ .tl-w,.toolbar .tabs>button:not([aria-selected=true]) .tbl,.tabw>.btn.quiet .tbl,.srch-box .srch-ph{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .appbar .bl{display:none}
  .appbar>.btn:has(.bl){width:var(--ctl-sm);padding:0}
 }
