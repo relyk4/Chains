@@ -37,13 +37,35 @@ export function Tip({ tip, side = 'top', wrap, children, ...pass }: { tip?: Reac
     return () => window.removeEventListener('keydown', esc, true);
   }, [open]);
   return <T.Root open={has && open} onOpenChange={setOpen}>
-    <T.Trigger asChild {...pass} onFocus={(e: RFocusEvent<HTMLElement>) => { (pass.onFocus as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); if (!tabbed) e.preventDefault() }}
+    <T.Trigger asChild data-tipsay={typeof tip === 'string' && tip || undefined} {...pass} onFocus={(e: RFocusEvent<HTMLElement>) => { (pass.onFocus as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); if (!tabbed) e.preventDefault() }}
       // Blur, or a click by key (Enter, which Radix doesn't close on as it does a press), ends the tip: the control may
       // have moved away under it (the phone sidebar closing).
       onBlur={(e: RFocusEvent<HTMLElement>) => { (pass.onBlur as ((e: RFocusEvent<HTMLElement>) => void) | undefined)?.(e); setOpen(false) }}
       onClick={(e: RMouseEvent<HTMLElement>) => { (pass.onClick as ((e: RMouseEvent<HTMLElement>) => void) | undefined)?.(e); setOpen(false) }}>{wrap ? <span className="tipw">{children}</span> : children}</T.Trigger>
     {has ? <T.Portal><T.Content className="tip" side={side} sideOffset={6} collisionPadding={8}>{tip}</T.Content></T.Portal> : null}
   </T.Root>;
+}
+
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** Gives a hinted element (data-tip, or a Tip's data-tipsay) its hint as its description, for a screen reader, which
+ * never hovers (#934): what the hint says beyond the element's own name or text. A Tip's wrap describes the button in it. */
+function describe(el: Element) {
+  const to = el.classList.contains('tipw') ? el.firstElementChild ?? el : el;
+  const tip = squash(el.getAttribute('data-tip') ?? el.getAttribute('data-tipsay') ?? ''), name = squash(to.getAttribute('aria-label') ?? to.textContent);
+  // "Undo (Ctrl+Z)" on Undo leaves the key; "Import a CSV…" on Import reads on from the name, so it stays whole.
+  const more = name && tip.startsWith(name) ? tip.slice(name.length) : '', say = name.toLowerCase().includes(tip.toLowerCase()) ? '' : /^ ?[.,:;(]/.test(more) ? more.replace(/^[ .,:;]+/, '') : tip;
+  if (say) to.setAttribute('aria-description', say); else to.removeAttribute('aria-description');
+}
+const HINTED = '[data-tip],[data-tipsay]';
+/** Keeps the descriptions as the page is drawn. Not in each component: the drawn views' marks are plain elements. */
+function useDescriptions() {
+  useEffect(() => {
+    const all = (n: Node) => { if (!(n instanceof Element)) return; if (n.matches(HINTED)) describe(n); n.querySelectorAll(HINTED).forEach(describe) };
+    all(document.body);
+    const ob = new MutationObserver(ms => { for (const m of ms) if (m.type === 'childList') m.addedNodes.forEach(all); else describe(m.target as Element) });
+    ob.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-tip', 'data-tipsay'] });
+    return () => ob.disconnect();
+  }, []);
 }
 
 /** A pending or shown data-tip: its element, text and box (read in the event, not while rendering). */
@@ -55,18 +77,20 @@ const LONG = 120;
 /** The one tooltip for every [data-tip] element: after DELAY on hover (none within SKIP of the last), at once on keyboard focus. */
 export function TipLayer() {
   const [t, setT] = useState<Shown | null>(null);
+  useDescriptions();
   useEffect(() => {
     let timer = 0, cur: Element | null = null, last = 0;
     // A [data-tipcut] element (a Grid note) shows its hint only when its text is on several lines or cut off; "child"
     // says its first child is the part that's cut (a Select's words).
-    const show = (el: Element) => { const cut = el.getAttribute('data-tipcut'), box = cut === 'child' ? el.firstElementChild ?? el : el; if (cut !== null && !el.getAttribute('data-tip')!.includes('\n') && box.scrollWidth <= box.clientWidth) return; const r = el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
+    // One marked [data-tipat] (a long, bent line, whose box says little) shows it where the pointer came onto it.
+    const show = (el: Element, x?: number, y?: number) => { const cut = el.getAttribute('data-tipcut'), box = cut === 'child' ? el.firstElementChild ?? el : el; if (cut !== null && !el.getAttribute('data-tip')!.includes('\n') && box.scrollWidth <= box.clientWidth) return; const r = x !== undefined && el.hasAttribute('data-tipat') ? new DOMRect(x, y, 0, 0) : el.getBoundingClientRect(); setT({ text: el.getAttribute('data-tip')!, box: { left: r.left, top: r.top, width: r.width, height: r.height } }) };
     const hide = () => { clearTimeout(timer); if (cur) last = performance.now(); cur = null; setT(null) };
     const over = (e: PointerEvent) => {
       if (e.buttons) { hide(); return } // a drag is under way: no tip over what it passes
       const el = e.pointerType === 'touch' ? null : (e.target as Element).closest?.('[data-tip]') ?? null;
       if (el === cur) return;
       hide(); if (!el) return;
-      cur = el; timer = window.setTimeout(() => show(el), performance.now() - last < SKIP ? 0 : DELAY);
+      cur = el; timer = window.setTimeout(() => show(el, e.clientX, e.clientY), performance.now() - last < SKIP ? 0 : DELAY);
     };
     const focus = (e: FocusEvent) => {
       const t = e.target as Element;

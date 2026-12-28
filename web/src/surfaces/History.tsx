@@ -3,9 +3,10 @@
 // while v.histOpen, when App wraps it and its width handle in the History landmark.
 import { useEffect, useRef, useState } from 'react';
 import { KIND } from '../model/core';
+import { fileSafe } from '../model/fileName';
 import { TYPE_KEY } from '../model/history';
 import { linksText } from '../model/textLinks';
-import { api, ApiError, download, fileSafe } from '../state/api';
+import { api, ApiError, download } from '../state/api';
 import { cell } from '../state/cell';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
 import { conflict, dtFmt, flush, restored, setView, store, toast, toastWithBack, versionSaved } from '../state/store';

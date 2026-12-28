@@ -34,7 +34,7 @@ function nameList(list: HTMLElement | null) {
  */
 export function Select({ value, defaultValue, options, onChange, className, disabled, defaultOpen, onOpenChange, onListKeyDown, focusOnClose, ref, ...rest }: {
   value?: string; defaultValue?: string; options: readonly Opt[]; onChange?: (v: string) => void; className?: string; disabled?: boolean;
-  defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; onListKeyDown?: KeyboardEventHandler<HTMLDivElement>; focusOnClose?: () => void; ref?: Ref<HTMLButtonElement>; id?: string; title?: string; 'aria-label'?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean;
+  defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; onListKeyDown?: KeyboardEventHandler<HTMLDivElement>; focusOnClose?: () => void; ref?: Ref<HTMLButtonElement>; id?: string; 'aria-label'?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean;
   onFocus?: FocusEventHandler<HTMLButtonElement>; onBlur?: FocusEventHandler<HTMLButtonElement>; onKeyDown?: KeyboardEventHandler<HTMLButtonElement>;
 } & Data) {
   const [own, setOwn] = useState(defaultValue ?? '');
