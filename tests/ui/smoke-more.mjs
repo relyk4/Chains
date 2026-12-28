@@ -1328,7 +1328,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const say = $('#toast')?.textContent ?? '', got = (await task(me.id)).status;
       ok(!dlg() && got === other[1] && say.includes(other[0]), `picking a status there sets it and says so (${got}: ${say})`);
       $('#undo').click(); await settle(); ok((await task(me.id)).status === me.status, 'and Undo puts it back');
-      $('#toast-act').click(); await settle(); ok((await task(me.id)).status === me.status && /changed since/.test($('#toast').textContent), 'the message\'s own Undo then takes nothing else back, and says so (#1006): ' + $('#toast').textContent);
+      $('#toast-act').click(); await settle(); ok((await task(me.id)).status === me.status && /^That is already undone: /.test($('#toast').textContent), 'the message\'s own Undo then takes nothing else back, and says so (#1006): ' + $('#toast').textContent);
+      // Two edits in a row: the first one's Undo leaves both, says which stays, and the page's Undo still takes them back.
+      {const to = async l => {$('#srch-box').click(); await settle(); setv(box(), name); await settle(); $('#qf-acts').click(); await settle(); row('Change status…').click(); await settle(); setv(box(), l); await settle(); key('Enter', {}, box()); await settle(); return $('#toast')}, two = ['Done', 'done'].includes(other[0]) ? 'In progress' : 'Done', a = await to(other[0]); await to(two); const mid = (await task(me.id)).status;
+        a.querySelector('.toast-act').click(); await settle(); const say = $('#toast').textContent, end = (await task(me.id)).status;
+        $('#undo').click(); await settle(); $('#undo').click(); await settle();
+        ok(end === mid && say.startsWith('You changed something else since, so this stays: ') && say.includes(other[0]) && /Ctrl\+Z still undoes both/.test(say) && (await task(me.id)).status === me.status, 'an Undo with a newer edit after it leaves both, says what stays, and Undo still steps back through them (#1055): ' + say)}
       // Typing to reach a step: a second Enter takes the value it has now, a held one takes nothing, and a new link waits for a choice.
       {const to = async w => {$('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); setv(box(), w); await settle(); key('Enter', {}, box()); await settle()}, now = async () => {const t = await task(me.id); return JSON.stringify([t.status, t.owner, t.sprint, t.deps])}, was = await now(), left = [];
         for (const w of ['owner', 'status', 'sprint', 'link']) {await to(w); key('Enter', {repeat: true}, box()); await settle(); const held = !!dlg(); key('Enter', {}, box()); await settle(); left.push([w, held, !!dlg(), await now() === was]); if (dlg()) {key('Escape', {}, box()); await settle()}}
@@ -1873,7 +1878,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok((await mplan()).data.items.find(i => i.id === mi.id).due > mi.due, 'Change date moves the milestone\'s due date in the plan itself');
       ok($('#rm-redo').disabled, 'a new change ends what could be redone');
       $('#rm-undo').click(); await settle(); await saved();
-      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
+      ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');
+      const shown = me.label || mi.name; $(`.rm-mk[data-rm="${me.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle();
+      ok(!me.label && $('#toast .toast-m')?.textContent === `Deleted ${shown}`, 'deleting a linked entry names it as the chart does (#1055): ' + $('#toast').textContent);
+      $('#toast-act').click(); await settle(); ok($(`.rm-mk[data-rm="${me.id}"]`), 'and its Undo puts it back')}
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
     $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle();
     $('#rm-dlg [data-dlink]').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();

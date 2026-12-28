@@ -17,6 +17,7 @@ import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, person, SS, type Theme } from './prefs';
+import { KEY } from './shortcuts';
 import { VIEW_KEYS } from '../../../shared/plan';
 import { dayAt, monDay } from '../../../shared/dates';
 import { lockedChange, lockedChanges, lockedSay } from '../../../shared/locks';
@@ -194,7 +195,9 @@ function histPush(snap: string) {
   hist.push(snap); fut = [];
   while (hist.length > 80) { hist.shift(); histSaved = Math.max(0, histSaved - 1); histSending = Math.max(0, histSending - 1) }
 }
-function histClear() { hist = []; fut = []; histSaved = 0; histSending = 0 }
+/** How often the steps were dropped, since the plan was loaded again. */
+let histGen = 0;
+function histClear() { hist = []; fut = []; histSaved = 0; histSending = 0; histGen++ }
 /** Whether this page may change the open plan: everything but a viewer (#375). Every edit control reads it through
  * useCanEdit(); mutate() and soft() refuse without it, so a control missed still can't change the plan. */
 export const canEdit = (s: AppState) => s.cur?.my !== 'view';
@@ -251,10 +254,16 @@ function stepLocked(snap: string): boolean {
   if (n) toast(lockedSay(n) + '.');
   return !!n;
 }
-/** For the Undo in a message about the edit just made: takes that edit back while it is still the newest, else says so. */
-export function undoThis(): () => void {
-  const h = hist.at(-1);
-  return onThisPlan(() => { if (h !== undefined && hist.at(-1) === h) undo(); else toast('Something else has changed since, so this can\'t be taken back on its own. Undo steps back through both.') });
+/** For the Undo in a message about the edit just made: takes that edit back while it is still the newest, else says that
+ * `what` it did stays. */
+export function undoThis(what: string): () => void {
+  const h = hist.at(-1), gen = histGen;
+  return onThisPlan(() => { 
+    if (h !== undefined && hist.at(-1) === h) { undo(); return }
+    toast(gen !== histGen ? `The plan was loaded again since, so this stays: ${what}. History has the versions before it.`
+      : h !== undefined && hist.includes(h) ? `You changed something else since, so this stays: ${what}. ${KEY.undo} still undoes both, the newest first.`
+      : `That is already undone: ${what}.`);
+  });
 }
 export const canUndo = () => hist.length > 0;
 /** Puts back the edit Undo last took away; a new edit ends what can be redone. */

@@ -40,7 +40,7 @@ function edit(run: () => unknown, say: string) {
   run();
   const s = store.get();
   // The edit changes S in place; plan itself is new after each one.
-  if (s.plan !== plan && newestToast(s.toasts)?.n === newestToast(toasts)?.n) toast(say, { label: 'Undo', run: undoThis() });
+  if (s.plan !== plan && newestToast(s.toasts)?.n === newestToast(toasts)?.n) toast(say, { label: 'Undo', run: undoThis(say.replace(/\.$/, '')) });
 }
 
 /** The steps an item offers: its fields that can be changed here, by the Grid's own rule. selected: the keys act on it. */
