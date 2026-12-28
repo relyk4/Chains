@@ -102,16 +102,22 @@ calPick.subscribe(reload);
 calendar.subscribe(reload);
 capPick.subscribe(reload);
 
-/** Make a change, then load again. A 409 means someone saved first: say who, and show theirs. Other errors reach the
- * caller, which shows them by the form. */
-async function change(method: string, url: string, body: unknown, what: string) {
-  try { await api(method, url, body) } catch (e) {
+/** Make a change, then load again. A 409 means someone saved first: say who, and show theirs; null then. Other errors
+ * reach the caller, which shows them by the form. */
+async function send<T>(method: string, url: string, body: unknown, what: string): Promise<T | null> {
+  let out: T | null = null;
+  try { out = await api<T>(method, url, body) } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 409 || e.body.error !== 'conflict') throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
     toast(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
   }
   await loadSprints();
+  return out;
 }
+/** send(), as whether it saved. */
+const change = async (method: string, url: string, body: unknown, what: string) => await send(method, url, body, what) !== null;
+/** One sprint as it is now, to try again after a 409. */
+export const sprintNow = (id: number) => api<Sprint>('GET', '/api/sprints/' + id);
 interface SprintFields { name: string; label: string | null; goal: string | null; start: string; end: string }
 export async function addSprint(team: number, f: SprintFields) {
   const s = await api<Sprint>('POST', '/api/sprints', { team_id: team, ...f });
@@ -123,13 +129,12 @@ export async function deleteSprint(s: Sprint) {
   if (capPick.get() === s.id) capPick.set(null);
 }
 /** Start a planned sprint with the dialog's edits, close the active one, or open a closed one again (#745). Errors reach
- * the caller; reopenSprint gives the server's note when the planned end no longer fits. */
+ * the caller; reopenSprint gives the server's note when the planned end no longer fits, null when a 409 refused it. */
 export const startSprint = (s: Sprint, f: Omit<SprintFields, 'label'>) => change('POST', `/api/sprints/${s.id}/start`, { ...f, rev: s.rev }, s.name);
 export const closeSprint = (s: Sprint) => change('POST', `/api/sprints/${s.id}/close`, { rev: s.rev }, s.name);
-export async function reopenSprint(s: Sprint): Promise<string> {
-  const r = await api<{ note?: string }>('POST', `/api/sprints/${s.id}/reopen`, { rev: s.rev });
-  await loadSprints();
-  return r.note ?? '';
+export async function reopenSprint(s: Sprint): Promise<string | null> {
+  const r = await send<{ note?: string }>('POST', `/api/sprints/${s.id}/reopen`, { rev: s.rev }, s.name);
+  return r && (r.note ?? '');
 }
 /** Whether the team starts and closes its sprints by hand, or they go by their dates. */
 export const setByHand = (team: number, on: boolean) => change('PUT', '/api/sprints/mode', { team_id: team, by_hand: on }, 'how sprints start and close');
@@ -170,7 +175,21 @@ interface PiFields { name?: string; ext_id?: string | null; sprint_ids?: number[
 export async function addPi(team: number, f: PiFields) { await api('POST', '/api/pis', { team_id: team, ...f }); await loadSprints() }
 export const editPi = (p: Pi, f: PiFields) => change('PATCH', '/api/pis/' + p.id, { ...f, rev: p.rev }, p.name);
 export const deletePi = (p: Pi) => change('DELETE', '/api/pis/' + p.id, { rev: p.rev }, p.name);
-export const copyForward = (s: Sprint) => change('POST', `/api/capacity/${s.id}/copy`, {}, 'the SP');
+/** Copy the planned SP set by hand in the sprint before `s`. from: that sprint; n: how many people's changed here; undo:
+ * puts each back (auto rows to auto), unless someone has changed it since. */
+export async function copyForward(s: Sprint): Promise<{ from: string; n: number; undo: () => Promise<void> }> {
+  const url = '/api/capacity?sprint=' + s.id, was = await api<CapTable>('GET', url), now = await api<CapTable & { copied_from: number }>('POST', `/api/capacity/${s.id}/copy`, {});
+  const same = (a: CapRow, b: CapRow) => a.planned_sp === b.planned_sp && a.planned_auto === b.planned_auto;
+  const moved = now.rows.flatMap(r => { const w = was.rows.find(x => x.person_id === r.person_id); return w && !same(w, r) ? [{ w, r }] : [] });
+  await loadSprints();
+  return {
+    from: sprints.get()?.sprints.find(x => x.id === now.copied_from)?.name ?? 'the sprint before', n: moved.length,
+    undo: async () => {
+      const cur = (await api<CapTable>('GET', url)).rows;
+      await Promise.all(moved.map(async ({ w, r }) => { const c = cur.find(x => x.person_id === r.person_id); if (c && same(c, r)) await setSp(s, c, 'planned_sp', w.planned_auto ? null : w.planned_sp) }));
+    },
+  };
+}
 
 /** Sync the team's sprints from Jira now (#201). A failed sync still loads, so its error shows on the line. */
 export async function syncJira(team: number, src: JiraSync['source']) {

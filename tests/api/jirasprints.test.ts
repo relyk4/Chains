@@ -2,6 +2,7 @@
 // and renames, closed and future sprints, people matched by email or display name and the rest listed, hand-typed
 // values kept until the PM accepts Jira's, and velocity from the synced numbers.
 import { describe, expect, test } from "bun:test";
+import { dateState } from "../../shared/sprintstate";
 import { ARGS, Base, sday } from "./fakes";
 import { inOrder, type Json } from "./helpers";
 
@@ -144,6 +145,23 @@ describe("JiraSprintsTest", () => {
       await sync();
       expect(await state(2)).toBe("active");
       expect(b.fake.writes()).toEqual([]);
+    },
+
+    async test_4c_a_sprint_jira_no_longer_updates_goes_by_the_teams_own_setting() {
+      const { today } = await ok("pat", "GET", "/api/health");
+      const plat1 = b.fake.agile.sprints[0]!, st1 = plat1.state;
+      plat1.state = "active";
+      await sync();
+      const said = async () => (await sprints()).map(s => [s.state, s.tracker]), was = await said(), dates = (await sprints()).map(s => [dateState(s as { start: string; end: string }, today), null]);
+      expect([was[0], dates[0]]).toEqual([["active", "jira"], ["closed", null]]);
+      await b.setupJira({ enabled: false });
+      expect(await said()).toEqual(dates);
+      await b.setupJira({ boards: { [team]: "9" } });
+      expect(await said()).toEqual(dates);
+      await b.setupJira({ boards: { [team]: "7" } });
+      expect(await said()).toEqual(was);
+      plat1.state = st1;
+      await sync();
     },
 
     async test_5_hand_made_sprint_on_the_same_dates_is_linked() {

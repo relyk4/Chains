@@ -2,6 +2,7 @@
 // temporary one or turns password sign-in off from a person's ⋯ menu (#428). The server decides who may (`can`).
 import * as Form from '@radix-ui/react-form';
 import { useState, type FormEvent } from 'react';
+import { NAME_MAX } from '../../../shared/plan';
 import { toast } from '../state/store';
 import { addPerson, dropPassword, ROLE_LABEL, setTempPassword, type People as P, type Person, type Role } from '../state/team';
 import { Field, FormError, NEW_MIN, NewPasswordMessages, Password, Text, useSend, val } from '../ui/authForm';
@@ -31,7 +32,7 @@ export function AddPerson({ data }: { data: P }) {
       <h2 id="pt-add-h">Add person</h2>
       <Form.Root className="pt-addp" id="pt-addp" onSubmit={submit} onChange={() => { clear(); setDirty(true) }}>
         <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
-        <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" /></Field>
+        <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" maxLength={NAME_MAX} /></Field>
         <Field name="password" label="Temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
         {admin ? <div className="two">
           <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={v => { setTeamId(v); setDirty(true) }} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>

@@ -20,6 +20,7 @@ import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
 import { dateOrNull as day, err, type Reply } from "./routes";
 import { keepEndedCounted, setAck, sprintById } from "./sprints";
+import { byHand, fromDates, takeOver } from "./sprintstate";
 import { exportRetros, restoreRetros } from "./retroBackup";
 import { exportStandups, restoreStandups } from "./standup";
 import { audit } from "./audit";
@@ -170,7 +171,8 @@ function restoreTeams(ctx: Restore): void {
         .run(g, pg, src, name, g, pg, src).changes && id !== null) bump("teams", false);
     }
     // By hand (#745) is only in the file for a team set to it: one made from the file without it goes by dates.
-    if (t.sprint_mode === "hand" && con.query("UPDATE teams SET sprint_mode='hand' WHERE name=? AND sprint_mode IS NULL").run(name).changes && id !== null) bump("teams", false);
+    // Switched here by the file, its own sprints begin where their dates have them, as when a PM switches it.
+    if (t.sprint_mode === "hand" && con.query("UPDATE teams SET sprint_mode='hand' WHERE name=? AND sprint_mode IS NULL").run(name).changes && id !== null) { takeOver(con, id); bump("teams", false) }
     // A file from before #370 has no level: the team keeps the one it has here.
     if (LEVELS.includes(t.objectives_level as Level)
       && con.query("UPDATE teams SET obj_level=?, rev=rev+1 WHERE name=? AND obj_level IS NOT ?").run(t.objectives_level as string, name, t.objectives_level as string).changes && id !== null) bump("teams", false);
@@ -320,7 +322,9 @@ function restoreSprints(ctx: Restore): void {
     const pe = day(s.planned_end), early = sprintId(team, start, end) === null && pe !== null && pe > end ? sprintId(team, start, pe) : null;
     if (early !== null) con.query('UPDATE sprints SET "end"=? WHERE id=?').run(end, early);
     const id = sprintId(team, start, end);
-    restoreState(ctx, s, id);
+    // A team that goes by dates in the file says nothing of a sprint's state (#745), so one here keeps its own.
+    const said = list(td.teams).some(t => t.name === s.team && t.sprint_mode === "hand");
+    if (said) restoreState(ctx, s, id);
     if (id !== null) {
       const was = sprintById(con, id)!, lb = hasLabel ? label : was.label, gl = hasGoal ? goal : was.goal;
       if (con.query("UPDATE sprints SET name=?, label=?, goal=?, ext_id=?, board_id=?, updated=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR label IS NOT ? OR goal IS NOT ? OR ext_id IS NOT ? OR board_id IS NOT ?)")
@@ -330,7 +334,9 @@ function restoreSprints(ctx: Restore): void {
     if (con.query('SELECT 1 FROM sprints WHERE team_id=? AND start<=? AND "end">=?').get(team, end, start)) { ctx.skip(); continue }
     con.query('INSERT INTO sprints(team_id, name, label, goal, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(team, name, label, goal, start, end, opt(s.ext_id), opt(s.board_id), ts, ts);
     bump("sprints", true);
-    restoreState(ctx, s, sprintId(team, start, end));
+    const made = sprintId(team, start, end)!;
+    restoreState(ctx, s, made);
+    if (!said && byHand(con, team)) fromDates(con, sprintById(con, made)!);
   }
 }
 
