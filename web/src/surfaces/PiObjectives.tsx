@@ -6,24 +6,24 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { BV_MAX, BV_MIN, krPct, krProgress, MAX_KRS, type KeyResult } from '../../../shared/objectives';
 import { compute } from '../model/compute';
-import { norm, pl } from '../model/core';
+import { pl } from '../model/core';
 import { outline, outlineLabel } from '../model/outline';
 import { bvState, type BvState } from '../model/periods';
+import type { Plan } from '../model/types';
 import type { Level } from '../../../shared/objectives';
-import { db } from '../state/api';
-import { useStore } from '../state/hooks';
 import { go } from '../state/items';
 import { addObjective, castVote, deleteObjective, editObjective, getLevel, levelSeq, piErr, piSection, setVoteOpen, showObjectives, watchObjectives, type ItemLink, type Objective, type PiSection } from '../state/objectives';
 import { openPlan, setView, store, toast } from '../state/store';
 import { Count, IconButton, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
-import { FieldErr, NumberField, Select } from '../ui/fields';
+import { FieldErr, NumberField } from '../ui/fields';
 import { numIn } from '../model/numText';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { Tip } from '../ui/Tip';
 import { FieldGroup, Meter } from '../ui/parts';
 import { Arm } from './edparts';
+import { PlanItemPick } from './planPick';
 
 const FIST = [1, 2, 3, 4, 5] as const;
 /** A new objective's planned BV: the middle of the scale, for the PM to move. */
@@ -163,11 +163,8 @@ export function VotePanel({ s }: { s: PiSection }) {
   </section>;
 }
 
-interface PlanItem { id: string; name: string; type: string; label: string }
-
 /** Every item of a plan: milestones, externals, objectives, features and tasks, with their IDs as the plan shows them. */
-function planItems(data: unknown): PlanItem[] {
-  const S = norm(data); if (!S) throw new Error('that plan could not be read');
+function planItems(S: Plan) {
   const C = compute(S);
   return outline(C).map(it => ({ id: it.id, name: it.name, type: it.type, label: outlineLabel(C, it) }));
 }
@@ -195,24 +192,15 @@ function KrEdit({ ks, edit, onChange }: { ks: KrRow[]; edit: boolean; onChange: 
 
 /** An objective's details: read by everyone, edited by the PM and admins. */
 export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective | null; onClose: () => void }) {
-  const edit = s.can_edit, plans = useStore(st => st.plans);
+  const edit = s.can_edit;
   const [title, setTitle] = useState(o?.title ?? ''), [stretch, setStretch] = useState(o?.stretch ?? false);
   const [planned, setPlanned] = useState(String(o?.planned_bv ?? BV_NEW)), [actual, setActual] = useState(o?.actual_bv === null || !o ? '' : String(o.actual_bv));
-  const [items, setItems] = useState<ItemLink[]>(o?.items ?? []), [pid, setPid] = useState(''), [got, setGot] = useState<PlanItem[] | null>(null);
+  const [items, setItems] = useState<ItemLink[]>(o?.items ?? []);
   const [krs, setKrs] = useState<KrRow[]>(() => (o?.key_results ?? []).map((k, key) => ({ ...k, key, t: String(k.target), c: String(k.current) })));
   // err: the form's error at its foot; bad: a field's, under that field.
   const [err, setErr] = useState(''), [bad, setBad] = useState<{ k: 'title' | 'planned' | 'actual'; msg: string } | null>(null), [busy, setBusy] = useState(false);
   // What Save would send, as typed: anything else than at the start is unsaved.
   const now = JSON.stringify([title, stretch, planned, actual, items.map(x => [x.plan, x.item]), krs.map(k => [k.name, k.t, k.c])]), [was] = useState(now), dirty = edit && now !== was;
-  const pick = (id: string) => {
-    setPid(id); setGot(null);
-    if (!id) return;
-    db.get(id).then(p => { setGot(planItems(p.data)) }).catch((e: Error) => setErr('Couldn\'t open that plan: ' + e.message));
-  };
-  const link = (item: string) => {
-    const it = got?.find(x => x.id === item), plan = plans.find(p => p.id === pid);
-    if (it && !items.some(x => x.plan === pid && x.item === item)) setItems([...items, { plan: pid, item, plan_name: plan?.name ?? '', name: it.name, type: it.type }]);
-  };
   const save = async () => {
     const p = numIn(planned, BV_MIN, BV_MAX), a = actual.trim() === '' ? null : numIn(actual, 0, BV_MAX);
     if (!title.trim()) { setBad({ k: 'title', msg: 'Give the objective a title.' }); return }
@@ -258,8 +246,9 @@ export function ObjectiveDialog({ s, o, onClose }: { s: PiSection; o: Objective 
           {edit ? <IconButton type="button" icon="x" className="quiet" label={`Unlink ${l.name ?? l.item}`} onClick={() => setItems(items.filter(x => x !== l))} /> : null}
         </div>) : <p className="hint">None linked.</p>}
         {edit ? <div className="pio-link">
-          <Select id="pio-plan" aria-label="Plan" value={pid} options={[{ v: '', l: 'Link from a plan…' }, ...plans.map(p => ({ v: p.id, l: p.name || 'Untitled plan' }))]} onChange={pick} />
-          {got ? <Select id="pio-item" aria-label="Item" value="" options={[{ v: '', l: got.length ? 'Pick an item' : 'That plan has no items' }, ...got.map(x => ({ v: x.id, l: x.label }))]} onChange={v => { if (v) link(v) }} /> : null}
+          <PlanItemPick id="pio" lead="Link from a plan…" none="That plan has no items" list={planItems} onPick={(p, it) => {
+            if (!items.some(x => x.plan === p.id && x.item === it.id)) setItems([...items, { plan: p.id, item: it.id, plan_name: p.name, name: it.name, type: it.type }]);
+          }} />
         </div> : null}
       </div>}</FieldGroup>
       {err ? <p className="ferr" id="pio-err" role="alert">{err}</p> : null}

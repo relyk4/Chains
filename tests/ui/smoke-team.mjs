@@ -30,6 +30,13 @@ async function asks(P, id, what, yes = id + '-ok') {
   ok(cancel && sent === 1 && P.$('#' + yes) && P.$(`#${id}-err`)?.textContent.includes('Cannot reach the server'), `${what} asks first, starting on Cancel, sends once, and stays open with the reason when it fails (#979)`);
 }
 const cancel = async P => {P.$$('.dlg .btns .btn').find(b => b.textContent === 'Cancel').click(); await settle()};
+/** Picks plan `slow` in P's plan list and then `then`, whose items come first: slow's reply lands after them. */
+async function pickTwice(P, who, id, slow, then) {
+  const doc = JSON.stringify(await api(who, 'GET', 'plans/' + slow)); let free; const held = new Promise(r => {free = r});
+  fake = (u, o) => (o?.method ?? 'GET') === 'GET' && String(u) === '/api/plans/' + slow ? held.then(() => new Response(doc, {status: 200})) : undefined;
+  for (const v of [slow, then]) {const at = () => P.$$('.sel-m [role=option]').find(o => o.dataset.v === v); P.$(`#${id}-plan`).click(); await until(at, 'the plans'); at().click(); await until(() => !at(), 'the list closed')}
+  await until(() => P.$(`#${id}-item`), 'the second plan\'s items'); free(); await settle(); fake = null;
+}
 
 /** A page signed in as `who` (the demo switcher's last choice in this browser). */
 async function page(who, html, at = '') {
@@ -160,13 +167,18 @@ try {
   {const back = $('#plans .rli.on[data-plan]').dataset.plan, it = o => ({parent: null, deps: [], ...o});
     const hush = await api(MO, 'POST', 'plans', {name: 'Hush', data: {title: 'Hush', items: [it({id: 'o1', type: 'obj', name: 'O'}), it({id: 'f1', type: 'feat', parent: 'o1', name: 'F'}), it({id: 't1', type: 'task', parent: 'f1', name: 'Theirs', status: 'done', due: '2031-01-15', doneOn: '2031-01-14'})]}});
     await api(MO, 'PUT', `plans/${hush.id}/access`, {restricted: true, grants: []});
-    const fol = await api(MO, 'POST', 'plans', {name: 'Follower', data: {title: 'Follower', items: [it({id: 'x1', type: 'ext', name: 'Their work', status: 'pending', due: '2030-03-04', xref: {plan: hush.id, item: 't1'}})]}});
+    const fol = await api(MO, 'POST', 'plans', {name: 'Follower', data: {title: 'Follower', items: [it({id: 'x1', type: 'ext', name: 'Their work', status: 'pending', due: '2030-03-04', xref: {plan: hush.id, item: 't1'}}), it({id: 'x2', type: 'ext', name: 'Their next work', status: 'pending'}), it({id: 'm1', type: 'ms', name: 'Own work'})]}});
     await A.refresh(); $(`#plans [data-plan="${fol.id}"]`).click(); await until(() => $('#ttl')?.value === 'Follower', 'the plan that follows'); await saved();
     const says = () => $('#grid .xk[data-id=x1]')?.dataset.tip ?? '';
     const mo = says(); await A.as(SAM); await until(() => /Broken link/.test(says()), 'Sam\'s view of the followed item');
     const sam = says(), quiet = !/Updated with/.test($('#toast')?.textContent ?? '');
     await A.as(MO); await until(() => !/Broken link/.test(says()), 'Mo\'s view again');
     ok(/: Delivered/.test(mo) && !/Jan/.test(sam) && says() === mo && quiet, `switching person shows a followed item as that person sees it, date and state, and says nothing changed (${mo} | ${sam} | ${says()})`);
+    // The plan picked first answers last: the items offered are still the second one's (#1002).
+    $('#grid .xk[data-id=x2]').click(); await settle(); $('#qe-full').click(); await until(() => $('#f-xref-plan'), 'the plan to follow');
+    {await pickTwice(A, MO, 'f-xref', hush.id, fol.id);
+      $('#f-xref-item').click(); await settle(); const offered = $$('.sel-m [role=option]').map(o => o.textContent.replace(/^\S+ /, '')).filter(t => /work|Theirs/.test(t)).join();
+      ok(offered === 'Own work', `a slow reply doesn't put the first plan's items under the second when following (#1002): ${offered}`); $('#f-xref-item').click(); await settle()}
     $(`#plans [data-plan="${back}"]`).click(); await until(() => $('#ttl')?.value === 'Sample plan', 'the sample plan again'); await saved();
     for (const x of [fol, hush]) {await api(MO, 'PATCH', 'plans/' + x.id, {archived: true}); await api(MO, 'DELETE', 'plans/' + x.id)}
     await A.refresh()}
@@ -766,6 +778,10 @@ try {
     B.$('#pio-kr-add').click(); await settle(); const kr = B.$$('#pio-krs [data-kr] input');
     // #643: a plan's features, milestones and externals can be linked, not only its tasks
     const lk = await api(PAT, 'POST', 'plans', {name: 'Links', data: {title: 'Links', items: [{id: 'o', type: 'obj', name: 'Goal'}, {id: 'f', type: 'feat', parent: 'o', name: 'Index'}, {id: 't', type: 'task', parent: 'f', name: 'Crawl'}, {id: 'm', type: 'ms', name: 'Beta'}, {id: 'x', type: 'ext', name: 'Vendor'}]}});
+    const lk2 = await api(PAT, 'POST', 'plans', {name: 'More links', data: {title: 'More links', items: [{id: 'z', type: 'ms', name: 'Gamma'}]}}); await B.refresh();
+    {await pickTwice(B, PAT, 'pio', lk.id, lk2.id);
+      await B.pick(B.$('#pio-item'), 'f'); ok(!B.$$('#pio-items [data-item]').length, 'a slow reply doesn\'t put the first plan\'s items under the second in an objective (#1002)')}
+    await api(PAT, 'PATCH', 'plans/' + lk2.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + lk2.id);
     await B.refresh(); await B.pick(B.$('#pio-plan'), lk.id); await until(() => B.$('#pio-item'), 'the plan\'s items');
     for (const v of ['f', 'm', 'x', 'o', 't']) await B.pick(B.$('#pio-item'), v);
     ok(B.$$('#pio-items [data-item]').map(x => x.dataset.item + ':' + x.querySelector('.lnk').textContent).join() === 'f:Index,m:Beta,x:Vendor,o:Goal,t:Crawl', 'an objective links a feature, a milestone, an external and an objective of a plan as well as a task');
@@ -1932,7 +1948,11 @@ try {
       drag('Third', P.$('[data-col="improve"]')); await until(() => card('Third') && !grouped('Third'), 'Third out of the group');
       ok(at('Second') === 'improve' && at('Third') === 'improve', 'a card that isn\'t the board\'s first moves to the column it is dropped on, and a grouped one dropped on its column leaves the group')}
     P.$(`[data-card="${cid}"] .rt-cmb`).click(); await settle();
-    P.$(`[data-mktask="${cid}"]`).click(); await settle();
+    const seen = await api(PAT, 'POST', 'plans', {name: 'Only to view', data: {title: 'Only to view', items: []}});
+    await api(PAT, 'PUT', `plans/${seen.id}/access`, {restricted: true, grants: [{person: ids[MO], level: 'view'}]}); await P.refresh();
+    P.$(`[data-mktask="${cid}"]`).click(); await settle(); P.$('#rt-tk-plan').click(); await settle();
+    {const to = P.$$('.sel-m [role=option]').map(o => o.dataset.v); ok((await api(MO, 'GET', 'plans')).some(p => p.id === seen.id && p.my_access === 'view') && to.includes(pl.id) && !to.includes(seen.id), 'a retro task offers only plans you can change (#1002)')}
+    P.$('#rt-tk-plan').click(); await settle(); await api(PAT, 'PATCH', 'plans/' + seen.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + seen.id);
     await P.pick(P.$('#rt-tk-plan'), pl.id); await live(() => P.$('#rt-tk-feat') && !P.$('#rt-tk-feat').disabled, 'the plan\'s features');
     P.$('#rt-tk-ok').click(); await live(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
     const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
