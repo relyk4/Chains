@@ -37,6 +37,9 @@ export function linkTrigger(s: string, caret: number): { start: number; q: strin
   return null;
 }
 
+/** The people whose shown name has q in it, as the server matches them. */
+export const whoFits = <P extends { name: string }>(ps: readonly P[], q: string): P[] => ps.filter(p => p.name.toLowerCase().includes(q.toLowerCase()));
+
 /** The same for people: `@` at the start of a word, in a field that mentions people (#693). */
 export function mentionTrigger(s: string, caret: number): { start: number; q: string } | null {
   let i = caret;

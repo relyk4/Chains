@@ -136,7 +136,7 @@ export function accessJson(con: Database, me: Person | null, r: AccessRow): Dict
 }
 
 const CAN: Record<Grant["level"], string> = { view: "can view", edit: "can edit", manage: "can manage" };
-/** Who can open the plan, in the Access dialog's words, for the audit log and the plan's History (#693): "Everyone", or
+/** Who can open the plan, in the Access dialog's words, for the admins' audit log only (#693): "Everyone", or
  * "Only those listed: Mo Member (can view), Data platform (can edit)", the first 10 by name. */
 function accessSay(con: Database, r: AccessRow): string {
   if (r.access === null) return "Everyone";
@@ -146,7 +146,7 @@ function accessSay(con: Database, r: AccessRow): string {
 }
 
 /** PUT /api/plans/<id>/access {restricted, grants}. Returns an error reply, or the new stored value and what it was and
- * is now, for the change log. */
+ * is now, for the audit log. */
 export function accessArg(con: Database, me: Person | null, r: AccessRow, b: Dict): Reply | { access: string | null; was: string; summary: string } {
   if (!signinOn() || !me) return err(400, "Plan access needs a sign-in proxy (--trust-user-header)");
   if (!canChangeAccess(me, r)) return err(403, "Only the plan's managers can change who has access");

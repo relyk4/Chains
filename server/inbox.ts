@@ -99,13 +99,13 @@ export function notifySave(con: Database, plan: PlanAcc, changed: string[], othe
 }
 
 /** Finds the people a text @mentions, by the name shown for them or their sign-in id (#693), among those who can view
- * the plan: each with the words that matched, in lower case. The people are read once, on the first text with an @. */
+ * the plan (someone who can't, with the same name, doesn't use the name up): each with the words that matched, in lower case. The people are read once, on the first text with an @. */
 export function mentionsOf(con: Database, plan: AccessRow): (body: string) => { p: Person; n: string }[] {
   let all: { p: Person; n: string }[] | null = null;
   return body => {
     if (!body.includes("@")) return [];
     // Longest name first, each match used up, so "@Pat Manager" doesn't also mention a "Pat".
-    all ??= (con.query("SELECT * FROM people").all() as Person[]).flatMap(p => [...new Set([p.login, display(p)].map(n => n.toLowerCase()))].map(n => ({ p, n }))).sort((a, b) => b.n.length - a.n.length);
+    all ??= (con.query("SELECT * FROM people").all() as Person[]).filter(p => canView(p, plan)).flatMap(p => [...new Set([p.login, display(p)].map(n => n.toLowerCase()))].map(n => ({ p, n }))).sort((a, b) => b.n.length - a.n.length);
     let low = body.toLowerCase();
     const out: { p: Person; n: string }[] = [];
     for (const { p, n } of all) {
@@ -113,21 +113,22 @@ export function mentionsOf(con: Database, plan: AccessRow): (body: string) => { 
       const m = new RegExp(`(^|[^\\w@])@${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w])`).exec(low);
       if (!m) continue;
       low = low.slice(0, m.index) + " ".repeat(m[0].length) + low.slice(m.index + m[0].length);
-      if (canView(p, plan)) out.push({ p, n });
+      out.push({ p, n });
     }
     return out;
   };
 }
 
 /** GET /api/plans/<pid>/mentions?q=: up to 8 listed people who can view the plan and whose shown name has q in it, names
- * starting with it first. `mention` is what to type after the @: the name, or the sign-in id when two share the name. */
+ * starting with it first. `mention` is what to type after the @: the name, or the sign-in id when two who can view the plan share the name,
+ * the hidden ones counted. */
 export function mentionable(con: Database, plan: AccessRow, me: Person, q: string): Dict[] {
   const s = lower(q.trim()), listed = listedFilter(con, me);
-  const all = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(p => listed(p) && canView(p, plan)).map(p => ({ p, name: display(p) }));
+  const all = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(p => canView(p, plan)).map(p => ({ p, name: display(p) }));
   const n = new Map<string, number>();
   for (const x of all) n.set(lower(x.name), (n.get(lower(x.name)) ?? 0) + 1);
   const rank = (name: string) => (lower(name).startsWith(s) ? 0 : 1);
-  return all.filter(x => lower(x.name).includes(s)).sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 8)
+  return all.filter(x => listed(x.p) && lower(x.name).includes(s)).sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 8)
     .map(({ p, name }) => ({ id: p.id, name, mention: n.get(lower(name))! > 1 ? p.login : name }));
 }
 

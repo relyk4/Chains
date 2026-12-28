@@ -53,10 +53,14 @@ try {
   const filled = () => cells.map(c => c.value || '_').join('');
   cells[3].focus(); await press('Backspace');
   ok(filled() === 'ZZZZZZZ_' && A.d.activeElement === cells[3], 'Backspace in a setup code box stays in the box: ' + filled());
+  await press('Backspace');
+  ok(filled() === 'ZZZZZZZ_' && A.d.activeElement === cells[2], 'a second one moves back and deletes nothing: ' + filled());
+  cells[3].focus(); await press('Backspace');
   await press('q');
-  ok(filled() === 'ZZZQZZZZ' && A.d.activeElement === cells[4], 'and the next character goes in there: ' + filled());
+  ok(filled() === 'ZZZQZZZ_' && A.d.activeElement === cells[4], 'and the next character goes in there: ' + filled());
   await press('ArrowLeft');
   ok(A.d.activeElement === cells[3], 'the left arrow moves a box back');
+  A.typeTo(cells[7], 'Z'); await settle();
   A.typeTo(A.$('#au-setup [name=name]'), 'Ada Admin');
   A.typeTo(A.$('#au-setup [name=login]'), 'ada');
   A.typeTo(A.$('#au-setup [name=password]'), 'correct horse');

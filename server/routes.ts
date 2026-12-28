@@ -238,7 +238,10 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         if (Array.isArray(a)) return a;
         con.query("UPDATE plans SET access=? WHERE id=?").run(a.access, pid);
         audit(con, me, "plan_access", r.name, a.was, a.summary, pid);
-        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", a.was, a.summary]);
+        // The names go to the admins' audit log only: History stays with the plan when it is opened to everyone again, and
+        // an open plan's changes are posted to the webhook.
+        const was = r.access === null ? "Open to everyone" : "Restricted";
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", was, a.access === null ? "Open to everyone" : r.access === null ? "Restricted" : "Restricted, list changed"]);
         return [accessJson(con, me, planById(con, pid)!), 200];
       }
     }
