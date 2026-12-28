@@ -7,6 +7,11 @@ import { KEY } from '../state/shortcuts';
 import * as CM from '@radix-ui/react-context-menu';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addPreview, addSpot, type AddPut } from '../model/addAt';
+import { withTasks } from '../model/convert';
+import { viewTree } from '../model/gridView';
+import { parentNow, parentsOf } from '../model/items';
+import { useGridView } from '../state/gridViews';
+import { askType, duplicateAll, moveUnder, nameNext } from '../state/rowEdits';
 import { exportText } from '../model/export';
 import { tasksUnder } from '../model/compute';
 import { KIND, TYPES, XS } from '../model/core';
@@ -180,7 +185,7 @@ function RelSub({ ids, feat }: { ids: string[]; feat?: boolean }) {
 
 function ItemMenu({ id }: { id: string }) {
   // The menu stays mounted through its close animation, after Delete has removed the item.
-  const { S, C } = usePlan(), view = useStore(s => s.v.view), map = view === 'map', raidOn = useRaidOn(), edit = useCanEdit(), n = C.map[id]; if (!n) return null;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), gv = useGridView().V, tree = view === 'grid' && viewTree(gv), grid = view === 'grid', map = view === 'map', raidOn = useRaidOn(), edit = useCanEdit(), n = C.map[id]; if (!n) return null;
   const leaf = n.type === 'task' || n.type === 'ms' || n.type === 'ext', grp = n.type === 'obj' || n.type === 'feat';
   const L = statuses(S), opts: [string, string][] = n.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Reached']] : n.type === 'ext' ? XS : L.map(s => [s.id, s.name]);
   const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.type === 'task' ? stOf(L, n).id : n.status, under = grp ? tasksUnder(C, n).length : 0;
@@ -202,7 +207,7 @@ function ItemMenu({ id }: { id: string }) {
     <Sep />
     <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add dependency<kbd className="vkb">{KEY.link}</kbd></I>
     {raidOn ? <I data-cm="raid" onSelect={() => later(() => addRaid([id]))}><Ico n="alert" />New risk or issue</I> : null}
-    {map ? <Sub id="ins" label="Add" icon="plus"><AddSub id={id} /></Sub> : null}
+    {map || tree ? <Sub id="ins" label={map ? 'Add' : 'Insert row'} icon="plus"><AddSub id={id} grid={tree ? { prio: gv.sort.length > 0 } : undefined} /></Sub> : null}
     {n.type === 'task' ? <I data-cm="after" onSelect={() => addItem('task', n.parent, n.id)}><Ico n="plus" />Add a task after it</I> : null}
     {grp ? <I data-cm="add" onSelect={() => addItem(n.type === 'obj' ? 'feat' : 'task', id)}><Ico n="plus" />{n.type === 'obj' ? 'Add a feature' : 'Add a task'}</I> : null}
     {fold}
@@ -211,10 +216,24 @@ function ItemMenu({ id }: { id: string }) {
       <I data-cm="gd-due" onSelect={() => fieldAt(id, 'due')}><Ico n="calendar" />Set target end…</I>
       {n.startBy || n.due ? <I data-cm="gd-clear" onSelect={() => clearGrpAll([id])}><Ico n="x" />Clear dates</I> : null}
     </Sub> : null}
+    {grid ? <><I data-cm="dup" onSelect={() => duplicateAll([id])}><Ico n="copy" />{`Duplicate${withTasks(C, n)}`}</I><UnderSub ids={[id]} /><TypeSub ids={[id]} /></> : null}
     {n.type === 'task' || n.type === 'feat' ? <RelSub ids={[id]} feat={n.type === 'feat'} /> : null}
     <Sep />
     <Confirm label="Delete" sure={grp ? `Delete ${C.lbl[id]} with ${under} ${under === 1 ? 'task' : 'tasks'}` : `Delete ${C.lbl[id]}`} onFire={() => del(id)} />
   </>;
+}
+
+/** Move to…: the parents every one of ids can go in (#565). */
+export function UnderSub({ ids }: { ids: string[] }) {
+  const { C } = usePlan(), its = ids.map(id => C.map[id]).filter((n): n is Item => !!n), t = its[0]?.type;
+  const marks = its.every(n => n.type === 'ms' || n.type === 'ext'); if (!t || t === 'obj' || !marks && its.some(n => n.type !== t)) return null;
+  const cur = its.length === 1 ? parentNow(its[0]!) : null, ps = parentsOf(C, t).map(p => p.id === '' && its.some(n => n.type !== t) ? { ...p, name: 'Their sections (top)' } : p);
+  return <Sub id="under" label="Move to" icon="tree">{ps.map(p => <I key={p.id} data-under={p.id} onSelect={() => moveUnder(ids, p.id)}><span className="cm-nm" style={{ paddingLeft: `calc(${p.lvl}*var(--s4))` }}>{p.name}</span>{p.id === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub>;
+}
+/** Change type: what it drops is asked first (TypeDialog). */
+export function TypeSub({ ids }: { ids: string[] }) {
+  const { C } = usePlan(), ts = new Set(ids.map(id => C.map[id]?.type)), cur = ts.size === 1 ? [...ts][0] : null;
+  return <Sub id="type" label="Change type" icon="swap">{ADDS.map(t => <I key={t} data-type={t} disabled={t === cur} onSelect={() => later(() => askType(ids, t))}><KindMark k={t} />{KIND[t]}{t === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub>;
 }
 
 /** Add › Above or Below (#219), remembered for the session. */
@@ -222,8 +241,9 @@ let addBelow = true;
 const ADDS: ItemType[] = ['task', 'feat', 'obj', 'ms', 'ext'];
 /** Add › on a map row (#219): Above or Below it, then a new task, feature, objective, milestone or external there, each
  * saying where it lands or why it can't. The one highlighted draws the insertion line on the map. */
-function AddSub({ id }: { id: string }) {
-  const { S, C } = usePlan(), prioRows = useStore(s => s.v.prioRows), [below, setBelow] = useState(addBelow), [hi, setHi] = useState<ItemType | null>(null);
+/** grid: in the Grid's outline (#565), or its priority order; the new row's Name opens there instead of quick edit. */
+function AddSub({ id, grid }: { id: string; grid?: { prio: boolean } | undefined }) {
+  const { S, C } = usePlan(), mapPrio = useStore(s => s.v.prioRows), prioRows = grid ? grid.prio : mapPrio, [below, setBelow] = useState(addBelow), [hi, setHi] = useState<ItemType | null>(null);
   const spots = useMemo(() => C.map[id] ? ADDS.map(t => [t, addSpot(C, id, t, below, prioRows)] as const) : [], [C, id, below, prioRows]);
   const on = spots.find(([t]) => t === hi)?.[1];
   useLayoutEffect(() => {
@@ -234,6 +254,7 @@ function AddSub({ id }: { id: string }) {
   const n = C.map[id]; if (!n) return null;
   const add = (t: ItemType, put: AddPut) => {
     setHi(null); const nw = addAt(t, put);
+    if (grid) { later(() => nameNext.set(nw)); return }
     later(() => { openItem(nw, { key: true }); reveal(nw); setTimeout(() => { const f = document.querySelector<HTMLInputElement>('#q-name,#f-name'); f?.focus(); f?.select() }) });
   };
   const dir = (b: boolean) => (e: Event) => { e.preventDefault(); addBelow = b; setBelow(b) };

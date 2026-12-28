@@ -68,6 +68,8 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Tab', 'Next cell; with no cell selected, the Grid\'s buttons (sort, collapse, add)'],
     ['Shift + Enter', 'Open the row in the side panel'],
     ['Shift + ↑ ↓', 'Select rows for bulk changes'],
+    ['Alt + ↑ ↓', 'Move the row up or down; past its group\'s end, into the parent before or after'],
+    ['Shift + F10', 'The row\'s actions'],
     ['Del', 'Clear the cell; on Name or Status, delete the item, asking first'],
     ['Esc', 'Leave the cell'],
   ]],

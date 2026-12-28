@@ -79,6 +79,7 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
   switch (k) {
     case 'name': return it.name.toLowerCase();
     case 'key': return String((it.type === 'ext' ? it.ref : it.key) ?? '').toLowerCase();
+    case 'parent': return it.parent ? C.lbl[it.parent] : null;
     case 'kind': return TYPES_F.findIndex(t => t[0] === it.type);
     case 'owner': return it.owner.trim().toLowerCase();
     case 'status': { const s = stKey(C, it); return s ? STATUSES.findIndex(x => x[0] === s) : null }
