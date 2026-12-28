@@ -122,6 +122,8 @@ Jira. The [README](../README.md) has the short tour.
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Dates** are written "Mar 7" in the current year and "Mar 7, 2028" in any
+  other. A range over New Year shows both years.
 - **Task dates**: a task has two pairs of dates. *Target start* and *Target
   end* are the plan; *Actual start* and *Actual end* are what happened. The
   editor shows them in one *Dates* box, Target and Actual side by side by
@@ -152,6 +154,19 @@ Jira. The [README](../README.md) has the short tour.
   end has no dates, or a filter or collapsed row hides it, a short line ends in
   its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
   drawn here; the map shows them.
+- **Choosing the tasks on the timeline**: click a milestone's diamond there for
+  a list of the plan's tasks, by feature, and tick the ones it is achieved by.
+  Click an external for the tasks it holds up; each ticked one says whether it
+  can't *Start* or can't *Finish* until the external is delivered. Or drag:
+  point at a task's bar and drag the round handle at its end onto a milestone,
+  or drag the handle under an external onto a bar (its first half for *Start*,
+  its second for *Finish*); Esc cancels. These are the same links as *Requires*
+  and *Depends on* in the editor, one Undo step each, and a task that would
+  make a loop can't be picked. A link set on a feature is changed on the
+  feature. An external that follows another plan's item shows its tasks but
+  can't be changed here. The diamond's or square's own fields are one click
+  away: *Open in the side panel* in the list, Ctrl+click (⌘ on a Mac), or its
+  row's name.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
   its bar, or its ends; before it has its own, the bar shows its tasks' span and
@@ -451,16 +466,18 @@ can type in.
   settings*), you pick from that team's PIs and sprints. Otherwise you type
   them, for example `PI 26.1` or `Sprint 4`.
 - The plan keeps the name, not a link to the Calendar, so it reads the same
-  in a download or on another server. Renaming a sprint on the Calendar
-  doesn't rename it on items; the picker shows such a value as *not on the
-  Calendar* until you pick again. So on the Calendar two PIs, or two sprints, of
-  a team can't share a name (Add sprint, Edit sprints and Repeat sprints say so),
+  in a download or on another server. Renaming a sprint, on the Calendar or in
+  the Backlog, renames it on every item in every plan of the team, and in saved
+  filters and Grid views; older versions keep the old name. Renaming a PI
+  doesn't: the picker shows the old name as *not on the Calendar* until you pick
+  again. On the Calendar two PIs, or two sprints, of a team can't share a name
+  (Add sprint, Edit sprints and Repeat sprints say so),
   a sprint needs at least one working day, and ticking a sprint another PI has
   says which PI it leaves before Save moves it.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
   *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
   puts a heading over each one. Both work in saved Grid views.
-- The toolbar's *Filter* has *Sprint* too, for the map, Gantt, Releases,
+- The toolbar's *Filter* has *Sprint* too, for the map, Gantt,
   Board and Backlog: tick one or more sprints (*No sprint* finds the tasks
   without one). With the plan's team on the Calendar, *Current sprint* and
   *Current + next* pick for you. A task counts by its own Sprint, not its
@@ -542,7 +559,7 @@ The search box and every view's *Filter* share one query language.
   (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
   by AND.
 - In the toolbar's *Filter* (and the Grid's Default view), *Query* narrows the
-  map, Grid, Gantt, Releases and Board to the tasks, milestones and external
+  map, Grid, Gantt and Board to the tasks, milestones and external
   items that match; objectives and features stay while anything under them
   shows. A saved Grid view keeps its own query in its *Filter*.
 - **Saved filters:** type a name under the query and *Save*. Tick *Share* to
@@ -586,7 +603,7 @@ everywhere.
 - The Grid has a *Labels* column you can type in (labels separated by
   commas). Its *Filter* has *Label*, and *Group* > *Label* puts a heading over
   each one; an item with several labels goes under its first.
-- The toolbar's *Filter* has *Label* too, so the map, Gantt, Releases and
+- The toolbar's *Filter* has *Label* too, so the map, Gantt and
   Board show only the tasks with the labels you tick (*No label* finds the
   tasks without one).
 - Search takes `label:backend`. The Board shows labels on its cards and has
@@ -627,9 +644,9 @@ Objectives, features, milestones and external items aren't cards.
 in priority order, for grooming. Ranked tasks come first, in the order of the
 plan's priority list (the one *Priority* rows show on the map), then the rest.
 
-- **Sections**: one per sprint on the plan team's Calendar that hasn't ended,
+- **Sections**: one per sprint on the plan team's Calendar that isn't over,
   then any other sprint a task names, marked *(not on the Calendar)* when the
-  team's Calendar doesn't have it (deleted or renamed there), then *Backlog* for
+  team's Calendar doesn't have it (deleted there), then *Backlog* for
   tasks not in a sprint.
   The current sprint shows its done tasks too, struck through, so it reads
   complete; done tasks elsewhere stay hidden.
@@ -649,6 +666,15 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   task* at the foot of a section, which puts it in that sprint, ranked last. It
   goes into the feature of the item you have selected (else the plan's last
   feature).
+- **Create sprint** (PMs), in the toolbar and the *Backlog* section's header,
+  suggests the next name and dates after the team's last sprint. It is the same
+  sprint the Calendar shows.
+- **A sprint's ⋯**: *Edit sprint*, *Move all tasks to* another sprint or back to
+  the backlog, *Open the sprint report*, *Open in Capacity* and *Delete sprint*,
+  which puts its tasks back in the backlog. One Undo takes the tasks back.
+- **Start and close**: when the team starts its sprints by hand (*Calendar* >
+  *Capacity* > ⋯), a PM has *Start sprint* or *Close sprint* in the header, and
+  *Reopen sprint* in the ⋯ of a closed one that still has tasks.
 - **Edit in the row**: status, sprint, story points and owner. Without a team
   or the Calendar, Sprint is free text.
 - **Details beside the list**: click a row (or press Enter on it) to open the
@@ -704,6 +730,16 @@ points (SP) per person: planned, days off, available and completed.
   flagged; they are just left out of the totals, the flagged count, velocity,
   *Suggest* and the Backlog's sprint limits. Ended sprints keep what they
   counted.
+- **Starting and closing sprints**: ⋯ > *Sprints start and close* is **By hand**
+  or **By dates**. By dates, a sprint is current from its first day to its last.
+  By hand (new teams), a PM presses *Start sprint* and *Close sprint*, here or on
+  the Backlog's sprint header. One sprint is active at a time, and it stays
+  active past its last day, marked *Past its end date*, until someone closes it.
+  Closed early, it ends that day and its available points follow; the next
+  sprint's dates don't move. *Reopen sprint* in the ⋯ menu puts it back. Sprints
+  that come from Jira or GitLab start and close as they do there; one changed
+  here is listed as a difference to accept, and Chains never closes the
+  tracker's sprint.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change. On the *Team* tab they
@@ -780,8 +816,9 @@ happened since History began.
   and 95th percentiles. A task that skipped *In progress*, or that existed
   before History began, has no dot. Tasks the plan was created or imported
   with have no creation time, so they have no lead time.
-- **Throughput** shows how many tasks were finished each whole week, from
-  the first Monday in the range.
+- **Throughput** shows how many tasks were finished each week, from the first
+  Monday in the range. A week that isn't over, or that the range cuts short,
+  has a dashed bar and is left out of the average.
 
 ## Custom fields
 
