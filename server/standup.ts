@@ -7,6 +7,7 @@ import type { Database } from "bun:sqlite";
 import { dayNum, isoDay, today } from "../shared/dates";
 import { BACK_DAYS } from "../shared/standup";
 import { canSee, type Person } from "./access";
+import { latest } from "./changes";
 import { get, head, isDict, loads, now, strip, type Dict } from "./compat";
 import { CFG } from "./config";
 import { moduleOn } from "./modules";
@@ -35,10 +36,11 @@ export interface Blocker { id: string; text: string; plan: string | null; links:
 export interface Data { name: string; yesterday: string; today: string; mood: number | null; blockers: Blocker[] }
 interface Row { id: string; person_id: number; team_id: number | null; day: string; created: number; updated: number; data: string }
 
-/** Every write moves this on; pollers compare it. Starts at the boot time so a restart never repeats a value. */
+/** Every write moves this on, and so does every change to the people and teams, as they decide what each person sees
+ * (#985); pollers compare it. Starts at the boot time so a restart never repeats a value. */
 const START = Math.floor(now() * 1000);
 let bumps = 0;
-const rev = () => START + bumps;
+const rev = (con: Database) => START + bumps + latest(con);
 
 export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 export const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
@@ -115,7 +117,7 @@ function dayJson(con: Database, me: Person, team: number | null, day: string): D
   const done = new Set(rows.map(r => r.person_id));
   const members = team === null ? [] : con.query(`SELECT id, login, name, proxy_name FROM people WHERE team_id=? ORDER BY ${BY_NAME}`).all(team) as
     { id: number; login: string; name: string | null; proxy_name: string | null }[];
-  return { rev: rev(), day, today: today(CFG.timezone), team_id: team, team: teamName(con, team),
+  return { rev: rev(con), day, today: today(CFG.timezone), team_id: team, team: teamName(con, team),
     entries: rows.map(r => json(r, me, pv)), waiting: members.filter(p => !done.has(p.id)).map(p => ({ id: p.id, name: display(p) })) };
 }
 
@@ -199,7 +201,7 @@ export function routeStandups(method: string, p: string[], q: Map<string, string
   if (!me) return err(404, "Standup needs a sign-in proxy (--trust-user-header)");
   const t = now(), td = today(CFG.timezone);
   if (p.length === 1 && method === "GET") {
-    if (q.get("rev") === String(rev())) return [{ rev: rev(), unchanged: true }, 200];
+    if (q.get("rev") === String(rev(con))) return [{ rev: rev(con), unchanged: true }, 200];
     const team = teamArg(con, me, q.get("team"));
     if (Array.isArray(team)) return team;
     const day = dayArg(q.get("day"), td);

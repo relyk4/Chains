@@ -239,7 +239,8 @@ export function lastChangedBy(con: Database, kind: string, recordId: number | st
   return r?.person_id == null ? null : byline(name(r.person_id), r.via_token);
 }
 
-const latest = (con: Database) => (con.query("SELECT COALESCE(MAX(seq), 0) n FROM team_changes").get() as { n: number }).n;
+/** The counter: moved on by every logged change to the people, the teams and what they share. */
+export const latest = (con: Database) => (con.query("SELECT COALESCE(MAX(seq), 0) n FROM team_changes").get() as { n: number }).n;
 
 /** What of the calendar someone who manages another team's sprints (#748) hears of there. */
 const SPRINT_KINDS = new Set(["sprint", "sprint_mode", "cadence"]);

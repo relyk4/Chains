@@ -2070,6 +2070,24 @@ try {
       await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
       ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
       W.close()}
+    // #985: moved to another team, or off yours, its list goes. And a blocker isn't raised into a plan whose unsaved
+    // edits here turn out to conflict with a save made since.
+    {const R = await page(SAM, html), pl = await api(MO, 'POST', 'plans', {name: 'Clash', data: {title: 'Clash', items: [{id: 'o1', type: 'obj', name: 'Goal'}]}}), day = (await api(SAM, 'GET', 'standups')).day;
+      const join = team_id => api('ada@demo.example', 'PATCH', `people/${ids[SAM]}`, {team_id}), team = (await api(SAM, 'GET', 'me')).team.id;
+      await api(SAM, 'PUT', 'standups/' + day, {today: 'Test', blockers: [{text: 'Waiting on access'}]});
+      await R.refresh(); await until(() => R.$(`#plans [data-plan="${pl.id}"]`), 'the plan in the list'); R.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => R.$('#ttl')?.value === 'Clash', 'the plan'); await saved();
+      const send = R.w.fetch; R.w.fetch = (u, o) => o?.method === 'PUT' ? Promise.reject(new Error('no network')) : send(u, o);
+      R.typeTo(R.$('#ttl'), 'Mine'); R.$('#ttl').blur(); await settle(); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: pl.rev, data: {...pl.data, title: 'Theirs'}});
+      R.$('#su-btn').click(); await until(() => R.$('[data-blocker-more]'), 'Sam\'s blocker'); R.$('[data-blocker-more]').click(); await settle(); R.$('[data-raise]').click(); await settle();
+      await R.pick(R.$('#su-raise-plan'), pl.id); R.w.fetch = send; R.$('#su-raise-ok').click(); await until(() => R.$('#cf-load'), 'the conflict'); await until(() => !R.$('#su-raise-ok')?.disabled, 'the answer');
+      ok(R.$('#toast')?.textContent.startsWith('That plan has a save conflict here') && !(await api(MO, 'GET', 'plans/' + pl.id)).data.raid?.length, 'a blocker waits for the save conflict to be settled, rather than changing the saved plan under it (#985)');
+      R.$('#cf-load').click(); await until(() => !R.$('#cfd'), 'the conflict settled'); await settle();
+      R.$('#id-btn').click(); await until(() => R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the team\'s idea');
+      await join(null); await R.refresh();
+      ok(await live(() => R.$('#ideas') && !R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the old team\'s idea to go').then(() => true, () => false), 'taken off a team, its ideas leave the page (#985)');
+      await join(team); await R.refresh(); R.$('#hc-btn').click(); await until(() => R.$('#hc-new'), 'the Health check'); await join(null); await R.refresh();
+      ok(await until(() => R.$('#hc-noteam'), 'no health check').then(() => true, () => false), 'and so does its health check (#985)');
+      await join(team); await api(SAM, 'DELETE', 'standups/' + day); await api(MO, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(MO, 'DELETE', 'plans/' + pl.id); R.close()}
     // #936: a team page that can't load says so and offers Try again, instead of its loading placeholder for good
     {const X = await page(PAT, html), pages = [['hc', '#health'], ['id', '#ideas'], ['pk', '#poker'], ['rt', '#retro'], ['pio', '#pio'], ['db', '#dash']], bad = [];
       fake = u => /^\/api\/(pulse|ideas|poker|retros|objectives|dashboard)(\?|$)/.test(String(u)) ? Promise.reject(new Error('no network')) : undefined;

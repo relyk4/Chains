@@ -6,6 +6,7 @@
 import type { Database } from "bun:sqlite";
 import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, uniqueQuestions } from "../shared/pulse";
 import { can, canSee, type Person } from "./access";
+import { latest } from "./changes";
 import { head, isDict, loads, now, strip, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display } from "./people";
@@ -32,7 +33,7 @@ interface Round { id: string; team_id: number; sprint_id: number | null; name: s
 
 const START = Math.floor(now() * 1000);
 let bumps = 0;
-const rev = () => START + bumps;
+const rev = (con: Database) => START + bumps + latest(con);
 
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
@@ -81,7 +82,7 @@ function listJson(con: Database, me: Person, team: number): Dict {
   const open = rows.find(r => r.closed === null);
   // team_size: who can answer, so a round's count reads "2 of 4 answered" (#680).
   const size = (con.query("SELECT COUNT(*) n FROM people WHERE team_id=?").get(team) as { n: number }).n;
-  return { rev: rev(), team_id: team, team: teamName(con, team), team_size: size, questions: questionsOf(con, team), can_manage: can(me, "team", { team_id: team }),
+  return { rev: rev(con), team_id: team, team: teamName(con, team), team_size: size, questions: questionsOf(con, team), can_manage: can(me, "team", { team_id: team }),
     open: open ? roundJson(con, open, me) : null, rounds: rows.filter(r => r.closed !== null).slice(0, ROUNDS_MAX).map(r => roundJson(con, r, me)) };
 }
 
@@ -112,7 +113,7 @@ export function routePulse(method: string, p: string[], q: Map<string, string>, 
   if (!me) return err(404, "Health checks need a sign-in proxy (--trust-user-header)");
   const t = now();
   if (p.length === 1 && method === "GET") {
-    if (q.get("rev") === String(rev())) return [{ rev: rev(), unchanged: true }, 200];
+    if (q.get("rev") === String(rev(con))) return [{ rev: rev(con), unchanged: true }, 200];
     const team = teamArg(con, me, q.get("team"));
     return Array.isArray(team) ? team : [listJson(con, me, team), 200];
   }

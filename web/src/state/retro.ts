@@ -6,7 +6,8 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
-import { flush, POLL_MS, setView, store, toast } from './store';
+import { planReady } from './serverEdit';
+import { POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 import type { RetroCol } from '../../../shared/retro';
 
@@ -194,9 +195,7 @@ export async function deleteTemplate(t: Template) {
 }
 /** Make the action a task on the plan, with an Undo that takes it back out. */
 export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
-  // Your unsaved edits to that plan go first, so the server's save of the task doesn't conflict with them.
-  if (store.get().cur?.id === f.plan) await flush();
-  if (!await act(card(id) + '/task', f)) return false;
+  if (!await planReady(f.plan) || !await act(card(id) + '/task', f)) return false;
   toast(`Task added to ${planName}.`, { label: 'Undo', run: () => { void act(card(id) + '/task', {}, 'DELETE').then(ok => { if (ok) toast('Task removed.') }) } });
   return true;
 }
