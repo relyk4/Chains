@@ -246,7 +246,8 @@ Jira. The [README](../README.md) has the short tour.
 - **Names**: set *Your name* in the account menu (the round button at the foot
   of the sidebar) or in *Settings*. It is sent with each save and shown in history
   (up to 80 characters).
-- **Decision log**: under the releases in the sidebar, each plan's decisions:
+- **Decision log**: a tab of the plan, after *Metrics* (or G then D; under
+  *More* in the tab row when the row is too narrow), each plan's decisions:
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
   *Replaced by* never offers a decision this one already replaces, directly or
@@ -257,7 +258,7 @@ Jira. The [README](../README.md) has the short tour.
   so Undo, versions, the change log, plan downloads and Search include them.
   Behind a sign-in an admin can turn the Decision log off in *Settings*; the
   decisions stay in the plan and come back when it is turned on.
-- **Risks & issues**: under the Decision log in the sidebar, each plan's risks,
+- **Risks & issues**: the plan's tab after the Decision log (or G then A), each plan's risks,
   assumptions, issues and dependencies: title, owner, due date, impact, status
   (Open or Closed) and notes; risks also have a likelihood and a ROAM answer
   (Resolved, Owned, Accepted or Mitigated). Filter the list by type, status,
@@ -266,7 +267,7 @@ Jira. The [README](../README.md) has the short tour.
   Linked items show a small *RAID* flag on the map, the Grid and the Gantt; it
   turns red when an open entry is past its due date. Behind a sign-in an admin
   can turn the module off in *Settings*; the entries stay in the plan.
-- **High-level roadmap**: under the Status report in the sidebar, a simple,
+- **High-level roadmap**: the plan's last tab (or G then H), a simple,
   time-based picture of the plan for stakeholders. Name, colour, background,
   order and fold *Lanes* (stakeholder categories, separate from objectives),
   then *Add* phase bars and markers: a release, a milestone, an external
@@ -384,7 +385,7 @@ Jira. The [README](../README.md) has the short tour.
   also adds the item to its *Linked items*; deleting the text doesn't unlink it.
   Where a chip can't show (the Grid's Notes column, CSV and Jira CSV exports),
   a link reads as the item's key and name; a plan download keeps the link itself.
-- **Status report**: under Risks & issues in the sidebar, a one-page report of
+- **Status report**: the plan's tab after Risks & issues (or G then O), a one-page report of
   the plan to send to leadership. *Compare with* picks the version to compare with: by
   default the version saved with the last report (History lists it as
   *Status report*), else the newest version a

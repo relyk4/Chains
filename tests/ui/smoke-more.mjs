@@ -1272,6 +1272,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     back.focus(); key('п', {code: 'KeyG'}); key('ь', {code: 'KeyM'}); await settle(); const ru = tab('map');
     back.focus(); key('п', {code: 'KeyG'}); key('п', {code: 'KeyG'}); await settle();
     ok(ru && tab('grid'), 'on a Russian layout the same keys work (#996)');
+    // #1066: the plan's own pages sit in the tab row, so each has a G shortcut as the views do
+    back.focus(); key('g'); key('d'); await settle(); const gd = !!$('#decs') && tab('decisions');
+    back.focus(); key('g'); key('h'); await settle(); const gh = !!$('#rm') && tab('roadmap');
+    back.focus(); key('g'); key('g'); await settle();
+    ok(gd && gh && tab('grid') && !$('#rm'), 'G then D goes to the Decision log, G then H to the High-level roadmap, and G then G back to the Grid');
     $('#ttl').focus(); key('g'); key('m'); key('?', {shiftKey: true}); await settle();
     ok(tab('grid') && !ks(), 'keys typed in a field do nothing');
     back.focus(); key('k', {ctrlKey: true}); await settle();
@@ -1748,9 +1753,27 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(lines() !== l0, 'L toggles dependency lines');
     d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'l', bubbles: true, cancelable: true})); await settle()}
 
+  // #1066: the plan's four own pages are tabs of its tab row, not sidebar rows; opening one is no plan edit
+  {const rev0 = (await mplan()).rev, sel = () => $$('[role=tab][id^=tab-][aria-selected=true]').map(t => t.id).join();
+    ok(!$('#rail-pages') && !$('#rail').textContent.includes('This plan'), 'the sidebar has no "This plan" section (#1066)');
+    for (const [t, id, name] of [['decisions', 'decs', 'Decision log'], ['raid', 'raids', 'Risks & issues'], ['report', 'rpt', 'Status report'], ['roadmap', 'rm', 'High-level roadmap']]) {
+      $('#tab-' + t).click(); await settle();
+      ok($('#views #' + id)?.getAttribute('aria-labelledby') === 'tab-' + t && sel() === 'tab-' + t && $('#ttl') && $('#tal') && $('#' + id + ' .pph h2')?.textContent === name && $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).getAttribute('aria-current') === 'page',
+        `${name} opens from its tab, under the plan's top bar, summary and tab row, the plan still the sidebar's page`);
+    }
+    ok($('#flt-btn').disabled && $('#vw-btn').disabled && $('#add-btn').disabled && $('#lgd-btn').disabled && $('#fs-btn').disabled && $('#undo') && $('#rows-sw').hidden, 'on such a page the tools that do nothing there are off, in their places (decision 173)');
+    $('#tab-roadmap').focus(); $('#tab-roadmap').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true})); await settle();
+    ok($('#rpt') && !$('#rm') && d.activeElement === $('#tab-report'), 'arrow keys move along the tabs onto a page and keep the focus on its tab');
+    $('#tal [data-focus]').click(); await settle();
+    ok(!$('#rpt') && sel() === 'tab-map' && $('#tal [data-focus]').getAttribute('aria-pressed') === 'true', 'a summary chip clicked on a page goes to the map and highlights there');
+    $('#tal [data-focus]').click(); await settle();
+    $('#tab-decisions').click(); await settle(); $('#tab-grid').click(); await settle();
+    ok(!$('#decs') && !$('#gridv').hidden && sel() === 'tab-grid', 'a view\'s tab leaves the page for the view');
+    $('#tab-map').click(); await settle(); await saved();
+    ok((await mplan()).rev === rev0, 'opening the plan\'s pages made no new rev')}
   // Decision log (#330): add a decision, edit and link it, Undo, find it by a word in its reason, and see it in the item's editor
-  {ok($('#dec-btn'), 'without a sign-in the Decision log is in the sidebar');
-    $('#dec-btn').click(); await settle();
+  {ok($('#tab-decisions'), 'without a sign-in the Decision log is a tab of the plan (#1066)');
+    $('#tab-decisions').click(); await settle();
     const n0 = (await mplan()).data.decisions?.length ?? 0;
     ok($('#decs') && (n0 ? $('#dec-q') : $('#dec-empty #dec-add1')), 'the Decision log opens in the main area: its list, or a centered empty state with New decision');
     $('#dec-add').click(); await settle();
@@ -1813,8 +1836,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#dr [data-act=close]').click(); await settle()}
 
   // High-level roadmap (#397): add a lane, a roadmap-only bar and a decision star; arrow keys move the bar; nothing reaches the plan's items; Undo
-  {ok($('#rm-btn'), 'without a sign-in the High-level roadmap is in the sidebar');
-    $('#rm-btn').click(); await settle();
+  {ok($('#tab-roadmap'), 'without a sign-in the High-level roadmap is a tab of the plan (#1066)');
+    $('#tab-roadmap').click(); await settle();
     const p0 = (await mplan()).data, l0 = p0.roadmap?.lanes.length ?? 0, items0 = p0.items.length;
     ok($('#rm') && ($('#rm-in') || $('#rm-empty')), 'the roadmap opens in the main area: its chart, or an empty state with Add lane');
     if ($('#rm-add-btn')) {$('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click()} else $('#rm-add1').click();
@@ -1977,17 +2000,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const foot = Math.max(...es.filter(e => e.kind === 'bar').map(y)) + 24;
       ok(es.length === 5 && ly > foot, `a new line is drawn under every bar in its lane, not on one (line at ${ly}, bars down to ${foot})`);
       delete w.OffscreenCanvas}
-    $('#rpt-btn').click(); await settle();
+    $('#tab-report').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}
 
   // Risks & issues (#328): add an entry, link it, make it overdue, see the flag on the map and in the item's editor, filter, Quick find, Undo
-  {ok($('#raid-btn'), 'without a sign-in Risks & issues is in the sidebar');
-    $('#raid-btn').click(); await settle();
+  {ok($('#tab-raid'), 'without a sign-in Risks & issues is a tab of the plan (#1066)');
+    $('#tab-raid').click(); await settle();
     ok($('#raids') && $('#raid-empty #raid-add1') && !$('#raid-filt'), 'the Risks & issues log opens in the main area, empty: a centered New risk or issue');
     $('#raid-add1').click(); await settle();
     ok($('#raid-filt') && $('#raid-pane'), 'New risk or issue opens the form beside the list and its filters');
-    ok($('#raid-btn .cnt')?.textContent.startsWith('1'), 'the sidebar counts the new entry at once, not when it is saved (#638)');
+    ok($('#tab-raid .cnt')?.textContent.startsWith('1'), 'the tab counts the new entry at once, not when it is saved (#638)');
     typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
     commit($('#raid-due'), '2020-01-02'); await settle();
     commit($('#raid-due'), '13/45/2026'); await settle();
@@ -2028,7 +2051,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         'Enter inserts the link, adds the item to Linked items and shows it as a chip');
       ok(!$('[data-ltview=raid-notes]').closest('[aria-hidden]') && $('[data-ltview=raid-notes] .lt-chip').tabIndex === 0, 'the chip is a Tab stop and not hidden from a screen reader (#648)');
       $('[data-ltview=raid-notes] .lt-chip').click(); await until(() => d.activeElement?.id === 'f-name', 'focus on the name of the item a chip opened by key (#648)');
-      $('#raid-btn').click(); await until(() => $('#raid-links [data-go]'), 'the entry again')}
+      $('#tab-raid').click(); await until(() => $('#raid-links [data-go]'), 'the entry again')}
     const linked = r.items[0];
     $('#raid-links [data-go]').click(); await settle();
     ok(!$('#raids') && $(`[data-id="${linked}"] [data-raid=late]`), 'a linked item opens in the plan with a red RAID flag');
@@ -2036,25 +2059,25 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#dr [data-act=close]').click(); await settle()}
 
   // Status report (#332): save one with a summary and RAG, change the plan, and the saved one still reads as it was sent
-  {ok($('#rpt-btn'), 'without a sign-in the Status report is in the sidebar');
+  {ok($('#tab-report'), 'without a sign-in the Status report is a tab of the plan (#1066)');
     {const f0 = w.fetch; w.fetch = (u, o) => /\/(reports|versions\?limit=2000)$/.test(String(u)) ? Promise.reject(new Error('no network')) : f0(u, o);
-      $('#rpt-btn').click(); await until(() => $$('#rpt .rpt-side .err button').length === 2 && $('#rpt-doc #rpt-prog'), 'both failures and the report').catch(() => {});
+      $('#tab-report').click(); await until(() => $$('#rpt .rpt-side .err button').length === 2 && $('#rpt-doc #rpt-prog'), 'both failures and the report').catch(() => {});
       const n = $$('#rpt .rpt-side .err button').length, none = !!$('#rpt-none'), form = $('#rpt-sum'); w.fetch = f0; for (let i = 0; i < n; i++) {$('#rpt .rpt-side .err button')?.click(); await settle()}
       ok($('#rpt-sum') === form, 'Try again on the saved reports leaves the report being written on screen (#1041)');
       ok(n === 2 && !none && $('#rpt-none') && !$('#rpt .err'), `saved reports and versions that can't load each offer Try again, and the page doesn't say there are none (#1041): ${n}, ${none}`)}
-    $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
+    $('#tab-report').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
     ok($('#rpt') && $('#rpt-progress') && $('#rpt-ms') && $('#rpt-ext') && $('#rpt-raid')?.textContent.includes('Vendor feed slips') && $('#rpt-dec'), 'the report opens with progress, milestones, externals, and RAID and decisions while those modules are on');
     typeTo($('#rpt-sum'), 'Steady week.'); $('#rpt-rag [data-rag=amber]').click(); await settle();
     // Leaving the page and coming back keeps the report being written (#635).
     $(`[data-plan="${w.localStorage.getItem('planner.last')}"]`).click(); await settle();
-    $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report again');
+    $('#tab-report').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report again');
     ok($('#rpt-sum').value === 'Steady week.' && $('#rpt-rag [data-rag=amber]').getAttribute('aria-pressed') === 'true', 'leaving the Status report and coming back keeps the summary and status being written');
     $('#rpt-save').click(); await until(() => $('#rpt-saved-by'), 'the saved report');
     const sent = $('#rpt-doc').textContent;
     ok($$('#rpt-ul [data-rpt]').length === 1 && $('#rpt-summary')?.textContent === 'Steady week.' && $('#rpt-doc .rag.amber') && !$('#rpt-sum'), 'Save report lists it and opens it read-only with its summary and RAG');
-    $('#raid-btn').click(); await settle(); if (!$('#raid-title')) {$('#raid-ul .log-row').click(); await settle()}
+    $('#tab-raid').click(); await settle(); if (!$('#raid-title')) {$('#raid-ul .log-row').click(); await settle()}
     typeTo($('#raid-title'), 'Vendor feed renamed'); d.activeElement.blur(); await settle(); await saved();
-    $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the new report');
+    $('#tab-report').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the new report');
     ok($('#rpt-raid')?.textContent.includes('Vendor feed renamed'), 'a new report follows the plan');
     $('#rpt-ul [data-rpt]').click(); await until(() => $('#rpt-saved-by'), 'the saved report again');
     ok($('#rpt-doc').textContent === sent && sent.includes('Vendor feed slips'), 'the saved report is unchanged after the plan changes');

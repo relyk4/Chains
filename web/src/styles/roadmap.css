@@ -7,7 +7,7 @@
    printed (#571): a caption (.rm-cap: the plan, the day and the overall status, folded away on the page unless
    presenting), the chart (.rm-row), then the legend and the key dates (.rm-foot); caption and foot are as wide as the
    box and stay put (.rm-stick) while the chart scrolls sideways. */
-.rm{container:roadmap/inline-size;height:100vh;height:100dvh;overflow:hidden}
+.rm{container:roadmap/inline-size}
 .rm-body{flex:1;min-height:0;overflow:auto}
 .rm-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);max-width:var(--log-pane);margin:var(--s3) 0 0}
 .rm-start{justify-content:center;flex-wrap:wrap}
@@ -17,8 +17,7 @@
 .rm-tipl dd{margin:0;color:var(--mute)}
 /* Presenting (#571): the sidebar and header are gone (.app.fullmap), so the way back floats over the page's corner. */
 .rm-exit{position:fixed;top:var(--s3);right:var(--s3);z-index:var(--z-toolbar)}
-.app.fullmap .rm .content{padding-top:var(--s4)}
-.rm .pg-ttl,.rm .appbar .seg{flex:none}
+.rm .pg-ttl,.rm .pph .seg{flex:none}
 /* The header keeps the other pages' height: small buttons, and a scale switch as tall as they are. */
 .rm-tbar>.seg{padding:0}
 .rm-ragb{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s1);border:0;background:none}
@@ -195,20 +194,19 @@
 .rm-bend{display:inline-flex;gap:var(--s1)}
 .rm-quick{display:grid;grid-template-columns:repeat(3,auto);gap:var(--s2)}
 
-/* The header stays on one row as the page narrows: first the buttons show only their icons, then the plan's name goes. */
-@container roadmap (max-width:1160px){
+/* The head line stays on one row as the page narrows: first the buttons show only their icons, then the title loses its icon. */
+@container roadmap (max-width:1120px){
   .rm-tbar .bl{display:none}
   .rm-tbar>.btn:has(.bl){min-width:var(--ctl-sm);padding:0 var(--s2)}
 }
-@container roadmap (max-width:1000px){
-  .rm :is(.log-pn,.pg-ttl .ico){display:none}
+@container roadmap (max-width:960px){
+  .rm .pg-ttl .ico{display:none}
   .rm-tbar .seg button{padding-inline:var(--s2)}
 }
 @media(max-width:900px){
-  .rm .appbar .bl,.rm .log-pn{display:none}
   .rm-tbar>.btn:has(.bl){min-width:var(--ctl-sm);padding:0 var(--s2)}
-  .rm .appbar{flex-wrap:wrap;row-gap:var(--s2)}
-  .rm .appbar .seg{order:9}
+  .rm .pph{flex-wrap:wrap;row-gap:var(--s2)}
+  .rm .pph .seg{order:9}
   .rm-lr{flex-wrap:wrap}
   .rm-lname{flex-basis:60%}
 }
@@ -217,8 +215,8 @@
 @media print{
   html:has(#rm-doc){color-scheme:light}
   html:has(#rm-doc),html:has(#rm-doc) body{background:var(--paper)}
-  body:has(#rm-doc)>:not(#root),#root:has(#rm-doc)>:not(#app),#app:has(#rm-doc)>:not(#rm),#rm>:not(.rm-body),#rm-doc~*,.rm-act{display:none !important}
-  #app:has(#rm-doc),#rm,.rm-body{display:block;height:auto;padding:0;background:var(--paper);overflow:visible}
+  body:has(#rm-doc)>:not(#root),#root:has(#rm-doc)>:not(#app),#app:has(#rm-doc)>:not(.main),.main:has(#rm-doc)>:not(.content),.content:has(#rm-doc)>:not(#views),#rm>:not(.rm-body),#rm-doc~*,.rm-act{display:none !important}
+  #app:has(#rm-doc),.main:has(#rm-doc),.content:has(#rm-doc),#views:has(#rm-doc),#rm,.rm-body{display:block;height:auto;padding:0;background:var(--paper);overflow:visible}
   .rm-cap{height:auto}
   .rm-scroll{border:0;background:var(--paper);overflow:visible}
   .rm-in,.rm-svg{print-color-adjust:exact}

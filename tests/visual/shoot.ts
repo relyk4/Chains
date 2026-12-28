@@ -224,18 +224,18 @@ const STATES: State[] = [
   { name: 'person-privileges', team: true, prep: teamPlan, run: async p => { await openPeople(p); await p.click('#pt-people tr:has(.pt-role.member) .pt-mo'); await p.click('[data-pe=edit]'); await p.waitForSelector('#pt-edit'); await p.waitForTimeout(150) } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
-  ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
-  ed('roadmap-quarters', press('#rm-btn'), press('#rm-zoom [data-rm-z=quarter]')),
-  ed('roadmap-days', press('#rm-btn'), press('#rm-zoom [data-rm-z=day]')),
-  ed('roadmap-entry', press('#rm-btn'), svgClick('#rm-in .rm-bar'), async p => { await p.waitForSelector('#rm-dlg') }),
-  ed('roadmap-star', press('#rm-btn'), svgClick('#rm-in .rm-mk.k-dec'), async p => { await p.waitForSelector('#rm-dlg') }),
-  ed('roadmap-symbol', press('#rm-btn'), svgClick('#rm-in .rm-mk.k-sym'), async p => { await p.waitForSelector('#rm-dlg') }),
+  ed('roadmap', view('roadmap'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
+  ed('roadmap-quarters', view('roadmap'), press('#rm-zoom [data-rm-z=quarter]')),
+  ed('roadmap-days', view('roadmap'), press('#rm-zoom [data-rm-z=day]')),
+  ed('roadmap-entry', view('roadmap'), svgClick('#rm-in .rm-bar'), async p => { await p.waitForSelector('#rm-dlg') }),
+  ed('roadmap-star', view('roadmap'), svgClick('#rm-in .rm-mk.k-dec'), async p => { await p.waitForSelector('#rm-dlg') }),
+  ed('roadmap-symbol', view('roadmap'), svgClick('#rm-in .rm-mk.k-sym'), async p => { await p.waitForSelector('#rm-dlg') }),
   // A lane's menu, in a phone-width window as well (each state is shot at 1440 and 390 wide).
-  ed('roadmap-lane-menu', press('#rm-btn'), async p => { await p.click('#rm-in [data-rm-lm]'); await p.waitForSelector('[role=menu]'); await p.waitForTimeout(150) }),
-  ed('roadmap-lanes', press('#rm-btn'), press('#rm-lanes-btn'), async p => { await p.waitForSelector('#rm-lanes') }),
+  ed('roadmap-lane-menu', view('roadmap'), async p => { await p.click('#rm-in [data-rm-lm]'); await p.waitForSelector('[role=menu]'); await p.waitForTimeout(150) }),
+  ed('roadmap-lanes', view('roadmap'), press('#rm-lanes-btn'), async p => { await p.waitForSelector('#rm-lanes') }),
   // #571: Present (the sidebar and header gone, the caption on the sheet, the legend and key dates under the chart) and the tips.
-  ed('roadmap-present', press('#rm-btn'), press('#rm-present'), async p => { await p.waitForSelector('#rm-exit') }),
-  ed('roadmap-tips', press('#rm-btn'), press('#rm-tips-btn'), async p => { await p.waitForSelector('#rm-tips') }),
+  ed('roadmap-present', view('roadmap'), press('#rm-present'), async p => { await p.waitForSelector('#rm-exit') }),
+  ed('roadmap-tips', view('roadmap'), press('#rm-tips-btn'), async p => { await p.waitForSelector('#rm-tips') }),
   { name: 'rel-page', run: async p => { await view('rel')(p); await p.click('#relv .rr'); await p.waitForSelector('#relv .relp'); await p.waitForTimeout(100) } },
   // Import, History, Save version, Quick find and the shortcuts panel.
   { name: 'import-empty', run: async p => { await press('#imp-file')(p); await p.waitForSelector('#impd #impf') } },

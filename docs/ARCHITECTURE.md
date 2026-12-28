@@ -747,7 +747,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   and, when the filter's sets come out the same, the same `plan` object, so
   views memoized on the plan don't redraw. Undo keeps 80 snapshots; `soft()`
   recomputes 180 ms after the last keystroke.
-- **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`: Plans, Releases, This plan's pages and Team in one scroll area over a footer of you and Settings; the screen shown and the one rail row marked both come from `usePage()` in `state/page.ts`),
+- **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`: Plans, Releases and Team in one scroll area over a footer of you and Settings; the screen shown and the one rail row marked both come from `usePage()` in `state/page.ts`),
   the main column (`Main.tsx`: app bar, summary, toolbar, the six views),
   the editor drawer (`Editor.tsx` choosing `ItemEditor`, `ReleaseEditor` or
   `PlanSettings`), History, Settings, Import, Quick find, the page keys
@@ -1326,7 +1326,8 @@ shape the golden tests pin against the classic model, which has no such dates.
   column), `planner.gnotes` (Grid notes in full), `planner.stepw`, `planner.tlh`,
   `planner.drw` (drawer width) / `planner.hpw` (History width; dragged on
   `.drh`, applied as `--drw`/`--hpw`), `planner.theme`, `planner.edmore`,
-  `planner.plansrail` / `planner.relrail` / `planner.pagesrail` / `planner.teamrail` (rail sections collapsed),
+  `planner.plansrail` / `planner.relrail` / `planner.teamrail` (rail sections collapsed; `planner.pagesrail`, of the
+  *This plan* section that #1066 moved into the tab row, is no longer read),
   `planner.edsec` (editor sections open), `planner.clickopens` (what a click
   opens), `planner.keys` (`'0'`: single-key shortcuts off), `planner.recent` (Quick find's recent picks and searches),
   `planner.namehint`, `planner.notex.<planId>` (sample note dismissed),

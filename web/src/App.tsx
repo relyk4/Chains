@@ -14,10 +14,6 @@ import { setFull } from './state/actions';
 import { Calendar } from './surfaces/Calendar';
 import { Toasts } from './ui/Toasts';
 import { Poker } from './surfaces/Poker';
-import { Decisions } from './surfaces/Decisions';
-import { Roadmap } from './surfaces/Roadmap';
-import { Raid } from './surfaces/Raid';
-import { Report } from './surfaces/Report';
 import { Retro } from './surfaces/Retro';
 import { Standup } from './surfaces/Standup';
 import { Health } from './surfaces/Health';
@@ -164,7 +160,7 @@ function useTabTitle(page: Page, gated: boolean) {
 
 export function App() {
   const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading), none = useStore(s => s.noPlans);
-  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
+  const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
   useTabTitle(page, gated);
   // Full screen belongs to the page it was turned on in, the only one with the button that ends it (#687).
@@ -177,7 +173,8 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'item' ? <ItemPage /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'news' ? <NewsPage /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'item' ? <ItemPage /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'news' ? <NewsPage /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'portfolio' ? <Portfolio />
+        : page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap' ? <Main page={page} /> : none ? <NoPlans /> : <Main page="plan" />}
     </div>
     <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />

@@ -70,8 +70,9 @@ export function unnudge() {
 /** A summary chip or bar part: highlight its items and show the first, or clear the highlight when it's already on. Only
  * the map can show one, so another view gives way to it. */
 export function toggleFocus(k: string) {
-  const v = store.get().v, on = v.focus !== k || v.view !== 'map';
-  setView({ focus: on ? k : null, sel: null, selRel: null, view: 'map' });
+  // From one of the plan's own pages the click goes to the map, as from another view (#1066).
+  const v = store.get().v, on = v.focus !== k || v.view !== 'map' || v.decisions || v.raid || v.report || v.roadmap;
+  setView({ focus: on ? k : null, sel: null, selRel: null, view: 'map', decisions: false, raid: false, report: false, roadmap: false });
   if (on) requestAnimationFrame(() => showFirst('#grid .chart :is(.b,.mk,.xk):not(.dim)'));
 }
 export function zoomBy(dir: 1 | -1) {

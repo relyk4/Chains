@@ -1,4 +1,4 @@
-// The Decision log (#330): the open plan's decisions in the main area instead of the plan (view state `decisions`),
+// The Decision log (#330): the open plan's decisions, a tab of the plan drawn in place of its views (view state `decisions`, #1066),
 // while its module is on, in the logs' shared layout (logparts.tsx, #355). Every change goes through state/decisions.ts.
 import { useState } from 'react';
 import { yearDay } from '../../../shared/dates';
@@ -23,7 +23,7 @@ export function Decisions() {
   const all = S.decisions ?? [], d = all.find(x => x.id === selDec), nArch = all.filter(x => x.archived).length;
   const ql = q.trim().toLowerCase(), list = all.filter(x => (arch || !x.archived) && (!only || x.status === only)
     && (!ql || [x.title, x.by, x.decision, x.why, x.options, DST[x.status]].join('\n').toLowerCase().includes(ql)));
-  return <LogPage icon="scale" pre="dec" id="decs" title="Decision log" n={all.length - nArch} noun="decisions" add={add} sel={!!d} q={q} setQ={setQ}
+  return <LogPage icon="scale" pre="dec" id="decs" tab="decisions" title="Decision log" n={all.length - nArch} noun="decisions" add={add} sel={!!d} q={q} setQ={setQ}
     empty={all.length ? null : <LogEmpty pre="dec" icon="scale" title="No decisions yet" say="Record what was decided, by whom and why, and link it to the plan items it concerns." add={add} />}
     filters={<Segmented className="log-seg" id="dec-fs" aria-label="Status" attr="data-st" value={only || 'all'} onPick={v => setOnly(v === 'all' ? '' : v)}
       choices={[{ v: 'all' as const, label: 'All' }, ...STS.map(s => ({ v: s, label: DST[s] }))]} />}

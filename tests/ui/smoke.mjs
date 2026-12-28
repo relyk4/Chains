@@ -86,7 +86,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const msRow = $('#grid .lr.msh .ow')?.textContent, xRow = $('#grid .lr.exth .ow')?.textContent;
       $('[data-view=board]').click(); await settle(); const col = String($$('.kn-card[data-col=blocked]').length);
       $('[data-view=map]').click(); await settle();
-      $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report'); const rpt = $('#rpt-prog').textContent;
+      $('#tab-report').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report'); const rpt = $('#rpt-prog').textContent;
       ok(blocked === '1' && col === blocked && rpt.includes(`, ${blocked} blocked,`), `blocked: the summary (${blocked}), the Board's column (${col}) and the Status report agree`);
       ok(mn === '6' && msRow === `${mr} of ${mn} reached` && rpt.includes(`${mr} of ${mn} milestones reached`), `milestones: the summary, the map's row (${msRow}) and the report count all ${mn}`);
       ok(xn === '5' && xRow === `${xd} of ${xn} delivered` && rpt.includes(`${xd} of ${xn} external`), `externals: the summary, the map's row (${xRow}) and the report count all ${xn}`);

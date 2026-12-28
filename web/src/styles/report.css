@@ -3,8 +3,7 @@
    (.rpt-stage) on the right, so the preview reads as the document; stacked under 900px. The report itself (.rpt-doc)
    is what prints: the print rules at the end apply only while it is on the page, so other print styles (#347) never
    meet these. */
-.rpts{height:100vh;height:100dvh;overflow:hidden}
-.rpt-body{flex:1;display:grid;grid-template-columns:var(--rpt-side) minmax(0,1fr);min-height:0;overflow:hidden}
+.rpt-body{flex:1;display:grid;grid-template-columns:var(--rpt-side) minmax(0,1fr);min-height:0;border:1px solid var(--line);border-radius:var(--r-2);overflow:hidden}
 .rpt-side{display:flex;flex-direction:column;gap:var(--s5);min-height:0;padding:var(--s4);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
 .rpt-tools{display:flex;flex-direction:column;gap:var(--s4)}
 .rpt-tools>.btn{align-self:flex-start}
@@ -68,19 +67,17 @@
 }}
 
 @media screen and (max-width:900px){
- .rpts{height:auto;overflow:visible}
  .rpt-body{grid-template-columns:minmax(0,1fr);overflow:visible}
  .rpt-side{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
  .rpt-stage{padding:var(--s4) var(--s3);overflow:visible}
  .rpt-doc{padding:var(--s4)}
- .rpts .appbar .bl,.rpts .log-pn{display:none}
 }
 
 /* Print: only the report, in the light theme, on plain pages. */
 @media print{
  html:has(#rpt-doc){color-scheme:light}
- body:has(#rpt-doc)>:not(#root),#root:has(#rpt-doc)>:not(#app),#app:has(#rpt-doc)>:not(#rpt),#rpt>.appbar,.rpt-side,.rpt-stage-h,.rpt-stage>.err{display:none !important}
- #app:has(#rpt-doc),.rpts,.rpt-body,.rpt-stage{display:block;height:auto;max-width:none;padding:0;border:0;background:none;overflow:visible}
+ body:has(#rpt-doc)>:not(#root),#root:has(#rpt-doc)>:not(#app),#app:has(#rpt-doc)>:not(.main),.main:has(#rpt-doc)>:not(.content),.content:has(#rpt-doc)>:not(#views),#rpt>.pph,.rpt-side,.rpt-stage-h,.rpt-stage>.err{display:none !important}
+ #app:has(#rpt-doc),.main:has(#rpt-doc),.content:has(#rpt-doc),#views:has(#rpt-doc),.rpts,.rpt-body,.rpt-stage{display:block;height:auto;max-width:none;padding:0;border:0;background:none;overflow:visible}
  .rpt-doc{max-width:none;padding:0;border:0;background:none;box-shadow:none}
  .rpt-bar,.rpt-bar>.meter-f{print-color-adjust:exact}
  .rpt-sec{margin-top:var(--s5)}

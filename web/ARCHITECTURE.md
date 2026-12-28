@@ -110,6 +110,7 @@ classic page had:
 | Releases | `#relv` | `v.view === 'rel'` (`v.relPage`: a release's page, null the list) |
 | Board | `#kanv` | `v.view === 'board'` (`v.bdSprint`: the sprint picked, null the current one) |
 | Backlog | `#bkv` | `v.view === 'backlog'` |
+| Decision log, Risks & issues, Status report, High-level roadmap | `#decs`, `#raids`, `#rpt`, `#rm`, alone in `#views` in place of the view panels (Main.tsx) | `v.decisions`, `v.raid`, `v.report`, `v.roadmap` (a flag each, so the plan's stored `view` keeps its values), a plan open, the page's module on: `usePage()` in `state/page.ts` |
 | Editor drawer, Plan settings | `aside#dr` (App.tsx) | `v.sel`, `v.selRel` or `v.calOpen` |
 | Item editor docked in the Backlog | the same `aside#dr`, in `.bk-dock` (Backlog.tsx) | `v.sel` on the Backlog from 900px wide, unless `v.drFull` (`state/dock.ts`) |
 | History | `aside#hp` | `v.histOpen` |
@@ -129,6 +130,10 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component. Th
 190), so a model file never reaches for `window`, `document`, `localStorage` or `fetch` (lint refuses them there).
 
 ### Module pages are built from parts
+
+The plan's own pages (Decision log, Risks & issues, Status report, High-level roadmap) are tabs of the plan, not module
+pages: `Main` keeps its app bar, summary and toolbar and draws the page in `#views` (`.main.pgm`, one screen tall).
+Each starts with `PlanPageHead` (`surfaces/ToolPage.tsx`): its title, a count or status, its own buttons pushed right.
 
 A page in place of `<Main />` (Standup, Ideas, the lobbies, Dashboard…) is a `ToolPage` (`surfaces/ToolPage.tsx`:
 app bar, title, Search, content) filled with the parts in `src/ui/parts.tsx`: `Toolbar`, `Section`/`SectionHead`,

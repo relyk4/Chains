@@ -12,20 +12,19 @@ import { Empty } from '../ui/parts';
 import { SearchField } from '../ui/SearchField';
 import { Arm } from './edparts';
 import { LinkTextArea } from './LinkText';
-import { PageHeader } from './ToolPage';
+import { PlanPageHead } from './ToolPage';
 
 interface Add { label: string; run: () => void }
 
-/** The page: header, then the centered empty state while the log has no entry at all, else the list beside the panel.
- * pre names the ids (`${pre}-h`, `-add`, `-filt`, `-q`, `-arch-on`). */
-export function LogPage({ pre, id, icon, title, n, noun, add, empty, q, setQ, filters, archived, list, pane, sel }: {
-  pre: string; id: string; icon: string; title: string; n: number; noun: string; add: Add | null; empty: ReactNode | null; q: string; setQ: (q: string) => void;
+/** The page, a panel of the plan's tab row (tab): its head line, then the centered empty state while the log has no
+ * entry at all, else the list beside the panel. pre names the ids (`${pre}-h`, `-add`, `-filt`, `-q`, `-arch-on`). */
+export function LogPage({ pre, id, tab, icon, title, n, noun, add, empty, q, setQ, filters, archived, list, pane, sel }: {
+  pre: string; id: string; tab: string; icon: string; title: string; n: number; noun: string; add: Add | null; empty: ReactNode | null; q: string; setQ: (q: string) => void;
   filters: ReactNode; archived: { n: number; on: boolean; set: (on: boolean) => void }; list: ReactNode; pane: ReactNode; sel: boolean;
 }) {
-  const plan = useStore(s => s.plan.S.title);
-  return <main className={'main log ' + id + (sel ? ' has-sel' : '')} id={id}>
-    <PageHeader icon={icon} title={title} titleId={pre + '-h'} bar={<><Count n={n} label={`${n} ${noun}`} /><span className="log-pn muted" data-tip={plan} data-tipcut="">{plan}</span></>}
-      end={add ? <button className="btn pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button> : null} />
+  return <div className={'log ' + id + (sel ? ' has-sel' : '')} id={id} role="tabpanel" aria-labelledby={'tab-' + tab}>
+    <PlanPageHead icon={icon} title={title} titleId={pre + '-h'} bar={<Count n={n} label={`${n} ${noun}`} />}
+      end={add ? <button className="btn sm pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button> : null} />
     {empty ?? <div className="log-body">
       <section className="log-list" aria-labelledby={pre + '-h'}>
         <div className="log-filt" id={pre + '-filt'}>
@@ -38,7 +37,7 @@ export function LogPage({ pre, id, icon, title, n, noun, add, empty, q, setQ, fi
       </section>
       {pane}
     </div>}
-  </main>;
+  </div>;
 }
 
 /** The first-run state, centered in the page both ways: what the log is for, and New. Also the panel while nothing is

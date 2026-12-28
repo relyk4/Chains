@@ -3,7 +3,7 @@
 // key already handled is skipped. Nothing fires while typing in a field. On Scrum poker the round owns the single keys
 // (votes, ?, C, R, V, Enter), so only Ctrl/Cmd+K, / and the G sequences apply there. Settings can turn the single keys off.
 import { useEffect, useRef } from 'react';
-import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings, goView, keysOpen, linkSel, moveSel, newTask, openSel, selItem, toggleLines, toggleTags } from './commands';
+import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPage, goPoker, goSettings, goView, keysOpen, linkSel, moveSel, newTask, openSel, selItem, toggleLines, toggleTags } from './commands';
 import { del } from '../state/items';
 import { leaveItemPage, onItemPage } from '../state/itemRoute';
 import { inSettings } from '../state/route';
@@ -19,6 +19,7 @@ import { clearHits } from '../state/search';
 import { mselAll, mselClear } from './Bulk';
 
 const GO: [KeyId, () => void][] = [['map', () => goView('map')], ['grid', () => goView('grid')], ['gantt', () => goView('gantt')], ['rel', () => goView('rel')], ['board', () => goView('board')], ['backlog', () => goView('backlog')], ['metrics', () => goView('metrics')], ['story', () => goView('story')],
+  ['decisions', () => goPage('decisions')], ['raid', () => goPage('raid')], ['report', () => goPage('report')], ['roadmap', () => goPage('roadmap')],
   ['cal', goCalendar], ['poker', goPoker], ['settings', goSettings]];
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const;
 /** G was pressed: the next key, within a moment, picks where to go. */

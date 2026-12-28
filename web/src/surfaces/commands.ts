@@ -7,12 +7,11 @@ import { cell } from '../state/cell';
 import { go } from '../state/items';
 import { onItemPage } from '../state/itemRoute';
 import { inSettings, leaveSettings, openSettings } from '../state/route';
-import { addDecision, showDecisions } from '../state/decisions';
-import { showRoadmap } from '../state/roadmap';
-import { showReport } from '../state/report';
+import { addDecision } from '../state/decisions';
+import { hasPlanPage, showPlanPage, type PlanPage } from '../state/page';
 import { showObjectives } from '../state/objectives';
 import { showNews } from '../state/news';
-import { addRaid, showRaid } from '../state/raid';
+import { addRaid } from '../state/raid';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
 import { sprints } from '../state/sprints';
@@ -36,6 +35,8 @@ export function goView(view: View) {
   setView({ view, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false, relPage: view === 'rel' ? null : v.relPage });
   if (view === 'grid') requestAnimationFrame(() => document.querySelector<HTMLElement>('#gridv .gt')?.focus({ preventScroll: true }));
 }
+/** One of the open plan's own pages (Decision log, Risks & issues, Status report, High-level roadmap), while it is on. */
+export function goPage(p: PlanPage) { if (hasPlanPage(p) && leaveSettings()) showPlanPage(p) }
 /** The sidebar's Calendar or Scrum poker button, so its rules (signed in, module on, Settings' hold) apply. */
 const press = (id: string) => { const b = document.getElementById(id); if (b) b.click(); return !!b };
 export const goCalendar = () => press('cal-btn');
@@ -167,12 +168,12 @@ export const COMMANDS: Cmd[] = [
   { id: 'go-health', g: 'go', name: 'Go to Health check', icon: 'status', on: () => !!document.getElementById('hc-btn'), run: goHealth },
   { id: 'go-ideas', g: 'go', name: 'Go to Ideas', icon: 'help', on: () => !!document.getElementById('id-btn'), run: goIdeas },
   { id: 'go-objectives', g: 'go', name: 'Go to Objectives', icon: 'flag', on: () => !!document.getElementById('pio-btn'), run: () => { if (leaveSettings()) showObjectives() } },
-  { id: 'go-decisions', g: 'go', name: 'Go to the Decision log', icon: 'scale', on: () => !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) showDecisions() } },
-  { id: 'new-decision', g: 'new', name: 'New decision', icon: 'plus', on: () => can() && !!document.getElementById('dec-btn'), run: () => { if (leaveSettings()) addDecision() } },
-  { id: 'go-raid', g: 'go', name: 'Go to Risks & issues', icon: 'alert', on: () => !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) showRaid() } },
-  { id: 'new-raid', g: 'new', name: 'New risk or issue', icon: 'plus', on: () => can() && !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) addRaid() } },
-  { id: 'go-roadmap', g: 'go', name: 'Go to the High-level roadmap', icon: 'gantt', on: () => !!document.getElementById('rm-btn'), run: () => { if (leaveSettings()) showRoadmap() } },
-  { id: 'go-report', g: 'go', name: 'Go to the Status report', icon: 'list-checks', on: () => !!document.getElementById('rpt-btn'), run: () => { if (leaveSettings()) showReport() } },
+  { id: 'go-decisions', g: 'go', name: 'Go to the Decision log', icon: 'scale', key: KEY.decisions, on: () => hasPlanPage('decisions'), run: () => goPage('decisions') },
+  { id: 'new-decision', g: 'new', name: 'New decision', icon: 'plus', on: () => can() && hasPlanPage('decisions'), run: () => { if (leaveSettings()) addDecision() } },
+  { id: 'go-raid', g: 'go', name: 'Go to Risks & issues', icon: 'alert', key: KEY.raid, on: () => hasPlanPage('raid'), run: () => goPage('raid') },
+  { id: 'new-raid', g: 'new', name: 'New risk or issue', icon: 'plus', on: () => can() && hasPlanPage('raid'), run: () => { if (leaveSettings()) addRaid() } },
+  { id: 'go-roadmap', g: 'go', name: 'Go to the High-level roadmap', icon: 'signpost', key: KEY.roadmap, on: () => hasPlanPage('roadmap'), run: () => goPage('roadmap') },
+  { id: 'go-report', g: 'go', name: 'Go to the Status report', icon: 'list-checks', key: KEY.report, on: () => hasPlanPage('report'), run: () => goPage('report') },
   { id: 'go-portfolio', g: 'go', name: 'Go to Portfolio', icon: 'gantt', on: there('pf-btn'), run: () => { press('pf-btn') } },
   { id: 'go-dashboard', g: 'go', name: 'Go to Dashboard', icon: 'chart', on: there('db-btn'), run: () => { press('db-btn') } },
   ...CAL_PAGES.map(([v, l, icon]): Cmd => ({ id: 'go-cal-' + v, g: 'go', name: `Go to Calendar: ${l}`, icon, on: () => !!document.getElementById('cal-btn') && calPage(v), run: () => { goCalendar(); showView(v) } })),

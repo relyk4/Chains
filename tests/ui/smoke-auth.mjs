@@ -112,7 +112,7 @@ try {
   const M = await page(html, {local: {'planner.recent': JSON.stringify({picks: [{kind: 'plan', id: 'x', name: 'Old secret', sub: ''}], qs: []}), 'planner.last': plan.id,
     [`planner.gviews.${plan.id}`]: JSON.stringify([{id: 'v1', name: 'Mo private view', cols: [{k: 'name'}], sort: [], filt: {}}]), [`planner.gview.${plan.id}`]: 'v1', [`planner.qf.${other.id}`]: JSON.stringify([{id: 'q1', name: 'Mo filter', q: 'is:blocked'}])}, session: {['planner.rptdraft.' + plan.id]: '{"summary":"Old draft"}'}}, '#ttl');
   await saved();
-  M.$('#rpt-btn').click(); await until(() => M.$('#rpt-sum'), 'the report draft');
+  M.$('#tab-report').click(); await until(() => M.$('#rpt-sum'), 'the report draft');
   ok(M.$('#rpt-sum').value === '' && !JSON.stringify(stored(M.w)).includes('Old '), 'a report draft and recent picks stored before without a person are deleted, and shown to no one');
   M.typeTo(M.$('#rpt-sum'), 'Mo draft: Sam is behind'); await settle();
   // Private Grid views and saved filters from before go to the first person who signs in: Mo.
@@ -137,7 +137,7 @@ try {
   {const sams = await views(S), keys = Object.keys(was.local).filter(k => /^planner\.(gviews?|qf)\./.test(k));
     ok(mos.includes('Mo private view') && !sams.includes('Mo private view') && keys.length >= 3 && keys.every(k => /^planner\.(gviews?|qf)\.\d+\.\w+$/.test(k)) && keys.some(k => was.local[k].includes('Mo filter')),
       `private Grid views and saved filters from before go to the first person who signs in, on every plan, and to no one after (${mos} | ${sams})`)}
-  S.$('#rpt-btn').click(); await until(() => S.$('#rpt-sum'), 'the report draft as Sam');
+  S.$('#tab-report').click(); await until(() => S.$('#rpt-sum'), 'the report draft as Sam');
   ok(S.$('#rpt-sum').value === '', 'the last person\'s report draft isn\'t in the next one\'s form');
   await find(S);
   ok(!S.$('#qf-list').textContent.includes('Acquire') && Object.keys(was.local).some(k => k.startsWith('planner.recents.') && was.local[k].includes('Acquire')), 'nor are their recent picks and searches in Quick find');
@@ -146,7 +146,7 @@ try {
   await until(() => S.reloads(), 'Sam\'s tab to load again');
   const back = stored(S.w); S.close();
   const M2 = await page(html, back, '#ttl'); await settle();
-  M2.$('#rpt-btn').click(); await until(() => M2.$('#rpt-sum'), 'the report draft as Mo again');
+  M2.$('#tab-report').click(); await until(() => M2.$('#rpt-sum'), 'the report draft as Mo again');
   ok(M2.$('#rpt-sum').value === 'Mo draft: Sam is behind', 'a tab shown again loads as whoever is signed in now, and Mo\'s own draft is still there for Mo');
   // The save fails as Mo signs out: the page asks first, and nothing is said about someone else.
   M2.$(`#plans .rli[data-plan="${plan.id}"]`).click(); await until(() => M2.$('#ttl'), 'the plan'); await saved();

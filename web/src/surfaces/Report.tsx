@@ -1,4 +1,4 @@
-// The Status report (#332): the open plan's one-page report in the main area (view state `report`) while its module is
+// The Status report (#332): the open plan's one-page report, a tab of the plan (view state `report`, #1066), while its module is
 // on. The left column holds the form (Since, RAG, summary, Save) or a saved report's actions, over the saved reports;
 // the right column shows the report as a page: the live preview of a new one, or a saved one as it was sent (#356).
 // Print shows only the report (report.css).
@@ -10,7 +10,7 @@ import { buildReport, decHeads, defaultSince, ragChip, RAGS, type Rag, type Repo
 import type { Computed, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
-import { useCanEdit, usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
 import { go } from '../state/items';
 import { usePlanModCan } from '../state/planModules';
@@ -33,7 +33,7 @@ import { planRag, showRoadmap } from '../model/roadmapView';
 import { useRmOn } from '../state/roadmap';
 import { RoadmapChart } from './RoadmapChart';
 import { Empty, ErrorRetry, FieldGroup, LoadState, Meter, SectionHead, Skeleton } from '../ui/parts';
-import { PageHeader } from './ToolPage';
+import { PlanPageHead } from './ToolPage';
 
 interface Version { id: number; ts: number; note: string }
 const RAG_KEYS = Object.keys(RAGS) as Rag[];
@@ -51,7 +51,6 @@ function readDraft(plan: string): DraftState {
 }
 
 export function Report({ plan }: { plan: string }) {
-  const title = useStore(s => s.plan.S.title);
   const saveds = useLoad(plan, () => listReports(plan)), list = saveds.data, [open, setOpen] = useState<number | null>(null);
   const [showArch, setShowArch] = useState(false), mayChange = usePlanModCan('reports');
   const saved = (m: SavedMeta) => { if (list) saveds.put([m, ...list]); else saveds.retry(); setOpen(m.id) };
@@ -74,15 +73,15 @@ export function Report({ plan }: { plan: string }) {
       <button className="btn sm quiet" id="rpt-arch-t" aria-expanded={archOpen} onClick={() => setShowArch(!archOpen)}><Ico n={archOpen ? 'chev-down' : 'chev-right'} />Archived<Count n={arch.length} /></button>
       {archOpen ? <ul className="stack" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
   </section>;
-  return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
-    <PageHeader icon="list-checks" title="Status report" titleId="rpt-h" search={false} bar={<span className="log-pn muted" data-tip={title} data-tipcut="">{title}</span>}
-      end={<button className="btn" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>} />
+  return <div className={'rpts' + (open !== null ? ' has-sel' : '')} id="rpt" role="tabpanel" aria-labelledby="tab-report">
+    <PlanPageHead icon="list-checks" title="Status report" titleId="rpt-h"
+      end={<button className="btn sm" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>} />
     <div className="rpt-body">
       {open !== null ? <SavedView key={open} plan={plan} id={open} back={() => setOpen(null)} saves={saves} onChange={changed} onGone={gone} />
         : list || saveds.err ? <Draft plan={plan} lastAt={cur[0]?.at_vid ?? list?.[0]?.at_vid ?? null} onSaved={saved} saves={saves} />
           : <><aside className="rpt-side" aria-label="Reports">{saves}</aside><Stage label="Preview" /></>}
     </div>
-  </main>;
+  </div>;
 }
 
 /** The right column: the report as a page on a plain desk, under a label saying what it is. */
