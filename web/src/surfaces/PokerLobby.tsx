@@ -7,6 +7,7 @@ import { copyInvite, getArchived, joinSession, newSession, pokerErr, pokerList, 
 import { tmFmt, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Card, Empty, ErrorRetry, Meta, Section, Skeleton } from '../ui/parts';
 import { PageHeader } from './ToolPage';
@@ -67,10 +68,7 @@ function StartForm({ onClose }: { onClose: () => void }) {
     <p id="pk-start-p">Name it after what you're estimating, or leave it blank. You pick the deck and add stories once it's open.</p>
     <form onSubmit={create}>
       <label className="field">Name<input id="pk-name" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} /></label>
-      <div className="btns"><span className="grow"></span>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn pri" id="pk-go" type="submit" disabled={busy}><Ico n="plus" />Start session</button>
-      </div>
+      <FormFoot id="pk-start" okId="pk-go" ok={<><Ico n="plus" />Start session</>} off={busy} onCancel={onClose} />
     </form>
   </>;
 }
