@@ -999,6 +999,10 @@ in its corner and plays once. A still shows the thing being done, from whole row
 its top or left. The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
 you can now do, its sentence how; a change that explains itself gets none.
 
+### Tour `#tour`, `.tour-ring` (`news.css`, #990)
+A popover beside a 2px accent ring round the real control, at most `--news-w` wide: a title, a sentence or two, *Back*
+and *Next*. The page isn't dimmed or locked. Never point at something that isn't a control the reader uses next.
+
 ## Writing
 
 Write for a project manager: plain, friendly and short.
