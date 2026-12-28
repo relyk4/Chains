@@ -117,4 +117,31 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
   ok($('#itemp h3').textContent === 'You can\'t open this item', 'so does a plan that can\'t be opened');
   await leave('#itp-plan');
   ok($('#ttl').value === 'Sample plan', 'its button goes back to the plan that was open');
+
+  // Opened from the map, so leaving it goes back in the tab's history, a moment after the plan has changed.
+  const now = () => w.localStorage.getItem('planner.last');
+  const page = async () => {$('[data-view=map]').click(); await settle(); pclick(barOf('1.3.2')); await settle(); $('#ed-page').click(); await settle()};
+  const more = async m => {$('#more-btn').click(); await settle(); $(`#more [data-m=${m}]`).click()};
+  await page(); w.revealed.length = 0;
+  press('k', d, {ctrlKey: true}); await settle(); typeTo($('#qf-q'), '1.1.1'); await settle(); press('Enter', $('#qf-q')); await until(() => $('#grid'), 'the map back'); await settle();
+  ok(isOpen() && w.revealed.some(e => e.isConnected && e.closest('#grid .b')?.querySelector('.cd').textContent === '1.1.1'), 'a search pick made on a page brings the item into view on the map');
+  await page(); await more('dup'); await until(() => now() !== id && $('#views'), 'the copy'); await settle(); await saved();
+  const copy = now();
+  ok(w.location.hash === '' && (await api('plans/' + copy)).name !== 'Sample plan' && $('#ttl').value === (await api('plans/' + copy)).name, 'Duplicate plan on a page leaves you in the copy');
+  $('[data-view=backlog]').click(); await settle(); await go(addr); await until(() => $('#f-name'), 'the other plan\'s item'); await settle();
+  ok(now() === id && $('.itp-crumb [aria-current=page]').textContent === '1.3.2', 'an address in another plan opens that plan');
+  w.history.back(); await until(() => now() === copy && $('#views'), 'the plan before'); await settle();
+  ok($('#ttl').value !== 'Sample plan' && !$('#bkv').closest('[hidden]'), 'and Back returns to the plan and view you were in');
+  await page(); await more('scn'); await until(() => $('#sc-name'), 'the Scenarios dialog'); typeTo($('#sc-name'), 'What if'); $('#sc-fork').click(); await until(() => $('#sc-bar') && $('#views'), 'the scenario'); await settle();
+  ok(now() !== copy && (await api('plans/' + now())).scenario_of === copy, 'a new scenario made on a page leaves you in the scenario');
+  $('#sc-back').click(); await until(() => now() === copy, 'the live plan'); await settle();
+  await page(); await more('arch'); await until(() => now() !== copy && $('#views'), 'another plan'); await settle();
+  ok(now() === id && !(await api('plans')).some(p => p.id === copy), 'Archive plan on a page leaves you in another plan');
+
+  // A server that can't be reached is not a plan that isn't there.
+  const real = w.fetch; w.fetch = (u, o) => String(u).endsWith('plans/' + copy) ? Promise.reject(new w.TypeError('Failed to fetch')) : real(u, o);
+  await go(addr.replace(id, copy)); await until(() => $('#itp-retry'), 'the message');
+  ok($('#itemp h3').textContent === 'This item can\'t be loaded', 'a plan the server can\'t be asked for says so');
+  w.fetch = real; $('#itp-retry').click(); await until(() => $('#f-name'), 'the item'); await settle();
+  ok(now() === copy, 'and Try again opens it');
 });

@@ -51,6 +51,12 @@ const goBtns = (C: Computed, list: string[], cls: string) => list.map((d, i) => 
 export const lateTxt = (C: Computed, id: string): ReactNode[] => lateHeld(C, id) ? [<br />, <span className="ltc">Held up by overdue:</span>, ' ', goBtns(C, C.lateUp[id]!, 'lnk inl late')] : [];
 export const heldTxt = (C: Computed, list: string[]): ReactNode[] => list.length ? [<br />, 'Held up by: ', goBtns(C, list, 'lnk inl bad')] : [];
 
+/** Which links an item's status breaks, in words; '' when none. */
+export function linkWarn(C: Computed, id: string): string {
+  const w = C.warn[id] ?? [];
+  return w.length ? `Status breaks ${w.length === 1 ? 'a link' : w.length + ' links'}: ${w.map(l => `this is ${l.type[1] === 'S' ? 'started' : 'done'} but ${C.lbl[l.id]} has not ${l.type[0] === 'S' ? 'started' : 'finished'} (${l.type})`).join('; ')}.` : '';
+}
+
 /** An objective's or feature's tasks' span and flags under its own dates (#557). */
 function grpLines(C: Computed, g: GrpDates): ReactNode[][] {
   const l: ReactNode[][] = [], s = spanTxt(g), n = g.rk?.length ?? 0;
@@ -101,22 +107,35 @@ function pairFocus(b: HTMLButtonElement) {
 /** A step or gate button: after its action, focus moves to its pair if a re-render disabled it. */
 export const act = (a: string, fn: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => { const b = e.currentTarget; fn(); if (PAIR[a]) pairFocus(b) };
 /** A plan date field: typing a whole date or picking one edits softly, after the undo snapshot taken on focus. */
-export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string; min?: string; max?: string; outside?: string; check?: (v: string) => string; required?: boolean; placeholder?: string } & Record<`data-${string}`, string>) {
+export function DateIn({ value, set, ...rest }: { value: string; set: (S: Plan, v: string) => void; label: ReactNode; id: string; 'aria-describedby'?: string; min?: string; max?: string; outside?: string; check?: (v: string) => string; required?: boolean; placeholder?: string; onRefuse?: (why: string) => void } & Record<`data-${string}`, string>) {
   return <DateField value={value} onFocus={beginEdit} onChange={v => soft(S => set(S, v))} {...rest} />;
 }
-/** A button that asks for a second click before it fires (Delete). */
-export function Arm({ label, armed: alabel, onFire, tip, icon, ...rest }: { label: string; armed: string; onFire: () => void; tip?: string; icon?: string } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & Record<`data-${string}`, string>) {
+/** A button that asks for a second click before it fires (Delete). quiet: until then it shows only its icon, the label
+ * being its name and tooltip. */
+export function Arm({ label, armed: alabel, onFire, tip, icon, quiet, className, ...rest }: { label: string; armed: string; onFire: () => void; tip?: string; icon?: string; quiet?: boolean } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & Record<`data-${string}`, string>) {
   const [on, setOn] = useState(false), t = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
-  return <button data-tip={tip} {...rest} data-armed={on ? '1' : undefined} onClick={() => { clearTimeout(t.current); if (on) { setOn(false); onFire(); return } setOn(true); t.current = setTimeout(() => setOn(false), 3500) }}>{icon ? <Ico n={icon} /> : null}{on ? alabel : label}</button>;
+  const bare = quiet && !on;
+  return <button data-tip={bare ? label : tip} aria-label={bare ? label : undefined} className={bare ? className + ' icon' : className} {...rest} data-armed={on ? '1' : undefined} onClick={() => { clearTimeout(t.current); if (on) { setOn(false); onFire(); return } setOn(true); t.current = setTimeout(() => setOn(false), 3500) }}>{icon ? <Ico n={icon} /> : null}{on ? alabel : bare ? null : label}</button>;
 }
 
 /** The items an entry of a plan-data log concerns (Decision log #330, Risks & issues #328), each opening in the plan, then
  * a search to link more; pre: the id prefix (`${pre}-links`, `-link`, `-iq`). only: the items it may link (a roadmap
  * bar #397: objectives and features); title: the field's name. */
 export function LinkedItems({ C, ids, pre, link, only, title = 'Linked items' }: { C: Computed; ids: string[]; pre: string; link: (item: string, on: boolean) => void; only?: (t: Item) => boolean; title?: string }) {
-  const [open, setOpen] = useState(false), [q, setQ] = useState(''), items = ids.filter(x => C.map[x]);
-  return <div className="field ilinks" id={pre + '-links'}><span>{title}<Count n={items.length} /></span>
+  const [open, setOpen] = useState(false), [q, setQ] = useState(''), items = ids.filter(x => C.map[x]), box = useRef<HTMLDivElement>(null);
+  // Esc in the open list closes the list alone. On the window, so it comes before the dialog's own Esc on the document.
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !box.current?.contains(e.target as Node)) return;
+      e.preventDefault(); e.stopPropagation(); setOpen(false);
+      box.current.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+    };
+    addEventListener('keydown', esc, true);
+    return () => removeEventListener('keydown', esc, true);
+  }, [open]);
+  return <div ref={box} className="field ilinks" id={pre + '-links'}><span>{title}<Count n={items.length} /></span>
     {items.length ? <div className="ilist">{items.map(x => <ItemChip key={x} C={C} d={x} all meta={<IconButton icon="x" className="sm" data-unlink={x} label={`Unlink ${C.lbl[x]} ${C.map[x]!.name}`} onClick={() => link(x, false)} />} />)}</div> : null}
     <div className="btns"><button className="btn sm" id={pre + '-link'} aria-expanded={open} onClick={() => setOpen(!open)}><Ico n="link" />{open ? 'Done linking' : 'Link items'}</button></div>
     {open ? <div className="pickw"><span className="srch"><Ico n="search" /><input id={pre + '-iq'} type="search" aria-label="Find an item to link" placeholder="Search the plan's items" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>

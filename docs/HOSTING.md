@@ -766,7 +766,10 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   webhook address, or any address that takes a JSON POST, and turn the card on.
   After each save of a plan open to everyone, the server posts who changed it
   and up to 10 of the changes, at most once a minute per plan (later changes
-  wait and go in the next post). Restricted plans are never posted. The body is
+  wait and go in the next post). Restricted plans are never posted, and what
+  changed while a plan was restricted is not posted later either: the first
+  change of a field after the plan is opened again gives only the new value
+  (`old` is null). The body is
   `{text, event: "plan_changed", plan: {id, name}, by, changes, more}`; Slack
   and Teams show `text`. *Send a test message* checks the address. The address
   is a secret kept in `secrets.json`; the page only shows its host, and errors

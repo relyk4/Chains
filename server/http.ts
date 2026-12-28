@@ -1,6 +1,7 @@
 // The request handler: security headers on every reply, the Host/Origin/Content-Type gate, body limits, the page's
 // files, and dispatch to the plan and integration endpoints.
 import type { Server } from "bun";
+import { USER_NAME_MAX } from "../shared/plan";
 import { CFG, MAX_BODY, VERSION, WRITE_METHODS } from "./config";
 import { tx } from "./db";
 import { display, personById, signed, signIn } from "./people";
@@ -58,7 +59,7 @@ function groupsOf(h: Headers, login: string): string[] | null {
  * the name typed in the page, from X-User. */
 function userOf(h: Headers, ip: string): string | null {
   const name = CFG.user_header;
-  if (!name) return CFG.local ? null : head(strip(unquote(h.get("x-user") ?? "")) || "unknown", 80);
+  if (!name) return CFG.local ? null : head(strip(unquote(h.get("x-user") ?? "")) || "unknown", USER_NAME_MAX);
   if (CFG.proxies.size && !CFG.proxies.has(ip)) return null;
   // Bun joins repeated headers with ", ", so two copies (the proxy passed on one the client sent instead of replacing
   // it) show as a comma; trust neither. A single value with ", " in it is refused too: sign-in names don't have one.

@@ -6,7 +6,7 @@ import { nid, normViews } from '../model/core';
 import type { GridView } from '../model/types';
 import { cell } from './cell';
 import { K, LS } from './prefs';
-import { mutate, store, toast } from './store';
+import { clearFlt, mutate, store, toast } from './store';
 import { usePlan } from './hooks';
 
 interface GvState { pid: string; mine: GridView[]; active: string; draft: GridView | null }
@@ -43,6 +43,8 @@ export const gridViewNow = () => { const s = gv.get(); return s.draft ?? saved(s
 
 /** Changes what the Grid shows: marks the view edited until it's saved or discarded, or changed back. */
 export function editGridView(fn: (v: GridView) => void) { const v = clone(gridViewNow()); fn(v); put({ draft: sameView(v, saved(gv.get())) ? null : v }) }
+/** Every filter on the Grid's rows: the view's own and, in Default, the toolbar's status, owner and query filter too. */
+export function clearGridFilters() { if (gridViewNow().id === DEFAULT_ID) clearFlt(); editGridView(v => { v.filt = {} }) }
 export function pickGridView(id: string) { put({ active: id, draft: null }) }
 export function discardGridView() { put({ draft: null }) }
 

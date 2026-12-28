@@ -4,7 +4,8 @@
 // CSP's img-src allows data: and blob:. The PDF prints that image cut into landscape pages, each on its own canvas.
 import { MONTHS } from '../model/core';
 import { xmlSafe } from '../model/export';
-import { download, fileSafe } from './api';
+import { download } from './api';
+import { fileSafe } from '../model/fileName';
 import { store, toast } from './store';
 
 /** Canvas limits: 16384px a side, and 16.7M pixels in all (iOS Safari's, the smallest of the browsers'). */
@@ -33,7 +34,7 @@ function cssText() {
 
 /** The tokens and inherited text styles of the theme the image uses, as an inline style; bg reads the background with
  * that theme on. */
-function themeStyle(light: boolean, bg: (root: CSSStyleDeclaration) => string) {
+export function themeStyle(light: boolean, bg: (root: CSSStyleDeclaration) => string) {
   const root = document.documentElement, was = root.dataset.theme;
   // Switching the theme and back before the next paint shows nothing on screen.
   if (light) root.dataset.theme = 'light';

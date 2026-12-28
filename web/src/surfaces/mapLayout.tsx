@@ -4,7 +4,7 @@
 // given; the component measures.
 import type { CSSProperties, ReactNode } from 'react';
 import { checkTxt, days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
-import { extProgress, featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, msProgress, placedIn, rkTxt, rowsVisible, sayLink, selChain, stepsShown, tasksUnder, whyHidden } from '../model/compute';
+import { extProgress, featsOf, focusSet, held, heldSay, heldUp, idk, inTop, itemState, lateHeld, linkState, lvlOf, msProgress, placedIn, rkTxt, rowsVisible, sayLink, selChain, stepsShown, tasksUnder, stateSay, whyHidden } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import { PtGrid } from '../model/ptgrid';
 import type { Computed, Item, Link, Nudge, Plan, RelStat, Row, ViewCtx } from '../model/types';
@@ -214,13 +214,13 @@ function mapRows(K: Ctx, hid: HidLinks) {
     const it = row as Item;
     const lvl = PM ? 0 : lvlOf(C, it), cd = C.lbl[it.id]!, pad = rowPad(lvl, W, zf), leaf = it.type === 'task' || it.type === 'ms' || it.type === 'ext';
     const dim = (leaf ? F && !F.has(it.id) : !grpIn(it)) ? ' dim' : '', on = (sel === it.id ? ' on' : '') + (v.msel.includes(it.id) ? ' msel' : '');
-    const ef = C.eff[it.id]!, chn = leaf && held(C, it.id) ? ' chain' : '';
+    const ef = itemState(C, it), chn = leaf && (held(C, it.id) || heldUp(C, it)) ? ' chain' : '';
     const relN = it.type === 'task' ? S.releases.find(r => r.id === C.relOf[it.id])?.name : it.type === 'feat' ? S.releases.find(r => r.id === it.rel)?.name : '';
-    const icon = leaf ? <KindGlyph C={C} n={it} rich /> : <button className="car" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${cd}`} data-tip={it.collapsed ? 'Expand' : 'Collapse'}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button>;
+    const icon = leaf ? <KindGlyph C={C} n={it} rich broken={brokenOf(it.id)} /> : <button className="car" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${cd}`} data-tip={it.collapsed ? 'Expand' : 'Collapse'}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button>;
     const add = it.type === 'obj' || it.type === 'feat' ? <button data-tip={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`} className="lra" data-addto={it.id} aria-label={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`}><Ico n="plus" /></button> : null;
     const rk = PM && C.rank[it.id], fp = PM && it.type === 'task' ? map[it.parent!] : undefined, fc = fcol(C, it);
     const fpl = fp ? <i data-tip={`Feature: ${C.lbl[fp.id]} ${fp.name}`} className="fpl" style={fc ? { '--fpc': fc } as CSSProperties : undefined}><b>{C.lbl[fp.id]}</b><span>{fp.name || 'Untitled'}</span></i> : null;
-    L.push(<div key={it.id} className={`lr ${it.type}${PM ? ' pm' : ''}${on}${dim}${rdn(it.id)}`} data-id={it.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, it)} style={{ height: RH, paddingLeft: pad }}>
+    L.push(<div key={it.id} className={`lr ${it.type}${PM ? ' pm' : ''}${on}${dim}${rdn(it.id)}`} data-id={it.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, it, brokenOf(it.id))} style={{ height: RH, paddingLeft: pad }}>
       <Fcs C={C} n={it} />
       {PM && it.type !== 'task' ? null : <span data-tip={`Drag up or down to ${PM ? 'change its priority' : 'reorder'}. Or use Move up and Move down in its editor`} className="grip" style={{ left: pad - 13 * zf }} aria-hidden="true"><Ico n="grip" /></span>}
       {rk ? <span data-tip={`Priority ${rk}`} className="prk">{`${rk} ·`}</span> : null}
@@ -233,8 +233,9 @@ function mapRows(K: Ctx, hid: HidLinks) {
       const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };
       const df = C.df[it.id] || {}, cls = [ef, lateHeld(C, it.id) ? 'lchain' : '', chn, C.warn[it.id] ? 'warn' : '', df.ls ? 'lstart' : '', df.od ? 'over' : df.rk ? 'risk' : '', v.critOn && C.crit.has(it.id) ? 'crit' : '', rxP.has(it.id) ? 'rpre' : '', rdn(it.id), cdir(it.id), on, dim].join(' ');
       const st: CSSProperties = { left: bL(s), top: y + 7 * zf, width: TW || bx(s) - bx(s - 1) - 2 * P, height: h, lineHeight: `${h - 3}px` }; if (fc) (st as Record<string, string | number>)['--fc'] = `inset 0 4px 0 ${fc}`;
+      const say = stateSay(C, it) + heldSay(C, it);
       const spT = (it.sp === undefined ? '' : `, ${it.sp} story points`) + (it.check?.length ? `, checklist ${checkTxt(it)}` : '') + (it.repeat ? ', repeats' : '');
-      B.push(<div key={it.id} data-tip={`${cd} ${it.name}: ${LBL[ef]}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} role="img" aria-label={`${cd} ${it.name}: ${LBL[ef]}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} className={`b ${cls}`} data-id={it.id} style={st}>
+      B.push(<div key={it.id} data-tip={`${cd} ${it.name}: ${say}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} role="img" aria-label={`${cd} ${it.name}: ${say}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} className={`b ${cls}`} data-id={it.id} style={st}>
         {it.sp !== undefined ? <span className="bsp">{it.sp}</span> : null}
         {S.taskLabel === 'key' ? <span className="cd">{tkKey(it) || cd}</span> : <><span className="cd">{cd}</span>{it.name}</>}
       </div>);

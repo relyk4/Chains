@@ -50,8 +50,10 @@ export interface Item {
    * not copies, since every version stores the whole plan. Absent: nothing pulled yet, or all blank.
    * blocked (#667), only on a Blocked task: true, a pull brought it (a tracker status of that name), so it goes when the
    * tracker's does; 'plan', it was set in the plan and a pull keeps it. Absent, on a task from before the mark: the first
-   * pull settles it, the tracker's if the tracker says Blocked, else the plan's. */
-  synced?: { notes?: string; custom?: Record<string, string>; blocked?: true | 'plan' };
+   * pull settles it, the tracker's if the tracker says Blocked, else the plan's.
+   * twin (#860), only on an item with no ticket key: a pull brought issues it could be, but not surely, so they were
+   * added beside it. While one of that name is there, Send changes makes no issue for it or for what is under it. */
+  synced?: { notes?: string; custom?: Record<string, string>; blocked?: true | 'plan'; twin?: true };
   /** Externals only (#380): the item in another plan this one follows; its date and status come from there. */
   xref?: Xref;
   /** Tasks only (#413): how often it repeats; marked done, it gets its next copy, which takes this over. Absent: once. */
@@ -273,7 +275,8 @@ export interface Computed {
  * tasks whose owner is in these teams (#333). labels (#382): only tasks with any of these labels ('' is none). sts (#389): only tasks in these of the plan's statuses. q (#387): a query (shared/search.ts) the tasks, milestones and externals shown match. mine, My work (#333): true, the signed-in person's items; text, the
  * owner picked without a sign-in. Either way their predecessors show too. sprints (#552): only tasks whose own sprint
  * is one of these ('' is none). */
-export interface Flt { hide: string[]; compact: boolean; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[]; q?: string; sprints?: string[];
+/** hide: the task states hidden; stuck: tasks that are held up show all the same (the Blocked and waiting pick). */
+export interface Flt { hide: string[]; compact: boolean; stuck?: true; owner?: boolean; owners?: string[]; teams?: number[]; mine?: true | string; labels?: string[]; sts?: string[]; q?: string; sprints?: string[];
   /** Releases (a task's own or its feature's, '' for none) and features, by id (#744). */
   rels?: string[]; feats?: string[] }
 /** A person from People & teams, for the owner, team and My work filters (#333). */

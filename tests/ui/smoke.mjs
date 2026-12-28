@@ -21,6 +21,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.tip')?.textContent.startsWith('Change log and saved versions') && hb.getAttribute('aria-label') === 'History' && !hb.hasAttribute('title'), 'focusing a toolbar button shows its tooltip; its name stays its aria-label');
     hb.blur(); await settle(); ok(!$('.tip'), 'the tooltip goes when focus leaves');
     ok(!$$('[title]').length, 'no element uses the browser\'s title tooltip');
+    ok($('#undo').getAttribute('aria-description') === '(Ctrl+Z)' && !$('#grid .b[data-tip]').hasAttribute('aria-description'), 'a hint is a control\'s description, less what its name says already (#934)');
     const bar = $('#grid .b'); bar.dispatchEvent(new w.PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}));
     ok(!$('.tip'), 'a map bar\'s tooltip waits a moment');
     await until(() => $('.tip'), 'the map bar\'s tooltip'); ok($('.tip')?.textContent.startsWith(bar.getAttribute('data-tip')) && bar.getAttribute('aria-label') === bar.getAttribute('data-tip'), 'hovering a map bar shows its hint, the same text as its accessible name');
@@ -40,10 +41,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,scn,json,csv,jira,png,pngl,pdf,arch', 'More holds only this plan: settings, duplicate, scenarios, downloads, map export, archive');
   key('Escape'); await settle();
   ok(!$('#more') && d.activeElement === $('#more-btn'), 'Esc closes More and returns focus to its button');
+  ok(d.title === $('#ttl').value + ' · Relyk Chains', 'the browser tab names the plan: ' + d.title);
   $('#app-set').click(); await settle();
+  ok(d.title === 'Settings · Relyk Chains', 'and Settings');
   ok($('#apd #ap-sample') && $('#apd #ap-backup') && w.location.hash === '#settings', 'Settings is a page at #settings, with New sample plan and the backup');
   $('#ap-sample').click(); await saved();
-  ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan', 'New sample plan closes Settings and opens a second sample');
+  ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan 2', 'New sample plan closes Settings and opens a second sample, numbered');
   {const sid = $('#plans .rli.on').closest('[data-plan]').dataset.plan;
     $('[data-view=grid]').click(); await saved(); $('[data-view=map]').click(); await saved();
     ok(sid && (await api('plans/' + sid)).rev === 1, 'switching views on a new sample plan saves no new version (#300)');}
@@ -60,7 +63,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#smd .chip.alert[data-focus=warn]') && $('#smd .chip.alert[data-focus=bklink]') && /held up/.test($('#smd [data-focus=blocked]').textContent) && /milestones/.test($('#smd').textContent), 'Details lists every problem at full count, and milestones and externals');
     $('#smd [data-focus=warn]').click(); await settle();
     ok($('#smd [data-focus=warn]').getAttribute('aria-pressed') === 'true', 'a problem in Details highlights like a chip');
-    $('#smd [data-focus=warn]').click(); key('Escape'); await settle();
+    key('Escape'); await settle();
+    ok(!$('#smd') && $('#lit[data-focus=warn][aria-pressed=true]') && /link conflict/.test($('#lit').textContent), 'with Details shut the line still shows what is highlighted (#642)');
+    key('Escape'); await settle();
+    ok(!$('#lit') && pressed() === '', 'and Esc clears it');
+    $('[data-view=grid]').click(); await settle(); chip('late').click(); await settle();
+    ok($('[data-view=map]').getAttribute('aria-selected') === 'true' && chip('late').getAttribute('aria-pressed') === 'true', 'a chip clicked on the Grid goes to the map and highlights there');
+    chip('late').click(); await settle();
     ok(!$('#smd'), 'Esc closes Details');
     // #595: blocked, milestones and externals read the same in the summary, the map's section rows, the Board and the
     // Status report.
@@ -250,7 +259,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const es = () => $$('#grid path.e'), n0 = es().length, g0 = $$('#grid line.g').length, linesOn = () => w.localStorage.getItem('planner.lines') !== '0';
     const vwState = async id => {$('#vw-btn').click(); await settle(); const b = $('#vwl ' + id), r = [b.getAttribute('aria-checked'), b.getAttribute('aria-disabled')]; press('Escape'); await settle(); return r};
     ok(n0 > 0 && linesOn() && !w.localStorage.getItem('planner.lines'), 'a fresh browser opens the map with dependency lines on');
-    press('l'); await settle();
+    // Focus is on the row Esc left it on, where L would link that row (below).
+    d.activeElement.blur(); press('l'); await settle();
     ok(!es().length && !$('#grid .tp.lk') && !$('#grid .lnh') && w.localStorage.getItem('planner.lines') === '0', 'L hides every dependency line, tag and nudge band, and remembers it');
     ok($$('#grid line.g').length === g0 && g0 > 0 && $$('#grid .rgl').length > 0, 'milestone, external and release gate lines stay');
     ok((await vwState('#tags')).join() === 'false,true', 'Link tags is disabled while lines are off');
@@ -267,7 +277,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('[data-view=map]').click(); await settle();
     {const ttl = $('#ttl'); ttl.focus(); press('l', ttl); await settle(); ok(!linesOn(), 'or while typing in a field'); ttl.blur()}
     press('L'); await settle();
-    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back')}
+    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back');
+    const r = $$('#grid .lr').find(x => x.querySelector('.cd')?.textContent === '2.1.3'); r.focus(); press('l', r); await until(() => $('#dr.open #f-pick')?.getAttribute('aria-expanded') === 'true', 'L on a focused row to open its dependency picker (#610)');
+    ok(linesOn() && $('#f-name').value === r.querySelector('.nm').textContent, 'L on a focused row, with nothing selected, adds a dependency to it and leaves the lines alone (#610)');
+    $('#dr [data-act=close]').click(); await settle(); press('Escape'); await settle(); d.activeElement.blur()}
   {const h0 = parseFloat($('#grid .b').style.height);
     $('#zm-in').click(); await settle();
     ok(parseFloat($('#grid .b').style.height) > h0 && $('#grid').style.getPropertyValue('--z') === '1.1', 'zoom in redraws the map larger');
@@ -541,6 +554,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#app').classList.contains('fullmap') && $('#fs-btn').getAttribute('aria-pressed') === 'true', 'Full screen hides the sidebar and header');
   $('#fs-btn').click(); await settle();
   ok(!$('#app').classList.contains('fullmap'), 'and the button brings them back');
+  $('#fs-btn').click(); await settle(); $('#app-set').click(); await settle();
+  ok($('#apd') && !$('#app').classList.contains('fullmap'), 'going to Settings ends full screen, so its title and Back show (#687)');
+  $('#ap-x').click(); await until(() => $('#fs-btn'), 'the plan to show again');
   $('#lgd-btn').click(); await settle();
   ok($('#lgd') && $('#lgd').dataset.view === 'map' && $('#lgd-on').textContent === 'Dependency map' && $$('#lgd section').length > 5, 'Legend opens for the map view');
   $('#lgd-x').click(); await settle();
@@ -564,6 +580,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const k = $('#ganttv .tk[data-id]'), id = k.dataset.id; k.focus(); k.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
     ok(k.tabIndex === 0 && isOpen() && $('#dr .panel-hd h2').textContent.length && $$('#ganttv .tsum[tabindex="0"], #ganttv .tmk[tabindex="0"]').length > 1, `Enter on a focused Gantt bar opens it (${id})`);
     $('#dr [data-act=close]').click(); await settle()}
+  // milestone and external lines (#564), drawn with nothing selected and before the bars, so those cover them
+  {const row = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c).dataset.id, line = (m, t) => $(`#ganttv .tlln[data-m="${row(m)}"][data-task="${row(t)}"]`);
+    ok(line('M2', '1.1.1') && line('M2', '1.1.3') && line('X3', '1.3.2')?.classList.contains('late') && !line('X1', '1.2.2').classList.contains('late'), 'the Gantt draws each milestone\'s and external\'s lines, a conflict in the late colour');
+    ok($$('#ganttv .tllh').some(l => l.dataset.tip.startsWith('Conflict: 1.3.2 is planned to start ')) && $('#ganttv .tlls').compareDocumentPosition($('#ganttv .tk')) & 4, 'a line\'s tooltip says why it conflicts, and bars are drawn over the lines')}
   // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
   {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
     const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
@@ -818,7 +838,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#qe #q-name') && $('#qe-min').getAttribute('aria-expanded') === 'true', 'expanding quick edit brings its fields back');
     // The autosave after the two Undos re-renders the map; let it land before reading focus.
     await saved(); press('Escape', $('#q-name')); await settle();
-    ok(!qe() && !$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit and focus goes back to the item');
+    ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and puts focus back on it (#610)');
+    {const r = rowOf('2.1.1'); r.focus(); press('Delete', r); await settle();
+      ok($('#del-h')?.textContent === 'Delete 2.1.1?', 'Delete on a focused row asks about that row, not the one left selected (#610)');
+      $('#del-no').click(); await settle(); rowOf('2.1.3').focus()}
+    press('Escape', rowOf('2.1.3')); await settle();
+    ok(!$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'a second Esc clears the selection');
+    press('ArrowUp', rowOf('2.1.3')); await settle();
+    ok(!isOpen() && d.activeElement === rowOf('2.1.2') && $('#grid .b.on')?.dataset.id === rowOf('2.1.2').dataset.id, 'an arrow on a focused row moves from that row with nothing selected, and the panel stays shut (#687)');
+    press('Escape', rowOf('2.1.2')); await settle(); press('Escape', rowOf('2.1.2')); await settle();
     pc(barOf('2.1.3')); await settle(); pc(barOf('2.1.3')); await settle();
     ok(!qe() && !isOpen(), 'clicking the open item again closes quick edit');
     pc(barOf('2.1.3')); await settle(); pc($('#tal')); await settle();
@@ -1089,5 +1117,5 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   row('Mark me done').click(); await settle();
   ok($('#dr').classList.contains('open') && $('#dr [data-sec=notes]').open && $('#f-notes').value.startsWith('Click me and set Status to Done.'), 'a lesson\'s how-to is in its Notes, which the starter plan shows open');
   $('#app-set').click(); await settle(); $('#ap-starter').click(); await until(() => $$('#plans [data-plan]').length === 2, 'a second starter plan'); await saved();
-  ok($('#ttl').value === 'Starter plan' && (await api('plans')).length === 2, 'Settings > Plans and storage > New starter plan makes another');
+  ok($('#ttl').value === 'Starter plan 2' && (await api('plans')).length === 2, 'Settings > Plans and storage > New starter plan makes another');
 });
