@@ -2,7 +2,7 @@
 // keeps versions and follows the live plan's access), opened like any plan; these calls fork, apply and discard one.
 import { api, ApiError, type PlanMeta } from './api';
 import { compared, compareWith } from './baseline';
-import { flush, openPlan, store, toast } from './store';
+import { flush, openPlan, store, toast, toastWithBack } from './store';
 
 const url = (id: string, p = '') => `/api/plans/${encodeURIComponent(id)}${p}`;
 
@@ -35,7 +35,7 @@ export async function applyScenario(): Promise<void> {
     return;
   }
   await openPlan(sc.of);
-  toast(`Applied "${cur.name}". Its edits are now one version in the live plan's History.`);
+  toastWithBack(`Applied "${cur.name}". Its edits are now one version in the live plan's History.`);
 }
 
 /** Delete the open scenario and go back to its live plan. */
