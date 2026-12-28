@@ -74,8 +74,8 @@ function suggestions(q: string, S: Plan, planNames: string[], setQ: (s: string) 
 }
 
 export interface Ctx { pool: PlanHit[]; sprints: Sprints | null; teams: Team[]; planNames: string[]; q: string; query: Query; S: Plan; cur: string | null; remote: Remote | null; remoteErr: string; more: ReadonlyMap<string, number>; close: () => void; setQ: (s: string) => void; grow: (k: string) => void; runCmd: (run: () => void) => void;
-  /** The selected item's own steps (change status…), and what it is called. */
-  sel: { name: string; steps: Opt[] } | null }
+  /** The item search was opened on: what it is called, and what can be done with it. */
+  sel: { name: string; rows: Opt[] } | null }
 
 /** all's first rows as a group; only those drawn are built, since every key typed comes through here. */
 export function capped<T>(key: string, title: string, all: readonly T[], opt: (x: T) => Opt, ctx: Ctx, total = all.length): Group {
@@ -169,13 +169,11 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
   if (!only && !f.plan) {
     const raw = ctx.q.trim().toLowerCase(), gt = raw.startsWith('>'), ws = gt ? raw.slice(1).split(/\s+/).filter(Boolean) : query.words;
     const hit = (s: string) => { const t = s.toLowerCase(); return ws.every(w => t.includes(w)) };
-    const cs = COMMANDS.filter(c => c.on() && hit(`${c.name} ${c.words ?? ''}`)), steps = (ctx.sel?.steps ?? []).filter(o => hit(o.name));
+    const cs = COMMANDS.filter(c => c.on() && hit(`${c.name} ${c.words ?? ''}`));
     actsFirst = gt || cs.some(c => c.name.toLowerCase() === raw);
     const opt = (c: (typeof COMMANDS)[number]): Opt => ({ key: 'cmd' + c.id, icon: ico(c.icon), name: c.name, kbd: c.key, label: c.name, run: () => ctx.runCmd(c.run) });
     acts = CMD_GROUPS.flatMap(([g, title]) => {
-      const of = cs.filter(c => c.g === g), at = of.findIndex(c => c.id === 'del'), rows = of.map(opt);
-      // The selected item's own steps come before Delete.
-      if (g === 'sel') rows.splice(at < 0 ? rows.length : at, 0, ...steps);
+      const rows = g === 'sel' ? (ctx.sel?.rows ?? []).filter(o => hit(o.name)) : cs.filter(c => c.g === g).map(opt);
       return rows.length ? [capped('cmd-' + g, g === 'sel' && ctx.sel ? `Selected: ${ctx.sel.name}` : title, rows, o => o, ctx)] : [];
     });
   }

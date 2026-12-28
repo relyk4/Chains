@@ -1282,6 +1282,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     setv($('#qf .qf-q'), 'type:task'); await settle();
     const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
     ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[data-g=tp] .qf-ic .dot').length === 8 && $('[data-g=tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
+    // #993: after Show all the mark is on the first new row of that group, not back at the top of the list.
+    {const q = () => $('#qf .qf-q'), on = () => $('#qf-list [aria-selected=true]'); setv(q(), 't'); await settle();
+      const g = () => [...$$('#qf-list [data-g]')].filter(g => g.querySelector('.qf-more')).at(-1), id = g().dataset.g, first = $('#qf-list [data-g]').dataset.g;
+      for (let i = 0; i < 80 && on() !== g().querySelector('.qf-more'); i++) {key('ArrowDown', {}, q()); await settle()}
+      key('Enter', {}, q()); await settle(); const rows = [...$$(`#qf-list [data-g="${id}"] [role=option]`)];
+      ok(id !== first && rows.length > 8 && rows.indexOf(on()) === 8 && q().getAttribute('aria-activedescendant') === on().id, `Show all marks the first row it adds (${id}, ${rows.indexOf(on())} of ${rows.length})`)}
     setv($('#qf .qf-q'), 'owner:'); await settle();
     ok($('#qf-g-sg') && $$('#qf-list [role=option]').some(o => /^owner:/.test(o.textContent)), 'typing owner: suggests owners');
     setv($('#qf .qf-q'), 'zq '.repeat(11)); await settle();
@@ -1309,6 +1315,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const say = $('#toast')?.textContent ?? '', got = (await task(me.id)).status;
       ok(!dlg() && got === other[1] && say.includes(other[0]), `picking a status there sets it and says so (${got}: ${say})`);
       $('#undo').click(); await settle(); ok((await task(me.id)).status === me.status, 'and Undo puts it back');
+      // Typing to reach a step: a second Enter takes the value it has now, a held one takes nothing, and a new link waits for a choice.
+      {const to = async w => {$('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); setv(box(), w); await settle(); key('Enter', {}, box()); await settle()}, now = async () => {const t = await task(me.id); return JSON.stringify([t.status, t.owner, t.sprint, t.deps])}, was = await now(), left = [];
+        for (const w of ['owner', 'status', 'sprint', 'link']) {await to(w); key('Enter', {repeat: true}, box()); await settle(); const held = !!dlg(); key('Enter', {}, box()); await settle(); left.push([w, held, !!dlg(), await now() === was]); if (dlg()) {key('Escape', {}, box()); await settle()}}
+        ok(left.every(([w, held, open, same]) => held && same && open === (w === 'link')), `typing to reach a step, a second Enter changes nothing, nor does a held one (${JSON.stringify(left)})`)}
+      // The rows under Selected act on the item the heading names, however search was opened.
+      {const [a, b] = ts.filter(t => $(`#grid .lr[data-id="${t.id}"]`)).slice(-2), pick = async t => {$(`#grid .lr[data-id="${t.id}"]`).click(); await settle()}, sel = () => $('#qf-g-cmd-sel')?.textContent ?? '', code = t => $(`#grid .lr[data-id="${t.id}"] .cd`)?.textContent ?? '';
+        await pick(a); key('k', {ctrlKey: true}, d.body); await settle(); const one = sel(); key('Escape', {}, box()); await settle();
+        await pick(b); $('#vw-btn').click(); await settle(); $('#vw-find').click(); await settle(); const two = sel();
+        setv(box(), '>delete the selection'); await settle(); key('Enter', {}, box()); await until(() => $('#del-h'), 'the Delete question');
+        ok(one.includes(a.name) && two.includes(b.name) && one !== two && $('#del-h').textContent.includes(two.match(/Selected: (\S+)/)[1] + '?'), `View > Find an item acts on the item selected now (${one}; ${two}; ${$('#del-h').textContent})`);
+        $('#del-no').click(); await settle()}
+      // Go to History and Plan settings from an open item panel, and from an item's page.
+      {const go = async t => {$('#srch-box').click(); await settle(); setv(box(), '>' + t); await settle(); key('Enter', {}, box()); await settle(); await settle()}, id = me.id, seen = [];
+        const open = async () => {$(`#grid .lr[data-id="${id}"]`).dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true})); await until(isOpen, 'the side panel')};
+        await open(); await go('history'); seen.push(!!$('#hist-btn[aria-pressed=true]') && !$('#f-name'));
+        await open(); await go('plan settings'); seen.push(!$('#f-name') && isOpen());
+        for (const [t, there] of [['history', () => $('#hist-btn[aria-pressed=true]')], ['plan settings', () => isOpen() && !$('#f-name')], ['go to grid', () => $('#tab-grid[aria-selected=true]')]]) {
+          $('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); row('Open its page').click(); await until(() => $('#itemp'), 'the item\'s page');
+          await go(t); await until(() => !$('#itemp'), t + ' from the page'); seen.push(!!there())}
+        await go('go to dependency map');
+        ok(seen.every(Boolean), `Go to History and Plan settings take the place of an open item, in the panel or on its page (${seen})`);
+        key('Escape', {}, d.body); await settle(); key('Escape', {}, d.body); await settle()}
       // Go to every settings section there is (commands.ts keeps their names).
       $('#srch-box').click(); await settle(); setv(box(), '>settings:'); await settle(); $('#qf-list [data-g=cmd-set] .qf-more')?.click(); await settle();
       const go = $$('#qf-list [data-g=cmd-set] .qf-nm').map(e => e.textContent.replace('Settings: ', ''));
