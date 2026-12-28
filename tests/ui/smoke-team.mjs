@@ -1277,16 +1277,31 @@ try {
     const G = await page(PAT, html), head = n => G.$(`.bk-sec[data-sprint="${n}"]`);
     const backlog = async g => {g.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); await until(() => g.$('[data-view=backlog]') && g.$('#ttl')?.value === 'By hand', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-now'), 'its current sprint')};
     await backlog(G);
-    ok(!G.$('[data-sprint-act]') && !G.$('[data-sprint-state]'), 'by dates, the Backlog has no Start or Close');
+    ok(!G.$('[data-sprint-act=start],[data-sprint-act=close]') && !G.$('[data-sprint-state]'), 'by dates, the Backlog has no Start or Close');
+    const inS = async () => (await api(PAT, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task').map(i => i.sprint ?? '').join();
+    // Complete sprint (#747), by dates: only the task moves.
+    head(cur.name).querySelector('[data-sprint-act=complete]').click(); await until(() => G.$('#sprep-dlg'), 'Complete sprint');
+    ok(G.$('#sprep-dlg-sum').textContent === '0 tasks done · 1 not done' && G.$('[data-left=t1]') && G.$('#sprep-to').textContent.includes(next.name), 'it sums the sprint up and offers the next one');
+    G.$('#sprep-go').click(); await until(() => !G.$('#sprep-dlg'), 'it done'); await saved();
+    ok(await inS() === next.name && (await list()).find(s => s.id === cur.id).state === 'active', 'by dates, completing it only moves the task');
+    G.$('#undo').click(); await saved(); ok(await inS() === cur.name, 'Undo puts it back');
     G.$('#cal-btn').click(); await until(() => G.$('#cal-tab-cap'), 'the Calendar'); G.$('#cal-tab-cap').click(); await until(() => G.$('#cal-more-btn'), 'its menu');
     G.$('#cal-more-btn').click(); await settle();
     ok(G.$('#cap-by-dates').getAttribute('aria-checked') === 'true', 'the Calendar says the team goes by dates');
     G.$('#cap-by-hand').click(); await until(() => G.$('.cal-bar [data-sprint-act=close], #calendar [data-sprint-act=close]'), 'Close sprint beside the picker');
     await backlog(G);
     ok(head(next.name).querySelector('[data-sprint-act=start]').disabled && !head(cur.name).querySelector('[data-sprint-act=start]'), 'the next sprint can\'t start while one is active');
-    head(cur.name).querySelector('[data-sprint-act=close]').click(); await until(() => G.$('#spc-go'), 'the close dialog');
-    G.$('#spc-go').click(); await until(() => head(cur.name)?.querySelector('[data-sprint-state=closed]'), 'the Closed chip');
-    ok(!head(cur.name).querySelector('.bk-now') && (await list()).find(s => s.id === cur.id).state === 'closed', 'closing it from the Backlog closes it for the team');
+    // Complete sprint (#747), by hand: the sprint closes too, and Undo brings back the task, not the sprint.
+    head(cur.name).querySelector('[data-sprint-act=complete]').click(); await until(() => G.$('#sprep-go'), 'Complete sprint');
+    const real = G.w.fetch; G.w.fetch = (u, o) => String(u).endsWith('/close') ? Promise.resolve(new Response('{"error":"Not now"}', {status: 500})) : real(u, o);
+    G.$('#sprep-go').click(); await until(() => G.$('#sprep-err'), 'the refused close'); G.w.fetch = real;
+    ok(G.$('.bk-row[data-id=t1]').closest('.bk-sec').dataset.sprint === cur.name, 'a close that fails leaves the task where it was');
+    G.$('#sprep-go').click(); await until(() => !G.$('#sprep-dlg') && !head(cur.name), 'the closed sprint off the list'); await saved();
+    ok(await inS() === next.name && (await list()).find(s => s.id === cur.id).state === 'closed', 'completing it closes it and moves the task on');
+    ok(G.$('#toast').textContent.includes('Start ' + next.name) && !head(next.name).querySelector('[data-sprint-act=start]').disabled, 'and the next sprint can be started');
+    G.$('#undo').click(); await saved(); await until(() => head(cur.name)?.querySelector('[data-sprint-state=closed]'), 'the Closed chip');
+    ok(await inS() === cur.name, 'Undo puts the task back');
+    ok(!head(cur.name).querySelector('.bk-now') && (await list()).find(s => s.id === cur.id).state === 'closed', 'the sprint stays closed for the team');
     head(next.name).querySelector('[data-sprint-act=start]').click(); await until(() => G.$('#sps-go'), 'the start dialog');
     G.$('#sps-go').click(); await until(() => head(next.name)?.querySelector('.bk-now'), 'the next sprint is current');
     G.$('[data-view=board]').click(); await settle();

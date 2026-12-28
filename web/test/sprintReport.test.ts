@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
-import { completeSprint, sprintReport } from '../src/model/sprintReport';
+import { completeSprint, completeText, sprintReport } from '../src/model/sprintReport';
 
 const plan = (items: unknown[]) => norm({ title: 'P', items })!;
 const t = (id: string, x: object = {}) => ({ id, type: 'task', name: id.toUpperCase(), sprint: 'S1', sp: 2, ...x });
@@ -24,6 +24,15 @@ describe('sprintReport', () => {
   test('without a version from before the start, only done and not done', () => {
     const r = sprintReport('S1', null, N);
     expect([r.done.length, r.notDone.length, r.added, r.removed]).toEqual([1, 4, [], []]);
+  });
+});
+
+describe('completeText', () => {
+  const sum = (P: ReturnType<typeof plan>) => { const r = sprintReport('S1', null, P); return completeText(r.done, r.notDone) };
+  test('sums up done and not done, with their points', () => {
+    expect(sum(plan([t('a', { status: 'done', sp: 3 }), t('b', { sp: 2.5 }), t('c')]))).toBe('1 task done (3 SP) · 2 not done (4.5 SP)');
+    expect(sum(N)).toBe('1 item done (3 SP) · 4 not done (6 SP)');
+    expect(sum(plan([t('a', { sp: undefined })]))).toBe('0 tasks done · 1 not done');
   });
 });
 

@@ -20,8 +20,8 @@ import { addTask } from './bkAdd';
 import { secName } from './bkMove';
 import { Avatars } from './bkPickers';
 import { Row } from './bkRow';
-import { CreateSprint, SprintItems } from './bkSprint';
-import { ReopenItem, StateButton, StateChips } from './SprintActs';
+import { CreateSprint, goReport, SprintItems } from './bkSprint';
+import { CompleteActive, CompleteItems, ReopenItem, StateButton, StateChips } from './SprintActs';
 import { goCalendar } from './commands';
 
 /** The sections folded shut, by sprint; for this visit. */
@@ -78,8 +78,8 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
       {s.cap !== null
         ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
         : <span className="bk-cap">{`${s.sp} SP`}</span>}
-      {sprint ? <StateButton s={sprint} x={ctx} /> : null}
-      <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <><ReopenItem s={sprint} x={ctx} /><SprintItems s={sprint} canEdit={ctx.canEdit} /></> : null}</SectionMenu>
+      {!sprint ? null : sprint.state === 'active' ? <CompleteActive s={sprint} x={ctx} report={() => goReport(sprint)} /> : <StateButton s={sprint} x={ctx} />}
+      <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <><CompleteItems s={sprint} x={ctx} report={() => goReport(sprint)} /><ReopenItem s={sprint} x={ctx} /><SprintItems s={sprint} canEdit={ctx.canEdit} /></> : null}</SectionMenu>
     </div>
   </header>;
 }

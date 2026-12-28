@@ -191,6 +191,7 @@ const STATES: State[] = [
   // Managing sprints there (#746): Create sprint and the current sprint's menu. A page from before shows the Backlog.
   { name: 'backlog-sprint-new', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); if (await p.$('#bk-sp-new')) { await press('#bk-sp-new')(p); await p.waitForSelector('#sp-dlg') } } },
   { name: 'backlog-sprint-menu', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); const m = p.locator('.bk-sec:has(.bk-now) .bk-shr [aria-haspopup=menu]'); if (await m.count()) await m.click(); await p.waitForTimeout(200) } },
+  { name: 'backlog-sprint-complete', team: true, prep: byHand('active'), run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); if (await p.$('[data-sprint-act=complete]')) { await press('[data-sprint-act=complete]')(p); await p.waitForSelector('#sprep-dlg') } } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),

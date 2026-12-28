@@ -677,6 +677,11 @@ button.plan-cb:hover{background:var(--hover)}
 .plan-tc{padding:var(--s1) var(--s2);text-align:center}
 .plan-tc .plan-fr{margin-top:var(--s1)}
 .plan-v{display:block;color:var(--mute);font-size:var(--t-xs)}
+.cs-left{max-height:calc(var(--ctl) * 6);margin:0 0 var(--s3);padding:0;border:1px solid var(--line);border-radius:var(--r-2);list-style:none;overflow:auto}
+.cs-left li{display:flex;justify-content:space-between;gap:var(--s3);padding:var(--s2) var(--s3);font-size:var(--t-sm)}
+.cs-left li+li{border-top:1px solid var(--hair)}
+.cs-n{min-width:0;overflow-wrap:anywhere}
+.cs-left .muted{flex:none;font-size:inherit}
 .pi-sprints{max-height:var(--plan-list);margin:0 0 var(--s3);border:1px solid var(--line);border-radius:var(--r-2);overflow:auto}
 .pi-sl{margin:0;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line);color:var(--mute);font-size:var(--t-sm)}
 

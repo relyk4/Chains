@@ -590,7 +590,8 @@ those semantics.
 - **Sprint report and Complete sprint** (#381, decision 129;
   `model/sprintReport.ts`, `surfaces/SprintReport.tsx`): `versionBefore()`
   loads the versions at the sprint's start and end; `sprintReport()` compares
-  them with `comparePlans()`; `completeSprint()` runs inside `mutate()`. The
+  them with `comparePlans()`; `completeSprint()` runs inside `mutate()`, from the one dialog the
+  Backlog shares (`surfaces/CompleteDlg.tsx`, decision 237). The
   sprint's optional `goal` is a column on `sprints`, like `label`.
 - **Flow metrics** (#383, decision 130; `web/src/model/flow.ts`,
   `surfaces/Metrics.tsx`): the Metrics view loads the whole change log with
