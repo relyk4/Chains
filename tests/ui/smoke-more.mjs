@@ -1376,9 +1376,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(jd.name === 'relyk-chains-jira-export-jira.csv', 'More > Download for Jira (CSV) saves ' + jd.name);
     await drop(jd.text, 'jira-again.csv'); await toCur();
     ok($('#impsum').textContent === 'Nothing to add, nothing to update.', 'importing the Jira download into the same plan matches every item: ' + $('#impsum').textContent);
-    $('#impgo').click(); await saved();
-    const p2 = await plan();
-    ok(JSON.stringify(p2.items) === JSON.stringify(p.items) && p2.releases.length === 2, 'and changes nothing');
+    ok($('#impgo').disabled, 'and Import is off, with nothing to import');
+    $('#impclose').click(); await settle();
     $('#app-set').click(); await settle(); $('#ap-sample').click(); await saved();
     const sp = await plan(), sd = await grab('jira'), srows = parseCSV(sd.text), sh = srows[0], lab = srows.filter(r => r.some((v, i) => sh[i] === 'Labels' && v === 'relyk-milestone')).length;
     ok(lab === sp.items.filter(i => i.type === 'ms').length && srows.some(r => /-- Relyk Chains --\n[^]*\(SS/.test(r[sh.indexOf('Description')])), 'milestones go out labelled and SS links as description text');
@@ -1459,9 +1458,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // A link that would make a loop with the plan's own links (#659): C waits on B waits on A, then a file says A waits on C.
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,\nB,L-21,Story,L-1,L-11\nC,L-22,Story,L-1,L-21\n'); await pick($('#im-dest'), 'cur'); $('#impgo').click(); await saved();
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,L-22\nC,L-22,Story,L-1,\n'); await pick($('#im-dest'), 'cur');
-    ok(/^Nothing to add, nothing to update\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped\./.test($('#impnote').textContent), 'a link that would make a loop with the plan\'s links is counted as skipped, not as added: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
-    $('#impgo').click(); await saved();
-    ok((await plan()).items.find(i => i.key === 'L-11').deps.length === 0, 'and Import leaves it out');
+    ok(/^Nothing to add, nothing to update\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped: L-11 waits on L-22\./.test($('#impnote').textContent) && $('#impgo').disabled, 'a link that would make a loop with the plan\'s links is named as skipped, not added, and Import is off: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
     // Importing again (#663), with the fixtures in tests/imports: the counts are of what changes, Only new keeps a new
     // task's link to a task of the plan, and a key twice in the file or on another kind of item is flagged.
     await paste(again('again-plan.csv')); $('#impgo').click(); await saved();
@@ -1497,6 +1494,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await paste(long);
       const drawn = $$('#imprev tbody tr[data-imk]').length;
       ok(drawn < 100 && $('#imcount').textContent === '602 of 602 rows selected.' && /^Found 1 objective, 2 features, 600 tasks/.test($('#impsum').textContent), `a 602-row file draws only the rows in view (${drawn}) and counts them all: ` + $('#impsum').textContent);
+      ok($('#imprev').getAttribute('aria-rowcount') === '604' && $('#imprev tr[data-imk="r2"]').getAttribute('aria-rowindex') === '4', 'and the table gives its whole length, head included, and each row its place in it');
       const under = () => $('#imprev [aria-label="BG-3 Story 0 goes under"]');
       ok(under().textContent === 'BG-1 Big epic' && !$('.sel-m'), 'a row shows where it goes without its list of parents being made');
       await pick(under(), 'r:1');
@@ -1507,6 +1505,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#imnone').click(); await settle();
       ok($('#imcount').textContent === '0 of 602 rows selected.' && $('#impgo').disabled, 'Select none unticks the rows that are not drawn too');
       $('#impclose').click(); await settle()}
+    // A workbook of several sheets (#662): the first with rows is read, and any other can be picked.
+    {const bytes = readFileSync(join(ROOT, 'tests', 'imports', 'three-sheets.xlsx')), imp = $('#impf'); $('#imp-file').click(); await settle();
+      const imp2 = $('#impf') ?? imp; Object.defineProperty(imp2, 'files', {configurable: true, value: [Object.assign(new w.File(['x'], 'three-sheets.xlsx'), {arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)})]}); imp2.dispatchEvent(new w.Event('change', {bubbles: true}));
+      await until(() => $('#im-sheet'), 'the sheet list');
+      ok($('#im-sheet').textContent === 'Notes' && /^1 row in sheet "Notes" of three-sheets\.xlsx\./.test($('#impmap .hint').textContent), 'a workbook says which sheet was read: ' + $('#impmap .hint').textContent.slice(0, 60));
+      await pick($('#im-sheet'), '2'); await until(() => /sheet "Plan"/.test($('#impmap .hint').textContent), 'the Plan sheet');
+      ok(/Design/.test($('#imprev').textContent) && $('#imcount').textContent === '2 of 2 rows selected.', 'and reads another one when picked');
+      await pick($('#im-sheet'), '0'); await until(() => $('#impmsg').textContent, 'the message');
+      ok($('#impmsg').textContent === 'Sheet "Cover" has no data rows.' && $('#im-sheet').textContent === 'Plan', 'a sheet with no rows says so and leaves the one on show');
+      // Name on no column: the dialog says what is missing, beside the field and over the button.
+      await pick($('#im-name'), '-1');
+      ok($('#ix-name').textContent === 'Choose a column' && /^Choose the column that holds each item's name/.test($('#impsum').textContent) && $('#imcount').textContent === "0 of 2 rows selected, 2 can't be imported." && $('#impgo').disabled, 'with no Name column the dialog says so: ' + $('#impsum').textContent);
+      await pick($('#im-name'), '0');
+      // A double click makes one plan (#662).
+      const n0 = (await api('plans')).length; $('#impgo').click(); $('#impgo')?.click(); await until(() => !$('#impgo'), 'the import to finish'); await saved();
+      ok((await api('plans')).length === n0 + 1, 'a double click on Import makes one plan')}
     // Damaged or wrong files (#652): a cut-off CSV says what it lost, a file that isn't text or isn't a plan file is
     // refused in plain words, and a plan file with items that lost their place is repaired and says so.
     {const pickFile = (t, n) => {const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([t], n), {text: async () => t})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true}))};
