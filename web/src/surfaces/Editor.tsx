@@ -2,6 +2,7 @@
 // editor.js (renderDrawer, calForm, mapSet, depBlock, depCard, pickList, closeEditor, edBack), the drawer handlers in
 // handlers.js, actions.js (moveRow, gateRow, relGateRow, underRow) and the outside click in wiring.js.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { KIND } from '../model/core';
 import { usePlan, useStore } from '../state/hooks';
 import { hsReveal } from '../state/hscroll';
 import { setView, store, type ViewState } from '../state/store';
@@ -82,8 +83,9 @@ export function Editor({ openSettings }: { openSettings: () => void }) {
   if (calOpen && !it && !rx) body = <PlanSettings S={S} openSettings={openSettings} />;
   else if (rx) body = <ReleaseEditor key={rx.r.id} C={C} rx={rx} />;
   else if (it) body = <ItemEditor key={it.id} S={S} C={C} it={it} />;
+  const name = it ? `Edit ${KIND[it.type].toLowerCase()} ${C.lbl[it.id] ?? ''}`.trim() : rx ? 'Edit release' : calOpen ? 'Plan settings' : 'Edit item';
   // The probe comes first: React removes children in order, so it reads focus before the fields go.
-  return <aside id="dr" ref={ref} className={'panel' + (open ? ' open' : '')} aria-label="Edit item">{open ? <FocusProbe box={ref} onGone={x => { gone.current = x }} /> : null}{body}</aside>;
+  return <aside id="dr" ref={ref} className={'panel' + (open ? ' open' : '')} aria-label={name}>{open ? <FocusProbe box={ref} onGone={x => { gone.current = x }} /> : null}{body}</aside>;
 }
 /** Records, as the drawer's fields unmount and before the commit removes them, whether focus was in them. */
 function FocusProbe({ box, onGone }: { box: React.RefObject<HTMLElement | null>; onGone: (inside: boolean) => void }) {
