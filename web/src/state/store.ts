@@ -281,7 +281,8 @@ export function switchDemo(id: string) {
     const cur = state.cur;
     if (!cur || !Object.keys(cur.xrefs ?? {}).length) return;
     const p = await db.get(cur.id).catch(() => null);
-    if (p && state.demo?.id === id && state.cur?.id === p.id && p.rev >= state.cur.rev && !busy()) pullIn(p);
+    if (!p || state.demo?.id !== id || state.cur?.id !== p.id) return;
+    if (p.rev === state.cur.rev) set({ cur: { ...state.cur, xrefs: p.xrefs } }); else if (p.rev > state.cur.rev && !busy()) pullIn(p);
   });
 }
 /** Your name as typed (both name fields stay in step); saveMe() stores it when the field commits. */

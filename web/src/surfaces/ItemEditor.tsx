@@ -117,9 +117,10 @@ function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
   return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
     {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
 }
-/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
-export function putOwner(o: Item, v: string, ps: readonly OutPerson[] | undefined) {
-  const r = readOwner(v, ps ?? [], o.ownerId);
+/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see);
+ * `was` is the one linked before the typing, who keeps the link when several share the name. */
+export function putOwner(o: Item, v: string, ps: readonly OutPerson[] | undefined, was = o.ownerId) {
+  const r = readOwner(v, ps ?? [], was);
   o.owner = r.owner;
   if (r.id !== undefined) o.ownerId = r.id; else delete o.ownerId;
 }
@@ -133,11 +134,11 @@ export function usePeopleList(id: string) {
  * Typing or picking a person's name links the item to them (ownerId); other text unlinks it. The box keeps the text as
  * typed while you are in it, the plan the name it means. */
 export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null);
+  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
   const shown = typed !== null && sameText(typed, it.owner) ? typed : it.owner;
-  const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps) }) };
+  const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps, was.current) }) };
   return <>
-    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={beginEdit} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
+    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
     {el}
   </>;
 }
