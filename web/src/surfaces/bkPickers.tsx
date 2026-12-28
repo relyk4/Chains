@@ -2,7 +2,7 @@
 // ended, or free text), story points (common sizes or any number) and owner (people and the plan's owners, searchable).
 // Each pick is one plan edit, one Undo step.
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { initials, ownKey } from '../model/compute';
+import { initials, ownKey, whoColor } from '../model/compute';
 import { stOf, statuses } from '../model/statuses';
 import type { Item } from '../model/types';
 import { useStore } from '../state/hooks';
@@ -15,7 +15,6 @@ import { putOwner } from '../model/cells';
 import { putCell } from '../state/cells';
 import { CommitInput } from './edparts';
 import { itm, setStatus } from './ItemEditor';
-import { whoColor } from './OooMonth';
 
 interface P { t: Item; label: string; edit: boolean }
 

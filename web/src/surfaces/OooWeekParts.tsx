@@ -2,11 +2,11 @@
 import type { CSSProperties, PointerEvent as RPointerEvent } from 'react';
 import { dayNum, weekday } from '../../../shared/dates';
 import { daysOff, longSpan, minTime, offCount, timeMin, WORK_FROM, WORK_TO, type DaySpec } from '../../../shared/timeoff';
+import { whoColor } from '../model/compute';
 import { pl } from '../model/core';
 import { fedCount, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { Select } from '../ui/fields';
 import { dayRange, type Form } from './Ooo';
-import { whoColor } from './OooMonth';
 import { PeoplePanel, type usePanel } from './oooPanel';
 import { dayName, daysLabel, hours, TypeSegs } from './oooTypes';
 import type { Block, Move } from './oooWeekDrag';

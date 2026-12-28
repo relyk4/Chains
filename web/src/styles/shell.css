@@ -121,8 +121,6 @@
 .rail-mn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rail-me.nudge .rail-mn{color:var(--railmute);font-weight:var(--w-regular)}
 .rail-me>.cv{font-size:var(--ico-sm);color:var(--railmute)}
-.avi{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r-full);background:var(--railon);color:var(--railink);font-size:var(--t-xs);font-weight:var(--w-bold);letter-spacing:.02em}
-.avi .ico{font-size:var(--ico-md)}
 .rail-me.nudge::after{content:'';position:absolute;top:5px;left:25px;width:8px;height:8px;border-radius:var(--r-full);background:var(--railacc);box-shadow:0 0 0 2px var(--rail)}
 .acct-demo>.sel{width:100%}
 /* Demo sign-in warning (--demo-users): the app bar's first row, edge to edge. */
@@ -279,7 +277,7 @@
 .pt-tbl td.pt-c-team{max-width:calc(var(--s6)*8);overflow:hidden;text-overflow:ellipsis}
 .pt-tbl td.pt-who>*{vertical-align:middle}
 /* Initials on the person's Calendar colour (whoColor), mixed into the ground so the ink reads in both themes. */
-.pt-av{display:inline-grid;place-items:center;width:var(--ctl-sm);height:var(--ctl-sm);margin-right:var(--s3);border-radius:var(--r-full);background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-bold)}
+.pt-who .av{margin-right:var(--s3)}
 .pt-nm{display:inline-flex;flex-direction:column;min-width:0;max-width:calc(100% - var(--ctl-sm) - var(--s3))}
 .pt-name{font-size:var(--t-md);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pt-meta{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -313,7 +311,7 @@
 .pt-mem-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:var(--s5) 0 var(--s2)}
 .pt-mem-top .pt-h{display:inline-flex;align-items:center;gap:var(--s2);margin:0}
 .pt-dlg .pt-list{max-height:40vh;overflow:auto}
-.pt-dlg .pt-who .pt-av{flex:none;margin-right:0}
+.pt-dlg .pt-who .av{margin-right:0}
 .pt-dlg .pt-who .pt-nm{flex:1 1 auto;max-width:none}
 .pt-dlg .pt-who .pt-role{flex:none;width:var(--pt-role-w);text-align:center}
 /* Members: the role chips, ⋯ and Remove each keep one column, whether or not a row has them. */

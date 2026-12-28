@@ -20,7 +20,7 @@ import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd, pl } from '../model/core';
-import { fltN, liveFlt, initials } from '../model/compute';
+import { fltN, liveFlt } from '../model/compute';
 import { planSummary } from '../model/summary';
 import { StatusFilter } from './FilterPicks';
 import { SprintFilter, WhoFilter } from './WhoFilter';
@@ -45,6 +45,7 @@ import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
 import { MapView } from './Map';
 import legendHtml from './legend.html' with { type: 'text' };
 import { Tip } from '../ui/Tip';
+import { Avatar } from '../ui/Avatar';
 import { SearchBox } from './Search';
 import { BaselineBar } from './Baseline';
 
@@ -73,8 +74,8 @@ function Presence() {
   if (!vs.length) return null;
   const names = vs.map(v => v.name).join(', '), tip = `Also here now: ${names}`;
   return <Tip tip={tip}><span className="pres" id="pres" role="img" aria-label={tip}>
-    {vs.slice(0, SHOW).map(v => <span key={v.id} className="avi pres-a">{initials(v.name)}</span>)}
-    {vs.length > SHOW ? <span className="avi pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
+    {vs.slice(0, SHOW).map(v => <Avatar key={v.id} name={v.name} className="pres-a" />)}
+    {vs.length > SHOW ? <span className="av pres-a pres-n">{`+${vs.length - SHOW}`}</span> : null}
   </span></Tip>;
 }
 /** Watch the whole plan (#384), behind a sign-in. */
