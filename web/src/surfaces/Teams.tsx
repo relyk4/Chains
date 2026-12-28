@@ -83,7 +83,7 @@ function NewTeam({ onDraft, warn }: { onDraft: (name: string) => void; warn: boo
   const close = () => { setName(''); setOpen(false); refocus.current = true };
   useLayoutEffect(() => { if (!open && refocus.current) { refocus.current = false; opener.current?.focus() } }, [open]);
   const add = () => { const n = name.trim(); if (n) void orToast(addTeam(n).then(close)) };
-  useEffect(() => { onDraft(name.trim()) }, [name, onDraft]);
+  useLayoutEffect(() => { onDraft(name.trim()) }, [name, onDraft]); // see PiForm in Plan.tsx
   useEffect(() => () => onDraft(''), [onDraft]);
   if (!open && !name) return <button ref={opener} className="btn sm pri" id="pt-new-open" onClick={() => setOpen(true)}><Ico n="plus" />New team</button>;
   return <div className="pt-newt"><div className="pt-add"><input id="pt-new" placeholder="New team name" aria-label="New team name" autoFocus value={name} onChange={e => setName(e.target.value)}
