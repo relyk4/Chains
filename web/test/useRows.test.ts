@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { compute } from '../src/model/compute';
 import { norm } from '../src/model/core';
 import { rowLook, widest } from '../src/model/gridText';
-import { heldRow, rowAt, tabStops, withPins, type Drawn } from '../src/ui/useRows';
+import { heldRow, holdBy, rowAt, tabStops, withPins, type Drawn } from '../src/ui/useRows';
 
 describe('the rows drawn', () => {
   test('the ones near the window and the pinned ones, once each and in order', () => {
@@ -41,6 +41,18 @@ describe('the row held still when the list changes', () => {
     expect(held([...all].reverse())).toBeUndefined();
   });
   test('none while the list starts in sight', () => expect(heldRow([row(0), row(1)], 50, () => 5)).toBeUndefined());
+});
+describe('how far to scroll so that what is in sight stays put', () => {
+  // Rows of 30px from page offset 100, rows 20 to 39 drawn; the window starts within row 22.
+  const rows = Array.from({ length: 20 }, (_, k): Drawn => ({ id: 'r' + (20 + k), index: 20 + k, start: 700 + k * 30, end: 730 + k * 30 })), was = { rows, end: 3100 }, from = 770;
+  const laid = (ids: string[], tall: (id: string) => number) => { const m = new Map<string, { index: number; start: number }>(); let y = 100; ids.forEach((id, index) => { m.set(id, { index, start: y }); y += tall(id) }); return [(id: string) => m.get(id), y] as const }, all = Array.from({ length: 100 }, (_, i) => 'r' + i);
+  test('by the rows added above', () => expect(holdBy(was, from, ...laid(['a', 'b', ...all], () => 30))).toBe(60));
+  test('by what rows above turn out taller, with none added', () => expect(holdBy(was, from, ...laid(all, id => id === 'r3' || id === 'r21' ? 50 : 30))).toBe(40));
+  test('not by rows that grow in sight or below', () => expect(holdBy(was, from, ...laid(all, id => +id.slice(1) > 21 ? 50 : 30))).toBe(0));
+  test('by all that a list wholly above the window grew', () => {
+    expect(holdBy(was, 5000, ...laid(['a', ...all], () => 30))).toBe(30);
+    expect(holdBy(was, 5000, ...laid([], () => 30))).toBe(-3000);
+  });
 });
 test('the row under a height, drawn or not', () => {
   const rows = [{ start: 100 }, { start: 130 }, { start: 190 }];
