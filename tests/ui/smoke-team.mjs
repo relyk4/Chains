@@ -1463,6 +1463,7 @@ try {
     ok((await list()).length === n0 + 1, 'Mo creates a sprint on the Backlog: ' + name);
     // Mo edits the plan but doesn't manage it: with the sprint field locked, Complete sprint moves nothing, so it closes nothing.
     await api(PAT, 'PUT', 'sprints/mode', {by_hand: true}); await M.refresh(); await until(() => M.$(`.bk-sec[data-sprint="${now.name}"] [data-sprint-act=complete]`), 'Complete sprint');
+    await api(PAT, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: mo, level: 'edit'}, {person: ps.find(p => p.login === SAM).id, level: 'view'}]});
     await api(PAT, 'PUT', `plans/${pl.id}/locks`, {locks: ['sprint']});
     M.$(`.bk-sec[data-sprint="${now.name}"] [data-sprint-act=complete]`).click(); await until(() => M.$('#sprep-go'), 'its dialog'); M.$('#sprep-go').click(); await until(() => M.$('#sprep-err'), 'the refusal');
     ok(/^PI and sprint are locked on this plan/.test(M.$('#sprep-err').textContent) && (await list()).find(s => s.id === now.id).state === 'active' && !/ closed\./.test(M.$('#toast')?.textContent ?? ''), 'a locked sprint field stops Complete sprint before the sprint closes: ' + M.$('#sprep-err').textContent);
