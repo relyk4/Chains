@@ -576,11 +576,11 @@ button takes focus, so a stepped edit has its Undo snapshot.
 
 ### Date field `.datef`
 `<DateField value onChange onCommit>` from `ui/DateField.tsx`: a text input
-showing `YYYY-MM-DD` with a clear button (when it has a date) and a calendar
+showing the date with its year (`Nov 21, 2026`), or *No date*, with a clear button (when it has a date) and a calendar
 button inside its right edge (`--ctl-xs`, `--ctl-sm` on touch screens). It
 takes a date typed the ways Import reads one (`2026-12-24`, `12/24/2026`,
-`24 Dec 2026`, `Dec 24 2026`); while typing only a whole date counts (an ISO
-one with a two-digit day). Text that isn't a date, a day that doesn't exist
+`24 Dec 2026`, `Dec 24, 2026`), and its value stays `YYYY-MM-DD`; while typing
+only a whole date typed to its end counts (an ISO one with a two-digit day). Text that isn't a date, a day that doesn't exist
 (Feb 31, month 13) or one outside `min`/`max` is refused as above when the
 field commits: the typed text stays, marked, with a `FieldErr` ("Not a date.
 Type one such as …", "There's no February 31, 2027: February 2027 has 28

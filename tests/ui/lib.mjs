@@ -72,6 +72,8 @@ export function reloads() {
 export const stored = w => {const all = s => Object.fromEntries(Object.keys(s).map(k => [k, s.getItem(k)])); return {local: all(w.localStorage), session: all(w.sessionStorage)}};
 export const restore = (w, s) => {for (const [k, v] of Object.entries(s.local)) w.localStorage.setItem(k, v); for (const [k, v] of Object.entries(s.session)) w.sessionStorage.setItem(k, v)};
 /** A YYYY-MM-DD day as the page writes it (#611): its year only when it isn't the current one. */
+/** A date as a date box shows it: always with its year (decision 267); '' for none. */
+export const boxTxt = d => d && new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
 export const dateTxt = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC', ...(+d.slice(0, 4) === new Date().getFullYear() ? {} : {year: 'numeric'})});
 
 /** Field helpers for window w. React tracks field values, so a value goes through the prototype's setter, then the
