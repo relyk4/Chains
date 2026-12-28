@@ -39,10 +39,11 @@ tests/ui/smoke.mjs     jsdom smoke test of the page against a real server (dev-o
 tests/ui/smoke-more.mjs  Its second half, run alongside: Grid, Gantt, Board, plan list, settings, imports, logs
 tests/ui/smoke-team.mjs  The same with demo sign-in, as several people: People & teams, the Calendar
 tests/ui/smoke-item.mjs  An item's own page: ways in and out, its address, its sections
-tests/ui/smoke-news.mjs  What's new: the corner card, the list, what is read
+tests/ui/smoke-news.mjs  What's new: the corner card, the list, what is read, every step of every tour
 tests/ui/smoke-page.mjs  The page smoke.mjs, smoke-more.mjs, smoke-item.mjs and smoke-news.mjs load, and their pass/fail report
 tests/ui/lib.mjs       Their shared server start, field helpers and condition waits (settle, saved, until)
 tests/tls/             A test CA and key, so the API suite's fake trackers can serve HTTPS
+tests/visual/pictures.ts  Takes What's new's pictures into web/pictures (dev-only; webp.ts writes the moving ones)
 tests/visual/shoot.ts  Screenshot comparison between two servers (dev-only)
 deploy/                systemd unit, launchd plist, Windows logon task
 deploy/keycloak-demo/  Keycloak and oauth2-proxy on one machine, to try sign-in (docs/KEYCLOAK.md)

@@ -1,11 +1,6 @@
-// Whether a media query matches, kept up to date.
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
+/** Whether a media query matches, kept up to date. False where there is no matchMedia (jsdom). */
 export function useMedia(query: string): boolean {
-  const sub = useCallback((f: () => void) => {
-    const m = window.matchMedia?.(query);
-    m?.addEventListener('change', f);
-    return () => m?.removeEventListener('change', f);
-  }, [query]);
-  return useSyncExternalStore(sub, () => !!window.matchMedia?.(query).matches);
+  return useSyncExternalStore(cb => { const m = window.matchMedia?.(query); m?.addEventListener('change', cb); return () => m?.removeEventListener('change', cb) }, () => !!window.matchMedia?.(query).matches);
 }
