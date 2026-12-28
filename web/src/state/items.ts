@@ -5,6 +5,7 @@ import { inTop, tasksUnder } from '../model/compute';
 import { mk, nid } from '../model/core';
 import type { Computed, Item, ItemType, Plan } from '../model/types';
 import { whenView } from './itemRoute';
+import { shownRows } from './shownRows';
 import { editView, gReveal, mutate, setView, store, toast } from './store';
 
 export { gateTxt, allowTxt };
@@ -148,6 +149,7 @@ export function reveal(id: string) {
   if (view === 'board') { q(`#kanv .kn-card[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return }
   if (view === 'backlog') { q(`#bkv .bk-row[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }); return }
   if (view === 'story') { q(`#smv .sm-card[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return }
+  shownRows[view]?.draw(id);
   const k = view === 'grid' || view === 'gantt' ? view : 'map';
   const el = k === 'grid' ? q(`#gridv td[data-id="${id}"]`) : k === 'gantt' ? q(`#ganttv .tll[data-id="${id}"]`) : q(`#grid .b[data-id="${id}"],#grid .mk[data-id="${id}"],#grid .xk[data-id="${id}"]`) || q(`#grid .lr[data-id="${id}"]`);
   if (el) { el.scrollIntoView({ block: 'nearest' }); hsReveal?.(k, el) }
