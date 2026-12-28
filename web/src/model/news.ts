@@ -8,6 +8,8 @@ export type NewsPlace = 'map' | 'grid' | 'gantt' | 'backlog' | 'item' | 'meeting
 export interface Need {
   /** May change the open plan. */
   edit?: true;
+  /** The open plan has something in it. */
+  items?: true;
   /** Is on a team. */
   team?: true;
   /** A mouse: a drag from something that shows on hover, or a key. Left out on a touch screen. */
@@ -91,23 +93,23 @@ export const ENTRIES: readonly Entry[] = [
         text: 'Every task is a box, and a line runs from it to each one that waits for it. Read it left to right: what is on the left comes first.' },
       { go: 'map', at: '#add-btn', title: 'Add a task', need: { edit: true },
         text: 'Add puts a task, feature or milestone in the plan. Type its name and carry on: the rest can wait.' },
-      { go: 'map', at: '#grid .b[data-id]', title: 'Link two tasks', need: { edit: true },
+      { go: 'map', at: '#grid .b[data-id]', title: 'Link two tasks', need: { edit: true, items: true },
         text: 'Click a task to open it. Under Links, choose what it waits on, and the line is drawn for you.' },
-      { go: 'gantt', at: '.tk[data-tdrag]', title: 'Set the dates', need: { edit: true },
+      { go: 'gantt', at: '.tk[data-tdrag]', title: 'Set the dates', need: { edit: true, items: true },
         text: 'On the Gantt each bar is a task. Drag a bar to move it, or either end to change how long it takes.' },
       { go: 'map', at: '#srch-box', title: 'Find anything',
         text: 'Search finds plans, tasks and people, and does things too: type what you want to do.' },
       { go: 'map', at: '#srch-box', title: 'Faster with the keyboard', need: { mouse: true },
         text: 'Press ? on any page to see every keyboard shortcut. What\'s new, at the foot of the sidebar, has this tour again.' },
     ] },
-  { id: 'gantt-links', kind: 'update', date: '2026-12-27', title: 'Drag to link on the Gantt', need: { edit: true, mouse: true },
+  { id: 'gantt-links', kind: 'update', date: '2026-12-27', title: 'Drag to link on the Gantt', need: { edit: true, items: true, mouse: true },
     text: 'Point at a task\'s bar and drag the handle at its end onto a milestone: the milestone then waits for that task. An external item has a handle too.',
     pictures: [{ name: 'gantt-links', alt: 'The handle at the end of a task\'s bar is dragged onto Launch day, and a line joins them', moves: 5 }],
     steps: [
       { go: 'gantt', at: '.tk[data-tdrag]', title: 'Drag from the end of a bar', pic: 0,
         text: 'Point at a bar: a handle appears at its end. Drag it onto a milestone, and the milestone waits for that task.' },
     ] },
-  { id: 'grid-paste', kind: 'update', date: '2026-12-28', title: 'Edit many cells at once in the Grid', need: { edit: true, mouse: true },
+  { id: 'grid-paste', kind: 'update', date: '2026-12-28', title: 'Edit many cells at once in the Grid', need: { edit: true, items: true, mouse: true },
     text: 'Select a block of cells, then copy, paste or fill down, as in a spreadsheet. It works to and from Excel too.',
     pictures: [{ name: 'grid-paste', alt: 'One owner is copied in the Grid and pasted over the three tasks below', moves: 7 }],
     steps: [
@@ -145,11 +147,11 @@ export const ENTRIES: readonly Entry[] = [
     pictures: [{ name: 'roadmap-export', alt: 'The High-level roadmap with its Export menu open: PNG, SVG, or print' }],
     steps: [
       { go: 'roadmap', at: '#rm-exp-btn', title: 'Export', pic: 0,
-        text: 'Choose PNG or SVG for a picture, or Print for paper or a PDF. It comes out as the roadmap looks now.' },
+        text: 'Choose PNG or SVG for a picture, or Print for paper or a PDF. It comes out as the roadmap looks now, once there is something on it.' },
     ] },
 ];
 
-const can = (n: Need, s: Seat) => (!n.edit || s.edit) && (!n.team || s.team) && (!n.mouse || s.mouse) && (!n.calendar || s.module('calendar'));
+const can = (n: Need, s: Seat) => (!n.edit || s.edit) && (!n.items || s.items) && (!n.team || s.team) && (!n.mouse || s.mouse) && (!n.calendar || s.module('calendar'));
 /** The steps of an entry that someone in this seat can get to and do. With none, the entry isn't for them. */
 export const stepsFor = (e: Entry, s: Seat): Step[] => can(e.need, s) ? e.steps.filter(x => !whyNot(x.go, s) && can(x.need ?? {}, s)) : [];
 

@@ -28,7 +28,7 @@ test('an entry is offered only to someone who can get to its place', () => {
 test('a person gets only what they can do', () => {
   expect(ids(seat())).toHaveLength(ENTRIES.length);
   expect(ids(seat({ edit: false }))).toEqual(['welcome', 'item-page', 'meeting-chat', 'roadmap-export']);
-  expect(ids(seat({ items: false }))).not.toContain('item-page');
+  expect(ids(seat({ items: false }))).toEqual(['welcome', 'backlog-sprints', 'meeting-chat', 'roadmap-export']);
   expect(ids(seat({ mouse: false }))).not.toContain('gantt-links');
   expect(ids(seat({ team: false }))).not.toContain('backlog-sprints');
   expect(ids(seat({ module: () => false }))).toEqual(['welcome', 'gantt-links', 'grid-paste', 'item-page']);

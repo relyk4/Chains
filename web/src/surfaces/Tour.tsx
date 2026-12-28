@@ -5,6 +5,7 @@ import * as PO from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
 import type { Picture, Step } from '../model/news';
 import { useStore } from '../state/hooks';
+import { hsReveal } from '../state/hscroll';
 import type { Page } from '../state/page';
 import { tour } from '../state/tour';
 import { IconButton } from '../ui/controls';
@@ -24,30 +25,39 @@ interface Box { x: number; y: number; w: number; h: number }
 const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].find(e => e.checkVisibility?.({ visibilityProperty: true }) ?? true);
 /** How often a page still settling is asked for the control, and for how many asks before the step does without. */
 const ASK = 120, ASKS = 15;
+/** For how many looks after it is first seen a view may still be drawing itself. */
+const SETTLE = 12;
+/** Scrolls to it. The Map, Grid and Gantt go sideways by a scroller of their own. */
+const bring = (e: HTMLElement, go: Step['go']) => { e.scrollIntoView?.({ block: 'center' }); if (go === 'map' || go === 'grid' || go === 'gantt') hsReveal(go, e) };
+/** Is its middle in the window, with nothing over it? */
+const clear = (e: HTMLElement, r: DOMRect) => { const top = document.elementFromPoint?.(r.x + r.width / 2, r.y + r.height / 2); return !!top && (e.contains(top) || top.contains(e)) };
 
 /** Where the control is, followed as the page scrolls and redraws; null once it is given up on, undefined until then. */
-function useBox(sel: string, here: boolean): Box | null | undefined {
+function useBox({ at: sel, go }: Step, here: boolean): Box | null | undefined {
   const [box, setBox] = useState<Box | null>();
   useEffect(() => {
     if (!here) return;
-    let asked = 0, met = false;
+    let asked = 0, met = 0;
     const look = () => {
       const e = shown(sel);
       if (!e) { if (++asked >= ASKS) setBox(null); return }
-      if (!met) { met = true; e.scrollIntoView?.({ block: 'center', inline: 'nearest' }) }
       asked = 0;
-      const r = e.getBoundingClientRect();
+      let r = e.getBoundingClientRect();
+      // To the middle, clear of sticky headings and names; again while a view still drawing itself moves it off, and not
+      // after that: the reader may scroll away.
+      if (!met || met < SETTLE && !clear(e, r)) { bring(e, go); r = e.getBoundingClientRect() }
+      met++;
       setBox(b => b && b.x === r.x && b.y === r.y && b.w === r.width && b.h === r.height ? b : { x: r.x, y: r.y, w: r.width, h: r.height });
     };
     const first = requestAnimationFrame(look), t = setInterval(look, ASK);
     window.addEventListener('scroll', look, { capture: true, passive: true }); window.addEventListener('resize', look);
     return () => { cancelAnimationFrame(first); clearInterval(t); window.removeEventListener('scroll', look, { capture: true }); window.removeEventListener('resize', look) };
-  }, [sel, here]);
+  }, [sel, go, here]);
   return box;
 }
 
 function Stop({ step, n, of, page, pic, go }: { step: Step; n: number; of: number; page: Page; pic: Picture | undefined; go: (step: number) => void }) {
-  const view = useStore(s => s.v.view), here = isPlace(step.go, page, view), box = useBox(step.at, here), been = useRef(false), next = useRef<HTMLButtonElement>(null), last = n === of - 1;
+  const view = useStore(s => s.v.view), here = isPlace(step.go, page, view), box = useBox(step, here), been = useRef(false), next = useRef<HTMLButtonElement>(null), last = n === of - 1;
   // Going somewhere else is leaving the tour: it doesn't follow or pull back, and keeps its place.
   useEffect(() => { if (here) been.current = true; else if (been.current) endTour(false) }, [here]);
   /** Focus goes to the control it was about, or to the page when that can't take it. */
