@@ -4,7 +4,7 @@
 // one per sprint when started for a Calendar sprint. Off until an admin turns it on (the owner's choice). Live like
 // Retrospectives (decision 92): GET /api/pulse?rev=N answers {rev, unchanged: true} until something changed.
 import type { Database } from "bun:sqlite";
-import { MIN_ANSWERS } from "../shared/pulse";
+import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, uniqueQuestions } from "../shared/pulse";
 import { can, canSee, type Person } from "./access";
 import { head, isDict, loads, now, strip, type Dict } from "./compat";
 import { moduleOn } from "./modules";
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS pulse_answers(round_id TEXT NOT NULL, person_id INTEG
 /** A team's questions until its PM changes them. */
 export const DEFAULT_QUESTIONS = ["We deliver work we're proud of", "Our pace is sustainable", "We're learning and getting better",
   "We help each other", "We enjoy working together"];
-export const MAX_QUESTIONS = 8, QUESTION_LEN = 120, ROUNDS_MAX = 50;
+export const ROUNDS_MAX = 50;
 const ID = /^[\w-]{1,64}$/;
 
 interface Round { id: string; team_id: number; sprint_id: number | null; name: string; created: number; created_by: number; closed: number | null; questions: string }
@@ -45,7 +45,8 @@ const questionList = (v: unknown): string[] | null => {
 };
 export function questionsOf(con: Database, team: number): string[] {
   const r = con.query("SELECT data FROM pulse_questions WHERE team_id=?").get(team) as { data: string } | null;
-  return (r && questionList(loads(r.data))) ?? DEFAULT_QUESTIONS;
+  // A list saved before repeats were refused (#681) is asked, and offered for editing, without them.
+  return uniqueQuestions((r && questionList(loads(r.data))) ?? DEFAULT_QUESTIONS);
 }
 /** Scores sent for n questions: whole numbers 1–5, one per question. */
 const scoresArg = (v: unknown, n: number) => (Array.isArray(v) && v.length === n && v.every(s => Number.isInteger(s) && (s as number) >= 1 && (s as number) <= 5) ? v as number[] : null);
@@ -124,6 +125,7 @@ export function routePulse(method: string, p: string[], q: Map<string, string>, 
     const qs = questionList(b.questions);
     if (!qs) return err(400, "Ask at least one question");
     if (b.questions.length > MAX_QUESTIONS) return err(400, `Ask up to ${MAX_QUESTIONS} questions`);
+    if (dupQuestion(qs) >= 0) return err(400, DUP_QUESTION);
     con.query("INSERT INTO pulse_questions(team_id, data) VALUES (?, ?) ON CONFLICT(team_id) DO UPDATE SET data=excluded.data").run(team, JSON.stringify(qs));
     bumps++;
     return [listJson(con, me, team), 200];

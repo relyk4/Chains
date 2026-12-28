@@ -18,6 +18,16 @@ export interface Opt { v: string; l: string }
 const NONE = '\u2400';
 const enc = (v: string) => v === '' ? NONE : v, dec = (v: string) => v === NONE ? '' : v;
 
+/** Names an open list after its field, as the button that opened it is named: by its aria-label, what labels it, or the
+ * <label> around it, without the controls in there. */
+function nameList(list: HTMLElement | null) {
+  const btn = list && document.querySelector<HTMLButtonElement>(`button[aria-controls="${list.id}"]`); if (!btn) return;
+  const by = btn.getAttribute('aria-labelledby'), field = btn.labels[0]?.cloneNode(true) as HTMLElement | undefined;
+  field?.querySelectorAll('button,input').forEach(x => x.remove());
+  const label = btn.getAttribute('aria-label') ?? field?.textContent?.trim();
+  if (by) list.setAttribute('aria-labelledby', by); else if (label) list.setAttribute('aria-label', label);
+}
+
 /**
  * A select (.sel): a button showing the chosen words and a chevron that opens a listbox in a .menu, portalled into
  * <body>. Radix gives it keyboard use and typeahead; wrap it in a <label> to name it. Uncontrolled with defaultValue.
@@ -34,7 +44,7 @@ export function Select({ value, defaultValue, options, onChange, className, disa
       <RS.Value>{says}</RS.Value>
     </RS.Trigger>
     <RS.Portal>
-      <RS.Content className={cls} position="popper" side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('select')}
+      <RS.Content ref={nameList} className={cls} position="popper" side="bottom" align="start" sideOffset={4} collisionPadding={POP_PAD} style={inFlow('select')}
         onKeyDownCapture={onListKeyDown} onCloseAutoFocus={focusOnClose ? e => { e.preventDefault(); focusOnClose() } : undefined}>
         <RS.Viewport>{options.map(o => <RS.Item key={o.v} value={enc(o.v)} data-v={o.v}><RS.ItemText>{o.l}</RS.ItemText></RS.Item>)}</RS.Viewport>
       </RS.Content>

@@ -20,7 +20,8 @@ export function addHome(C: Computed, sel: string | null, type: 'feat' | 'task'):
 export function addItem(type: ItemType, parent?: string | null, after?: string) {
   const it = newItem(type); it.parent = parent || null;
   const v = store.get().v;
-  mutate((S, C) => { const at = after ? S.items.findIndex(i => i.id === after) : -1; if (at < 0) S.items.push(it); else S.items.splice(at + 1, 0, it); if (v.view === 'gantt') return; for (let p = parent ? C.map[parent] : undefined; p; p = C.map[p.parent!]) p.collapsed = false; if (type === 'ms') S.msCollapsed = false; if (type === 'ext') S.extCollapsed = false });
+  const ok = mutate((S, C) => { const at = after ? S.items.findIndex(i => i.id === after) : -1; if (at < 0) S.items.push(it); else S.items.splice(at + 1, 0, it); if (v.view === 'gantt') return true; for (let p = parent ? C.map[parent] : undefined; p; p = C.map[p.parent!]) p.collapsed = false; if (type === 'ms') S.msCollapsed = false; if (type === 'ext') S.extCollapsed = false; return true });
+  if (!ok) return; // refused (view only, or a field lock), and said so
   if (v.view === 'gantt') gReveal([it.id]);
   setView({ sel: it.id, selRel: null, view: v.view === 'rel' ? 'map' : v.view });
   requestAnimationFrame(() => { nameFocus(); reveal(it.id) });

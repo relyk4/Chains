@@ -148,6 +148,11 @@ const settings = (k: string): State => ({ name: 'settings-' + k, run: async p =>
 const press = (sel: string) => async (p: Page) => { await p.evaluate(s => (document.querySelector(s) as HTMLElement).click(), sel); await p.waitForTimeout(150) };
 /** Shows a view: its tab, or on a narrow page where the tab sits in the toolbar's More menu (#514), that menu's item. */
 const view = (v: string) => async (p: Page) => { if (!await p.$('#tab-' + v)) { await press('#tab-more-btn')(p); await p.waitForSelector(`#tab-more [data-view=${v}]`) } await press(`#tab-${v}, #tab-more [data-view=${v}]`)(p) };
+/** Opens an item's page (#754) by its code, at its own address. */
+const itemPage = async (p: Page, code: string) => {
+  await p.evaluate(c => { const r = [...document.querySelectorAll<HTMLElement>('#grid .lr[data-id]')].find(r => r.querySelector('.cd')?.textContent === c)!; location.hash = `#item/${localStorage.getItem('planner.last')}/${r.dataset.id}` }, code);
+  await p.waitForSelector('#itemp #f-name'); await p.waitForTimeout(300);
+};
 const svgClick = (sel: string) => async (p: Page) => { await p.evaluate(s => document.querySelector(s)!.dispatchEvent(new MouseEvent('click', { bubbles: true })), sel); await p.waitForTimeout(150) };
 /** A popover from the toolbar or app bar, opened by a click like the user's (it sits in view at both widths). */
 const menu = (name: string, btn: string, pop: string): State => ({ name, run: async p => { await p.click(btn); await p.waitForSelector(pop); await p.waitForTimeout(150) } });
@@ -197,6 +202,8 @@ const STATES: State[] = [
   { name: 'backlog', run: view('backlog') },
   // Its details panel beside the list (#743); at the phone width the drawer.
   { name: 'backlog-panel', run: async p => { await view('backlog')(p); await press('#bkv .bk-row .bk-name')(p); await p.waitForSelector('#dr.open') } },
+  // An item's own page (#754), one kind each with its own sections.
+  ...([['task', '1.3.2'], ['feat', '1.3'], ['ms', 'M3']] as const).map(([k, code]): State => ({ name: 'item-' + k, run: async p => { await itemPage(p, code) } })),
   { name: 'backlog-team', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now') } },
   // Quick filters on (#744): an owner's chip and Active work.
   { name: 'backlog-filtered', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); await press('.bk-qc[data-qf-own]')(p); await press('[data-qf=active]')(p); await p.waitForSelector('#qf-clear') } },
@@ -323,7 +330,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
       p.on('pageerror', e => errors.push(String(e)));
       await p.clock.setFixedTime(NOW);
       await p.goto(url + c.hash);
-      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]', { state: 'attached' }); await p.waitForSelector('#tal .ptx') }
+      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]', { state: 'attached' }); await p.waitForSelector('#grid .lr', { state: 'attached' }) }
       await p.addStyleTag({ content: MASK });
       await st.run?.(p);
       await p.evaluate(() => document.fonts.ready);
