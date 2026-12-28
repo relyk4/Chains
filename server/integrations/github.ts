@@ -2,7 +2,7 @@
 // Milestones become releases; an issue with sub-issues becomes a feature over them. Keys are owner/repo#n.
 import { get, isDict, or, str, strip, truthy, urlencode, W } from "../compat";
 import {
-  at, day, pd, gitAllowed, gitCat, gitKeyOk, INT_MAX, iter, num, og, pages, rec, refKey, refScope, step,
+  at, day, pd, gitAllowed, gitCat, gitEntry, gitKeyOk, INT_MAX, iter, num, og, pages, rec, refKey, refScope, step,
   type Provider, type Rec, type StepResult,
 } from "./common";
 import { http, IntError, type IntCfg } from "./http";
@@ -36,6 +36,7 @@ export const GitHub: Provider = {
   },
 
   key_ok: (cfg, key) => gitKeyOk(cfg, key),
+  entry_ok: a => gitEntry(a, 2),
   owns: () => ["name", "status", "owner"],
 
   async test(cfg) {

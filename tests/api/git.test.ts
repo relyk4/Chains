@@ -30,6 +30,17 @@ describe("GitTest", () => {
     return j;
   }
 
+  /** Settings as an older server left them, put in the row past the checks. */
+  function store(kind: string, kw: Json): void {
+    const con = new Database(join(b.tmp, "planner.db"));
+    try {
+      const { cfg } = con.query("SELECT cfg FROM integrations WHERE id=?").get(kind) as { cfg: string };
+      con.query("UPDATE integrations SET cfg=? WHERE id=?").run(JSON.stringify({ ...JSON.parse(cfg), ...kw }), kind);
+    } finally {
+      con.close();
+    }
+  }
+
   async function planFor(kind: string, scope: string): Promise<string> {
     const [, p] = await b.call("POST", "/api/plans", { name: kind, data: { title: kind, sync: { int: kind, scope }, items: [
       { id: "o1", type: "obj", parent: null, name: "O", deps: [] },
@@ -234,6 +245,32 @@ describe("GitTest", () => {
       await setupGit("github", { allow: "acm" });
       expect((await b.call("POST", `/api/plans/${await planFor("github", "acme/shop")}/sync`))[0]).not.toBe(200);
       expect(git.reqs.filter((r) => r.path.includes("..") || r.path.includes("/acme/web"))).toEqual([]);
+    },
+
+    async test_an_allow_list_entry_that_can_match_nothing_is_refused_at_save() {
+      await setupGit("gitlab");
+      const put = async (kind: string, allow: string) => { const [c, j] = await b.call("PUT", "/api/integrations/" + kind, { allow }); return [c, j.error ?? j.allow] };
+      expect(await put("gitlab", "acme, acme/shop?x")).toEqual([400, 'Projects plans may follow: "acme/shop?x" can\'t match anything. Use group/project entries, or a group to allow all its projects, separated by commas.']);
+      expect((await put("gitlab", "acme/../x"))[0]).toBe(400);
+      expect(await put("github", "acme/shop/x")).toEqual([400, 'Repositories plans may follow: "acme/shop/x" can\'t match anything. Use owner/repo entries, or an owner to allow all its repositories, separated by commas.']);
+      expect(await put("jira", "acme/shop")).toEqual([400, 'Projects plans may follow: "acme/shop" can\'t match anything. Use project keys, separated by commas.']);
+      // Nothing was saved, and good entries still are.
+      const [, all] = await b.call("GET", "/api/integrations");
+      expect(all.items.find((x: Json) => x.kind === "gitlab").allow).toBe("acme");
+      expect((await put("gitlab", "acme/tools/cli"))[0]).toBe(200);
+    },
+
+    async test_a_bad_entry_stored_before_the_check_does_not_block_a_save() {
+      await setupGit("github", { can_write: true });
+      store("github", { allow: "acme/shop acme/*" });
+      const save = async (body: Json) => b.call("PUT", "/api/integrations/github", { allow: "acme/shop acme/*", ...body });
+      const [code, j] = await save({ interval: 60, can_write: false });
+      expect([code, j.interval, j.can_write, j.allow.split(/[ ,]+/)]).toEqual([200, 60, false, ["acme/shop", "acme/*"]]);
+      // A new bad entry is still refused, and the old one can be taken out.
+      expect((await save({ allow: "acme/shop acme/* octo/*" }))[1].error).toContain('"octo/*" can\'t match anything');
+      expect((await save({ allow: "acme/shop" }))[1].allow).toBe("acme/shop");
+      expect((await save({}))[0]).toBe(400);
+      await setupGit("github", { interval: 0 });
     },
 
     async test_gitlab_push_rechecks_the_current_allow_list() {

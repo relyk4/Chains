@@ -188,6 +188,7 @@ export const Jira: Provider = {
     if (c.deployment === "server") c.email = "";
   },
 
+  entry_ok: a => PROJECT_RE.test(a.toUpperCase()),
   /** The key is a Jira issue in a project the admin allows now. */
   key_ok(cfg, key) {
     return KEY_RE.test(key || "") && new Set(allow(cfg).map(a => a.toUpperCase())).has(key.slice(0, key.lastIndexOf("-")).toUpperCase());

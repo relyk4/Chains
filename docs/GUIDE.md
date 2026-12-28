@@ -661,6 +661,35 @@ points (SP) per person: planned, days off, available and completed.
   other, not both. Once a team takes its sprints from GitLab, a GitLab-linked
   plan's *Sprint* follows each issue's iteration on a pull.
 
+## Sync your own calendar
+
+With calendar sync on (an admin sets it up, see [HOSTING](HOSTING.md#integrations)),
+your time off can come from your own Google, Outlook or other calendar:
+
+- On the Calendar, open **More** (⋯) > *Sync my calendar…* and paste your
+  calendar's **secret address in iCal format**. In Google Calendar it is under
+  *Settings* > your calendar > *Integrate calendar*; in Outlook, *Settings* >
+  *Shared calendars* > *Publish a calendar*, the ICS link. The dialog lists the
+  hosts the admin allows.
+- Only events whose title has one of the words you list count (*OOO, PTO,
+  vacation, out of office, leave* to start with; none means every event). You
+  can also take all-day events only, or leave out events shown as free. Your
+  team sees the titles of the events that count.
+- It syncs when you save the address, on *Sync now*, and every 3 hours, from 30
+  days back to a year ahead. Synced time off is read only here: change it in
+  your calendar. Days you typed in Chains always win over synced ones.
+- The address works like a password for reading your calendar, so the server
+  keeps it and never shows it again. *Remove address* deletes it with everything
+  it brought in.
+
+## Merge requests on an item
+
+On a plan that follows GitLab, open an item whose ticket key is a GitLab issue
+(`acme/shop#12`): *Merge requests* in its editor lists the ones that mention or
+close the issue, each with its state (*Open*, *Merged*, *Closed* or *Locked*).
+Click one to open it in GitLab. The list is read from GitLab when you open the
+item, and nothing is kept in the plan.
+
 ## Metrics
 
 *Metrics*, the seventh view tab (or G then I), shows how work has flowed through
