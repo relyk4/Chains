@@ -6,7 +6,7 @@ import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
 import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, clipName, dropZ, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { ARROW_Z, barDrag, clipName, dropIn, dropZ, itemSpan, markDrag, nudgeIn, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -323,6 +323,38 @@ describe('rmLayout packs entries clear of each other', () => {
     expect(z(one(ent('a', 'bar', 'abc', 0, 30, { z: 25 }), ent('m', 'ms', 'Go', 70)), 'm', { y: RMS.PAD, da: -55, db: -55 })).toBe(26);
     // One sent to the back stays there wherever it is moved: a backdrop under the bars on it.
     expect(z(one(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 25, { z: 9, y: 40 })), 'b', { y: RMS.PAD })).toBeUndefined();
+  });
+  test('a drop belongs to the open lane its middle is in, a line by both its ends (#602)', () => {
+    const L = layAll([], { lanes: ['a', 'b', 'c'].map(id => ({ id, name: id, color: 'blue', h: 100, folded: id === 'b', entries: [] })) }).lanes, [a, b, c] = L.map(l => l.y);
+    // A line of the last lane dragged up into the first, one end above its top.
+    expect(dropIn(L, a! - 10, a! + 50)).toEqual({ lane: 'a', y: -10, y2: 50 });
+    expect(dropIn(L, a! + 40, c! + 90)).toEqual({ lane: 'c', y: a! + 40 - c!, y2: 90 });
+    // Above the first lane, below the last or on a folded one: the nearest open lane.
+    expect(dropIn(L, 0, 4).lane).toBe('a');
+    expect(dropIn(L, 9000, 9010).lane).toBe('c');
+    expect(dropIn(L, b!, b! + 2).lane).toBe('a');
+    expect(dropIn(L, c! - 4, c! - 2).lane).toBe('c');
+    // With more open lanes after it too: never the last one for being last.
+    const M = layAll([], { lanes: ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, name: id, color: 'blue', h: 100, folded: id === 'b', entries: [] })) }).lanes;
+    expect(dropIn(M, M[2]!.y - 4, M[2]!.y - 2).lane).toBe('c');
+  });
+  test('the arrow keys take an entry into the next lane, though its own lane grows with it (#602)', () => {
+    const tw = (s: string) => s.length * 10, W = RMS.LW + 1000;
+    const start = (e: RmShown): RmShownAll => ({ lanes: ['a', 'b', 'c'].map(id => ({ id, name: id, color: 'blue', folded: false, entries: id === 'b' ? [ent('x', 'bar', 'abc', 0, 30), e] : [] })), rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
+    // As the chart does it, press after press: the entry moves to the lane and place each one gives.
+    const presses = (e: RmShown, by: number, n: number) => {
+      let v = start(e);
+      for (let i = 0; i < n; i++) {
+        const to = nudgeIn(v, e.id, by, W, tw)!, was = v.lanes.flatMap(l => l.entries).find(k => k.id === e.id)!, at = to.lane ?? v.lanes.find(l => l.entries.includes(was))!.id;
+        v = { ...v, lanes: v.lanes.map(l => ({ ...l, entries: [...l.entries.filter(k => k !== was), ...(l.id === at ? [{ ...was, y: to.y, ...(e.kind === 'line' ? { y2: to.y2 } : {}) }] : [])] })) };
+      }
+      return v.lanes.find(l => l.entries.some(k => k.id === e.id))!.id;
+    };
+    for (const e of [ent('n', 'line', '', 40, 60, { y: 12, y2: 12 }), ent('n', 'bar', 'abc', 5, 20)]) {
+      expect([presses(e, -8, 12), presses(e, 8, 12)]).toEqual(['a', 'c']);
+      // A nudge stays in the lane, one on its last row too.
+      expect([presses(e, -1, 1), presses(e, 1, 1)]).toEqual(['b', 'b']);
+    }
   });
   test('where b was, the row closes up, so what it lands on is worked out from the lane as it will be (#601)', () => {
     // b sits under a; c is under b and moves up once b leaves its row, so b dropped a row lower lies on nothing.

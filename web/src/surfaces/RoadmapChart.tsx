@@ -13,7 +13,7 @@ import { isoDay } from '../../../shared/dates';
 import { fd, fr, uLabel } from '../model/core';
 import { RAGS } from '../model/report';
 import { isMark, MAX_Y, MIN_LANE, RM_KINDS } from '../model/roadmap';
-import { ARROW_Z, barFits, besideGap, chartName, dropZ, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
+import { ARROW_Z, barFits, besideGap, chartName, dropIn, dropZ, nudgeIn, rmLayout, RMS, rmWhen, subLine, subText, zOf, type RmLaneLaid, type RmLaneShown, type RmPlaced, type RmShownAll } from '../model/roadmapView';
 import type { RmArrow } from '../model/types';
 import { addArrow, addEntry, askDates, deleteEntry, dropEntry, setArrow, sizeLane, type RmDrop } from '../state/roadmap';
 import { useChartWidth } from '../ui/chartWidth';
@@ -36,12 +36,6 @@ function says(p: RmPlaced, moves: boolean) {
   const full = e.label || RM_KINDS[e.kind], seen = e.short?.replace(/…$/, ''), name = seen && !full.startsWith(seen) ? `${e.short}, ${full}` : full;
   const plain = e.kind === 'text' || e.kind === 'line' || e.kind === 'sym';
   return `${name}${subText(e) ? ', ' + subText(e) : ''}. ${RM_KINDS[e.kind]}, ${when}${isMark(e.kind) && STATE[e.state] ? ', ' + STATE[e.state] : ''}${plain ? '' : ', ' + RAGS[e.rag]}${e.pct === undefined ? '' : `, ${e.pct}% done`}${e.gone ? '. Its plan item was deleted' : e.grp ? '. Follows the dates of its objectives and features; moving it changes them' : e.sets ? '. Follows the plan; moving it changes its date there' : e.linked ? '. Follows the plan' : ''}${moves ? '. Arrow keys move it' : ''}`;
-}
-
-/** The lane at y (pixels from the chart's top): the open one it falls in, else the nearest open one. */
-function laneAt(lanes: readonly RmLaneLaid[], y: number) {
-  const open = lanes.filter(l => !l.lane.folded);
-  return open.find(l => y >= l.y && y < l.y + l.h) ?? (y < (open[0]?.y ?? 0) ? open[0] : open.at(-1));
 }
 
 export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: {
@@ -128,18 +122,19 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const { id, part, dx, dy, to } = drag, l = laneOf.get(id);
     setDrag(null);
     if (!moved.current || !l) return;
-    const dd = across(p, part, dx, dy), ly = p.y - l.y;
+    const dd = across(p, part, dx, dy);
     if (part === 'link') { if (to) addArrow(id, to); return }
     if (part === 'a') drop(p, { da: dd });
     else if (part === 'b') drop(p, { db: dd });
     else if (part === 'h') dropEntry(id, { h: p.h + dy });
-    else if (part === 'p1') dropEntry(id, { da: dd, y: ly + dy });
-    else if (part === 'p2') dropEntry(id, { db: dd, y2: (p.y2 ?? p.y) - l.y + dy });
-    else if (p.e.kind === 'line') land(p, { da: dd, db: dd, y: ly + dy, y2: (p.y2 ?? p.y) - l.y + dy });
-    else if (Math.abs(dy) >= 4) {
+    else if (p.e.kind === 'line') {
+      // Its middle says which lane a line is in too (#602), whether the whole line or one end was dragged.
+      const y1 = part === 'p2' ? p.y : p.y + dy, y2 = (p.y2 ?? p.y) + (part === 'p1' ? 0 : dy), ch = { da: part === 'p2' ? 0 : dd, db: part === 'p1' ? 0 : dd, ...dropIn(L.lanes, y1, y2) };
+      if (part === 'move') land(p, ch); else dropEntry(id, ch);
+    } else if (Math.abs(dy) >= 4) {
       // Up or down places it by hand, in the lane its middle is dropped in.
-      const top = p.y + dy, to2 = laneAt(L.lanes, top + p.h / 2) ?? l;
-      land(p, { da: dd, db: dd, lane: to2.lane.id, y: top - to2.y });
+      const { lane, y } = dropIn(L.lanes, p.y + dy, p.y + dy + p.h);
+      land(p, { da: dd, db: dd, lane, y });
     } else if (dd) land(p, { da: dd, db: dd });
   };
   const key = (p: RmPlaced) => (ev: KeyboardEvent) => {
@@ -150,10 +145,12 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     ev.preventDefault();
     const n = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 1;
     if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-      const by = n * (ev.shiftKey ? 1 : 8), ly = p.y - l.y;
+      const by = n * (ev.shiftKey ? 1 : 8);
       if (ev.altKey) dropEntry(p.e.id, { h: p.h - by });
-      else if (p.e.kind === 'line') land(p, { y: ly + by, y2: (p.y2 ?? p.y) - l.y + by });
-      else land(p, { y: ly + by });
+      else {
+        const to = nudgeIn(v, p.e.id, by, width, width0);
+        if (to) land(p, p.e.kind === 'line' ? to : { lane: to.lane, y: to.y });
+      }
       return;
     }
     if (!canDate(p)) return;
