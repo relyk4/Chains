@@ -8,6 +8,7 @@ import type { Database } from "bun:sqlite";
 import { dayNum, today, workdays } from "../shared/dates";
 import { MAX_SP } from "../shared/plan";
 import { can, canSee, type Person } from "./access";
+import { endRoom } from "./chat";
 import { logTeamChange } from "./changes";
 import { CFG } from "./config";
 import { BY_NAME, display, personById, stale } from "./people";
@@ -19,6 +20,9 @@ import { perDay } from "../shared/capacity";
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor, type Cadence } from "../shared/cadence";
 import { dateArg, err, type Reply } from "./routes";
 import { teamPis } from "./pis";
+import { renameSprints, sprintNames } from "./sprintrename";
+import { sameName } from "../web/src/model/core";
+import { byHand, ended, sprintState, stated, tracker } from "./sprintstate";
 
 // "end" is an SQL keyword, so it is quoted wherever it is named.
 export const SPRINTS_SCHEMA = `
@@ -47,14 +51,17 @@ CREATE TABLE IF NOT EXISTS sprint_cadence_skip_slot(
   team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, start TEXT NOT NULL, "end" TEXT NOT NULL, PRIMARY KEY(team_id, start, "end"));
 `;
 
-export interface SprintRow { id: number; team_id: number; name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; created: number; updated: number; rev: number; cadence_start: string | null; pi_id: number | null }
+export interface SprintRow { id: number; team_id: number; name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null; created: number; updated: number; rev: number; cadence_start: string | null; pi_id: number | null;
+  /** By hand (#745): when it was started and closed (Unix seconds), by whom, and the end planned before it closed early;
+   * synced: what a tracker last sent. sprintstate.ts says what they mean. */
+  started: number | null; started_by: number | null; closed: number | null; closed_by: number | null; planned_end: string | null; synced: string | null }
 /** "Sprint 4 · Payments": the name, then the optional label (#359). */
 export const sprintTitle = (s: Pick<SprintRow, "name" | "label">) => (s.label ? `${s.name} · ${s.label}` : s.name);
 interface CadenceRow extends Cadence { team_id: number; updated_by: number | null; updated: number; rev: number }
 /** counted (#556): whether this sprint counts the person toward the team's totals; null: their default (cap_counted). */
 interface CapRow { sprint_id: number; person_id: number; planned_sp: number | null; base_sp: number | null; completed_sp: number | null; synced_sp: number | null; ext_id: string | null; counted: number | null; updated_by: number | null; updated: number; rev: number }
 
-const NOT_ALLOWED = "Only an admin or the team's PM can change sprints and story points";
+export const NOT_ALLOWED = "Only an admin or the team's PM can change sprints and story points";
 /** The longest a sprint may run. */
 export const MAX_DAYS = 120;
 /** The most SP one person may be given in one sprint. */
@@ -67,17 +74,24 @@ const sprintDays = (con: Database, s: SprintRow) => workdays(s.start, s.end, tea
 /** The sprint's objectives (a team setting them per sprint, #370), which deleting the sprint deletes too (#582). */
 const sprintObjectives = (con: Database, s: SprintRow) =>
   (con.query("SELECT COUNT(*) n FROM period_objectives WHERE team_id=? AND period=?").get(s.team_id, `sprint:${s.id}`) as { n: number }).n;
-const sprintJson = (con: Database, s: SprintRow): Dict =>
-  ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null, pi_id: s.pi_id,
-    objectives: sprintObjectives(con, s) });
+const nameOf = (con: Database, id: number | null) => { const p = id === null ? null : personById(con, id); return p && display(p); };
+/** state (#745) says whether it is planned, active or closed; started and closed are only for one started and closed by
+ * hand or by a tracker (tracker: which), as a sprint going by its dates has nothing to add to them. */
+export const sprintJson = (con: Database, s: SprintRow): Dict => {
+  const own = stated(con, s);
+  return { id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev, workdays: sprintDays(con, s), repeats: s.cadence_start !== null, pi_id: s.pi_id,
+    objectives: sprintObjectives(con, s), state: sprintState(con, s), started: own ? s.started : null, closed: own ? s.closed : null,
+    started_by: own ? nameOf(con, s.started_by) : null, closed_by: own ? nameOf(con, s.closed_by) : null, planned_end: s.planned_end, tracker: tracker(con, s) };
+};
 // What the change log keeps.
-export const sprintRec = (s: SprintRow): Dict => ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev });
+export const sprintRec = (s: SprintRow): Dict => ({ id: s.id, team_id: s.team_id, name: s.name, label: s.label ?? null, goal: s.goal ?? null, start: s.start, end: s.end, ext_id: s.ext_id, board_id: s.board_id, rev: s.rev,
+  ...(s.started !== null || s.closed !== null ? { started: s.started, closed: s.closed, planned_end: s.planned_end } : {}) });
 const capRec = (s: SprintRow, p: Person, c: CapRow | null): Dict =>
   ({ sprint_id: s.id, sprint: s.name, person_id: p.id, name: display(p), team_id: s.team_id, planned_sp: c?.planned_sp ?? null, base_sp: c?.base_sp ?? null, completed_sp: c?.completed_sp ?? null, ext_id: c?.ext_id ?? null,
     counted: c?.counted == null ? null : c.counted === 1, rev: c?.rev ?? 0 });
 
 /** A team's sprints in date order. */
-const teamSprints = (con: Database, team: number) => con.query("SELECT * FROM sprints WHERE team_id=? ORDER BY start, id").all(team) as SprintRow[];
+export const teamSprints = (con: Database, team: number) => con.query("SELECT * FROM sprints WHERE team_id=? ORDER BY start, id").all(team) as SprintRow[];
 
 /** SP from the body: null when absent and allowed, else a number from 0 to MAX_SP in halves. */
 export function spArg(v: unknown, what: string, nullable: boolean): number | null | Reply {
@@ -94,10 +108,10 @@ function extArg(v: unknown, what: string): string | null | Reply {
   return typeof v === "string" && v.length <= 64 ? strip(v) || null : err(400, `${what} must be text, at most 64 characters`);
 }
 
-interface SprintFields { name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null }
+export interface SprintFields { name: string; label: string | null; goal: string | null; start: string; end: string; ext_id: string | null; board_id: string | null }
 
 /** The sprint's fields from the body, each falling back to `was` (an edit sends only what changed). */
-function sprintFields(b: Dict, was: SprintRow | null): SprintFields | Reply {
+export function sprintFields(b: Dict, was: SprintRow | null): SprintFields | Reply {
   let name = was?.name ?? "";
   if (Object.hasOwn(b, "name") || !was) {
     if (typeof b.name !== "string" || !strip(b.name)) return err(400, "A sprint needs a name");
@@ -142,16 +156,17 @@ function sprintPeople(con: Database, s: SprintRow): Person[] {
  * - available = 1 SP per working day: their working days in the sprint (weekends and team holidays left out, but a
  *   federal holiday they worked counts, #208) − their days off in it (PTO and Holiday days, a half-day PTO as half,
  *   #202/#207), never below 0; null when nothing is planned (an ended sprint's empty row). An ended sprint keeps the
- *   old rule (#106): its full SP (base_sp, else planned) less days off plus federal holidays worked;
+ *   old rule (#106): its full SP (base_sp, else planned) less days off plus federal holidays worked. One someone closed
+ *   (#745, byHand) keeps the working days, so closing early lowers it;
  * - planned is auto (follows available) for a team member in a sprint that hasn't ended with no stored planned SP;
  *   a stored value is pinned and kept as typed. Ended sprints show what is stored, never auto;
  * - only a pinned row is flagged: "open" when planned > available, "ack" while a PM's *Keep anyway* still holds (it
  *   recorded this many OOO days and this available SP; a change to either re-raises it, #587; one kept before the
  *   available SP was recorded holds on the days alone), "" otherwise. Ended sprints are never flagged. */
-function capacityFlag(stored: number | null, base: number | null, days: number, canAuto: boolean, ooo: number, ack: Ack | null, ended: boolean):
+function capacityFlag(stored: number | null, base: number | null, days: number, canAuto: boolean, ooo: number, ack: Ack | null, ended: boolean, byHand: boolean):
   { planned_sp: number | null; planned_auto: boolean; available_sp: number | null; flag: "" | "open" | "ack" } {
   // An ended sprint keeps the rule it was planned under (full SP less net days off), so velocity history doesn't move.
-  const available = Math.max(0, ended && stored !== null ? (base ?? stored) - ooo : days);
+  const available = Math.max(0, ended && stored !== null && !byHand ? (base ?? stored) - ooo : days);
   if (stored === null) return canAuto ? { planned_sp: available, planned_auto: true, available_sp: available, flag: "" } : { planned_sp: null, planned_auto: false, available_sp: null, flag: "" };
   const kept = ack !== null && ack.ack_ooo_days === ooo && (ack.ack_available_sp === null || ack.ack_available_sp === available);
   return { planned_sp: stored, planned_auto: false, available_sp: available, flag: ended || available >= stored ? "" : kept ? "ack" : "open" };
@@ -163,7 +178,7 @@ interface Ack { ack_ooo_days: number; ack_available_sp: number | null }
 /** One sprint's capacity table: a row per person with their SP, their OOO working days in it and the flag from
  * capacityFlag(), and the totals. */
 export function sprintTable(con: Database, s: SprintRow): Dict {
-  const ps = sprintPeople(con, s), ended = s.end < today(CFG.timezone);
+  const ps = sprintPeople(con, s), over = ended(con, s);
   const caps = new Map((con.query("SELECT * FROM capacity WHERE sprint_id=?").all(s.id) as CapRow[]).map(c => [c.person_id, c]));
   const acks = new Map((con.query("SELECT person_id, ack_ooo_days, ack_available_sp FROM capacity_ack WHERE sprint_id=?").all(s.id) as (Ack & { person_id: number })[]).map(a => [a.person_id, a]));
   // Only days off count (#207): PTO and Holiday days, a half-day PTO as half (#202); part-day OOO doesn't change
@@ -183,12 +198,12 @@ export function sprintTable(con: Database, s: SprintRow): Dict {
       days, capacity_pct: p.capacity_pct ?? 100,
       // Counted toward the team's totals (#556): the sprint's own say, else the person's default (cap_counted).
       counted: (c?.counted ?? p.cap_counted) === 1, cap_counted: p.cap_counted === 1,
-      ...capacityFlag(c?.planned_sp ?? null, c?.base_sp ?? null, days, !ended && p.team_id === s.team_id, net, acks.get(p.id) ?? null, ended) };
+      ...capacityFlag(c?.planned_sp ?? null, c?.base_sp ?? null, days, !over && p.team_id === s.team_id, net, acks.get(p.id) ?? null, over, s.closed_by !== null) };
   });
   // The one rule every page's team numbers follow (#556): only counted people are summed; the rest keep their own row.
   const inc = rows.filter(r => r.counted);
   const sum = (k: "planned_sp" | "completed_sp" | "available_sp") => inc.reduce((n, r) => n + (r[k] ?? 0), 0);
-  return { sprint: sprintJson(con, s), ended, rows,
+  return { sprint: sprintJson(con, s), ended: over, rows,
     totals: { planned_sp: sum("planned_sp"), available_sp: sum("available_sp"), completed_sp: sum("completed_sp"), flagged: inc.filter(r => r.flag === "open").length,
       completed_n: inc.filter(r => r.completed_sp !== null).length, not_counted: rows.length - inc.length } };
 }
@@ -202,8 +217,9 @@ export function memberView(t: { rows: Dict[] }, me: Person): void {
 /** Before a person's counted default (#556) changes from `was`: each ended sprint's row that follows it keeps `was`, so
  * past totals and velocity don't move. Not a change anyone sees, so no revision or log entry. */
 export function keepEndedCounted(con: Database, person: number, was: boolean): void {
-  con.query('UPDATE capacity SET counted=? WHERE person_id=? AND counted IS NULL AND sprint_id IN (SELECT id FROM sprints WHERE "end"<?)')
-    .run(was ? 1 : 0, person, today(CFG.timezone));
+  for (const s of con.query("SELECT s.* FROM sprints s JOIN capacity c ON c.sprint_id=s.id WHERE c.person_id=? AND c.counted IS NULL").all(person) as SprintRow[]) {
+    if (ended(con, s)) con.query("UPDATE capacity SET counted=? WHERE person_id=? AND sprint_id=?").run(was ? 1 : 0, person, s.id);
+  }
 }
 
 /** Each of the sprints' totals, for the sprint list: what the picker, the Calendar button's badge and velocity show. */
@@ -215,8 +231,9 @@ const withTotals = (con: Database, s: SprintRow): Dict => ({ ...sprintJson(con, 
 export function availableIn(con: Database, person: Person, from: string, to: string): Map<number, { sprint: string; planned_sp: number; available_sp: number; auto: boolean }> {
   const out = new Map<number, { sprint: string; planned_sp: number; available_sp: number; auto: boolean }>();
   if (person.team_id === null) return out;
-  const list = con.query('SELECT * FROM sprints WHERE team_id=? AND start<=? AND "end">=? AND "end">=? ORDER BY start').all(person.team_id, to, from, today(CFG.timezone)) as SprintRow[];
+  const list = con.query('SELECT * FROM sprints WHERE team_id=? AND start<=? AND "end">=? ORDER BY start').all(person.team_id, to, from) as SprintRow[];
   for (const s of list) {
+    if (ended(con, s)) continue;
     const r = (sprintTable(con, s) as { rows: { person_id: number; planned_sp: number | null; planned_auto: boolean; available_sp: number | null }[] }).rows.find(x => x.person_id === person.id);
     if (r?.planned_sp != null) out.set(s.id, { sprint: s.name, planned_sp: r.planned_sp, available_sp: r.available_sp!, auto: r.planned_auto });
   }
@@ -249,6 +266,29 @@ export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person
   return true;
 }
 
+/** The 400 when another of the team's sprints has the name: items name their sprint, so the two couldn't be told apart (#746). */
+const taken = (con: Database, team: number, name: string, except: number): Reply | null =>
+  sprintNames(con, team).some(x => x.id !== except && sameName(x.name, name)) ? err(400, `${name} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`) : null;
+
+/** Write a sprint's edited fields, with a new revision when any changed; the caller logs it. A Reply is why not. */
+export function saveSprint(con: Database, me: Person, s: SprintRow, f: SprintFields, ts: number): Reply | null {
+  if (f.name !== s.name || f.start !== s.start || f.end !== s.end || f.ext_id !== s.ext_id || f.board_id !== s.board_id) {
+    const clash = overlap(con, s.team_id, f.start, f.end, s.id);
+    if (clash) return clash;
+    const was = sprintNames(con, s.team_id), dup = f.name !== s.name ? taken(con, s.team_id, f.name, s.id) : null;
+    if (dup) return dup;
+    // An edited repeating sprint is the PM's now: the cadence neither changes it nor makes its slot again.
+    skipSlot(con, s);
+    con.query('UPDATE sprints SET name=?, label=?, goal=?, start=?, "end"=?, ext_id=?, board_id=?, planned_end=?, cadence_start=NULL, updated=?, rev=rev+1 WHERE id=?')
+      .run(f.name, f.label, f.goal, f.start, f.end, f.ext_id, f.board_id, f.end === s.end ? s.planned_end : null, ts, s.id);
+    renameSprints(con, me, s.team_id, was);
+  } else if (f.label !== (s.label ?? null) || f.goal !== (s.goal ?? null)) {
+    // Only the label or goal: a repeating sprint stays the cadence's, so a cadence change keeps the label on its slot.
+    con.query("UPDATE sprints SET label=?, goal=?, updated=?, rev=rev+1 WHERE id=?").run(f.label, f.goal, ts, s.id);
+  }
+  return null;
+}
+
 /** /api/sprints and /api/capacity. null for any other path. */
 export function routeSprints(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null): Reply | null {
   if (p[0] !== "sprints" && p[0] !== "capacity" && p[0] !== "velocity") return null;
@@ -277,7 +317,7 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
       if (!can(me, "team", { team_id: team })) return err(403, NOT_ALLOWED);
       const f = sprintFields(b, null);
       if (Array.isArray(f)) return f;
-      const clash = overlap(con, team, f.start, f.end, 0);
+      const clash = overlap(con, team, f.start, f.end, 0) ?? taken(con, team, f.name, 0);
       if (clash) return clash;
       const ts = now();
       const id = Number(con.query('INSERT INTO sprints(team_id, name, label, goal, start, "end", ext_id, board_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -298,23 +338,16 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     if (method === "DELETE") {
       skipSlot(con, s);
       con.query("DELETE FROM sprints WHERE id=?").run(s.id);
+      endRoom(`objectives:${s.team_id}:sprint:${s.id}`);
       logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), null, ts);
       return [{ deleted: s.id }, 200];
     }
     const f = sprintFields(b, s);
     if (Array.isArray(f)) return f;
-    if (f.name !== s.name || f.start !== s.start || f.end !== s.end || f.ext_id !== s.ext_id || f.board_id !== s.board_id) {
-      const clash = overlap(con, s.team_id, f.start, f.end, s.id);
-      if (clash) return clash;
-      // An edited repeating sprint is the PM's now: the cadence neither changes it nor makes its slot again.
-      skipSlot(con, s);
-      con.query('UPDATE sprints SET name=?, label=?, goal=?, start=?, "end"=?, ext_id=?, board_id=?, cadence_start=NULL, updated=?, rev=rev+1 WHERE id=?').run(f.name, f.label, f.goal, f.start, f.end, f.ext_id, f.board_id, ts, s.id);
-      logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
-    } else if (f.label !== (s.label ?? null) || f.goal !== (s.goal ?? null)) {
-      // Only the label or goal: a repeating sprint stays the cadence's, so a cadence change keeps the label on its slot.
-      con.query("UPDATE sprints SET label=?, goal=?, updated=?, rev=rev+1 WHERE id=?").run(f.label, f.goal, ts, s.id);
-      logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
-    }
+    const bad = saveSprint(con, me, s, f, ts);
+    if (bad) return bad;
+    const next = sprintById(con, s.id)!;
+    if (next.rev !== s.rev) logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), sprintRec(next), ts);
     return [sprintJson(con, sprintById(con, s.id)!), 200];
   }
   // /api/capacity?sprint=N, /api/capacity/N/copy, /api/capacity/N/<person>
@@ -387,9 +420,9 @@ const cadenceRow = (con: Database, team: number) => con.query("SELECT * FROM spr
 const cadenceRec = (c: CadenceRow): Dict => ({ team_id: c.team_id, weeks: c.weeks, first: c.first, pattern: c.pattern, first_n: c.first_n, ahead: c.ahead, rev: c.rev });
 
 /** The sprint list GET /api/sprints and the cadence endpoints reply with. */
-function sprintList(con: Database, me: Person, team: number | null): Dict {
+export function sprintList(con: Database, me: Person, team: number | null): Dict {
   const c = team === null ? null : cadenceRow(con, team);
-  return { team_id: team, can_edit: team !== null && can(me, "team", { team_id: team }), cadence: c && cadenceRec(c),
+  return { team_id: team, can_edit: team !== null && can(me, "team", { team_id: team }), cadence: c && cadenceRec(c), ...(team === null ? {} : { by_hand: byHand(con, team) }),
     sprints: (team === null ? [] : teamSprints(con, team)).map(s => withTotals(con, s)), pis: team === null ? [] : teamPis(con, team) };
 }
 
@@ -487,9 +520,10 @@ function cadenceRoute(method: string, b: Dict, con: Database, me: Person): Reply
   if (was && !same) {
     // Only sprints that haven't started change: the future repeating ones the PM never touched go. Deleted slots stay
     // skipped, so a deleted sprint never comes back.
-    for (const s of con.query("SELECT * FROM sprints WHERE team_id=? AND cadence_start IS NOT NULL AND start>? ORDER BY start").all(team, day) as SprintRow[]) {
+    for (const s of con.query("SELECT * FROM sprints WHERE team_id=? AND cadence_start IS NOT NULL AND start>? AND started IS NULL ORDER BY start").all(team, day) as SprintRow[]) {
       replaced.push(s);
       con.query("DELETE FROM sprints WHERE id=?").run(s.id);
+      endRoom(`objectives:${s.team_id}:sprint:${s.id}`);
       logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), null, ts);
     }
   }
@@ -531,8 +565,8 @@ const RATE_SPRINTS = 3;
  * (#556). */
 function spPerDay(con: Database, s: SprintRow): number | null {
   const rows: { completed_sp: number | null; days: number; capacity_pct: number; counted: boolean }[] = [];
-  const list = con.query(`SELECT * FROM sprints s WHERE team_id=? AND "end"<? AND start<? AND EXISTS (SELECT 1 FROM capacity c WHERE c.sprint_id=s.id AND c.completed_sp IS NOT NULL)
-    ORDER BY start DESC LIMIT ?`).all(s.team_id, today(CFG.timezone), s.start, RATE_SPRINTS) as SprintRow[];
+  const list = (con.query(`SELECT * FROM sprints s WHERE team_id=? AND start<? AND EXISTS (SELECT 1 FROM capacity c WHERE c.sprint_id=s.id AND c.completed_sp IS NOT NULL)
+    ORDER BY start DESC`).all(s.team_id, s.start) as SprintRow[]).filter(x => ended(con, x)).slice(0, RATE_SPRINTS);
   for (const p of list) {
     rows.push(...(sprintTable(con, p) as { rows: typeof rows }).rows.filter(r => r.counted));
   }
@@ -545,19 +579,19 @@ const VELOCITY_SPRINTS = 8;
 /** Per-person velocity (#107): each person's planned and completed SP over the team's last VELOCITY_SPRINTS ended
  * sprints, oldest first. Only the team's PM and admins see it. */
 function velocity(con: Database, team: number): Dict {
-  const ended = (con.query('SELECT * FROM sprints WHERE team_id=? AND "end"<? ORDER BY start DESC LIMIT ?').all(team, today(CFG.timezone), VELOCITY_SPRINTS) as SprintRow[]).reverse();
+  const list = teamSprints(con, team).filter(s => ended(con, s)).slice(-VELOCITY_SPRINTS);
   type Cell = { planned_sp: number | null; completed_sp: number | null; counted: boolean };
-  const tables = ended.map(s => sprintTable(con, s) as { rows: ({ person_id: number; name: string; in_team: boolean } & Cell)[] });
+  const tables = list.map(s => sprintTable(con, s) as { rows: ({ person_id: number; name: string; in_team: boolean } & Cell)[] });
   const people = new Map<number, { person_id: number; name: string; in_team: boolean; sprints: Cell[] }>();
   tables.forEach((t, i) => {
     for (const r of t.rows) {
       if (r.planned_sp === null && r.completed_sp === null && !r.in_team) continue;
-      const p = people.get(r.person_id) ?? { person_id: r.person_id, name: r.name, in_team: r.in_team, sprints: ended.map((): Cell => ({ planned_sp: null, completed_sp: null, counted: true })) };
+      const p = people.get(r.person_id) ?? { person_id: r.person_id, name: r.name, in_team: r.in_team, sprints: list.map((): Cell => ({ planned_sp: null, completed_sp: null, counted: true })) };
       // counted (#556): whether the sprint's team totals (the velocity chart's) include them.
       p.sprints[i] = { planned_sp: r.planned_sp, completed_sp: r.completed_sp, counted: r.counted };
       people.set(r.person_id, p);
     }
   });
-  return { sprints: ended.map(s => ({ id: s.id, name: s.name, start: s.start, end: s.end })),
+  return { sprints: list.map(s => ({ id: s.id, name: s.name, start: s.start, end: s.end })),
     people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })) };
 }
