@@ -218,7 +218,7 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
 ## Drag and drop
 
 Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166). Shapes and edges (time off in
-the Calendar, a panel's width) aren't list items: their drags go through `press()` in `src/ui/press.ts` (decision 288).
+the Calendar, bars on the map, Gantt and roadmap, a panel's width) aren't list items: their drags go through `press()` in `src/ui/press.ts` (decision 288).
 
 - Call `press(e, { start, move, end })` from a `pointerdown`. It owns the start distance, the pointer, one `move` a frame,
   Esc, a cancelled pointer, a window that loses focus, a second finger, and swallowing the click that follows. `end(ok)`
