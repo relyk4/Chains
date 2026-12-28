@@ -623,6 +623,8 @@ const edited = () => { const s = JSON.stringify(state.plan.S); return s !== last
 export async function upToDate(): Promise<boolean> {
   await flush();
   if (conflicted || edited()) return false;
+  // A check already running may have asked before the latest change.
+  if (pollP) await pollP;
   await poll();
   return true;
 }
