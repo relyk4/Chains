@@ -209,6 +209,33 @@ describe("JiraSprintsTest", () => {
       issue.sprints = was;
     },
 
+    async test_4f_jira_cant_give_a_sprint_a_name_another_has() {
+      const at = (n: string) => b.fake.agile.sprints.find(s => s.name === n)!, p2 = at("PLAT 2"), s2 = (await sprints())[1]!, s5 = (await sprints()).find(s => s.name === "PLAT 5")!;
+      const named = await ok("pat", "PATCH", `/api/sprints/${s5.id}`, { name: "Hardening", rev: s5.rev });
+      p2.name = "Hardening";
+      // Still so on the next sync, not only the first.
+      for (const st of [await sync(), await sync()]) {
+        expect((await sprints())[1]!.name).toBe("PLAT 2");
+        expect(st.pending.filter((p: Json) => p.sprint_id === s2.id)).toEqual([{ sprint_id: s2.id, sprint: "PLAT 2", field: "name", have: "PLAT 2", jira: "Hardening" }]);
+      }
+      const take = () => as("pat", "POST", "/api/integrations/jira/sprints/accept", { team_id: team, sprint_id: s2.id, field: "name" });
+      expect(await take()).toMatchObject([400, { error: expect.stringMatching(/^Hardening is already a sprint's name/) }]);
+      expect((await sprints())[1]!.name).toBe("PLAT 2");
+      // Free again, it can be taken.
+      await ok("pat", "PATCH", `/api/sprints/${s5.id}`, { name: "PLAT 5", rev: named.rev });
+      expect((await take())[0]).toBe(200);
+      expect((await sprints())[1]!.name).toBe("Hardening");
+      p2.name = "PLAT 2";
+      await sync();
+      // A new one of a name in use comes in numbered.
+      const t = (await ok("admin", "POST", "/api/teams", { name: "Twice" })).id;
+      await ok("admin", "POST", "/api/sprints", { team_id: t, name: "plat 1", start: "2039-01-03", end: "2039-01-14" });
+      await b.setupJira({ boards: { [t]: "7" } });
+      await ok("admin", "POST", "/api/integrations/jira/sprints", { team_id: t });
+      expect((await ok("admin", "GET", `/api/sprints?team=${t}`)).sprints.map((s: Json) => s.name)).toEqual(["PLAT 1 (2)", "PLAT 2", expect.any(String), "PLAT 5", "PLAT 6", "plat 1"]);
+      await b.setupJira({ boards: { [t]: "" } });
+    },
+
     async test_5_hand_made_sprint_on_the_same_dates_is_linked() {
       // Board 9 is in a project the admin doesn't allow.
       const [code, r] = await as("admin", "POST", "/api/integrations/jira/sprints", { team_id: other });

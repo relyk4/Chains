@@ -12,7 +12,7 @@ export const AUDIT_MAX = 5000;
 const PAGE_MAX = 200;
 
 /** What an entry is about. */
-export type AuditAction = "module" | "module_option" | "integration" | "role" | "person_team" | "team_add" | "team_rename"
+export type AuditAction = "module" | "module_option" | "integration" | "role" | "privs" | "person_team" | "team_add" | "team_rename"
   | "team_map" | "team_delete" | "plan_access" | "plan_team" | "plan_delete" | "team_restore" | "list_settings" | "plan_owner"
   | "scenario_apply" | "scenario_discard" | "person_add" | "password" | "setup" | "module_access" | "token_add" | "token_revoke";
 

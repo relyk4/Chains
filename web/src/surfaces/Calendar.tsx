@@ -19,9 +19,11 @@ import { EMPTY, outLines } from './WhosOut';
 
 const ALL_TABS = [['team', 'Team'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['timeoff', 'Time off'], ['cap', 'Capacity'], ['work', 'Workload']] as const;
 const MEMBER_TABS = ALL_TABS.filter(t => t[0] !== 'timeoff' && t[0] !== 'cap');
+// Capacity is where sprints are made, so a member let manage them (#748) has it.
+const SPRINT_TABS = ALL_TABS.filter(t => t[0] !== 'timeoff');
 
 export function Calendar() {
-  const tab = calPick.use().view, TABS = people.use()?.me.role === 'member' ? MEMBER_TABS : ALL_TABS;
+  const tab = calPick.use().view, manages = sprints.use()?.can_edit, TABS = people.use()?.me.role !== 'member' ? ALL_TABS : manages ? SPRINT_TABS : MEMBER_TABS;
   // Left and Right move between the tabs, as in the plan's view tabs.
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

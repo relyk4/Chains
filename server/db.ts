@@ -9,6 +9,7 @@ import { FEED_SCHEMA, hashOldTokens } from "./feed";
 import { OOO_SCHEMA } from "./ooo";
 import { TIMEOFF_SCHEMA } from "./timeoff";
 import { PEOPLE_SCHEMA } from "./people";
+import { PRIVS_SCHEMA } from "./privs";
 import { SETTINGS_SCHEMA } from "./bank";
 import { SPRINTS_SCHEMA } from "./sprints";
 import { OBJECTIVES_SCHEMA } from "./objectives";
@@ -195,6 +196,7 @@ export function initDb(): boolean {
     c.run(SCHEMA);
     c.run(INT_SCHEMA);
     c.run(PEOPLE_SCHEMA);
+    c.run(PRIVS_SCHEMA);
     c.run(CHANGES_SCHEMA);
     c.run(OOO_SCHEMA);
     c.run(HOLIDAYS_SCHEMA);

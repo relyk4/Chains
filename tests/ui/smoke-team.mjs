@@ -131,7 +131,7 @@ try {
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
   ok($('.brand #inbox-btn'), 'signed in, the top of the sidebar has the inbox bell (#384, #488)');
   $('#inbox-btn').click(); await until(() => $('#inbox-none'), 'the empty inbox');
-  ok($('#inbox-none h4')?.textContent === 'Nothing yet' && $('#inbox-watch')?.textContent === 'Watch this plan', 'an empty inbox says how to watch, with Watch this plan (#518)');
+  ok($('#inbox-none h2')?.textContent === 'Nothing yet' && $('#inbox-watch')?.textContent === 'Watch this plan', 'an empty inbox says how to watch, with Watch this plan (#518)');
   $('#inbox-btn').click(); await settle();
   await A.as(SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
@@ -213,7 +213,20 @@ try {
     F.$('#db-btn').click(); await until(() => F.$('#db-pins .dw[data-kind=velocity]'), 'the dashboard on the next page'); await saved();
     const srv = await api(MO, 'GET', 'dashboard/layout?team=' + team);
     ok(F.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && srv.widgets?.find(w => w.kind === 'velocity')?.tall === true && JSON.parse(F.w.localStorage.getItem(k)).synced === true, 'a layout change the server never got comes back after a reload, and is sent then');
-    F.close()}
+    F.close();
+    // The layout on the server can't be read (#936): nothing can be changed, so what the page shows instead (nothing, or
+    // this browser's older copy) never replaces it; Try again brings it and the controls back.
+    const old = JSON.stringify({widgets: [{id: 'old', kind: 'velocity', plan: null, w: 1, tall: false}], synced: true});
+    for (const [had, what] of [[null, 'no copy'], [old, 'an older copy']]) {
+      const G = await page(MO, html), f = G.w.fetch; let puts = 0; if (had) G.w.localStorage.setItem(k, had);
+      G.w.fetch = (u, o) => {if (!String(u).startsWith('/api/dashboard/layout')) return f(u, o); if (o?.method === 'PUT') puts++; return Promise.reject(new Error('no network'))};
+      G.$('#db-btn').click(); await until(() => G.$('#db-err'), 'the layout\'s failed load'); await settle();
+      ok(G.$('#db-add').disabled && G.$('#db-more').disabled && !G.$('#dash .drag-handle') && !G.$('#dash .dw-more') && !!G.$('#db-pins') === !!had && /Cannot reach the server/.test(G.$('#db-err').textContent),
+        `with the person's layout not loaded and ${what} here, the Dashboard says so and offers no change`);
+      G.w.fetch = f; G.$('#db-retry').click(); await until(() => !G.$('#db-err') && !G.$('#db-add').disabled, 'Try again');
+      ok(G.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && G.$('#db-pins .drag-handle') && !puts && JSON.stringify((await api(MO, 'GET', 'dashboard/layout?team=' + team)).widgets) === JSON.stringify(srv.widgets),
+        `Try again loads the person's own layout (${what}) and leaves the saved one as it was`);
+      G.close()}}
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -731,10 +744,13 @@ try {
     for (const v of ['f', 'm', 'x', 'o', 't']) await B.pick(B.$('#pio-item'), v);
     ok(B.$$('#pio-items [data-item]').map(x => x.dataset.item + ':' + x.querySelector('.lnk').textContent).join() === 'f:Index,m:Beta,x:Vendor,o:Goal,t:Crawl', 'an objective links a feature, a milestone, an external and an objective of a plan as well as a task');
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
+    // Esc with something typed is refused with the nudge (#647).
+    B.$('#pio-title').dispatchEvent(new B.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(B.$('#pio-title')?.value === 'Ship search' && /unsaved changes/.test(B.$('#pio-dlg .dlg-nudge').textContent), 'Esc keeps an objective being typed and says there are unsaved changes');
     B.$('#pio-save').click();
     await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
     await until(() => B.d.activeElement?.id === 'pio-add', 'focus back on Add objective (#648)');
-    ok(B.$('#pio-list .pio-kr')?.textContent === '1 key result · 25%', 'a key result shows its progress under the objective (#407)');
+    ok(B.$('#pio-list button.pio-kr')?.textContent === '1 key result · 25%' && B.$('#pio-list .pio-kr').dataset.tip === 'Queries served: 25 of 100 (25%)', 'a key result shows its progress under the objective (#407)');
     const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
     ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch && sec.objectives[0].items.map(i => i.type).join() === 'feat,ms,ext,obj,task', 'the PM adds a committed objective with its planned BV and its linked items');
     await api(PAT, 'PATCH', 'plans/' + lk.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + lk.id);
@@ -1400,20 +1416,39 @@ try {
     const G = await page(PAT, html), head = n => G.$(`.bk-sec[data-sprint="${n}"]`);
     const backlog = async g => {g.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); await until(() => g.$('[data-view=backlog]') && g.$('#ttl')?.value === 'By hand', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-now'), 'its current sprint')};
     await backlog(G);
-    ok(!G.$('[data-sprint-act]') && !G.$('[data-sprint-state]'), 'by dates, the Backlog has no Start or Close');
+    ok(!G.$('[data-sprint-act=start],[data-sprint-act=close]') && !G.$('[data-sprint-state]'), 'by dates, the Backlog has no Start or Close');
+    const inS = async () => (await api(PAT, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task').map(i => i.sprint ?? '').join();
+    // Complete sprint (#747), by dates: only the task moves.
+    head(cur.name).querySelector('[data-sprint-act=complete]').click(); await until(() => G.$('#sprep-dlg'), 'Complete sprint');
+    ok(G.$('#sprep-dlg-sum').textContent === '0 tasks done · 1 not done' && G.$('[data-left=t1]') && G.$('#sprep-to').textContent.includes(next.name), 'it sums the sprint up and offers the next one');
+    G.$('#sprep-go').click(); await until(() => !G.$('#sprep-dlg'), 'it done'); await saved();
+    ok(await inS() === next.name && (await list()).find(s => s.id === cur.id).state === 'active', 'by dates, completing it only moves the task');
+    G.$('#undo').click(); await saved(); ok(await inS() === cur.name, 'Undo puts it back');
     G.$('#cal-btn').click(); await until(() => G.$('#cal-tab-cap'), 'the Calendar'); G.$('#cal-tab-cap').click(); await until(() => G.$('#cal-more-btn'), 'its menu');
     G.$('#cal-more-btn').click(); await settle();
     ok(G.$('#cap-by-dates').getAttribute('aria-checked') === 'true', 'the Calendar says the team goes by dates');
     G.$('#cap-by-hand').click(); await until(() => G.$('.cal-bar [data-sprint-act=close], #calendar [data-sprint-act=close]'), 'Close sprint beside the picker');
     await backlog(G);
     ok(head(next.name).querySelector('[data-sprint-act=start]').disabled && !head(cur.name).querySelector('[data-sprint-act=start]'), 'the next sprint can\'t start while one is active');
-    head(cur.name).querySelector('[data-sprint-act=close]').click(); await until(() => G.$('#spc-go'), 'the close dialog');
-    await api('ada@demo.example', 'PATCH', 'sprints/' + cur.id, {label: 'Seen'});
-    G.$('#spc-go').click(); await until(() => G.$('#spc-err'), 'the refusal');
-    ok((await list()).find(s => s.id === cur.id).state === 'active' && !/ closed\./.test(G.$('#toast').textContent), 'a close someone else\'s change got in before is not said to be done');
+    // Complete sprint (#747), by hand: the sprint closes too, and Undo brings back the task, not the sprint.
+    head(cur.name).querySelector('[data-sprint-act=complete]').click(); await until(() => G.$('#sprep-go'), 'Complete sprint');
+    const real = G.w.fetch; G.w.fetch = (u, o) => String(u).endsWith('/close') ? Promise.resolve(new Response('{"error":"Not now"}', {status: 500})) : real(u, o);
+    G.$('#sprep-go').click(); await until(() => G.$('#sprep-err'), 'the refused close'); G.w.fetch = real;
+    ok(G.$('.bk-row[data-id=t1]').closest('.bk-sec').dataset.sprint === cur.name, 'a close that fails leaves the task where it was');
+    await api('ada@demo.example', 'PATCH', 'sprints/' + cur.id, {label: 'Seen'}); G.$('#sprep-go').click(); await until(() => G.$('#sprep-err')?.textContent.startsWith('Someone changed'), 'the refusal');
+    ok(await inS() === cur.name && (await list()).find(s => s.id === cur.id).state === 'active', 'a change someone else got in first stops it, with the dialog still open');
     await settle();
-    G.$('#spc-go').click(); await until(() => head(cur.name)?.querySelector('[data-sprint-state=closed]'), 'the Closed chip');
-    ok(!head(cur.name).querySelector('.bk-now') && (await list()).find(s => s.id === cur.id).state === 'closed', 'closing it from the Backlog closes it for the team');
+    // The sprint picked is renamed just before: the task goes to it by its new name.
+    await api('ada@demo.example', 'PATCH', 'sprints/' + next.id, {name: 'Renamed next'});
+    G.$('#sprep-go').click(); await until(() => !G.$('#sprep-dlg') && !head(cur.name), 'the closed sprint off the list'); await saved();
+    const said = G.$('#toast').textContent;
+    ok(await inS() === 'Renamed next' && said.includes('moved to Renamed next'), 'the task goes to the picked sprint under the name it has now');
+    ok(await inS() === 'Renamed next' && (await list()).find(s => s.id === cur.id).state === 'closed', 'completing it closes it and moves the task on');
+    ok(said.includes('Start Renamed next') && !head('Renamed next').querySelector('[data-sprint-act=start]').disabled, 'and the next sprint can be started');
+    G.$('#undo').click(); await saved(); await until(() => head(cur.name)?.querySelector('[data-sprint-state=closed]'), 'the Closed chip');
+    ok(await inS() === cur.name, 'Undo puts the task back');
+    ok(!head(cur.name).querySelector('.bk-now') && (await list()).find(s => s.id === cur.id).state === 'closed', 'the sprint stays closed for the team');
+    await api('ada@demo.example', 'PATCH', 'sprints/' + next.id, {name: next.name}); await G.refresh(); await until(() => head(next.name), 'its name back');
     head(next.name).querySelector('[data-sprint-act=start]').click(); await until(() => G.$('#sps-go'), 'the start dialog');
     await api('ada@demo.example', 'PATCH', 'sprints/' + next.id, {label: 'Seen'}); G.typeTo(G.$('#sps-goal'), 'Typed goal'); await settle();
     G.$('#sps-go').click(); await until(() => G.$('#sps-err'), 'the refusal');
@@ -1467,6 +1502,36 @@ try {
     ok(!M.$('#bk-sp-new') && !M.$('[data-sprint-act=edit]') && !M.$('[data-sprint-act=delete]'), 'a member has no Create, Edit or Delete sprint');
     await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
     G2.w.close?.(); M.w.close?.()}
+  // Manage sprints (#748): Pat lets Mo manage the team's sprints from Members; Mo then makes one on the Backlog. Sam can't.
+  {const ps = await api(PAT, 'GET', 'people'), {id: mo, team_id: team} = ps.find(p => p.login === MO), list = async () => (await api(PAT, 'GET', 'sprints')).sprints, n0 = (await list()).length, now = (await list()).find(s => s.state === 'active');
+    const pl = await api(PAT, 'POST', 'plans', {name: 'Let Mo', data: {title: 'Let Mo', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Work', sprint: now.name}]}});
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team});
+    const back = async g => {g.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); await until(() => g.$('#ttl')?.value === 'Let Mo', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-now'), 'its sprints')};
+    const E = await page(PAT, html);
+    const menu = async () => {E.$(`#pt-mem-list [data-member="${mo}"] [aria-haspopup=menu]`).click(); await settle(); E.$('#pt-mm-sp-' + mo).click()};
+    E.$('#app-set').click(); await settle(); E.$('#ap-people').click(); await settle(); E.$('#pt-tab-teams').click(); await settle();
+    E.$('#pt-teams [data-team] .pt-mo').click(); await until(() => E.$(`#pt-mem-list [data-member="${mo}"] [aria-haspopup=menu]`), 'Mo in Members');
+    await menu(); await until(() => E.$(`#pt-mem-list [data-priv="${mo}"]`), 'the Sprints chip'); ok(true, 'Pat lets Mo manage sprints from Members');
+    const M = await page(MO, html); await back(M);
+    M.$('#bk-sp-new').click(); await until(() => M.$('#sp-dlg'), 'Create sprint'); const name = M.$('#sp-name').value;
+    M.$('#sp-save').click(); await until(() => !M.$('#sp-dlg') && M.$(`.bk-sec[data-sprint="${name}"]`), 'its section');
+    ok((await list()).length === n0 + 1, 'Mo creates a sprint on the Backlog: ' + name);
+    // Mo edits the plan but doesn't manage it: with the sprint field locked, Complete sprint moves nothing, so it closes nothing.
+    await api(PAT, 'PUT', 'sprints/mode', {by_hand: true}); await M.refresh(); await until(() => M.$(`.bk-sec[data-sprint="${now.name}"] [data-sprint-act=complete]`), 'Complete sprint');
+    await api(PAT, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: mo, level: 'edit'}, {person: ps.find(p => p.login === SAM).id, level: 'view'}]});
+    await api(PAT, 'PUT', `plans/${pl.id}/locks`, {locks: ['sprint']});
+    M.$(`.bk-sec[data-sprint="${now.name}"] [data-sprint-act=complete]`).click(); await until(() => M.$('#sprep-go'), 'its dialog'); M.$('#sprep-go').click(); await until(() => M.$('#sprep-err'), 'the refusal');
+    ok(/^PI and sprint are locked on this plan/.test(M.$('#sprep-err').textContent) && (await list()).find(s => s.id === now.id).state === 'active' && !/ closed\./.test(M.$('#toast')?.textContent ?? ''), 'a locked sprint field stops Complete sprint before the sprint closes: ' + M.$('#sprep-err').textContent);
+    M.$('#sprep-cancel').click(); await settle();
+    await api(PAT, 'PUT', `plans/${pl.id}/locks`, {locks: []}); await api(PAT, 'PUT', 'sprints/mode', {by_hand: false}); await M.refresh();
+    M.$('#cal-btn').click(); await until(() => M.$('#cal-tab-cap'), 'the Calendar'); M.$('#cal-tab-cap').click(); await until(() => M.$('#cap-add') && M.$('#cap-ro'), 'the Capacity tab');
+    ok(!M.$('[data-m=planned_sp], .cap-t input') && M.$('#cap-ro').textContent.startsWith('You can manage this team\'s sprints.'), 'and on Capacity adds sprints but changes no story points');
+    const Z = await page(SAM, html); await back(Z);
+    ok(!Z.$('#bk-sp-new') && !Z.$('#bk-sp-new2'), 'Sam, without it, has no Create sprint');
+    await menu(); await until(() => !E.$(`#pt-mem-list [data-priv="${mo}"]`), 'the chip gone');
+    const s = (await list()).at(-1); await api(MO, 'DELETE', 'sprints/' + s.id); ok((await list()).length === n0 + 1, 'unticked, Mo is refused at once');
+    await api(PAT, 'DELETE', 'sprints/' + s.id); await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
+    E.w.close?.(); M.w.close?.(); Z.w.close?.()}
   // PI and sprint (#336): in a team's plan, Sprint is a list of the team's Calendar sprints, and a pick saves.
   {const team = (await api(MO, 'GET', 'people')).find(p => p.login === MO).team_id, names = (await api(MO, 'GET', 'sprints?team=' + team)).sprints.map(s => s.name);
     const pl = await api(MO, 'POST', 'plans', {name: 'Sprint plan', data: {title: 'Sprint plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Pick a sprint'}]}});
@@ -1698,6 +1763,10 @@ try {
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');
     ok(P.$('[data-final="13"][aria-pressed=true]'), 'Undo takes the points off the task and leaves the pick to the room');
     press(P, 'v'); await live(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round again, by V');
+    // Nobody voted: nothing is picked, and Enter writes nothing to the task (#647).
+    press(P, 'r'); await live(() => P.$('#pk-save'), 'the reveal with no votes'); press(P, 'Enter'); await settle();
+    ok(P.$('#pk-save').disabled && !P.$('[data-final][aria-pressed=true]') && await t2() === undefined, 'a reveal with no votes picks no estimate, and Enter saves none');
+    press(P, 'v'); await live(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round once more');
     press(P, '8'); Q.$('[data-card="13"]').click(); await live(() => P.$('#pk-status')?.textContent === '2 of 2 voted', 'both voted again');
     press(P, 'r'); await live(() => P.$('#pk-saved'), 'the reveal by R');
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back again');
@@ -1796,8 +1865,26 @@ try {
     Q.$(`[data-down="${cid}"]`).click(); await live(() => Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s hole');
     ok(Q.$(`[data-down="${cid}"] .rt-hole`) && !Q.$('.rt-card [data-undot], .rt-card [data-undown]'), 'a hole is a ring, and a card has no take-back button');
     Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
-    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false', 'Sam\'s votes cleared');
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && Q.$(`[data-down="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'Sam\'s votes cleared and the question closed');
+    await settle(); // the question gives the focus back a moment after it goes, which would close the card's menu
     ok(Q.$('#rt-dots').getAttribute('aria-label') === '5 dots left of 5, 3 holes left of 3', 'Clear my votes, from the Retro menu, gives back your dots and holes');
+    // #684: the writer rewords a card, the menu groups without a drag, and a used-up allowance says so instead of failing.
+    await until(() => Q.$(`[data-dot="${cid}"]`) && !P.$('.rt-card [data-editcard]'), 'the card');
+    Q.$(`[data-card="${cid}"] .rt-cmb`).click(); await until(() => Q.$(`[data-editcard="${cid}"]`), 'the card\'s menu'); Q.$(`[data-editcard="${cid}"]`).click(); await until(() => Q.d.activeElement === Q.$(`[data-words="${cid}"]`), 'the words field, with the focus');
+    Q.typeTo(Q.$(`[data-words="${cid}"]`), 'Write the runbook');
+    // Mo moves the card meanwhile: the words typed stay.
+    {const col = c => api(MO, 'PATCH', `retros/${P.w.location.hash.split('=')[1]}/cards/${cid}`, {col: c}), at = () => Q.$(`[data-card="${cid}"]`)?.closest('.rt-col').dataset.col;
+      await col('improve'); await live(() => at() === 'improve', 'the card moved');
+      ok(Q.$(`[data-words="${cid}"]`)?.value === 'Write the runbook', 'a card moved by someone else keeps the words its writer is typing');
+      await col('actions'); await live(() => at() === 'actions', 'the card moved back')}
+    Q.$('.rt-words').requestSubmit();
+    ok(await live(() => P.$(`[data-card="${cid}"] .rt-ct`)?.textContent === 'Write the runbook', 'the new words on Mo\'s page') && await live(() => !Q.$('.rt-words') && Q.d.activeElement?.matches(`[data-card="${cid}"] .rt-cmb`), 'the focus back on the card\'s menu'), 'a card\'s writer changes its words in place');
+    for (let i = 5; i > 0; i--) {await live(() => Q.$('#rt-dots').getAttribute('aria-label').startsWith(`${i} dot`), 'a dot used'); Q.$(`[data-dot="${cid}"]`).click()}
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-disabled') === 'true', 'no dots left');
+    Q.$(`[data-dot="${cid}"]`).click(); await settle();
+    ok(/^No dots left\. Clear my votes/.test(Q.$('#toast').textContent), 'with no dots left the button is off and says how to get them back');
+    Q.$('#rt-more').click(); await settle(); Q.$('#rt-clear').click(); await settle(); Q.$('#rt-clr-ok').click();
+    await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'false' && !Q.$('#rt-clr-ok'), 'the dots back'); await settle();
     Q.$(`[data-comments="${cid}"]`).click(); await settle();
     Q.typeTo(Q.$(`[data-comment-add="${cid}"]`), 'Who owns it?'); Q.$(`[data-thread="${cid}"] .rt-add button`).click();
     await live(() => P.$(`[data-comments="${cid}"]`)?.textContent === '1', 'Sam\'s comment counted on Mo\'s page');
@@ -1818,7 +1905,7 @@ try {
     P.$('#rt-tk-ok').click(); await live(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
     const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
     const made = await items();
-    ok(made.length === 1 && made[0].name === 'Write a runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
+    ok(made.length === 1 && made[0].name === 'Write the runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
     P.$('#toast-act').click(); await live(async () => (await items()).length === 0 && !P.$(`[data-card="${cid}"] .rt-task`), 'Undo taking the task back out');
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();
@@ -1845,9 +1932,18 @@ try {
     ok(P.$$('#chat-log .chat-t').length === 1, 'the day\'s standup has a chat of its own, open where the panel was left open');
     P.$('#su-prev').click(); await until(() => P.$('#su-today'), 'the day before'); await settle();
     ok(!P.$('#chat-btn') && !P.$('#chat'), 'a day that is over has no chat');
+    // #684: a day too far back is read only, without a Delete the server would refuse. The page is told today is nine days on.
+    {const f = P.w.fetch; P.w.fetch = async (u, o) => {
+      const r = await f(u, o); if (!/^\/api\/standups(\?|$)/.test(String(u)) || !r.ok) return r;
+      const j = await r.json(), t = new Date(j.day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 9);
+      return new Response(JSON.stringify({...j, today: t.toISOString().slice(0, 10)}), {status: r.status, headers: r.headers})};
+      P.$('#su-today').click(); await until(() => P.$('#su-old') && P.$('#su-entries')?.textContent.includes('Ship it'), 'Mo\'s check-in as an old day');
+      ok(!P.$('#su-save') && !P.$('#su-more'), 'your check-in of a day too far back to change offers neither Save nor Delete');
+      P.w.fetch = f}
     Q.close(); // on the chat it asks every second, and a page only opens once the others are quiet
     // #672: on a team there's one standup to open, so no picker; an admin picks any team or No team; a failed load says so and leaves the placeholder.
-    {const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
+    {const second = await api('ada@demo.example', 'POST', 'teams', {name: 'Second'});
+      const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
       for (const X of [A2, G]) {X.$('#su-btn').click(); await until(() => X.$('#su-mine'), 'the Standup page')}
       ok([P, G].every(X => !X.$('#su-team') && X.$('#su-team-name')?.textContent === 'Data platform') && A2.$('#su-team'), 'a member and a PM see their team\'s name and aren\'t offered No team; an admin has the Team picker');
       await A2.pick(A2.$('#su-team'), 'none'); await until(() => A2.$('#su-none'), 'No team\'s day');
@@ -1856,6 +1952,12 @@ try {
       G.$('#su-prev').click(); await until(() => G.$('#su-err'), 'the failed load');
       ok(G.$('#su-err').textContent.startsWith('Couldn\'t load the standup') && !G.$('#standup [role=status]'), 'a standup that can\'t load says so instead of loading for ever');
       G.w.fetch = f; G.$('#su-retry').click(); ok(await until(() => !G.$('#su-err') && G.$('#su-mine'), 'the day after Try again'), 'Try again loads it');
+      // #684: Undo of a team's default, clicked once another team is shown, leaves that team's dashboard up.
+      A2.$('#db-btn').click(); await until(() => A2.$('#db-team') && A2.$('#db-more') && !A2.$('#db-more').disabled, 'the admin\'s dashboard');
+      A2.$('#db-more').click(); await until(() => A2.$('#db-share'), 'the options'); A2.$('#db-share').click(); await until(() => /team's default is now/.test(A2.$('#toast')?.textContent ?? ''), 'the default shared');
+      const undo = A2.$('#toast-act'); await A2.pick(A2.$('#db-team'), String(second.id)); await until(() => A2.$('#db-none'), 'the second team\'s dashboard');
+      undo.click(); await until(() => /back as it was/.test(A2.$('#toast')?.textContent ?? ''), 'the default undone'); await settle();
+      ok(A2.$('#db-none') && !A2.$('#dash [aria-busy]'), 'Undo of one team\'s default leaves the other team\'s dashboard, now on screen, as it is');
       A2.close(); G.close()}
     P.close()}
 
@@ -1948,6 +2050,14 @@ try {
       await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
       ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
       W.close()}
+    // #936: a team page that can't load says so and offers Try again, instead of its loading placeholder for good
+    {const X = await page(PAT, html), pages = [['hc', '#health'], ['id', '#ideas'], ['pk', '#poker'], ['rt', '#retro'], ['pio', '#pio'], ['db', '#dash']], bad = [];
+      fake = u => /^\/api\/(pulse|ideas|poker|retros|objectives|dashboard)(\?|$)/.test(String(u)) ? Promise.reject(new Error('no network')) : undefined;
+      await X.reload(); // the lists loaded for the sidebar's badges go
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await until(() => X.$(`#${k}-err`), 'the failed load of ' + main); if (!/^Couldn't load .+: ./.test(X.$(`#${k}-err p`).textContent) || X.$(main + ' .skel')) bad.push(k)}
+      fake = null;
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await settle(); X.$(`#${k}-retry`)?.click(); await until(() => X.$(main) && !X.$(`#${k}-err`) && !X.$(main + ' .skel'), main + ' after Try again')}
+      ok(!bad.length, 'Health check, Ideas, Scrum poker, Retrospectives, Objectives and the Dashboard say when they can\'t load, and Try again loads them: ' + bad.join()); X.close()}
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // #631: on a plan you can only view, nothing offers a change the server would refuse
@@ -2065,10 +2175,10 @@ try {
     E.close()}
 
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
-  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05', custom: {n1: 5}}];
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05', custom: {n1: 5}}, {id: 'f2', type: 'feat', parent: 'o1', name: 'Later'}];
     const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items, fields: [{id: 'n1', name: 'Reach', type: 'number'}], score: {model: 'custom', w: {n1: 2}}}});
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
-    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates']});
+    await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates', 'structure']});
     const E = await page(SAM, html), card = () => E.$('#kanv .kn-card[data-id="t1"]'), say = () => E.$('#toast')?.textContent ?? '';
     E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=board]').click(); await until(card, 'the Board');
     // Shift+Right takes the same placeCard() as a drop on another column
@@ -2083,7 +2193,11 @@ try {
     E.$('[data-view=grid]').click(); await until(() => cell('1.1', 'step'), 'the Grid'); await open('1.1', 'step'); E.$('#gsp [data-shift="1"]').click(); await settle();
     ok(/^Planned dates are locked on this plan/.test(say()), 'moving a feature\'s Step the Planned dates lock refuses says the lock: ' + say()); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     const s0 = cell('1.1.1', 'score').textContent; await open('1.1.1', 'score'); E.commit(E.$('#gsp [data-src=n1]'), 'abc'); await settle();
-    ok(s0 === '10' && say() === 'Reach takes a number.' && cell('1.1.1', 'score').textContent === s0, 'a Score input that isn\'t a number says so: ' + say() + ' ' + s0);
+    ok(s0 === '10' && say() === 'Reach takes a number.' && cell('1.1.1', 'score').textContent === s0, 'a Score input that isn\'t a number says so: ' + say() + ' ' + s0); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    cell('1.1.1', 'name').click(); await settle(); E.$('#gridv .gt').dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(/locked on this plan/.test(say()) && !/^Moved/.test(say()) && cell('1.1.1', 'name').textContent.includes('Wire validation'), 'Alt+Down past a feature\'s end, refused by a lock, says the lock, not that it moved: ' + say());
+    cell('1.1.1', 'due').click(); await settle(); {const e = new E.w.Event('paste', {bubbles: true, cancelable: true}); e.clipboardData = {getData: () => '2027-04-01'}; E.$('#gridv .gt').dispatchEvent(e); await settle()}
+    ok(/^Planned dates are locked on this plan/.test(say()) && cell('1.1.1', 'due').textContent.startsWith('Mar 5'), 'a paste the lock refuses says the lock, not that it pasted: ' + say());
     E.close()}
 
   // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made
@@ -2127,6 +2241,16 @@ try {
   // picking a plan switches back
   $('#plans [data-plan]').click(); await settle();
   ok(!$('#calendar') && $('#views') && !$('#cal-btn').hasAttribute('aria-current'), 'picking a plan in the sidebar switches back to it');
+
+  // A module that is off is asked for nothing, on coming back to the tab (#959).
+  {const mods = ['poker', 'retros', 'standup', 'health', 'ideas', 'objectives', 'calendar'], was = (await api('ada@demo.example', 'GET', 'me')).modules.filter(m => mods.includes(m.id) && m.on).map(m => m.id);
+    for (const m of was) await api('ada@demo.example', 'PATCH', 'modules/' + m, {on: false});
+    const P = await page(SAM, html), real = P.w.fetch, seen = [];
+    P.w.fetch = (u, o) => {seen.push(new URL(String(u), origin).pathname); return real(u, o)};
+    await P.refresh(); await until(() => seen.includes('/api/plans'), 'the plans asked for'); await settle(); await settle(); P.w.fetch = real;
+    const off = seen.filter(u => /^\/api\/(poker|retros|standups|pulse|ideas|objectives|sprints|capacity|velocity|ooo|chat)\b/.test(u));
+    ok(was.length >= 5 && !off.length, `with ${was.length} modules off, coming back to the tab asks for none of them` + (off.length ? ': ' + off.join(', ') : ''));
+    P.close(); for (const m of was) await api('ada@demo.example', 'PATCH', 'modules/' + m, {on: true})}
 
   ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   A.close();

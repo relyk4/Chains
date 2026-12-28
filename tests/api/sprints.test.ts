@@ -29,7 +29,7 @@ describe("SprintsTest", () => {
       expect(t.rows.every((x: Json) => x.planned_sp > 0 && x.completed_sp !== null)).toBe(true);
       expect((await as(PAT, "GET", "/api/sprints")).can_edit).toBe(true);
       // someone with no team has no sprints
-      expect(await as(NIA, "GET", "/api/sprints")).toEqual({ team_id: null, can_edit: false, cadence: null, sprints: [], pis: [] });
+      expect(await as(NIA, "GET", "/api/sprints")).toEqual({ team_id: null, can_edit: false, can_setup: false, cadence: null, sprints: [], pis: [] });
     },
 
     async test_2_a_pm_adds_sprints_that_show_their_working_days() {
@@ -61,10 +61,10 @@ describe("SprintsTest", () => {
     },
 
     async test_4_members_can_look_but_not_change() {
-      const msg = "Only an admin or the team's PM can change sprints and story points";
-      await refused(MO, "POST", "/api/sprints", { name: "X", start: "2031-03-03", end: "2031-03-14" }, 403, msg);
-      await refused(MO, "PATCH", `/api/sprints/${s1}`, { name: "Mine" }, 403, msg);
-      await refused(MO, "DELETE", `/api/sprints/${s1}`, {}, 403, msg);
+      const msg = "Only an admin or the team's PM can change sprints and story points", own = "Only an admin, the team's PM or someone they let manage sprints can change sprints";
+      await refused(MO, "POST", "/api/sprints", { name: "X", start: "2031-03-03", end: "2031-03-14" }, 403, own);
+      await refused(MO, "PATCH", `/api/sprints/${s1}`, { name: "Mine" }, 403, own);
+      await refused(MO, "DELETE", `/api/sprints/${s1}`, {}, 403, own);
       await refused(MO, "PATCH", `/api/capacity/${s1}/${id[MO]}`, { planned_sp: 20 }, 403, msg);
       await refused(MO, "POST", `/api/capacity/${s2}/copy`, {}, 403, msg);
       expect((await as(MO, "GET", `/api/capacity?sprint=${s1}`)).can_edit).toBe(false);
@@ -251,6 +251,21 @@ describe("SprintsByHandTest", () => {
     expect([r.state, r.end]).toEqual(["active", day]);
     expect(r.note).toContain("no longer fits. That overlaps B");
   });
+
+  test("a save after a sprint is closed leaves the version it ended on", async () => {
+    const t = (await as(ADA, "POST", "/api/teams", { name: "Sealed" })).id, on = (d: number) => isoDay(dayNum(day)! + d);
+    const a = await as(ADA, "POST", "/api/sprints", { team_id: t, name: "A", start: on(-5), end: on(5) });
+    await as(ADA, "POST", `/api/sprints/${a.id}/start`, {});
+    const p = await as(ADA, "POST", "/api/plans", { name: "P", data: { title: "P", items: [] } });
+    await as(ADA, "PATCH", `/api/plans/${p.id}`, { team: t });
+    let rev = (await as(ADA, "GET", `/api/plans/${p.id}`)).rev;
+    const save = async (sprint?: string) => { rev = (await as(ADA, "PUT", `/api/plans/${p.id}`, { base_rev: rev, data: { title: "P", items: [{ id: "o", type: "obj", name: "O" }, { id: "f", type: "feat", parent: "o", name: "F" }, { id: "t", type: "task", parent: "f", name: "T", ...(sprint ? { sprint } : {}) }] } })).rev };
+    await save("A");
+    const { closed } = await as(ADA, "POST", `/api/sprints/${a.id}/close`, {});
+    await save();
+    const [v] = await as(ADA, "GET", `/api/plans/${p.id}/versions?limit=1&before_ts=${closed}`);
+    expect((await as(ADA, "GET", `/api/plans/${p.id}/versions/${v.id}`)).data.items.at(-1).sprint).toBe("A");
+  });
 });
 
 // A renamed sprint goes by its new name in every plan of its team (#746), or in none.
@@ -322,6 +337,23 @@ describe("SprintRenameTest", () => {
       await as(PAT, "PATCH", `/api/sprints/${s.id}`, { name: "Sprint 2", rev: r.rev });
       await as(ADA, "PATCH", `/api/plans/${p.id}`, { archived: true });
       await as(ADA, "DELETE", `/api/plans/${p.id}`);
+    },
+
+    async test_2d_a_close_stamped_later_today_leaves_saves_merging() {
+      const t = (await as(ADA, "POST", "/api/teams", { name: "Morning" })).id, s = await as(ADA, "POST", "/api/sprints", { team_id: t, name: "M", start: "2027-01-04", end: "2027-01-15" });
+      const p = await as(ADA, "POST", "/api/plans", { name: "M", data: { title: "M", items: [] } });
+      await as(ADA, "PATCH", `/api/plans/${p.id}`, { team: t });
+      // As a tracker's sync writes it: noon of the day, which is still to come.
+      const con = new Database(join(tmp, "planner.db"));
+      con.query("UPDATE sprints SET started=1, closed=? WHERE id=?").run(Date.now() / 1000 + 3600, s.id);
+      con.close();
+      const count = async () => (await as(ADA, "GET", `/api/plans/${p.id}/versions?limit=50`)).length;
+      let rev = (await get(p.id)).rev;
+      const save = async (n: number) => { rev = (await as(ADA, "PUT", `/api/plans/${p.id}`, { base_rev: rev, data: { title: `M${n}`, items: [] } })).rev };
+      await save(0);
+      const was = await count();
+      for (const n of [1, 2, 3]) await save(n);
+      expect(await count()).toBe(was);
     },
 
     async test_3_one_plan_that_cant_be_saved_rolls_everything_back() {

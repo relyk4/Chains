@@ -18,7 +18,7 @@ import { Tip } from '../ui/Tip';
 import { ChatButton, ChatPanel } from './Chat';
 import { AppBarStart } from './Main';
 import { when } from './Retro';
-import { CardView, drag, taskSay } from './RetroCard';
+import { CardView, drag, taskSay, type Drafts } from './RetroCard';
 import { TaskDialog } from './RetroTask';
 import { SearchBox } from './Search';
 
@@ -38,6 +38,8 @@ interface ColDrag { id: string; to: number }
 export function BoardView({ b, at }: { b: Board; at: number }) {
   const ro = b.finished !== null, [menu, setMenu] = useState(false), [ending, setEnding] = useState(false), [del, setDel] = useState(false), [task, setTask] = useState<Card | null>(null), [tpl, setTpl] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false), [cd, setCd] = useState<ColDrag | null>(null), colsRef = useRef<HTMLDivElement>(null);
+  const [words, setWords] = useState<Record<string, string>>({});
+  const drafts: Drafts = { of: words, set: (id, t) => setWords(w => t === null ? Object.fromEntries(Object.entries(w).filter(([k]) => k !== id)) : { ...w, [id]: t }) };
   const waiting = b.hidden && !b.revealed && !ro, voted = b.dots_left < b.dots || b.downs_left < b.downs;
   // No mark where the column already is: dropping there changes nothing.
   const from = cd ? b.columns.findIndex(c => c.id === cd.id) : -1, shows = cd !== null && cd.to !== from && cd.to !== from + 1;
@@ -90,7 +92,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
           {c.owner ? <Meta as="span">{c.owner}</Meta> : null}{c.task ? <Meta as="span">{taskSay(c.task)}</Meta> : null}<Meta as="span">{c.from}</Meta></li>)}</ul>
       </section> : null}
       <div className="rt-cols" ref={colsRef}>
-        {b.columns.map((c, i) => <Column key={c.id} b={b} col={c} i={i} ro={ro} onTask={setTask} onGrip={grip}
+        {b.columns.map((c, i) => <Column drafts={drafts} key={c.id} b={b} col={c} i={i} ro={ro} onTask={setTask} onGrip={grip}
           mark={!shows ? null : cd.to === i ? 'l' : cd.to === i + 1 && i === b.columns.length - 1 ? 'r' : null} lifted={cd?.id === c.id} />)}
         {!ro && b.can_facilitate && b.columns.length < 8 ? <NewColumn /> : null}
       </div>
@@ -179,7 +181,7 @@ function dragColumn(e: RPointerEvent, id: string, cols: HTMLElement, ids: string
   if (touch) { el.addEventListener('touchmove', noScroll, { passive: false }); el.addEventListener('contextmenu', noMenu) }
 }
 
-function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col: Board['columns'][number]; i: number; ro: boolean; onTask: (c: Card) => void;
+function Column({ b, col, i, ro, onTask, onGrip, mark, lifted, drafts }: { drafts: Drafts; b: Board; col: Board['columns'][number]; i: number; ro: boolean; onTask: (c: Card) => void;
   onGrip: (e: RPointerEvent, id: string) => void; mark: 'l' | 'r' | null; lifted: boolean }) {
   const [text, setText] = useState(''), [naming, setNaming] = useState<string | null>(null), [over, setOver] = useState(false), [menu, setMenu] = useState(false), [rm, setRm] = useState(false);
   const roots = b.cards.filter(c => c.col === col.id && (!c.group || !b.cards.some(x => x.id === c.group)));
@@ -221,8 +223,8 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted }: { b: Board; col
     </div>
     {col.prompt ? <p className="hint rt-prompt">{col.prompt}</p> : null}
     <ul className="rt-cards">{roots.map(c => <li key={c.id}>
-      <CardView b={b} c={c} ro={ro} onTask={onTask} />
-      {b.cards.some(x => x.group === c.id) ? <ul className="rt-group">{b.cards.filter(x => x.group === c.id).map(x => <li key={x.id}><CardView b={b} c={x} ro={ro} onTask={onTask} /></li>)}</ul> : null}
+      <CardView b={b} c={c} ro={ro} onTask={onTask} drafts={drafts} />
+      {b.cards.some(x => x.group === c.id) ? <ul className="rt-group">{b.cards.filter(x => x.group === c.id).map(x => <li key={x.id}><CardView b={b} c={x} ro={ro} onTask={onTask} drafts={drafts} /></li>)}</ul> : null}
     </li>)}</ul>
     {ro ? null : <form className="rt-add" onSubmit={add}>
       <input data-add={col.id} aria-label={`Add a card to ${col.name}`} maxLength={500} placeholder="Add a card…" value={text} onChange={e => setText(e.target.value)} />

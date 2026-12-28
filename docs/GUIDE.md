@@ -25,6 +25,7 @@ Jira. The [README](../README.md) has the short tour.
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
   *Cannot reach the server*; the page keeps your edits and saves them once the server is back.
+  A team page that can't load (Standup, Health check, Objectives and the others) says why, with *Try again*.
 - **Access** (behind a sign-in): *More > Access…* restricts a plan to the
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or
@@ -516,6 +517,41 @@ things:
 - **A field that kind of item doesn't have** shows a dash. Point at it to see
   why ("Milestones have one date: Target end").
 
+Rows can be changed too:
+
+- **Add**: *Add task*, *Add feature*, *Add objective*, *Add milestone* and *Add
+  external dependency*, or *Insert row* above or below in a row's ⋯ menu.
+- **Move**: drag a row by its number, pick another *Parent*, or press Alt+↑ or
+  Alt+↓ (past the end of a group it goes into the next one). In a sorted or
+  grouped view rows keep the sort's order, so only *Parent* moves them.
+- **Change type**: the *Type* column or the ⋯ menu. When the new type has no
+  place for something the item holds, it lists what goes and asks first. A
+  feature with tasks can become an objective: its tasks go in a feature inside
+  it, which takes its ticket too. An item that still holds others can't become a task, milestone or external
+  dependency. A pull from a tracker leaves an item whose type you changed as it is,
+  and says so.
+- **Duplicate** copies the item and everything in it as new work: not started,
+  without actual dates, logged hours or tickets.
+- **Delete** says how many tasks go with it, and Undo brings it all back.
+
+Several cells or rows change at once, each time as one Undo:
+
+- **Selected rows** (Shift+click their numbers, or Shift+Space on a cell and then
+  Shift+↑ ↓ for more): an edit in one of them goes to every selected row that has
+  the field and is shown; collapsed or filtered ones stay as they are. Name and
+  Ticket stay with their own row. The bar at the bottom also has *Move to*, *Type*
+  and *Duplicate*.
+- **A block of cells**: Shift+arrows, or Shift+click its far corner. Ctrl+C and
+  Ctrl+V (⌘ on a Mac) copy and paste it, also to and from a spreadsheet. Ctrl+D
+  fills its top row down, and Delete clears it. On a single cell Ctrl+D takes the
+  cell above.
+- A message says how many cells were pasted. A value that doesn't fit its cell is
+  left out, and the message names the cell and why. A code such as 1.1.4 means the
+  item it named before the paste.
+- A pasted column of dates is read one way: day first when one of them can only be
+  that (13/02/2030), else month first.
+- *Type* can't be pasted: change it from its list, which says what goes.
+
 ## Story map
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
@@ -668,15 +704,22 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   task* at the foot of a section, which puts it in that sprint, ranked last. It
   goes into the feature of the item you have selected (else the plan's last
   feature).
-- **Create sprint** (PMs), in the toolbar and the *Backlog* section's header,
+- **Create sprint** (PMs, and anyone they let manage sprints), in the toolbar and the *Backlog* section's header,
   suggests the next name and dates after the team's last sprint. It is the same
   sprint the Calendar shows.
 - **A sprint's ⋯**: *Edit sprint*, *Move all tasks to* another sprint or back to
   the backlog, *Open the sprint report*, *Open in Capacity* and *Delete sprint*,
   which puts its tasks back in the backlog. One Undo takes the tasks back.
+- **Complete sprint**, on the current sprint's header and in its ⋯, lists what
+  isn't done and moves it to the next sprint, another one or the backlog. When
+  the team closes its sprints by hand it closes the sprint too, and offers to
+  start the next. One Undo puts the tasks back; *Reopen sprint* is what reopens
+  the sprint. Only the open plan's tasks move. The sprint report under
+  *Calendar* > *Capacity* has the same button.
 - **Start and close**: when the team starts its sprints by hand (*Calendar* >
-  *Capacity* > ⋯), a PM has *Start sprint* or *Close sprint* in the header, and
-  *Reopen sprint* in the ⋯ of a closed one that still has tasks.
+  *Capacity* > ⋯), a PM has *Start sprint* in the header, *Close sprint* in the
+  current one's ⋯ (its tasks stay in it), and *Reopen sprint* in the ⋯ of a
+  closed one that still has tasks.
 - **Edit in the row**: status, sprint, story points and owner. Without a team
   or the Calendar, Sprint is free text.
 - **Details beside the list**: click a row (or press Enter on it) to open the
@@ -689,7 +732,7 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   beside the sidebar is narrower than 900px, a click opens that side panel
   instead.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
-  release, dates, delete).
+  release, parent, type, dates, duplicate, delete).
 - **Quick filters** above the list narrow it in one click: a search box (words
   or a query, as in *Query*), a chip per person who owns a task in it and
   *Unassigned*, *Active work* (hides done tasks), and *Release*, *Feature* and
@@ -742,6 +785,13 @@ points (SP) per person: planned, days off, available and completed.
   that come from Jira or GitLab start and close as they do there; one changed
   here is listed as a difference to accept, and Chains never closes the
   tracker's sprint.
+- **Letting someone else manage the sprints**: in *People & teams*, a PM opens
+  someone's *Edit* (or the ⋯ beside them in the team's *Members*) and ticks
+  *Manage sprints*. That person can then create, edit, delete, start, close and
+  complete the team's sprints, here and on the Backlog, and nothing else: story
+  points, PIs, repeating sprints and people stay with the PM. They get a
+  *Sprints* chip. An admin can tick it for another team too. It ends when the
+  person leaves the team.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change. On the *Team* tab they
@@ -1248,7 +1298,7 @@ title to see or edit its details; click a linked item to open it in its plan.
 **Key results** are optional measures under an objective: in its details,
 *Add key result* takes a name, the current value and the target. The table
 shows, under the objective's title, how many it has and their average
-progress; hover it for each one's numbers.
+progress; hover it, or Tab to it, for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.
@@ -1285,7 +1335,9 @@ Settings) opens the retro boards.
   holes (a ring, a vote against). *Clear my votes* in the *Retro* menu takes
   all of yours back, so you can give them again; no one else's change.
 - **Groups**: drag a card onto another to group them, or onto a column to move
-  it. A card's menu does the same without a mouse.
+  it. A card's menu does the same without a mouse (*Group with…*, *Move to*).
+- **Your own card's words** can be changed: double-click them, or *Edit words*
+  in its menu.
 - **Actions become tasks**: an action's menu has *Make a plan task…*. Pick the
   plan and the feature; the task shows up there with the retro named in its
   notes. *Undo* in the message takes it back out.
@@ -1301,14 +1353,16 @@ Settings) shows your team's check-ins for the day.
 - **Check in**: what you did yesterday, what you'll do today, what's in your
   way, and how you feel (optional). Do it before the meeting or live in it;
   everyone's check-ins show up within a few seconds. Change it any time that
-  day, or up to a week back with the day picker.
+  day, or up to a week back with the day picker; earlier days only show what
+  was written.
 - **Whose standup**: your own team's. People on no team share one. An admin
   picks any team, or *No team*, at the top.
 - **Who's missing**: the team members who haven't checked in yet are listed
   above the check-ins.
 - **Blockers**: type `#` in a blocker to link an item of the plan you have
   open. *Raise as issue* on anyone's blocker adds it as an open issue to the
-  Risks & issues of a plan you can edit, linked to those items.
+  Risks & issues of a plan you can edit, linked to those items. Click a linked
+  item, or *Issue in …*, to open it in its plan.
 - **History**: click a name to see that person's last 30 days, or *Team
   history* for the whole team's.
 
@@ -1335,7 +1389,9 @@ an admin turns it on in *Settings* > *Modules*.
   table of each question's average per round. A round answered by fewer than
   3 people has no averages, and the page says why.
 - **Questions**: the team's PM (or an admin) changes them with *Questions*;
-  the change applies from the next round.
+  the change applies from the next round. The arrows put them in another order.
+  A reworded question starts a new trend; the old wording stays in the trend's
+  list for the rounds that asked it.
 
 ## Ideas
 
@@ -1343,7 +1399,9 @@ an admin turns it on in *Settings* > *Modules*.
 Settings) collects the team's ideas.
 
 - **Add one** with a title, a description and who asked for it (you, unless
-  you name someone). It's for your team, or for anyone signed in.
+  you name someone). It's for your team, or for anyone signed in. Who added it,
+  the team's PM or an admin can change those later (*Edit…* in its ⋯ menu) or
+  delete it.
 - **Vote** with the arrow; the list shows the most votes first. Click again to
   take your vote back.
 - **Status**: who added it, the team's PM or an admin sets it to *New*,
@@ -1379,16 +1437,18 @@ draw, worked out fresh each time you open the page.
 - **Add widget** opens a gallery of the widget types; pick one and its plan.
 - **Move** a widget by dragging its grip (top right of the card, beside its
   ⋯, shown when you point at or tab into it). With the keyboard, focus the
-  grip, press Space, move with the arrow keys and press Space again; Escape
-  cancels.
+  grip, press Space, move with the arrow keys (right or down: one place later,
+  left or up: one earlier) and press Space again; Escape cancels.
 - Each widget's **⋯ menu** sets its size (narrow, wide or full width, and
   tall), opens its **Settings** (title, plan, the flow's time window, the
   burndown's story points or task count), moves it earlier or later
   without dragging, and **removes** it (with Undo).
 - Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
-  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
+  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. While your layout can't be loaded, the page says so with *Try again*, and nothing can be changed. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
-  and the team's PM or an admin can **Make this the team's default**.
+  and the team's PM or an admin can **Make this the team's default**: the same
+  widgets, order, sizes, titles and settings, for everyone who hasn't arranged
+  their own (with Undo).
 - Velocity and the burndown need the Calendar's sprints; the burndown shows
   the team's sprint running today.
 - A widget of a plan you can't view says so, and offers to pick another plan.

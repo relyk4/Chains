@@ -29,12 +29,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const lra = $('#grid .lra'); key('Tab'); lra.focus(); await settle();
     ok($('.tip')?.textContent.startsWith(lra.getAttribute('aria-label')), 'keyboard focus on a row\'s + shows its hint at once'); lra.blur(); await settle()}
   // No globals: the bundle is one closure. Element ids are on window by spec; anything else is a leak.
-  {const own = new Set([...Object.getOwnPropertyNames(new JSDOM('', {runScripts: 'dangerously', pretendToBeVisual: true}).window), 'ResizeObserver', 'PointerEvent', 'TextDecoder', 'fetch', 'revealed', 'scrolls', 'ticks', '__busy']);
+  {const own = new Set([...Object.getOwnPropertyNames(new JSDOM('', {runScripts: 'dangerously', pretendToBeVisual: true}).window), 'ResizeObserver', 'PointerEvent', 'TextDecoder', 'fetch', 'structuredClone', 'revealed', 'scrolls', 'ticks', '__busy']);
     const got = Object.getOwnPropertyNames(w).filter(k => !own.has(k) && !d.getElementById(k) && !k.startsWith('__REACT'));
     ok(!got.length, 'the page adds no globals' + (got.length ? ': ' + got.join(' ') : ''))}
   ok($$('#plans [data-plan]').length === 1 && $('#ttl').value === 'Sample plan', 'the sample plan, the server\'s only plan, opens');
   ok(/^6 of 22 done · \d+%$/.test($('#tal .ptx').textContent) && $$('#tal .pbs').length >= 4 && $$('#tal .pbs').every(b => /^[1-9]\d* /.test(b.getAttribute('aria-label'))), 'the summary shows task progress and a bar split by status, labelled with counts');
   ok(!$('#note').hidden, 'the sample note shows on the sample plan');
+  // No sign-in, so no team features: coming back to the tab asks for the plans and for nothing of a team's.
+  {const real = w.fetch, asked = [];
+    w.fetch = (u, o) => {asked.push(new URL(String(u), base).pathname.replace(/^.*\/api\//, '')); return real(u, o)};
+    d.dispatchEvent(new w.Event('visibilitychange')); await until(() => asked.includes('plans'), 'the plans asked for'); await settle(); await settle(); w.fetch = real;
+    const other = asked.filter(p => !/^plans(\/|$)/.test(p) || /\/comments$/.test(p));
+    ok(!other.length, 'without a sign-in, coming back to the tab asks for no team data' + (other.length ? ': ' + other.join(', ') : ''))}
 
   // More holds only this plan; app-scoped actions sit in Settings > Plans (decision 36)
   $('#more-btn').click(); await settle();
@@ -113,7 +119,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#hp [data-hp=close]').click(); await settle();
     ok(/^As of \w+ \d+$/.test($('#asof-btn').textContent), 'the app bar shows the status date');
     $('#asof-btn').click(); await settle();
-    ok(isOpen() && $('#c-asof') && $('#dr .panel-hd h2').textContent === 'Plan settings', 'As of in the header opens the status date in Plan settings');
+    ok(isOpen() && $('#c-asof') && $('#dr .panel-hd h2').textContent === 'Plan settings' && $('#dr').getAttribute('aria-label') === 'Plan settings', 'As of in the header opens the status date in Plan settings, and the panel is named so (#674)');
     $('#dr [data-act=close]').click(); await settle()}
 
   // status filter

@@ -7,7 +7,7 @@ import { FACTORS, scoreFrom } from '../../../shared/score';
 import { numIn } from '../model/numText';
 import { api, type PlanDoc } from '../state/api';
 import { useStore } from '../state/hooks';
-import { addIdea, deleteIdea, editIdea, ideas, promoteIdea, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';
+import { addIdea, deleteIdea, editIdea, ideas, ideasErr, promoteIdea, retryIdeas, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';
 import { go } from '../state/items';
 import { K, LS } from '../state/prefs';
 import { openPlan, toast } from '../state/store';
@@ -16,7 +16,7 @@ import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
+import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
@@ -34,8 +34,8 @@ export function IdeasButton({ on }: { on: boolean }) {
 }
 
 export function Ideas() {
-  const l = ideas.use(), [f, setF] = useState<'all' | IdeaStatus>('all'), [promote, setPromote] = useState<Idea | null>(null), [scoring, setScoring] = useState<Idea | null>(null);
-  const [adding, setAdding] = useState(false);
+  const l = ideas.use(), err = ideasErr.use(), [f, setF] = useState<'all' | IdeaStatus>('all'), [promote, setPromote] = useState<Idea | null>(null), [scoring, setScoring] = useState<Idea | null>(null);
+  const [adding, setAdding] = useState(false), [editing, setEditing] = useState<Idea | null>(null), [deleting, setDeleting] = useState<Idea | null>(null);
   const [by, setBy] = useState<'votes' | 'score'>('votes');
   // By score: scored ideas highest first, then the rest as listed (most votes first).
   const [view, setV] = useState<IdeasView>(() => { const v = LS.get(K.ideasView); return v === 'board' || v === 'matrix' ? v : 'list' });
@@ -55,46 +55,67 @@ export function Ideas() {
         <span className="grow"></span>
         <button className="btn pri sm" id="id-new-btn" onClick={() => setAdding(true)}><Ico n="plus" />New idea</button>
       </Toolbar>
-      {!l ? <Skeleton label="Loading ideas" /> : !list.length ? <Empty id="id-none" icon="help">{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</Empty>
+      {!l ? (err ? <ErrorRetry id="id-err" retryId="id-retry" onRetry={retryIdeas}>{`Couldn't load the ideas: ${err}`}</ErrorRetry> : <Skeleton label="Loading ideas" />)
+        : !list.length ? <Empty id="id-none" icon="help">{l.ideas.length ? 'No ideas with that status.' : 'No ideas yet. Add the first one with New idea.'}</Empty>
         : view === 'board' ? <Board list={list} /> : view === 'matrix' ? <Matrix list={list} />
-        : <CardList id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} /></li>)}</CardList>}
+        : <CardList id="id-list">{list.map(i => <li key={i.id}><IdeaCard i={i} onPromote={() => setPromote(i)} onScore={() => setScoring(i)} onEdit={() => setEditing(i)} onDelete={() => setDeleting(i)} /></li>)}</CardList>}
     <PromoteDialog idea={promote} onClose={() => setPromote(null)} />
     <ScoreDialog idea={scoring} onClose={() => setScoring(null)} />
     <DialogShell open={adding} onClose={() => setAdding(false)} className="ooo-dlg" id="id-new" labelledBy="id-new-h" describedBy="id-new-p" dismiss="backdrop">
-      {adding ? <NewIdea onClose={() => setAdding(false)} /> : null}
+      {adding ? <IdeaForm onClose={() => setAdding(false)} /> : null}
     </DialogShell>
+    <DialogShell open={!!editing} onClose={() => setEditing(null)} className="ooo-dlg" id="id-edit" labelledBy="id-new-h" dismiss="backdrop">
+      {editing ? <IdeaForm key={editing.id} idea={editing} onClose={() => setEditing(null)} /> : null}
+    </DialogShell>
+    <DeleteIdea idea={deleting} onClose={() => setDeleting(null)} />
   </ToolPage>;
 }
 
-function NewIdea({ onClose }: { onClose: () => void }) {
+/** Delete asks first (#684), saying what goes with the idea. */
+function DeleteIdea({ idea, onClose }: { idea: Idea | null; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const del = (i: Idea) => { setBusy(true); void deleteIdea(i.id).then(ok => { setBusy(false); if (ok) { toast('Idea deleted.'); onClose() } }) };
+  const goes = idea ? [idea.votes ? `its ${idea.votes === 1 ? '1 vote' : `${idea.votes} votes`}` : '', idea.score ? 'its score' : ''].filter(Boolean).join(' and ') : '';
+  return <DialogShell open={!!idea} onClose={onClose} dismiss="backdrop" labelledBy="id-del-h" id="id-del-dlg" className="sm">
+    {idea ? <>
+      <h2 id="id-del-h">{`Delete ${idea.title}?`}</h2>
+      <p>{`${goes ? `The idea goes, with ${goes}` : 'The idea goes'}.${idea.promoted && !idea.promoted.gone ? ' What it became in the plan stays.' : ''} This can't be undone.`}</p>
+      <div className="btns"><button type="button" className="btn danger" id="id-del-ok" disabled={busy} onClick={() => del(idea)}><Ico n="trash" />Delete idea</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
+    </> : null}
+  </DialogShell>;
+}
+
+/** Adds an idea or, with `idea`, changes that one's words and who asked. */
+function IdeaForm({ idea, onClose }: { idea?: Idea; onClose: () => void }) {
   const p = people.use(), team = p?.me.team_id ?? null;
-  const [title, setTitle] = useState(''), [desc, setDesc] = useState(''), [asked, setAsked] = useState(''), [who, setWho] = useState('team'), [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState(idea?.title ?? ''), [desc, setDesc] = useState(idea?.description ?? ''), [asked, setAsked] = useState(idea?.asked_by ?? ''), [who, setWho] = useState('team'), [busy, setBusy] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || !title.trim()) return;
     setBusy(true);
-    void addIdea({ title: title.trim(), description: desc, asked_by: asked.trim(), team_id: team !== null && who === 'team' ? team : null }).then(ok => {
-      if (ok) { toast('Idea added.'); onClose() } else setBusy(false);
+    const b = { title: title.trim(), description: desc, asked_by: asked.trim() };
+    void (idea ? editIdea(idea.id, b) : addIdea({ ...b, team_id: team !== null && who === 'team' ? team : null })).then(ok => {
+      if (ok) { toast(idea ? 'Idea changed.' : 'Idea added.'); onClose() } else setBusy(false);
     });
   };
   return <>
-    <h2 id="id-new-h">New idea</h2>
-    <p id="id-new-p">Anyone who can see it can vote for it; you can promote it into a plan later.</p>
+    <h2 id="id-new-h">{idea ? 'Edit idea' : 'New idea'}</h2>
+    {idea ? null : <p id="id-new-p">Anyone who can see it can vote for it; you can promote it into a plan later.</p>}
     <form onSubmit={submit}>
       <label className="field">Title<input id="id-title" maxLength={200} autoFocus value={title} onChange={e => setTitle(e.target.value)} /></label>
       <label className="field">Description<textarea id="id-desc" className="su-ta" rows={3} maxLength={5000} value={desc} placeholder="Optional" onChange={e => setDesc(e.target.value)} /></label>
-      <label className="field">Who asked<input id="id-asked" maxLength={200} value={asked} placeholder={p ? `You (${p.me.name || p.me.login})` : 'You'} onChange={e => setAsked(e.target.value)} /></label>
+      <label className="field">Who asked<input id="id-asked" maxLength={200} value={asked} placeholder={idea ? idea.by_name : p ? `You (${p.me.name || p.me.login})` : 'You'} onChange={e => setAsked(e.target.value)} /></label>
       {/* A team's idea is for whoever can see the team; one for anyone signed in has no team. */}
-      {team !== null ? <label className="field">Who sees it<Select id="id-team" value={who} onChange={setWho} options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /></label> : null}
+      {!idea && team !== null ? <label className="field">Who sees it<Select id="id-team" value={who} onChange={setWho} options={[{ v: 'team', l: p?.team?.name ?? 'My team' }, { v: 'none', l: 'Anyone signed in' }]} /></label> : null}
       <div className="btns"><span className="grow"></span>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn pri" id="id-add" type="submit" disabled={busy || !title.trim()}><Ico n="plus" />Add idea</button>
+        <button className="btn pri" id="id-add" type="submit" disabled={busy || !title.trim()}>{idea ? <><Ico n="check" />Save</> : <><Ico n="plus" />Add idea</>}</button>
       </div>
     </form>
   </>;
 }
 
-function IdeaCard({ i, onPromote, onScore }: { i: Idea; onPromote: () => void; onScore: () => void }) {
+function IdeaCard({ i, onPromote, onScore, onEdit, onDelete }: { i: Idea; onPromote: () => void; onScore: () => void; onEdit: () => void; onDelete: () => void }) {
   const pr = i.promoted && !i.promoted.gone ? i.promoted : null, asker = i.asked_by || i.by_name;
   return <Card data-idea={i.id}>
     <CardHead as="div">
@@ -105,7 +126,8 @@ function IdeaCard({ i, onPromote, onScore }: { i: Idea; onPromote: () => void; o
       {i.can_edit ? <Select className="id-st" aria-label={`Status of ${i.title}`} data-status={i.id} value={i.status} onChange={v => void editIdea(i.id, { status: v as IdeaStatus })} options={STATUSES.map(s => ({ v: s, l: STATUS_LABEL[s] }))} />
         : <span className="chip" data-status={i.id}>{STATUS_LABEL[i.status]}</span>}
       {i.can_edit ? <RowMenu id={`id-menu-${i.id}`} label={`Actions for ${i.title}`} data-more={i.id}>
-        <Item className="danger" data-del={i.id} onSelect={() => void deleteIdea(i.id)}><Ico n="trash" />Delete</Item>
+        <Item data-edit={i.id} onSelect={onEdit}><Ico n="pencil" />Edit…</Item>
+        <Item className="danger" data-del={i.id} onSelect={onDelete}><Ico n="trash" />Delete…</Item>
       </RowMenu> : null}
     </CardHead>
     {i.description ? <CardText>{i.description}</CardText> : null}

@@ -5,16 +5,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, questionCols } from '../../../shared/pulse';
 import { chartLabel } from '../model/velocity';
 import { api } from '../state/api';
-import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseTeam, reopenRound, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
+import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseErr, pulseTeam, reopenRound, retryPulse, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { DialogShell, focusCancel } from '../ui/Dialog';
 import { FieldErr, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Segmented } from '../ui/controls';
+import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
-import { Card, Empty, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Card, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { ToolPage } from './ToolPage';
 import { when } from './Retro';
@@ -31,7 +31,7 @@ export function HealthButton({ on }: { on: boolean }) {
 }
 
 export function Health() {
-  const d = pulse.use(), team = pulseTeam.use(), p = people.use(), [edit, setEdit] = useState(false);
+  const d = pulse.use(), err = pulseErr.use(), team = pulseTeam.use(), p = people.use(), [edit, setEdit] = useState(false);
   const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
   return <ToolPage id="health" className="hck" icon="status" title="Health check" narrow>
       <Toolbar>
@@ -40,7 +40,8 @@ export function Health() {
         <span className="grow"></span>
         {d?.can_manage ? <button className="btn sm" id="hc-qs" onClick={() => setEdit(true)}><Ico n="pencil" />Questions</button> : null}
       </Toolbar>
-      {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty> : <Skeleton label="Loading the health check" />) : <>
+      {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty>
+        : err ? <ErrorRetry id="hc-err" retryId="hc-retry" onRetry={retryPulse}>{`Couldn't load the health check: ${err}`}</ErrorRetry> : <Skeleton label="Loading the health check" />) : <>
         {d.open ? <OpenRound key={d.open.id} r={d.open} size={d.team_size} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
         <Trend rounds={d.rounds} d={d} />
       </>}
@@ -52,7 +53,7 @@ export function Health() {
 function Start({ d }: { d: Pulse }) {
   const [open, setOpen] = useState(false);
   return <section className="pk-hero" aria-labelledby="hc-hero-h">
-    <h1 id="hc-hero-h">How is the team doing?</h1>
+    <h2 id="hc-hero-h">How is the team doing?</h2>
     {/* Says what others see, no more (#682): the page shows no one's scores, but an admin's backup holds them by person. */}
     <p>{`Everyone scores ${d.questions.length} ${d.questions.length === 1 ? 'statement' : 'statements'} from 1 to 5. The page shows no one's scores: the team sees how many answered and, once the round is closed with at least ${MIN_ANSWERS} answers, only the averages. An admin's backup of the team data does hold each person's answers.`}</p>
     <div className="pk-start"><button className="btn pri lg" id="hc-new" onClick={() => setOpen(true)}><Ico n="plus" />Start round</button></div>
@@ -163,12 +164,12 @@ const avgOf = (r: Round, q: string) => {
 
 function Trend({ rounds, d }: { rounds: Round[]; d: Pulse }) {
   const [q, setQ] = useState('all'), [table, setTable] = useState(false);
-  const shown = rounds.slice(0, TREND).reverse(), qs = colsOf(shown), pick = qs.includes(q) ? q : 'all';
+  const shown = rounds.slice(0, TREND).reverse(), qs = colsOf(shown), asks = (x: string) => d.questions.includes(x), pick = qs.includes(q) ? q : 'all';
   // A round closed with too few answers shows no averages: a gap in the chart, dashes in the table (#680).
   const few = shown.some(r => r.answers < MIN_ANSWERS);
   return <section className="vel" aria-labelledby="hc-trend-h">
     <SectionHead className="vel-hd" title="Trend" headingId="hc-trend-h">
-      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...qs.map(x => ({ v: x, l: x }))]} /> : null}
+      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...qs.filter(asks).map(x => ({ v: x, l: x })), ...qs.filter(x => !asks(x)).map(x => ({ v: x, l: `${x} (earlier rounds)` }))]} /> : null}
       {shown.length ? <Segmented aria-label="Show trend as" attr="data-hc-as" value={table ? 'table' : 'chart'} onPick={v => setTable(v === 'table')}
         choices={[{ v: 'chart', label: 'Chart' }, { v: 'table', label: 'Table' }]} /> : null}
     </SectionHead>
@@ -197,7 +198,7 @@ function Chart({ shown, q }: { shown: Round[]; q: string }) {
       {shown.map((r, i) => {
         const v = avgOf(r, q), lbl = chartLabel(r.sprint ?? r.name, Math.floor(band * every / CHAR));
         return <g key={r.id} data-round={r.id}>
-          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)}><title>{`${r.name}: ${v}`}</title></rect> : null}
+          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)} data-tip={`${r.name}: ${v}`} /> : null}
           {(shown.length - 1 - i) % every === 0 ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle">{lbl}</text> : null}
         </g>;
       })}
@@ -238,16 +239,22 @@ function QuestionsForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
     if (busy) return;
     if (dupQuestion(qs.map(x => x.q)) >= 0) { setBad(true); return }
     setBusy(true);
-    void saveQuestions(d.team_id, qs.map(x => x.q.trim()).filter(Boolean)).then(ok => { setBusy(false); if (ok) onClose() });
+    void saveQuestions(d.team_id, qs.map(x => x.q.trim()).filter(Boolean)).then(ok => { setBusy(false); if (ok) { toast('Questions saved. The next round asks them.'); onClose() } });
   };
+  const move = (i: number, by: 1 | -1) => setQs(xs => xs.map((x, j) => j === i ? xs[i + by]! : j === i + by ? xs[i]! : x));
+  // A question's trend goes by its words, so a reworded one starts over.
+  const reworded = d.rounds.length + (d.open ? 1 : 0) > 0 && qs.some(x => x.q.trim() && x.k < d.questions.length && x.q.trim() !== d.questions[x.k]);
   return <form onSubmit={submit}>
     <h2 id="hc-qs-h">{`${d.team}'s questions`}</h2>
     <p className="hint">{`Each is scored 1 to 5. Up to ${MAX_QUESTIONS} questions of ${QUESTION_LEN} characters; one left empty isn't saved. A change applies from the next round.`}</p>
     {qs.map((x, i) => <div className="field" key={x.k}><div className="su-brow">
       <input aria-label={`Question ${i + 1}`} data-q={i} maxLength={QUESTION_LEN} aria-invalid={dup === i ? true : undefined} aria-describedby={dup === i ? 'hc-q-err' : undefined} value={x.q} onChange={e => setQs(xs => xs.map(y => y.k === x.k ? { ...y, q: e.target.value } : y))} />
+      <IconButton type="button" icon="arrow-up" className="sm quiet" label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+      <IconButton type="button" icon="arrow-down" className="sm quiet" label={`Move question ${i + 1} down`} disabled={i === qs.length - 1} onClick={() => move(i, 1)} />
       <button type="button" className="btn sm" aria-label={`Remove question ${i + 1}`} disabled={qs.length === 1} onClick={() => setQs(xs => xs.filter(y => y.k !== x.k))}><Ico n="x" /></button>
     </div>{dup === i ? <FieldErr id="hc-q-err" msg={DUP_QUESTION + '.'} /> : null}</div>)}
     {qs.length < MAX_QUESTIONS ? <button type="button" className="btn sm su-addb" id="hc-add-q" onClick={() => { setQs(xs => [...xs, { k: n, q: '' }]); setN(n + 1) }}><Ico n="plus" />Add a question</button> : null}
+    {reworded ? <p className="hint" id="hc-reworded" role="status">A reworded question starts a new trend. The old wording stays in the trend's list, for the rounds that asked it.</p> : null}
     <div className="btns">
       <button className="btn pri" id="hc-qs-ok" type="submit" disabled={busy || !qs.some(x => x.q.trim())}><Ico n="check" />Save</button>
       <button className="btn" type="button" onClick={onClose}>Cancel</button>

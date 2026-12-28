@@ -1,6 +1,12 @@
 /* ======================================================================= app shell */
 .app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .main{display:flex;flex-direction:column}
+/* What takes the focus, or is scrolled to, stops clear of the bars stuck to the top (#674): the app bar (--ab), and the
+   toolbar under it where a plan is open (--stk). */
+:root{scroll-padding-top:calc(var(--ab,0px) + var(--s3))}
+:root:has(.toolbar){scroll-padding-top:calc(var(--stk,0px) + var(--s3))}
+/* A control in one of the stuck bars is always in view: the page must not jump to bring it lower. */
+:root:has(:is(.appbar,.toolbar,.rail,.hdr,.tla,.gt th) :focus){scroll-padding-top:0}
 .content{display:flex;flex-direction:column;gap:var(--s4);padding:var(--s4) var(--s5) var(--s6)}
 .scrim{display:none}
 /* The rail. color-scheme:dark keeps its native controls, scrollbars and var() colours on their dark values. One left
@@ -155,7 +161,7 @@
 .apsec-hd h3{flex:0 1 auto}
 .apsec-hd .apsec-sc{margin-left:auto}
 .apmod .aprow{grid-template-columns:minmax(0,1fr) auto}
-.apsec{padding:var(--s6) 0;scroll-margin-top:calc(var(--ab,0px) + var(--s4))}
+.apsec{padding:var(--s6) 0;scroll-margin-top:var(--s2)}
 .apsec+.apsec{border-top:1px solid var(--line)}
 .apsec:first-child{padding-top:0}
 .apsec-hd{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
@@ -278,6 +284,9 @@
 .pt-ro{color:var(--mute);font-size:var(--t-sm)}
 .pt-self{color:var(--mute);font-weight:var(--w-regular)}
 /* Role: one neutral chip for every role; it labels, it isn't a state. */
+.chip.pt-priv{margin-left:var(--s2);border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.pt-privs{display:flex;flex-direction:column;gap:var(--s2);min-width:0;margin:0;padding:0;border:0}
+.pt-privs>.pt-h{padding:0}
 .chip.pt-role{border-color:var(--hair);background:var(--pane);color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .chip.pt-follow{margin-left:var(--s2);font-size:var(--t-xs)}
 .pt-c-grp code{font-family:var(--mono);font-size:var(--t-xs)}
@@ -305,8 +314,11 @@
 .pt-dlg .pt-who .pt-av{flex:none;margin-right:0}
 .pt-dlg .pt-who .pt-nm{flex:1 1 auto;max-width:none}
 .pt-dlg .pt-who .pt-role{flex:none;width:var(--pt-role-w);text-align:center}
-/* Members: the role chips and Remove each keep one column, whether or not a row has Remove. */
-.pt-mem .pt-row{grid-template-columns:minmax(0,1fr) var(--ctl-sm)}
+/* Members: the role chips, ⋯ and Remove each keep one column, whether or not a row has them. */
+.pt-mem .pt-row{grid-template-columns:minmax(0,1fr) calc(2 * var(--ctl-sm))}
+.pt-mm-2{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--s2)}
+.pt-mm-2 .chip.pt-priv{margin-left:0}
+.pt-mem-act{display:flex;justify-content:flex-end}
 .pt-pick-h{display:flex;align-items:center;gap:var(--s1);margin-left:calc(var(--s2) * -1)}
 .pt-none{font-size:var(--t-xs)}
 .pt-ask{display:flex;flex-wrap:wrap;grid-column:1/-1;align-items:center;gap:var(--s2)}

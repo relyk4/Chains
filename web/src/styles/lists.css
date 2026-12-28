@@ -50,7 +50,7 @@
 .relp-t .gcd{color:var(--mute);font-variant-numeric:tabular-nums}
 .relp-nt{white-space:pre-wrap;margin:0;font-size:var(--t-md)}
 /* grid view */
-.gridv{isolation:isolate;border:1px solid var(--hair);border-radius:var(--r-3);overflow:clip;background:var(--bg);outline:none;touch-action:pan-y pinch-zoom}
+.gridv{position:relative;isolation:isolate;border:1px solid var(--hair);border-radius:var(--r-3);overflow:clip;background:var(--bg);outline:none;touch-action:pan-y pinch-zoom}
 /* Keyboard focus on the Grid itself; once a cell is selected its .gsel ring shows where focus is instead. The ring is on
    the box, over its border and just outside it: the cells would cover the table's own. */
 .gt:focus{outline:none}
@@ -59,7 +59,8 @@
 /* Every column has a soft line on its right (#176), in the header and every row, as in a spreadsheet; the last one has
    none, since .gridv's border closes the table. */
 .gt th{position:sticky;top:var(--stk,0px);z-index:3;background:var(--chrome);border-bottom:1px solid var(--hair);border-right:1px solid var(--line);padding:var(--s3);text-align:left;font-weight:var(--w-medium);color:var(--mute);white-space:nowrap;font-size:var(--t-sm)}
-.gt td{position:relative;vertical-align:middle;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0 var(--s3);height:var(--ctl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;background:var(--bg);scroll-margin:calc(var(--stk,0px) + 44px) 0 28px}
+/* Clear of the column heads above, which stick under the toolbar. */
+.gt td{position:relative;vertical-align:middle;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0 var(--s3);height:var(--ctl);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;background:var(--bg);scroll-margin:var(--ctl) 0 28px}
 .gt tr>:last-child{border-right:0}
 /* Type stays narrow (an external's team is cut, its tip shows it), so Owner and Status stay in view on a narrow screen. */
 .gt td[data-k=kind]{max-width:var(--g-kind-w)}
@@ -94,8 +95,20 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gsp-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gsp-n .gcd{color:var(--mute);margin-right:var(--s2);font-variant-numeric:tabular-nums}
 .gsp-t{font-weight:var(--w-medium);font-variant-numeric:tabular-nums}
+/* Rows (#565): the number drags its row, with a grip that shows on hover, and the Name cell ends in the row's actions. */
+.gt .ggrip{position:absolute;left:0;top:0;bottom:0;display:none;align-items:center;color:var(--mute);cursor:grab;touch-action:none}
+.gt td.rn:hover .ggrip{display:inline-flex}
+.gt .gmore{position:absolute;right:var(--s1);top:50%;translate:0 -50%;opacity:0;background:var(--bg)}
+.gt :is(tr:hover,td.gsel) .gmore,.gmore:focus-visible{opacity:1}
+@media (hover:none){.gt .ggrip{display:inline-flex}.gt .gmore{opacity:1}}
+.gt tr.rmv td{opacity:.5}
+html.gridrow,html.gridrow *{cursor:grabbing!important;user-select:none}
+.gridv>.rdl{z-index:5}
+/* What a type change removes and moves (TypeDialog.tsx). */
+.ty-l{margin:var(--s1) 0 var(--s3);padding-left:var(--s4)}
 /* A field its kind of item doesn't have (#565): a dash whose tip says why. */
 .gna{color:var(--mute)}
+.gt td.grng{background-image:linear-gradient(color-mix(in srgb,var(--accent) 14%,transparent) 0 0)}
 .gt td.gsel{box-shadow:inset 0 0 0 var(--focus-w) var(--accent)}
 .gt td.editing{padding:var(--s1) var(--s2);overflow:visible}
 /* A cell editor is the compact field, already focused, filling its cell. */
