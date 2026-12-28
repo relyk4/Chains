@@ -360,7 +360,7 @@ export async function flush(force?: boolean) {
   clearTimeout(saveT);
   while (savingP) await savingP;
   const cur = state.cur;
-  if (!cur || goneId === cur.id || (conflicted && force !== true) || !canEdit(state)) return;
+  if (!cur || (conflicted && force !== true) || unsavable()) return;
   const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend') set({ save: savedSay({ ...cur, updated: cur.updated ?? 0, updated_by: state.plans.find(p => p.id === cur.id)?.updated_by }) }); return }
   conflicted = false; set({ conflict: null });
   let left = false;
@@ -368,6 +368,14 @@ export async function flush(force?: boolean) {
   try { await savingP } finally { savingP = null }
   // Keep mine still saves over theirs, or the conflict dialog would open again; with nothing left to keep, theirs loads.
   if (left) await (force === true && !edited() ? poll() : flush(force));
+}
+/** The open plan can no longer be saved to: deleted, their access taken away, or view only now. */
+const unsavable = () => !state.cur || goneId === state.cur.id || !canEdit(state);
+/** The open plan is gone with edits unsaved: it stays on screen, so they can be exported. */
+function setGone(id: string) {
+  goneId = id; clearTimeout(saveT);
+  setSave('Not saved: this plan was deleted, or you no longer have access', 'err');
+  toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
 }
 /** Saves s. true: edits were put back for a lock, so what is left is still to be saved. */
 async function saveNow(s: string, force: boolean): Promise<boolean> {
@@ -388,7 +396,7 @@ async function saveNow(s: string, force: boolean): Promise<boolean> {
     const e = err as ApiError;
     // Only view state was unsaved (a tab, a collapsed row): load their version, which keeps this page's view, not the dialog.
     if (e.status === 409) { if (!edited()) setTimeout(poll); else if (!conflicted) { conflicted = true; conflict(e.body) } }
-    else if (e.status === 404) { goneId = id; setSave('Not saved: this plan was deleted, or you no longer have access', 'err'); toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.') }
+    else if (e.status === 404) setGone(id);
     else if (!e.status || e.status >= 500) { set({ save: { text: 'Not saved: ' + (e.status ? e.message : 'cannot reach the server') + '. Retrying…', cls: 'err', tip: '', retry: true } }); saveT = setTimeout(flush, 5000) }
     else {
       const r = e.status === 403 ? await lockArrived(id, force) : 'other';
@@ -447,23 +455,37 @@ async function compareClash(by: string) {
     if (conflicted && state.cur?.id === id) set({ clashDelta: { by, theirs: planDelta(base, theirs), mine: planDelta(base, state.plan.S) } });
   } catch (e) { if (conflicted && state.cur?.id === id) set({ clashDelta: { err: (e as Error).message } }) }
 }
-/** Conflict dialog: Load saved copy (drops local edits) or Keep mine (saves over it). */
-export async function conflictLoad() { set({ conflict: null }); if (!await openPlan(state.cur!.id)) conflict({}) }
+/** Conflict dialog: Load saved copy (drops local edits) or Keep mine (saves over it). A plan that is gone or view only by
+ * now has no conflict left to settle: the dialog closes for good, or its answer would never go through and
+ * leavePlan() would hold the person there. */
+export async function conflictLoad() {
+  set({ conflict: null }); const id = state.cur!.id;
+  await openPlan(id, e => { if (isGone(e)) { conflicted = false; setGone(id) } else { toast('Could not open that plan: ' + e.message); conflict(clash) } });
+}
+const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
 /** Their copy is kept as a named version first when it was saved by this same name (#617): another tab of yours, or
  * no sign-in, whose saves within a couple of minutes the server merges into one version, so saving over it would
  * leave it in none. A copy saved by someone else already has a version of its own. */
 export async function conflictKeep() {
   set({ conflict: null });
   const id = state.cur!.id, b = clash;
+  const moot = () => {
+    if (!unsavable()) return false;
+    conflicted = false;
+    if (goneId === id) setGone(id); else toast('This plan is now view only for you, so your changes can\'t be saved. Export it from the menu to keep them.');
+    return true;
+  };
+  if (moot()) return;
   if (b.updated_by === user() && typeof b.rev === 'number') {
     try { await api('POST', `/api/plans/${encodeURIComponent(id)}/versions`, { note: 'Saved over by Keep mine', base_rev: b.rev }) }
     catch (e) {
       // Saved again meanwhile: ask again about that copy. Else theirs isn't kept, so it isn't saved over either.
       if (e instanceof ApiError && e.status === 409) conflict(e.body);
+      else if (isGone(e)) { conflicted = false; setGone(id) }
       else { conflict(b); toast('Their copy couldn\'t be kept as a version, so yours wasn\'t saved over it: ' + (e as Error).message) }
       return;
     }
-    if (state.cur?.id !== id) return;
+    if (state.cur?.id !== id || moot()) return;
   }
   await flush(true);
 }
@@ -485,7 +507,9 @@ function sayDropped() {
   SS.del(K.dropped);
   toast(was === String(person.get()) ? 'Your last plan changes weren\'t saved before someone else signed in here, so they were dropped.' : 'The person signed in here before you had plan changes that weren\'t saved. They were dropped.');
 }
-addEventListener('beforeunload', e => { if (!leaving && state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
+/** Leaves the field in focus, so a value still being typed goes in: some give it up only then. */
+function leaveField() { const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur() }
+addEventListener('beforeunload', e => { if (leaving || !state.cur) return; leaveField(); if (JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
 /** Import restoring a backup: the plan list again from the server. Someone who had no plans (#770) gets the first opened. */
 export async function reloadPlans() {
   const plans = await db.list(false);
@@ -522,9 +546,7 @@ async function planLost(id: string, say: boolean) {
   if (goneId === id) return;
   const name = state.cur!.name;
   if (edited()) {
-    goneId = id; clearTimeout(saveT);
-    setSave('Not saved: this plan was deleted, or you no longer have access', 'err');
-    toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
+    setGone(id);
     return;
   }
   const rest = state.plans.filter(p => p.id !== id); set({ plans: rest, cur: null });
@@ -574,9 +596,8 @@ export const isConflicted = () => conflicted;
 /** Before another plan takes this one's place: saves what is left, with the value still being typed, which a field gives
  * up only when it is left. false: someone else saved the plan too, and the dialog asks what to keep, so it stays open. */
 export async function leavePlan(): Promise<boolean> {
-  const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur();
-  await flush();
-  return !conflicted;
+  leaveField(); await flush();
+  return !conflicted || unsavable();
 }
 /** onFail: told why the plan couldn't be opened, in place of the toast. */
 export async function openPlan(id: string, onFail?: (e: Error) => void) {
@@ -625,8 +646,10 @@ function poll(): Promise<void> {
   if (!pollP) pollP = pollRun().then(() => { pollSaid = false }, pollFailed).finally(() => { pollP = null; pollLater() });
   return pollP;
 }
-// A plan field (editor drawer, grid cell, Backlog row, plan name) has focus: a redraw now could overwrite what is being typed.
-const typing = () => { const a = document.activeElement; return !!a && !!a.closest('#dr,#itemp,#gridv,#bkv,#ttl') && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
+// A plan field (editor drawer, item page, quick edit, grid cell and its source, Backlog row, plan name) has focus: a redraw
+// now could overwrite what is being typed.
+const PLAN_FIELDS = '#dr,#itemp,#qe,#gridv,#gsp,#bkv,#ttl';
+const typing = () => { const a = document.activeElement; return !!a && !!a.closest(PLAN_FIELDS) && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
 // The plan as the server compares saves, without view state (_view_strip in the server).
 const unview = (s: Plan) => { const o: Record<string, unknown> = { ...s }; for (const k of VIEW_KEYS) delete o[k]; o.items = s.items.map(({ collapsed: _, ...i }) => i); return JSON.stringify(o) };
 /** Unsaved edits beyond view state. */
@@ -690,7 +713,8 @@ function pullIn(p: PlanDoc) {
   for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
-  lastSaved = theirs; histClear(); behind = false;
+  // A field already in focus (a dialog's) took its Undo copy before their change: without it there, its Undo would revert theirs.
+  lastSaved = theirs; histClear(); behind = false; if (pend) pend = JSON.stringify(n);
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
   const say = pulledSay(mine, n, p.updated_by, tmFmt(p.updated || Date.now() / 1000));
@@ -698,7 +722,7 @@ function pullIn(p: PlanDoc) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 // Leaving a plan field loads a version that waited for it.
-document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest('#dr,#itemp,#gridv,#bkv,#ttl')) setTimeout(poll) });
+document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest(PLAN_FIELDS)) setTimeout(poll) });
 
 // New plans are stored as norm() leaves them, or the first view-only save would differ in defaults and write a version (#300).
 export async function newPlan(data: Plan | null, name?: string) {

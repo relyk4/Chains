@@ -4,7 +4,7 @@
 import {JSDOM} from 'jsdom';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {ROOT, dateTxt, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
+import {ROOT, boxTxt, dateTxt, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -136,7 +136,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         const rel = (await mplan()).data.releases[1], relShown = () => $('#dr #f-rel')?.value === rel.id;
         for (const c of ['1', 'M1', 'X1']) {await pick(c, 'rel', rel.name); const g = cell(c, 'rel').textContent; await panel(c); ok(g === rel.name && relShown(), `a release picked in the Grid for ${c} shows there and in its editor (#565)`); await shut(); $('#undo').click(); await settle()}
         await typeIn(cell('M1', 'key'), 'UDM-77'); await panel('M1'); ok(cell('M1', 'key').textContent === 'UDM-77' && $('#dr #f-key').value === 'UDM-77', 'a ticket typed on a milestone\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
-        await typeIn(cell('X2', 'startBy'), '2020-03-02'); await panel('X2'); ok(cell('X2', 'startBy').textContent === dateTxt('2020-03-02') && $('#dr #f-startBy').value === '2020-03-02', 'a target start typed on an external\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
+        await typeIn(cell('X2', 'startBy'), '2020-03-02'); await panel('X2'); ok(cell('X2', 'startBy').textContent === dateTxt('2020-03-02') && $('#dr #f-startBy').value === boxTxt('2020-03-02'), 'a target start typed on an external\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
         const na = cell('M1', 'startBy').querySelector('.gna'); cell('M1', 'startBy').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
         ok(na?.dataset.tip === 'Milestones have one date: Target end' && !$('#gridv td.editing'), 'a cell that doesn\'t apply to its kind says why and doesn\'t open (#565)')}
       {await saved(); const x = (await mplan()).data.items.find(i => i.type === 'ext' && i.due && !i.xref), td = $$('#gridv td[data-k=startBy]').find(t => t.dataset.id === x.id), mk = () => $(`#ganttv .tmk[data-id="${x.id}"]`);
@@ -220,7 +220,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}
       {const td = () => cell('1.1.3', 'due'), v0 = td().textContent, away = async () => {td().querySelector('input').blur(); await settle()};
         press('Escape', $('#gridv')); await settle(); td().click(); await settle(); key(' '); await settle(); const v = td().querySelector('input')?.value; await away();
-        ok(v0 && /^\d{4}-/.test(v) && td().textContent === v0, 'Space on a selected date cell opens it with its date, which stays');
+        ok(v0 && /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(v) && td().textContent === v0, 'Space on a selected date cell opens it with its date, which stays');
         press('Escape', $('#gridv')); await settle(); td().click(); await settle(); key('x'); await settle(); await away();
         ok(td().textContent === v0 && $('#toast').textContent.startsWith('Not a date.'), 'one wrong character typed on a date cell keeps the date and says why: ' + $('#toast').textContent)}
       cell('1.1.3', 'status').click(); await settle(); key('b'); await settle(); await settle();
@@ -243,7 +243,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(cell('1.1.3', 'due').textContent === soonTxt && !$('#gridv td.editing'), 'Esc then leaves the cell with the date it had, not Feb 3');
       cell('1.1.3', 'due').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       const d4 = cell('1.1.3', 'due').querySelector('input'); setVal(d4, 'garbage'); d4.dispatchEvent(new w.Event('input', {bubbles: true})); d4.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
-      ok(cell('1.1.3', 'due').querySelector('input[aria-invalid=true]')?.value === 'garbage' && $('#toast').textContent.startsWith('Not a date. Type one such as 2027-03-31') && $('#gridv td.gsel') === cell('1.1.3', 'due'),
+      ok(cell('1.1.3', 'due').querySelector('input[aria-invalid=true]')?.value === 'garbage' && $('#toast').textContent.startsWith('Not a date. Type one such as Mar 31, 2027') && $('#gridv td.gsel') === cell('1.1.3', 'due'),
         'text that is not a date is refused in a Grid cell with a toast saying how to write one, and the selection stays on the cell (#613)');
       cell('1.1.3', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
       ok(cell('1.1.3', 'due').textContent === soonTxt, 'and the cell keeps its date');
@@ -307,7 +307,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Target end can\'t be before target start') && cell('1.2', 'due').querySelector('input[aria-invalid=true]'), 'a target end before its target start is refused, with a message, the editor left open on it');
     cell('1.2', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     cell('1.2', 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle();
-    ok($('#dr #f-startBy')?.value === '2027-03-01' && $('#dr #f-due')?.value === '2027-03-31' && $('#dr .dsay')?.textContent.includes('tasks run'), 'the feature\'s editor shows its target start and end beside the span its tasks run');
+    ok($('#dr #f-startBy')?.value === boxTxt('2027-03-01') && $('#dr #f-due')?.value === boxTxt('2027-03-31') && $('#dr .dsay')?.textContent.includes('tasks run'), 'the feature\'s editor shows its target start and end beside the span its tasks run');
     ok($('#dr output#f-startedOn')?.textContent && $('#dr output#f-doneOn')?.textContent === 'In progress' && !$('#dr input#f-startedOn'), 'its Actual start and end are worked out from its tasks, shown, not edited (#562)');
     $('#dr [data-act=close]').click(); await settle();
     $('[data-view=gantt]').click(); await settle();
@@ -797,6 +797,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await fetch(url + '/edits', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({edits: [{op: 'set', id: other, set: {name: 'Edited by Alex'}}]})});
     await check();
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
+    // A date changed in the middle of its text goes in when its box is left (#955). jsdom doesn't fire change on blur, as browsers do.
+    {const was = w.localStorage.getItem('planner.clickopens'), row = $(`#grid .lr[data-id="${other}"]`), task = async () => (await (await fetch(url)).json()).data.items.find(t => t.id === other);
+      const mid = v => {const i = $('#q-due'); i.focus(); setVal(i, v); i.setSelectionRange(5, 5); i.dispatchEvent(new w.Event('input', {bubbles: true})); i.addEventListener('blur', () => i.dispatchEvent(new w.Event('change', {bubbles: true})), {once: true})};
+      const leave = () => {const e = new w.Event('beforeunload', {cancelable: true}); w.dispatchEvent(e); return e.defaultPrevented};
+      w.localStorage.setItem('planner.clickopens', 'quick'); await settle(); row.click(); await settle(); commit($('#q-due'), '2030-11-21'); $('#q-due').blur(); await saved();
+      const calm = !leave(); mid('Nov 25, 2030'); const asked = leave(); await saved();
+      ok(calm && asked && (await task()).due === '2030-11-25', 'reloading with a date half changed in its box asks first and saves it; with nothing changed it doesn\'t ask');
+      $('#q-due').focus(); await theirs(ts => {ts.find(t => t.id === other).name = 'While in quick edit'}); await check();
+      const held = nameOf(other) === 'Edited by Alex'; $('#q-due').blur(); await settle();
+      ok(held && nameOf(other) === 'While in quick edit', 'a newer version waits while a quick edit field has focus, and loads once it is left');
+      $('#qe-x').click(); await settle(); if (was === null) w.localStorage.removeItem('planner.clickopens'); else w.localStorage.setItem('planner.clickopens', was);
+      $(`#grid .lr[data-id="${tid}"]`).click(); await settle(); puts = 0}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
         if (xref) x.xref = xref; else delete x.xref;
@@ -1030,9 +1042,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         const d1 = new w.Date(y, m - 1, 29), nx = new w.Date(d1.getFullYear(), d1.getMonth() + 1, 1), last = new w.Date(nx.getFullYear(), nx.getMonth() + 1, 0).getDate();
         const want = `${nx.getFullYear()}-${p2(nx.getMonth() + 1)}-${p2(Math.min(d1.getDate(), last))}`;
         typeTo(due(), `${m}/24/${y}`); await settle(); commit(due(), due().value); await settle();
-        ok(due().value === ym + '-24', `a date typed as ${m}/24/${y} is taken and shown as ${ym}-24`);
+        ok(due().value === boxTxt(ym + '-24'), `a date typed as ${m}/24/${y} is taken and shown as the app writes it, with its year: ${due().value} (#955)`);
+        commit(due(), due().value); await settle(); ok(due().value === boxTxt(ym + '-24') && due().getAttribute('aria-invalid') !== 'true', 'the text the box shows is a date it takes');
+        // Taking the 4 out of "Jan 24, 2026" makes Jan 2, a whole date, on the way to another day.
+        {const mid = boxTxt(ym + '-24').replace('24,', '2,'), i = due(); i.focus(); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(i, mid); i.setSelectionRange(5, 5); i.dispatchEvent(new w.Event('input', {bubbles: true})); await saved();
+          const kept = (await mplan()).data.items.filter(x => x.name === $('#f-name').value); ok(kept.some(x => x.due === ym + '-24') && !kept.some(x => x.due === ym + '-02'), 'a day half changed in the shown text is not saved until the field is left'); commit(i, `${m}/24/${y}`); await settle()}
         commit(due(), 'next tuesday-ish'); await settle();
-        ok(due().value === 'next tuesday-ish' && due().getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'Not a date. Type one such as 2027-03-31, 3/31/2027 or 31 Mar 2027.',
+        ok(due().value === 'next tuesday-ish' && due().getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'Not a date. Type one such as Mar 31, 2027, 3/31/2027 or 2027-03-31.',
           'a typed text that is not a date is refused: it stays, marked, with a message saying how to write a date (#613)');
         // Typed a key at a time, 2027-02-3 reads as Feb 3 on the way to 2027-02-31 (#578).
         typeTo(due(), '2027-02-3'); await settle(); typeTo(due(), '2027-02-31'); await settle(); commit(due(), due().value); await saved();
@@ -1043,15 +1059,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         commit(due(), `${y}-13-45`); await settle();
         ok(due().getAttribute('aria-invalid') === 'true' && $('#f-due-err')?.textContent === 'There\'s no month 13: months run from 1 to 12.', 'month 13 is refused the same way');
         commit(due(), 'jan 1'); await settle();
-        ok(due().value === (m === 1 && now.getDate() === 1 ? `${y}-01-01` : `${y + 1}-01-01`), 'a date typed without a year is the next time that day comes');
+        ok(due().value === (m === 1 && now.getDate() === 1 ? `Jan 1, ${y}` : `Jan 1, ${y + 1}`), 'a date typed without a year is the next time that day comes');
         commit(due(), `${m}/24/${y}`); await settle();
         cal().click(); await until(() => d.activeElement?.closest?.('.dcal'), 'focus in the date calendar');
         ok($('.dcal [role=grid]') && $('.dcal td[aria-selected=true]')?.dataset.date === ym + '-24' && d.activeElement === $(`.dcal td[data-date="${ym}-24"]`) && $('.dcal td.tdy')?.getAttribute('aria-current') === 'date'
           && $$('.dcal th').map(t => t.textContent).join() === 'Mo,Tu,We,Th,Fr,Sa,Su', 'the calendar opens on the date, focused, weeks starting Monday, today marked');
         $(`.dcal td[data-date="${ym}-28"]`).click(); await until(() => !$('.dcal') && d.activeElement === due(), 'the calendar to close with focus on the date field');
-        ok(due().value === ym + '-28' && !$('.dcal') && d.activeElement === due(), 'clicking a day picks it, closes the calendar and returns to the field');
+        ok(due().value === boxTxt(ym + '-28') && !$('.dcal') && d.activeElement === due(), 'clicking a day picks it, closes the calendar and returns to the field');
         cal().click(); await until(() => d.activeElement?.closest?.('.dcal'), 'focus in the date calendar'); key('ArrowRight'); await settle(); key('PageDown'); await settle(); key('Enter'); await until(() => !$('.dcal'), 'the calendar to close');
-        ok(due().value === want, 'arrow keys and PageDown move through the calendar and Enter picks');
+        ok(due().value === boxTxt(want), 'arrow keys and PageDown move through the calendar and Enter picks');
         due().parentElement.querySelector('[aria-label="Clear date"]').click(); await settle();
         ok(due().value === '' && !due().parentElement.querySelector('[aria-label="Clear date"]'), 'the clear button empties the date')}
       sec('det').open = true; sec('det').dispatchEvent(new w.Event('toggle')); $('#dr [data-act=close]').click(); await settle();
@@ -1645,6 +1661,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#dec-title').maxLength === 200 && $('#dec-title').value.length === 200 && $('#dec-title-max')?.textContent === 'This field holds up to 200 characters.' && (await mplan()).data.decisions[0].title.length === 200 && $('#dec-text').maxLength === 10000, 'a decision\'s title stops at its 200 characters and says so, and only that is saved');
     typeTo($('#dec-title'), 'Use the vendor feed'); d.activeElement.blur(); await saved();
     ok(!$('#dec-title-max'), 'the limit note goes once the text is shorter');
+    // Someone else's save lands while a field has focus, before anything is typed in it: Undo takes back only the typing (#955).
+    {const put = async f => {const sv = await mplan(), t = sv.data.items.find(i => i.type === 'task'); const was = t.name; t.name = f; await fetch(origin + 'api/plans/' + encodeURIComponent(sv.id), {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: sv.data, base_rev: sv.rev})});
+        for (const v of ['hidden', 'visible']) {Object.defineProperty(d, 'visibilityState', {value: v, configurable: true}); d.dispatchEvent(new w.Event('visibilitychange'))} await settle(); return was};
+      const now = async () => {const p = (await mplan()).data; return [p.items.find(i => i.type === 'task').name, p.decisions[0].title].join('|')};
+      $('#dec-title').focus(); const was = await put('Renamed by Alex'); const in1 = $('#toast').textContent.startsWith('Updated with Alex');
+      typeTo($('#dec-title'), 'Typed after'); d.activeElement.blur(); await saved(); const typed = await now(); press('z', d.body, {ctrlKey: true}); await saved(); const undone = await now();
+      ok(in1 && typed === 'Renamed by Alex|Typed after' && undone === 'Renamed by Alex|Use the vendor feed', 'Undo after someone else\'s change came in while a field had focus keeps their change, on the server too: ' + undone);
+      await put(was); await saved()}
     typeTo($('#dec-q'), 'zz-nothing'); await settle();
     ok($('#dec-none')?.textContent === 'No decisions match.', 'the list search says when nothing matches');
     typeTo($('#dec-q'), ''); await settle();
@@ -1722,7 +1746,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const rmOk = $('#rm-start').getAttribute('aria-invalid') === 'true' && $('#rm-start-err')?.textContent === 'There\'s no February 30, 2027: February 2027 has 28 days.' && $('#rm-start').getAttribute('aria-describedby') === 'rm-start-hint rm-start-err';
       commit($('#rm-start'), 'abc'); await settle(); const rmAbc = $('#rm-start-err')?.textContent.startsWith('Not a date.');
       commit($('#rm-start'), ''); await settle(); await saved();
-      ok(rmOk && rmAbc && $('#rm-start-err')?.textContent === 'This needs a date, such as 2027-03-31.' && !$('#rm-start').parentElement.querySelector('[aria-label="Clear date"]') && (await mplan()).data.items.find(i => i.id === mi.id).due === mi.due,
+      ok(rmOk && rmAbc && $('#rm-start-err')?.textContent === 'This needs a date, such as Mar 31, 2027.' && !$('#rm-start').parentElement.querySelector('[aria-label="Clear date"]') && (await mplan()).data.items.find(i => i.id === mi.id).due === mi.due,
         'the roadmap entry\'s Date refuses 2027-02-30, abc and being left empty, each with a message, and has no clear button; the date stays (#613)');
       $('#rm-done').click(); await settle();
       ok($(`.rm-mk[data-rm="${me.id}"]`), 'the linked milestone is drawn');

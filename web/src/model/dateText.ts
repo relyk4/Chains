@@ -1,6 +1,6 @@
 // A typed date: the text a date field (ui/DateField.tsx) or a Grid date cell takes, and why it refuses text it can't
 // hold (#578). Pure functions; values are YYYY-MM-DD or '' (no date).
-import { isoDay, MON, today, ymdNum } from '../../../shared/dates';
+import { isoDay, MON, today, yearDay, ymdNum } from '../../../shared/dates';
 import { dObj, MONTHS } from './core';
 
 const MON3 = MON.map(m => m.toLowerCase());
@@ -38,8 +38,8 @@ function dayOf({ y, mo, d }: { y: number | null; mo: number; d: number }) {
 }
 
 /**
- * Typed text as a date: ISO (2026-12-24), M/D/YYYY (D/M/YYYY when the first part can't be a month), or a month name
- * with the day (24 Dec 2026, Dec 24 2026). A day that doesn't exist is refused, never rolled over. Without a year
+ * Typed text as a date: a month name with the day (Dec 24, 2026 as the box shows it, 24 Dec 2026), M/D/YYYY (D/M/YYYY
+ * when the first part can't be a month) or ISO (2026-12-24). A day that doesn't exist is refused, never rolled over. Without a year
  * (Dec 24, 12/24) it's the next time that day comes, today included. While typing only text with a four-digit year
  * counts, so "1/2/20" or "Dec 2" isn't saved halfway through, and an ISO date only with a two-digit day, so
  * "2027-02-3" on the way to "2027-02-31" isn't saved as Feb 3 (#578).
@@ -53,9 +53,9 @@ export function readDate(s: string, typing: boolean, min?: string, max?: string)
 }
 
 /** What a field says to text that isn't a date at all (#613): the ways it takes one. */
-const NOT_DATE = 'Not a date. Type one such as 2027-03-31, 3/31/2027 or 31 Mar 2027.';
+const NOT_DATE = 'Not a date. Type one such as Mar 31, 2027, 3/31/2027 or 2027-03-31.';
 /** What a field that must have a date says when it's left empty (#613). */
-export const DATE_NEEDED = 'This needs a date, such as 2027-03-31.';
+export const DATE_NEEDED = 'This needs a date, such as Mar 31, 2027.';
 
 /**
  * Why committed text isn't a date a field takes, saying what it does take; '' when the text is one, or blank. Text
@@ -74,5 +74,5 @@ export function dateWhy(s: string, min?: string, max?: string, outside?: string)
     return `There's no ${m} ${p.d}${p.y === null ? '' : ', ' + p.y}: ${my} has ${p.y === null && p.mo === 2 ? 'at most ' : ''}${last} days.`;
   }
   if ((!min || v >= min) && (!max || v <= max)) return '';
-  return outside ?? (min && max ? `Pick a day from ${min} to ${max}.` : min ? `Pick ${min} or later.` : `Pick ${max} or earlier.`);
+  return outside ?? (min && max ? `Pick a day from ${yearDay(min)} to ${yearDay(max)}.` : min ? `Pick ${yearDay(min)} or later.` : `Pick ${yearDay(max!)} or earlier.`);
 }
