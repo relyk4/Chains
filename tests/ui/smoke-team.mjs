@@ -2251,10 +2251,10 @@ try {
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge') && V.$('#grid .lr[data-id="f1"]'), 'the viewer\'s map');
     ok(!V.$('#grid .lra') && !V.$('#grid .grip') && V.$('#views[data-ro] #grid .b[data-id="t1"]') && !/Drag to/.test(V.$('#grid .mk').dataset.tip), 'a viewer\'s map has no add buttons, no reorder grips and nothing that says to drag it');
     {const l = V.$('#grid .lnh'); ok(l && V.w.getComputedStyle(l).display !== 'none' && /^1\.1\.1 → 1\.1\.2: Finish to start/.test(l.textContent) && !/nudge/.test(l.textContent), 'a dependency line tells a viewer what it connects, and doesn\'t say to drag it: ' + l?.textContent)}
-    V.$('#srch-box').click(); await until(() => V.$('#qf-q'), 'Search');
-    const find = async q => {V.typeTo(V.$('#qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
+    V.$('#srch-box').click(); await until(() => V.$('#qf .qf-q'), 'Search');
+    const find = async q => {V.typeTo(V.$('#qf .qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
     ok(/Go to Grid/.test(acts) && !/New task|New decision|New risk/.test(acts), 'Search offers a viewer no New commands');
-    key(V.$('#qf-q'), 'Escape'); await settle();
+    key(V.$('#qf .qf-q'), 'Escape'); await settle();
     V.$('[data-view=grid]').click(); await until(() => V.$('#gridv td[data-k=name]'), 'the viewer\'s Grid');
     ok(!V.$('#gridv [data-add]') && !V.$('#gridv [data-gadd]') && /Beta/.test(V.$('#gridv').textContent), 'a viewer\'s Grid has no Add rows or links');
     V.$('#gridv [data-open="t1"]').dispatchEvent(new V.w.MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true})); await until(() => V.$('#f-name'), 'the item\'s editor');

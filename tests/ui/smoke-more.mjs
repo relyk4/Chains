@@ -1229,7 +1229,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const S = (await api('plans/' + $('#plans .rli:is(.on,.cur)').dataset.plan)).data, ts = S.items.filter(i => i.type === 'task'), name = ts[ts.length - 1].name;
     const back = $('#hist-btn'); back.focus();
     key('k', {ctrlKey: true}); await settle();
-    const dlg = () => $('#qf'), q = $('#qf-q');
+    const dlg = () => $('#qf'), q = $('#qf .qf-q');
     ok(dlg() && dlg().getAttribute('role') === 'dialog' && dlg().getAttribute('aria-modal') === 'true' && d.activeElement === q, 'Ctrl+K opens the Quick find dialog with the search box focused');
     setv(q, name); await settle();
     const opts = $$('#qf-list [role=option]');
@@ -1237,7 +1237,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     key('Enter', {}, q); await settle();
     ok(!dlg() && isOpen() && $('#f-name')?.value === name, 'Enter opens the match in the editor');
     key('Escape'); await settle(); const shutEsc = !isOpen();
-    key('k', {ctrlKey: true}); await settle(); setv($('#qf-q'), name); await settle(); key('Enter', {}, $('#qf-q')); await settle();
+    key('k', {ctrlKey: true}); await settle(); setv($('#qf .qf-q'), name); await settle(); key('Enter', {}, $('#qf .qf-q')); await settle();
     ok(shutEsc && isOpen() && $('#f-name')?.value === name, 'after Esc closes the editor, going to the same item again reopens it');
     $('#dr [data-act=close]').click(); await settle();
     back.focus(); key('/'); await settle();
@@ -1262,44 +1262,54 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#ttl').focus(); key('g'); key('m'); key('?', {shiftKey: true}); await settle();
     ok(tab('grid') && !ks(), 'keys typed in a field do nothing');
     back.focus(); key('k', {ctrlKey: true}); await settle();
-    setv($('#qf-q'), 'go to dependency map'); await settle();
+    setv($('#qf .qf-q'), 'go to dependency map'); await settle();
     ok(dlg() && $('#qf-list [role=option] .qf-nm')?.textContent === 'Go to Dependency map' && $('#qf-list [role=option] kbd')?.textContent === 'G M', 'Ctrl+K opens the palette, which finds actions by name with their keys');
-    key('Enter', {}, $('#qf-q')); await settle();
+    key('Enter', {}, $('#qf .qf-q')); await settle();
     ok(!dlg() && tab('map'), 'Enter on an action runs it');
     // #242: the visible search box, notes, filters, plans and Find on map
     $('#srch-box').click(); await settle();
-    ok(dlg() && d.activeElement === $('#qf-q') && $('#qf-g-rc, #qf-g-cmd'), 'the app bar\'s search box opens search, with recent picks or actions while it is empty');
+    ok(dlg() && d.activeElement === $('#qf .qf-q') && $('#qf-g-rc, #qf-g-cmd'), 'the app bar\'s search box opens search, with recent picks or actions while it is empty');
     const noted = S.items.find(i => i.type === 'task' && /\w{6,}/.test(i.notes || '')), nw = noted && (noted.notes.match(/\w{6,}/g) || []).find(x => !noted.name.toLowerCase().includes(x.toLowerCase()));
-    if (nw) {setv($('#qf-q'), nw); await settle();
+    if (nw) {setv($('#qf .qf-q'), nw); await settle();
       ok($$('#qf-list [role=option] .qf-sn mark').some(m => m.textContent.toLowerCase() === nw.toLowerCase()), 'a word only in an item\'s notes finds it, with a notes snippet')}
-    setv($('#qf-q'), 'ing'); await settle(); const qfg = () => $$('#qf-list [id^=qf-g-]').map(g => g.id).filter(g => g === 'qf-g-tp' || g === 'qf-g-cmd').join();
-    const itemsFirst = qfg(); setv($('#qf-q'), '>sett'); await settle();
+    setv($('#qf .qf-q'), 'ing'); await settle(); const qfg = () => $$('#qf-list [id^=qf-g-]').map(g => g.id).filter(g => g === 'qf-g-tp' || g === 'qf-g-cmd').join();
+    // #993: the box names the marked row to a screen reader after every key, and a group's rows past the first 8 stay a key away.
+    const mark = () => {const o = $('#qf-list [role=option][aria-selected=true]'); return o && $('#qf .qf-q').getAttribute('aria-activedescendant') === o.id && $$('#qf-list [aria-selected=true]').length === 1 ? o.closest('[data-g]').dataset.g : 'none'}, marks = [mark()];
+    for (const k of ['PageDown', 'ArrowUp', 'PageUp', 'ArrowDown']) {key(k, {}, $('#qf .qf-q')); await settle(); marks.push(mark())}
+    ok(marks[0] === 'tp' && marks[1] === 'cmd' && !marks.includes('none'), `Page Down goes to the next group, and the search box always names the marked row (${marks})`);
+    const itemsFirst = qfg(); setv($('#qf .qf-q'), '>sett'); await settle();
     ok(itemsFirst === 'qf-g-tp,qf-g-cmd' && qfg() === 'qf-g-cmd', 'Quick find lists plan items above actions, unless the search starts with >');
-    setv($('#qf-q'), 'type:task'); await settle();
+    setv($('#qf .qf-q'), 'type:task'); await settle();
     const nt = +($('#qf-g-tp')?.textContent.split('· ')[1]);
-    ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[aria-labelledby=qf-g-tp] .qf-ic .dot').length === 8 && $('[aria-labelledby=qf-g-tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
-    setv($('#qf-q'), 'owner:'); await settle();
+    ok($('.qf-chip.on')?.textContent === 'type:task' && nt > 8 && $$('[data-g=tp] .qf-ic .dot').length === 8 && $('[data-g=tp] .qf-more'), `type:task shows as a chip and finds the plan's ${nt} tasks, 8 at a time with Show all`);
+    // #993: after Show all the mark is on the first new row of that group, not back at the top of the list.
+    {const q = () => $('#qf .qf-q'), on = () => $('#qf-list [aria-selected=true]'); setv(q(), 't'); await settle();
+      const g = () => [...$$('#qf-list [data-g]')].filter(g => g.querySelector('.qf-more')).at(-1), id = g().dataset.g, first = $('#qf-list [data-g]').dataset.g;
+      for (let i = 0; i < 80 && on() !== g().querySelector('.qf-more'); i++) {key('ArrowDown', {}, q()); await settle()}
+      key('Enter', {}, q()); await settle(); const rows = [...$$(`#qf-list [data-g="${id}"] [role=option]`)];
+      ok(id !== first && rows.length > 8 && rows.indexOf(on()) === 8 && q().getAttribute('aria-activedescendant') === on().id, `Show all marks the first row it adds (${id}, ${rows.indexOf(on())} of ${rows.length})`)}
+    setv($('#qf .qf-q'), 'owner:'); await settle();
     ok($('#qf-g-sg') && $$('#qf-list [role=option]').some(o => /^owner:/.test(o.textContent)), 'typing owner: suggests owners');
-    setv($('#qf-q'), 'zq '.repeat(11)); await settle();
-    ok(/at most 200 characters and 10 words/.test($('[aria-labelledby=qf-g-op]')?.textContent || ''), 'a search past 10 words says so instead of asking the server');
+    setv($('#qf .qf-q'), 'zq '.repeat(11)); await settle();
+    ok(/at most 200 characters and 10 words/.test($('[data-g=op]')?.textContent || ''), 'a search past 10 words says so instead of asking the server');
     // #685: a search past 200 characters, a bad date and a day that doesn't exist say why, not show the start screen
-    const qe = () => [$('[aria-labelledby=qf-g-qe] .qf-none')?.textContent || '', $$('#qf-list [role=group]').length, !!$('#qf-g-rc, #qf-g-rq, #qf-g-cmd')];
-    setv($('#qf-q'), 'connector framework '.repeat(11)); await settle();
+    const qe = () => [$('[data-g=qe] .qf-none')?.textContent || '', $$('#qf-list [role=group]').length, !!$('#qf-g-rc, #qf-g-rq, #qf-g-cmd')];
+    setv($('#qf .qf-q'), 'connector framework '.repeat(11)); await settle();
     ok(qe()[0] === 'A search can be at most 200 characters and 10 words' && qe()[1] === 1 && !qe()[2], 'a search past 200 characters says so, not the start screen');
-    setv($('#qf-q'), 'due<banana'); await settle();
+    setv($('#qf .qf-q'), 'due<banana'); await settle();
     ok(qe()[0] === 'Not understood: due<banana. Dates are YYYY-MM-DD; sp takes a number.' && qe()[1] === 1 && !qe()[2], 'a bad date in search says why, as the Filter does');
-    setv($('#qf-q'), 'due<2027-13-45'); await settle();
+    setv($('#qf .qf-q'), 'due<2027-13-45'); await settle();
     ok(qe()[0] === 'Not understood: due<2027-13-45. Dates are YYYY-MM-DD; sp takes a number.' && !$('#qf-g-tp'), 'a day that doesn\'t exist is refused, not matched');
-    setv($('#qf-q'), $('#ttl').value); await until(() => $('#qf-g-pl'), 'the Plans group');
+    setv($('#qf .qf-q'), $('#ttl').value); await until(() => $('#qf-g-pl'), 'the Plans group');
     ok(/Plans · \d/.test($('#qf-g-pl').textContent), 'search finds plans by name, from the server');
-    setv($('#qf-q'), 'type:task'); await settle();
+    setv($('#qf .qf-q'), 'type:task'); await settle();
     // #275: the Gantt's own collapsed rows open for the current match when it shows, and as ‹ › step
     const gtogs = () => $$('#ganttv .tll [data-gtog]:not([data-gtog^="__"])'), hitAt = () => $('#hitbar').previousElementSibling.textContent.match(/\[data-id="([\w-]+)"\]\{outline:var\(--hit-ring-at\)/)[1];
-    key('Escape', {}, $('#qf-q')); await settle(); $('[data-view=gantt]').click(); await settle();
+    key('Escape', {}, $('#qf .qf-q')); await settle(); $('[data-view=gantt]').click(); await settle();
     for (const b of gtogs().filter(b => b.getAttribute('aria-expanded') === 'true' && b.closest('.tll.obj'))) b.click();
     await settle(); $('[data-view=map]').click(); await settle();
-    $('#srch-box').click(); await settle(); setv($('#qf-q'), 'type:task'); await settle();
-    key('Enter', {ctrlKey: true}, $('#qf-q')); await settle();
+    $('#srch-box').click(); await settle(); setv($('#qf .qf-q'), 'type:task'); await settle();
+    key('Enter', {ctrlKey: true}, $('#qf .qf-q')); await settle();
     $('[data-view=gantt]').click(); await settle();
     ok($(`#ganttv .tll[data-id="${hitAt()}"]`) && gtogs().some(b => b.getAttribute('aria-expanded') === 'false'), 'switching to the Gantt opens the collapsed row holding the current match, and only that');
     $('#hit-prev').click(); await settle();
@@ -1308,8 +1318,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(up.length && !up.some(a => gcol.includes(a)), '‹ on the Gantt opens the rows holding the match it lands on')}
     for (let b; (b = gtogs().find(b => b.getAttribute('aria-expanded') === 'false'));) {b.click(); await settle()}
     $('[data-view=map]').click(); await settle();
-    $('#srch-box').click(); await settle(); setv($('#qf-q'), 'type:task'); await settle();
-    key('Enter', {ctrlKey: true}, $('#qf-q')); await settle();
+    $('#srch-box').click(); await settle(); setv($('#qf .qf-q'), 'type:task'); await settle();
+    key('Enter', {ctrlKey: true}, $('#qf .qf-q')); await settle();
     ok(!dlg() && $('#hitbar')?.textContent.startsWith(`1 of ${nt}`), 'Ctrl+Enter shows every match on the map with "1 of N"');
     ok($('#hitbar').previousElementSibling.textContent.includes('opacity:var(--hit-o,var(--hit-dim))') && ![...d.styleSheets].some(s => [...s.cssRules].some(r => r.cssText.includes('#hitbar'))), 'the bar brings its own fading rule, not a body:has(#hitbar) one that restyles the map on every change to <body> (#325)');
     $('#hit-next').click(); await settle();
@@ -1715,7 +1725,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#dec-back').click(); await settle();
     ok($('#dec-nosel #dec-nosel-add') && $(`#dec-ul [data-dec="${dec.id}"]`), 'with nothing picked the panel is a centered page with New decision');
     $(`#dec-ul [data-dec="${dec.id}"]`).click(); await settle();
-    d.activeElement.blur(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'bespoke'); await settle();
+    d.activeElement.blur(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf .qf-q'), 'bespoke'); await settle();
     const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('Decision') && o.textContent.includes('Use the vendor feed'));
     ok(hit, 'Quick find finds the decision by a word in its reason');
     hit.click(); await settle();
@@ -1917,7 +1927,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       typeTo($('#raid-owner'), 'Priya'); d.activeElement.blur(); await settle();
       ok($('#raid-fo').textContent.includes('Anyone') && $('#raid-ul .log-row.on'), 'when the owner filtered by has no entry left, the filter goes back to Anyone and the log shows its entries (#831)');
       await pick($('#raid-fo'), '')}
-    d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'zebrafeed'); await settle();
+    d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf .qf-q'), 'zebrafeed'); await settle();
     const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('RAID entry') && o.textContent.includes('Vendor feed slips'));
     ok(hit, 'Quick find finds the entry by a word in its notes');
     hit.click(); await settle();
