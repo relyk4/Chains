@@ -14,7 +14,7 @@ import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Sep } from '../ui/menus';
-import { Empty, RowMenu, Skeleton, Toolbar } from '../ui/parts';
+import { Empty, ErrorRetry, RowMenu, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { AddWidget, WidgetSettings } from './DashDialogs';
 import { KIND, SPRINTY, titleOf, WidgetBody } from './DashWidgets';
@@ -34,22 +34,28 @@ export function DashboardButton({ on }: { on: boolean }) {
 }
 
 /** The team's dashboard as the server has it: its name, who may change it and its default pins. */
-function useBoard(tid: number | null) {
-  const [got, setGot] = useState<{ team: number; b: Board } | null>(null);
+function useBoard(tid: number | null, me: number) {
+  const [got, setGot] = useState<{ team: number; b: Board | null; err: string } | null>(null), [tries, setTries] = useState(0);
   useEffect(() => {
     if (tid === null) return;
     let live = true;
-    api<Board>('GET', '/api/dashboard?team=' + tid).then(b => { if (live) setGot({ team: tid, b }) }, (e: Error) => { if (live) toast('Couldn\'t load the dashboard: ' + e.message) });
+    api<Board>('GET', '/api/dashboard?team=' + tid).then(b => { if (live) setGot({ team: tid, b, err: '' }) }, (e: Error) => {
+      if (!live) return;
+      setGot({ team: tid, b: null, err: e.message });
+      // Your own layout still shows, so the page doesn't say it.
+      if (cachedLayout(me, tid).w) toast('Couldn\'t load the dashboard: ' + e.message);
+    });
     return () => { live = false };
-  }, [tid]);
-  return [got?.team === tid ? got.b : null, (b: Board) => setGot({ team: b.team_id, b })] as const;
+  }, [tid, me, tries]);
+  const mine = got?.team === tid ? got : null;
+  return { b: mine?.b ?? null, err: mine?.err ?? '', setB: (b: Board) => setGot({ team: b.team_id, b, err: '' }), retry: () => { setGot(null); setTries(n => n + 1) } };
 }
 
 type Dlg = { add: true } | { set: string } | null;
 
 export function Dashboard() {
-  const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? (p?.me.role === 'admin' ? p.teams[0]?.id : null) ?? null;
-  const [b, setB] = useBoard(tid), me = p?.me.id ?? 0, key = `${me}.${tid ?? ''}`;
+  const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? (p?.me.role === 'admin' ? p.teams[0]?.id : null) ?? null, me = p?.me.id ?? 0;
+  const { b, err, setB, retry } = useBoard(tid, me), key = `${me}.${tid ?? ''}`;
   // This person's own layout, null while they use the team's: this browser's copy first, then the server's.
   const [mine, setMine] = useState<{ key: string; w: Widget[] | null } | null>(null);
   if (tid !== null && mine?.key !== key) setMine({ key, w: cachedLayout(me, tid).w });
@@ -110,6 +116,7 @@ export function Dashboard() {
         </RowMenu>
       </Toolbar>
       {tid === null ? <Empty id="db-noteam" icon="chart">You are not on a team yet, so there is no dashboard to show.</Empty>
+        : !widgets && err ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={retry}>{`Couldn't load the dashboard: ${err}`}</ErrorRetry>
         : !widgets ? <ul className="dash-grid" aria-busy="true">{[1, 2, 3].map(i => <li key={i} className="dw"><div className="dw-card"><Skeleton size="fill" label="Loading the dashboard" /></div></li>)}</ul>
         : !widgets.length ? <Empty id="db-none" icon="chart" title="Your dashboard is empty" framed action={addBtn}>Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Empty>
         : <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}

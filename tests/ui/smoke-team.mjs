@@ -1689,6 +1689,14 @@ try {
       await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
       ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
       W.close()}
+    // #936: a team page that can't load says so and offers Try again, instead of its loading placeholder for good
+    {const X = await page(PAT, html), f = X.w.fetch, pages = [['hc', '#health'], ['id', '#ideas'], ['pk', '#poker'], ['rt', '#retro'], ['pio', '#pio'], ['db', '#dash']], bad = [];
+      X.w.fetch = (u, o) => /^\/api\/(pulse|ideas|poker|retros|objectives|dashboard)(\?|$)/.test(String(u)) ? Promise.reject(new Error('no network')) : f(u, o);
+      await X.as(SAM); // the lists loaded for the sidebar's badges go with Pat
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await until(() => X.$(`#${k}-err`), 'the failed load of ' + main); if (!/^Couldn't load .+: ./.test(X.$(`#${k}-err p`).textContent) || X.$(main + ' .skel')) bad.push(k)}
+      X.w.fetch = f;
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await settle(); X.$(`#${k}-retry`)?.click(); await until(() => X.$(main) && !X.$(`#${k}-err`) && !X.$(main + ' .skel'), main + ' after Try again')}
+      ok(!bad.length, 'Health check, Ideas, Scrum poker, Retrospectives, Objectives and the Dashboard say when they can\'t load, and Try again loads them: ' + bad.join()); X.close()}
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // #631: on a plan you can only view, nothing offers a change the server would refuse
