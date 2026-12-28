@@ -1992,6 +1992,17 @@ try {
         'Effort -3 and abc and Confidence 250 are refused beside the field and nothing is saved: ' + said.join('|'));
       P.$('#id-sc-ok').click();
       ok(await until(async () => (await idea()).score?.value === 80 && !P.$('#id-sc'), 'the saved score'), 'fixed, Save saves the score shown')}
+    // The board by keyboard (#972): each arrow goes to a column, never a place in one, and focus stays on the idea's grip.
+    {const {w} = P, E = w.Element.prototype, box0 = E.getBoundingClientRect, grip = () => P.$('#id-board .drag-handle'), col = () => grip().closest('.id-col').dataset.col;
+      P.$('#id-view [data-v=board]').click(); await settle();
+      E.getBoundingClientRect = function () {const x = P.$$('#id-board .id-col').indexOf(this); return x < 0 ? box0.call(this) : new w.DOMRect(x * 100, 0, 100, 100)};
+      const key = async code => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true})); await settle()};
+      const said = () => P.$$('.vh[aria-live=assertive]').map(e => e.textContent).join('');
+      grip().focus(); await key('Space'); await key('ArrowDown'); const down = said(); await key('ArrowRight');
+      ok(down === '' && said() === 'Dark mode for reports moved to Now.', 'on the ideas board the arrows go from column to column and say which, with no places within one');
+      await key('Space');
+      ok(await until(async () => (await api(MO, 'GET', 'ideas')).ideas.find(i => i.title === 'Dark mode for reports').horizon === 'now' && P.$('#id-board .id-col[data-col=now] .drag-handle'), 'the idea in Now') && await until(() => col() === 'now' && w.document.activeElement === grip(), 'focus on its grip'), 'after the drop, focus is on the idea\'s grip in its new column');
+      E.getBoundingClientRect = box0; P.$('#id-view [data-v=list]').click(); await settle()}
     P.$('#hc-btn').click(); await until(() => P.$('#hc-new'), 'the Health check page');
     // #682: the page says what others see and that an admin's backup holds each person's answers; it no longer says anonymous.
     {const hero = P.$('#hc-hero-h').parentElement.querySelector('p').textContent;

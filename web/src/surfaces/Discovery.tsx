@@ -2,6 +2,7 @@
 // drags it between the board's columns (or picks Move to in its menu) and scores it with the pickers on its matrix
 // card; everyone else reads where it sits.
 import { HORIZON_LABEL, HORIZONS, quadrant, QUADRANT_LABEL, QUADRANTS, type Horizon } from '../model/discovery';
+import { useEffect } from 'react';
 import { editIdea, STATUS_LABEL, type Idea } from '../state/ideas';
 import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
 import { Select } from '../ui/fields';
@@ -40,15 +41,28 @@ function Col({ id, title, tip, list }: { id: string; title: string; tip?: string
   </section>;
 }
 
+/** The idea just moved, until the list shows it in its new column. */
+let moved: { id: string; to: string } | null = null;
+/** Moves an idea to another column. Its card is drawn anew there, so focus on the old one goes to its grip (BoardCard). */
+async function moveTo(i: Idea, c: (typeof COLS)[number]) {
+  const m = moved = { id: i.id, to: c.k };
+  if (!await editIdea(i.id, { horizon: c.h }) && moved === m) moved = null;
+}
+
 /** One idea on the board: its grip and Move to menu for who may change it. */
 function BoardCard({ i }: { i: Idea }) {
   const { setNode, style, dragging, handle } = useSortableItem(i.id, `Move ${i.title}`), at = colOf(i);
+  useEffect(() => {
+    if (moved?.id !== i.id || moved.to !== at) return;
+    moved = null;
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>(`#id-board [data-idea="${i.id}"] .drag-handle`)?.focus();
+  }, [i.id, at]);
   return <li ref={setNode} style={style} className={dragging ? 'drag-gap' : undefined}>
     <Card compact className="id-bc" data-idea={i.id}>
       {i.can_edit ? <DragHandle {...handle} /> : null}
       <span className="card-t">{i.title}</span>
       {i.can_edit ? <RowMenu id={`id-hz-${i.id}`} label={`Move ${i.title}`} tip="Move to" data-horizon={i.id}>
-        {COLS.filter(c => c.k !== at).map(c => <Item key={c.k} data-to={c.k} onSelect={() => void editIdea(i.id, { horizon: c.h })}><Ico n="swap" />{`Move to ${c.l}`}</Item>)}
+        {COLS.filter(c => c.k !== at).map(c => <Item key={c.k} data-to={c.k} onSelect={() => void moveTo(i, c)}><Ico n="swap" />{`Move to ${c.l}`}</Item>)}
       </RowMenu> : null}
       <MiniMeta i={i} scores />
     </Card>
@@ -61,9 +75,9 @@ export function Board({ list }: { list: Idea[] }) {
   const groups = Object.fromEntries(COLS.map(c => [c.k, list.filter(i => colOf(i) === c.k).map(i => i.id)]));
   const move = (id: string, to: string) => {
     const i = by.get(id), c = COLS.find(x => x.k === to);
-    if (i && c && colOf(i) !== to) void editIdea(id, { horizon: c.h });
+    if (i && c && colOf(i) !== to) void moveTo(i, c);
   };
-  return <SortableGroups groups={groups} onMove={move} name={id => by.get(id)?.title ?? ''} groupName={k => COLS.find(c => c.k === k)?.l ?? ''}
+  return <SortableGroups groups={groups} onMove={move} ordered={false} name={id => by.get(id)?.title ?? ''} groupName={k => COLS.find(c => c.k === k)?.l ?? ''}
     overlay={id => <div className="drag-card"><Ico n="grip" />{by.get(id)?.title ?? ''}</div>}>
     <div className="id-board" id="id-board">{COLS.map(c => <SortableGroup key={c.k} id={c.k}>{(ids, dropRef, isOver) =>
       <section ref={dropRef} className={'id-col' + (isOver ? ' over' : '')} data-col={c.k} aria-label={c.l}>
