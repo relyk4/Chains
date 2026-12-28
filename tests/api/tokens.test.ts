@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ADA, demoServer, http, inOrder, MO, PAT, plan, removeDir, startServer, stopServer, tempDir, today, type Json, type Server } from "./helpers";
+import { ADA, demoServer, http, inOrder, mcpRpc, mcpTool, MO, PAT, plan, removeDir, startServer, stopServer, tempDir, today, type Json, type Server } from "./helpers";
 
 const REFUSED = { error: "A token can't do that; sign in to the page" };
 const ASK = 'Bearer realm="Relyk Chains"', BAD = `${ASK}, error="invalid_token"`;
@@ -248,11 +248,9 @@ describe("TokensLocalTest", () => {
     const audit = (await page(srv.port, "GET", "/api/audit?action=person_add", undefined, admin))[1].entries[0];
     expect([audit.who, audit.target]).toEqual(['Root (via token "Script")', "Eve"]);
     // The AI tool does the same, and is offered only here, with built-in sign-in.
-    const mcp = async (method: string, params: Json) => (await http(srv.port, "POST", "/ext/mcp", { body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${root}` } })).body.result;
-    expect((await mcp("tools/list", {})).tools.some((t: Json) => t.name === "team_add_person")).toBe(true);
-    const r = await mcp("tools/call", { name: "team_add_person", arguments: { login: "fay", name: "Fay" } });
-    expect([r.isError, r.structuredContent.person.can_sign_in]).toEqual([false, false]);
+    expect((await mcpRpc(srv.port, root, "tools/list")).result.tools.some((t: Json) => t.name === "team_add_person")).toBe(true);
+    const r = await mcpTool(srv.port, root, "team_add_person", { login: "fay", name: "Fay" });
+    expect([r.isError, r.person.can_sign_in]).toEqual([false, false]);
     // A member can't add anyone; sign-in stays the person's.
     expect((await ext(srv.port, anaTok.token, "POST", "/ext/api/people", { login: "gus" }))[0]).toBe(403);
     expect(await ext(srv.port, anaTok.token, "POST", "/ext/api/auth/logout", {})).toEqual([403, REFUSED, null]);

@@ -10,7 +10,8 @@ import { head, now, strip, type Dict } from "./compat";
 import { teamHolidays } from "./holidays";
 import { stale } from "./people";
 import { err, type Reply } from "./routes";
-import { memberView, ownSprint, sprintById, sprintTable, teamArg, type SprintRow } from "./sprints";
+import { memberView, ownSprint, sprintById, sprintTable, type SprintRow } from "./sprints";
+import { teamArg, teamForChange } from "./teamscope";
 
 export const PIS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pis(
@@ -134,10 +135,8 @@ export function routePis(method: string, p: string[], q: Map<string, string>, b:
     return [{ team_id: team, can_edit: team !== null && can(me, "team", { team_id: team }), pis: team === null ? [] : teamPis(con, team) }, 200];
   }
   if (p.length === 1 && method === "POST") {
-    const team = teamArg(b.team_id, me);
-    if (Array.isArray(team)) return team;
-    if (team === null) return err(400, "You are not on a team, so there is nowhere to add a PI");
-    if (!con.query("SELECT 1 FROM teams WHERE id=?").get(team)) return err(404, "Team not found");
+    const team = teamForChange(con, me, b.team_id, "there is nowhere to add a PI");
+    if (typeof team !== "number") return team;
     if (!can(me, "team", { team_id: team })) return err(403, NOT_ALLOWED);
     const f = piFields(con, b, team, null);
     if (Array.isArray(f)) return f;

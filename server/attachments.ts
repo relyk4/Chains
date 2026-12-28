@@ -4,6 +4,7 @@
 // back. Served only as downloads: Content-Disposition attachment, a generic type and nosniff, so a file can't run as a
 // page here. Reading needs view access to the plan; uploading and deleting need edit (the gate in routes.ts).
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import { loads, now, type Dict } from "./compat";
 import type { PlanRow } from "./plans";
 import { err, type Reply } from "./routes";
@@ -23,7 +24,6 @@ const envBytes = (k: string, def: number) => { const n = Number(process.env[k]);
 export const FILE_MAX = envBytes("PLANNER_TEST_FILE_MAX", 5 * 1024 * 1024), PLAN_FILES_MAX = envBytes("PLANNER_TEST_PLAN_FILES_MAX", 50 * 1024 * 1024), FILES_PER_ITEM = 50;
 const MB = (n: number) => n >= 1024 * 1024 ? `${n / 1024 / 1024} MB` : `${n} bytes`;
 
-const ITEM_RE = /^[\w-]{1,64}$/;
 
 /** A download the HTTP layer sends as bytes rather than JSON (http.ts). */
 export class FileBody { constructor(readonly name: string, readonly data: Uint8Array) {} }
@@ -45,7 +45,7 @@ export function routeFiles(method: string, rest: string[], plan: PlanRow, b: Dic
   const pid = plan.id;
   if (rest[0] === "items" && rest[2] === "files" && rest.length === 3) {
     const item = rest[1]!;
-    if (!ITEM_RE.test(item)) return err(400, "Item id must be 1 to 64 letters, digits, - or _");
+    if (!ID.test(item)) return err(400, "Item id must be 1 to 64 letters, digits, - or _");
     if (method === "GET") {
       const rows = con.query(`SELECT ${COLS} FROM item_files WHERE plan_id=? AND item_id=? ORDER BY id`).all(pid, item) as Row[];
       return [{ files: rows.map(view), used: used(con, pid), cap: PLAN_FILES_MAX, max: FILE_MAX }, 200];

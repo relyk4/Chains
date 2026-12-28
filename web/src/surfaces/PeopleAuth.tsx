@@ -6,7 +6,8 @@ import { NAME_MAX } from '../../../shared/plan';
 import { toast } from '../state/store';
 import { addPerson, dropPassword, ROLE_LABEL, setTempPassword, type People as P, type Person, type Role } from '../state/team';
 import { Field, FormError, NEW_MIN, NewPasswordMessages, Password, Text, useSend, val } from '../ui/authForm';
-import { DialogShell, focusCancel } from '../ui/Dialog';
+import { Confirm } from '../ui/Confirm';
+import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 
@@ -71,12 +72,8 @@ export function PasswordDialog({ p, mode, self, onClose }: { p: Person; mode: 's
     <p>{`${self ? 'You are' : `${who} is`} the only admin who can sign in. Give another admin a password first: without one, nobody can manage people, modules or access.`}</p>
     <div className="btns"><span className="grow"></span><button className="btn" onClick={close}>Close</button></div>
   </DialogShell>;
-  return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" onOpenAutoFocus={focusCancel} dismiss="backdrop">
-    <h2 id="pt-off-h">Turn off password sign-in</h2>
+  return <Confirm id="pt-off" title="Turn off password sign-in" ok="Turn off" danger run={() => dropPassword(p).then(() => toast(`Password sign-in is off for ${who}.`))} onClose={onClose}>
     <p>{self ? 'This is your own account. You will be signed out now and can\'t sign in with a password again until another admin sets you a temporary one.'
       : `${who} won't be able to sign in with a password, and their sign-ins end now.`}</p>
-    <FormError err={errs.form} />
-    <div className="btns"><span className="grow"></span><button className="btn" onClick={close}>Cancel</button>
-      <button className="btn danger" data-pwd-off-yes={p.id} disabled={busy} onClick={() => send(() => dropPassword(p), () => { close(); toast(`Password sign-in is off for ${who}.`) })}>Turn off</button></div>
-  </DialogShell>;
+  </Confirm>;
 }

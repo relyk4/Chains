@@ -8,9 +8,10 @@ import { ago, toast } from '../state/store';
 import { people, type Role } from '../state/team';
 import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Token } from '../state/tokens';
 import { Field, FormError, Text, useSend, val } from '../ui/authForm';
+import { Confirm } from '../ui/Confirm';
 import { Segmented } from '../ui/controls';
 import { DateField } from '../ui/DateField';
-import { DialogShell, focusCancel } from '../ui/Dialog';
+import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Empty, Skeleton } from '../ui/parts';
 
@@ -85,19 +86,10 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
 
 /** Revoke asks first: programs using the token stop at once. */
 function Revoke({ t, onClose, onDone }: { t: Token | OwnedToken; onClose: () => void; onDone: () => void }) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const owner = 'person' in t ? t.person.name : '';
-  const go = () => {
-    setBusy(true); setErr('');
-    revokeToken(t.id).then(() => { onClose(); onDone(); toast(`Revoked "${t.name}".`) }, (e: Error) => { setBusy(false); setErr(e.message) });
-  };
-  return <DialogShell open onClose={onClose} className="pt-dlg" id="tok-rev-dlg" labelledBy="tok-rev-h" onOpenAutoFocus={focusCancel} dismiss="backdrop">
-    <h2 id="tok-rev-h">{`Revoke "${t.name}"?`}</h2>
+  return <Confirm id="tok-rev" okId="tok-rev-yes" title={`Revoke "${t.name}"?`} icon="trash" ok="Revoke" danger run={() => revokeToken(t.id).then(() => { onDone(); toast(`Revoked "${t.name}".`) })} onClose={onClose}>
     <p>{`${owner ? `${owner}'s programs` : 'Programs'} using this token stop working at once. This can't be undone.`}</p>
-    <FormError err={err} />
-    <div className="btns"><span className="grow"></span><button className="btn" onClick={onClose}>Cancel</button>
-      <button className="btn danger" id="tok-rev-yes" disabled={busy} onClick={go}><Ico n="trash" />Revoke</button></div>
-  </DialogShell>;
+  </Confirm>;
 }
 
 /** A list of tokens; with owners, each one's name and role first (an admin's Everyone's tokens). */

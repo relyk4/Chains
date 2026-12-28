@@ -3,10 +3,11 @@
 // changes a round in progress. A deck is the team's: anyone who can see the team adds, edits and deletes it (like
 // poker's options, there is no facilitator); one with no team is for anyone signed in.
 import type { Database } from "bun:sqlite";
-import { canSee, type Person } from "./access";
-import { head, loads, now, strip, type Dict } from "./compat";
+import type { Person } from "./access";
+import { loads, newId, now, strip, txt, type Dict } from "./compat";
 import { err, type Reply } from "./routes";
 import { spArg } from "./sprints";
+import { sees, teamName } from "./teamscope";
 
 export const DECKS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS poker_decks(
@@ -20,10 +21,7 @@ const MAX_DECKS = 50, MIN_CARDS = 2, MAX_CARDS = 20, LABEL = 8, NAME = 60;
 /** The card every deck has already. */
 const RESERVED = "?";
 
-const sees = (me: Person, team: number | null) => team === null || canSee(me, { team_id: team });
 const fromRow = (r: Row): Custom => ({ name: r.name, cards: loads(r.cards) as string[], sp: loads(r.sp) as (number | null)[] });
-const teamName = (con: Database, id: number | null) =>
-  id === null ? null : (con.query("SELECT name FROM teams WHERE id=?").get(id) as { name: string } | null)?.name ?? null;
 const json = (con: Database, r: Row) => ({ id: r.id, ...fromRow(r), team_id: r.team_id, team: teamName(con, r.team_id) });
 
 /** The team deck `id` as `me` may pick it; null when there's none they can see. */
@@ -64,12 +62,12 @@ export function routeDecks(method: string, id: string | undefined, b: Dict, con:
       team = b.team_id;
     }
     if (!sees(me, team)) return err(403, "You can only add a deck for a team you can see");
-    const name = typeof b.name === "string" ? head(strip(b.name), NAME) : "";
+    const name = txt(b.name, NAME);
     if (!name) return err(400, "Name the deck");
     const c = cardsArg(b);
     if (Array.isArray(c)) return c;
     if ((con.query("SELECT COUNT(*) n FROM poker_decks WHERE team_id IS ?").get(team) as { n: number }).n >= MAX_DECKS) return err(409, `A team holds up to ${MAX_DECKS} decks`);
-    const nid = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const nid = newId();
     con.query("INSERT INTO poker_decks(id, team_id, name, cards, sp, created, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .run(nid, team, name, JSON.stringify(c.cards), JSON.stringify(c.sp), now(), me.id);
     return [json(con, con.query("SELECT * FROM poker_decks WHERE id=?").get(nid) as Row), 201];
@@ -82,7 +80,7 @@ export function routeDecks(method: string, id: string | undefined, b: Dict, con:
   }
   if (method !== "PUT") return err(404, "Unknown endpoint");
   if (b.name !== undefined) {
-    const name = typeof b.name === "string" ? head(strip(b.name), NAME) : "";
+    const name = txt(b.name, NAME);
     if (!name) return err(400, "Name the deck");
     r.name = name;
   }
