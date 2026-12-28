@@ -640,7 +640,8 @@ shortcut it was meant for. Touch screens show no tooltips: anything a tip says m
 be optional or also said elsewhere. The page uses no `title` attribute, with
 two exceptions where a tooltip can't attach: the `<title>` inside the map's SVG
 dependency lines and their drag handles, and the link handles and line tags the
-map's drag layer builds outside React (`mapDrag.ts`, `mapLayout.tsx`).
+map's drag layer builds outside React (`mapDrag.ts`, `mapLayout.tsx`). Lint
+stops a `title` on any HTML element in JSX.
 
 ### Colour picker `.swp`
 `<SwatchPicker value onPick onHex onFocus>` in the feature editor: a `.btn`

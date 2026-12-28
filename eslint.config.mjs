@@ -84,6 +84,10 @@ export default tseslint.config(
       '@eslint-react/no-array-index-key': 'warn',
       // Hard rule 6: plan data reaches the page only through React.
       '@eslint-react/dom-no-dangerously-set-innerhtml': 'error',
+      'no-restricted-syntax': ['error', {
+        selector: 'JSXOpeningElement[name.type="JSXIdentifier"][name.name=/^[a-z]/] > JSXAttribute[name.name="title"]',
+        message: "No browser title hints: use Tip or data-tip (docs/DESIGN.md, Tooltip).",
+      }],
       '@eslint-react/web-api-no-leaked-timeout': 'warn',
     },
   },
