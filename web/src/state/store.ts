@@ -6,6 +6,7 @@
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
 import { blank, norm } from '../model/core';
+import { itemAddr } from '../model/itemAddr';
 import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
@@ -562,10 +563,19 @@ export function versionSaved(rev: number) { if (state.cur && rev === state.cur.r
 export const isConflicted = () => conflicted;
 
 // ------------------------------------------------------------------ plans
-export async function openPlan(id: string) {
-  if (state.cur) await flush();
+/** Before another plan takes this one's place: saves what is left, with the value still being typed, which a field gives
+ * up only when it is left. false: someone else saved the plan too, and the dialog asks what to keep, so it stays open. */
+export async function leavePlan(): Promise<boolean> {
+  const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur();
+  await flush();
+  return !conflicted;
+}
+/** onFail: told why the plan couldn't be opened, in place of the toast. */
+export async function openPlan(id: string, onFail?: (e: Error) => void) {
+  // Loading the saved copy (conflictLoad) opens the same plan: its dialog has been answered.
+  if (state.cur && !await leavePlan() && state.cur?.id !== id) { onFail?.(new Error('Someone else saved the plan you were in too. Choose what to keep first, then try again.')); return false }
   const said = backLeft();
-  let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
+  let p; try { p = await db.get(id) } catch (e) { if (onFail) onFail(e as Error); else toast('Could not open that plan: ' + (e as Error).message); return false }
   conflicted = false; histClear(); behind = false;
   // The last plan's messages (an Undo) go with it. The first plan of a visit leaves what was said while it loaded, such
   // as why an invite link didn't open (#671).
@@ -608,7 +618,7 @@ function poll(): Promise<void> {
   return pollP;
 }
 // A plan field (editor drawer, grid cell, Backlog row, plan name) has focus: a redraw now could overwrite what is being typed.
-const typing = () => { const a = document.activeElement; return !!a && !!a.closest('#dr,#gridv,#bkv,#ttl') && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
+const typing = () => { const a = document.activeElement; return !!a && !!a.closest('#dr,#itemp,#gridv,#bkv,#ttl') && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
 // The plan as the server compares saves, without view state (_view_strip in the server).
 const unview = (s: Plan) => { const o: Record<string, unknown> = { ...s }; for (const k of VIEW_KEYS) delete o[k]; o.items = s.items.map(({ collapsed: _, ...i }) => i); return JSON.stringify(o) };
 /** Unsaved edits beyond view state. */
@@ -671,20 +681,20 @@ function pullIn(p: PlanDoc) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 // Leaving a plan field loads a version that waited for it.
-document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest('#dr,#gridv,#bkv,#ttl')) setTimeout(poll) });
+document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest('#dr,#itemp,#gridv,#bkv,#ttl')) setTimeout(poll) });
 
 // New plans are stored as norm() leaves them, or the first view-only save would differ in defaults and write a version (#300).
 export async function newPlan(data: Plan | null, name?: string) {
-  await flush();
+  if (!await leavePlan()) return null;
   try { const p = await db.create(name || data?.title || 'Untitled plan', norm(data || blank()) ?? blank()); set({ plans: [p, ...state.plans] }); await openPlan(p.id); return p }
   catch (e) { toast('Could not create the plan: ' + (e as Error).message); return null }
 }
 export async function duplicatePlan() {
-  await flush();
+  if (!await leavePlan()) return;
   try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast((e as Error).message) }
 }
 export async function archivePlan() {
-  await flush();
+  if (!await leavePlan()) return;
   try {
     await db.patch(state.cur!.id, { archived: true }); const rest = state.plans.filter(p => p.id !== state.cur!.id); set({ plans: rest, cur: null });
     if (rest.length) await openPlan(rest[0]!.id); else await lastGone();
@@ -764,8 +774,9 @@ async function bootRun() {
     try { if (await firstPlan()) plans = await db.list(false) } catch (e) { toast('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans, noPlans: !plans.length && state.signin !== null });
-  const last = LS.get(K.last);
-  if (plans.length) await openPlan((plans.find(p => p.id === last) || plans[0]!).id);
+  // An item's page (#754) opens its own plan; the last one opened otherwise.
+  const has = (id: string | null | undefined) => plans.find(p => p.id === id);
+  if (plans.length) await openPlan((has(itemAddr(location.hash)?.plan) ?? has(LS.get(K.last)) ?? plans[0]!).id);
   // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.
   set({ bootErr: null, loading: false });
   sayDropped();
