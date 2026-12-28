@@ -240,6 +240,18 @@ try {
   ok($$('#ooo-grid thead th.hol').some(th => /, Christmas Day$/.test(th.getAttribute('aria-label'))), 'holidays are marked: Christmas Day in December');
   $('#cal-today').click(); await settle();
   ok($('#cal-month').textContent.endsWith(today.slice(0, 4)) && $('#ooo-grid thead th.tdy'), 'Today goes back to this month');
+  // Sam started on Mar 1 (#828): February's federal holiday is booked on the others' rows, not on his
+  for (let i = 0; i < 12 && !$('#cal-month').textContent.startsWith('February'); i++) {$('#cal-prev').click(); await settle()}
+  {const fedOn = who => A.row(ids[who]).querySelectorAll('td[data-fed]').length;
+    ok(['ada@demo.example', MO, PAT].some(fedOn) && !fedOn(SAM), 'a federal holiday before someone\'s start date isn\'t booked on their row')
+    // nor does the form say it is, when Sam's own time off covers it
+    const fed = $('#ooo-grid thead th.hol').dataset.date, F = await page(SAM, html);
+    F.$('#cal-btn').click(); await settle(); F.$('#plan-zoom [data-zoom=month]')?.click(); await settle();
+    for (let i = 0; i < 12 && !F.$('#cal-month').textContent.startsWith('February'); i++) {F.$('#cal-prev').click(); await settle()}
+    F.$('#ooo-add').click(); await settle(); F.commit(F.$('#ooo-start'), fed); await settle(); F.commit(F.$('#ooo-end'), new Date(Date.parse(fed) + 864e5).toISOString().slice(0, 10)); await settle();
+    ok(/ · federal, before Sam Member's start date$/.test(F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent), 'the form says a federal holiday before the start date isn\'t booked: ' + F.$(`#ooo-daylist [data-day="${fed}"]`)?.textContent);
+    F.close()}
+  $('#cal-today').click(); await settle();
   // The month the time-off steps below use: a January or February, whose federal holiday is always the third Monday
   // (mon + 14), clear of the sample time off around today. Not one with a holiday on its first Monday or too short for
   // mon + 22, so the steps meet the same days whenever this runs (#864).
@@ -339,6 +351,12 @@ try {
     A.ptr(A.block(ids[MO], 'Vacation'), 'pointerup', {clientX: x(at(6))}); await settle();
     v = await mine();
     ok(v.start === at(2) && /stays where it was/.test($('#toast').textContent), 'and letting go there leaves it where it was');
+    // Friday only, dragged to Saturday: no working day in it, so it's refused as the dialog refuses it (#881).
+    await api(MO, 'PATCH', 'ooo/' + v.id, {rev: v.rev, start: at(4)}); await A.refresh();
+    await drag(A.block(ids[MO], 'Vacation'), at(4), at(5));
+    v = await mine();
+    ok(v.start === at(4) && v.days.length === 1 && /^No working days: .* stays where it was/.test($('#toast').textContent) && !$('#toast-act'), 'dragging it onto a weekend only is refused, and it stays: ' + $('#toast').textContent);
+    await api(MO, 'PATCH', 'ooo/' + v.id, {rev: v.rev, start: at(2)}); await A.refresh(); v = await mine();
     await drag(A.block(ids[MO], 'Vacation'), at(2), at(3), false);
     A.w.dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     ok(!$('#ooo-hint') && (await mine()).start === at(2), 'Esc cancels a drag');
@@ -678,6 +696,12 @@ try {
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
     ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team') && !$('#pio-level') && !$('#pio-list .pio-in'), 'Mo sees the objective at the current PI but can\'t add one, change the level or type a BV, and picks no team');
+    // Its chat (#863): a member who only reads the objectives still talks.
+    $('#chat-btn').click(); await live(() => $('#chat-none'), 'the objectives\' chat');
+    A.typeTo($('#chat-in'), 'Is search in?'); $('#chat-send').click(); await live(() => B.$('#chat-btn .cnt')?.textContent === '1', 'Mo\'s message counted on Pat\'s page');
+    B.$('#chat-btn').click(); await live(() => B.$('[data-msg]'), 'the message on Pat\'s page'); B.$('[data-msg]').focus(); await settle();
+    ok(B.$('[data-rmmsg]'), 'a team\'s objectives have a chat for the period, and the team\'s PM can delete anyone\'s message');
+    B.$('#chat-btn').click(); $('#chat-btn').click(); await settle();
     $('#pio-fist [data-fist="4"]').click(); B.$('#pio-fist [data-fist="2"]').click();
     await live(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
     ok(true, 'two people vote and each page shows the average of both, live');
@@ -714,6 +738,12 @@ try {
   A.commit($('#ooo-start'), days[days.indexOf(mon) + 7]); await settle(); A.commit($('#ooo-end'), days[days.indexOf(mon) + 7]); A.typeTo($('#ooo-note'), 'Dentist'); $('#ooo-save').click(); await settle();
   await B.refresh();
   ok(B.block(ids[MO], 'Dentist'), 'Mo\'s new OOO shows on the PM\'s page without a reload');
+  // #826: a Last day refused for coming before First day is read again once First day changes
+  {$('#ooo-add').click(); await settle(); const d = i => days[days.indexOf(mon) + 7 + i], put = async (id, v) => {A.commit($(id), v); await settle()};
+    await put('#ooo-start', d(4)); await put('#ooo-end', d(2)); const no = $('#ooo-end').getAttribute('aria-invalid') === 'true';
+    await put('#ooo-start', d(3)); ok(no && $('#ooo-end').validationMessage.includes(d(3)), 'a refused Last day\'s message follows First day (#826)');
+    await put('#ooo-start', d(1)); ok($('#ooo-end').getAttribute('aria-invalid') !== 'true' && $('#ooo-end').validity.valid && $('#ooo-end').value === d(2), 'and it is taken once First day is before it (#826)');
+    ok($('#ooo-dlg').textContent.includes('This uses 2 PTO days'), 'so the dialog counts both days (#826)'); [...$('#ooo-dlg').querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); await settle()}
   await api(PAT, 'PATCH', 'people/' + ids[MO], {name: 'Mo M'});
   await A.refresh();
   ok(A.row(ids[MO]).querySelector('.ooo-nm').textContent === 'Mo M (you)', 'a name the PM changed shows on Mo\'s calendar without a reload');
@@ -725,7 +755,7 @@ try {
     ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
-    ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$$('#to-ledger [data-kind=accrual], #to-ledger [data-kind=to_accrue]').some(l => /pay days? × 6\.67 h/.test(l.textContent)), 'clicking a person shows their ledger');
+    ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$$(`#to-ledger [data-kind=${today.slice(5) < '01-15' ? 'to_accrue' : 'accrual'}]`).some(l => /pay days? × 6\.67 h/.test(l.textContent)), 'clicking a person shows their ledger');
     const bal = () => cellOf(ids[MO], 5).querySelector('.to-h').textContent;
     const was = +bal();
     B.$('#to-adjust').click(); await settle();
@@ -734,7 +764,12 @@ try {
     ok(B.$('#to-dlg.nudge'), 'a changed adjustment stays open on a backdrop click');
     B.$('#to-save').click(); await settle();
     ok(B.$('#to-err')?.textContent === 'Say what the adjustment is for.', 'an adjustment needs a note');
-    B.typeTo(B.$('#to-note'), 'payroll fix'); B.$('#to-save').click(); await settle(); await settle();
+    B.typeTo(B.$('#to-note'), 'payroll fix');
+    // #826: Save doesn't use the date from before while the Day box holds text it refused; it puts focus there
+    {const day0 = B.$('#to-day').value; B.commit(B.$('#to-day'), 'next tuesday'); await settle(); B.$('#to-note').focus(); B.$('#to-save').click(); await settle();
+      ok(B.$('#to-dlg') && B.d.activeElement?.id === 'to-day' && B.$('#to-day').value === 'next tuesday' && !B.$('#to-ledger [data-kind=adjust]'), 'Save refuses while the Day box says "Not a date", and goes to that box (#826)');
+      B.commit(B.$('#to-day'), day0); await settle()}
+    B.$('#to-save').click(); await settle(); await settle();
     // January 1 is the starting balance's own day, which takes no adjustment.
     const jan1 = today.slice(5) === '01-01';
     if (jan1) {ok(/The balance is set outright that day/.test(B.$('#to-err')?.textContent) && +bal() === was, 'an adjustment on the starting balance\'s day is refused, with the reason'); B.$('#to-cancel').click(); await settle()}
@@ -1215,6 +1250,8 @@ try {
     await until(() => T.$('#tok-none'), 'Ada\'s empty token list');
     T.$('#tok-new').click(); await settle();
     ok(T.$('#tok-can').textContent.includes('everything you can do in Relyk Chains as an admin') && T.$('#tok-day').value, 'a new token says what it can do and starts with an expiry day');
+    {const day = T.$('#tok-day').value; T.commit(T.$('#tok-day'), 'junk'); await settle(); T.typeTo(T.$('#tok-form [name=name]'), 'x'); await settle();
+      ok(T.$('#tok-form .ferr')?.textContent.includes('date'), 'a refused expiry day keeps its message while the name is typed (#826)'); T.commit(T.$('#tok-day'), day); await settle()}
     T.$('#tok-exp [data-exp=never]').click(); await settle();
     T.typeTo(T.$('#tok-dlg input[name=name]'), 'Claude'); T.$('#tok-make').click(); await settle();
     await until(() => T.$('#tok-secret'), 'the new secret');
@@ -1320,6 +1357,17 @@ try {
       G.$('.bk-row[data-id=t1] .bk-name').click(); await settle(); G.$('.bk-dock [data-act=assign-me]').click(); await settle();
       ok(G.$('.bk-dock #f-owner').value && !G.$('[data-act=assign-me]') && G.$('.bk-row[data-id=t1] .bk-own-n').textContent === G.$('#f-owner').value, 'Assign to me in the panel makes the task mine (#743)');
       G.$('.bk-dock [data-act=close]').click(); await settle();
+      // Quick filters (#744): a person's chip narrows the rows and the counts, not the sprint's points or its warning.
+      G.$('.bk-row[data-id=t1] .bk-pts').click(); await settle(); G.commit(G.$('#bk-pt-t1 input'), '900'); await settle();
+      const cap = () => {const e = G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cap`); return e.dataset.cap + e.textContent}, c0 = cap(), cnt = () => G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cnt`).textContent;
+      ok(c0.startsWith('over900 of '), 'a sprint over its capacity says so');
+      G.$('[data-qf-own=""]').click(); await settle();
+      ok(!sec() && cnt() === '0 of 1 task' && cap() === c0 && G.$('#flt-btn .count, #flt-btn .cnt')?.textContent === '1', 'Unassigned hides the owned task; the header still reads the whole sprint, over capacity');
+      ok(/^No tasks match the filter\. Drag/.test(G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-empty`).textContent) && G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-sum`).textContent === '0 of 1 task · 0 of 900 SP shown', 'an emptied section says why, and how much is shown');
+      G.$(`[data-qf-own="${G.$$('[data-qf-own]').map(e => e.dataset.qfOwn).find(o => o)}"]`).click(); await settle();
+      ok(sec() === names[i], 'a second person adds theirs');
+      G.$('[data-qf=active]').click(); await settle(); ok(!sec(), 'Active work hides the done task');
+      G.$('#qf-clear').click(); await settle(); ok(sec() === names[i] && !G.$('#qf-clear') && cnt() === '1 task', 'Clear filters shows everything again');
       await spr(''); ok(G.$('#bk-done-dlg') && sec() === names[i], 'moving a done task out asks first');
       G.$('#bk-done-go').click(); await settle(); ok(!sec(), 'out of the current sprint a done task isn\'t listed')}
     G.close()}
@@ -1413,6 +1461,51 @@ try {
     press(P, '8', P.$('#pk-title-in')); press(P, 't', P.$('#pk-title-in')); await settle();
     ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing and starts no countdown');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+    // Chat in the meeting (#863): Mo writes, Nia's closed Chat button counts it, she opens it and answers; keys typed there never reach the round.
+    {const msgs = X => X.$$('#chat-log .chat-t').map(x => x.textContent);
+      ok(P.$('#chat-btn') && !P.$('#chat'), 'a poker session has a Chat button, closed at first');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the empty chat');
+      ok(P.$('#chat-none').textContent === 'No messages yet. Say hello.' && P.$('#chat-send').disabled, 'an empty chat says hello');
+      P.typeTo(P.$('#chat-in'), 'Is this one a 5?'); press(P, '5', P.$('#chat-in')); press(P, 't', P.$('#chat-in')); await settle();
+      ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'typing 5 in the chat picks no card, and T starts no countdown');
+      press(P, 'Enter', P.$('#chat-in')); await live(() => msgs(P)[0] === 'Is this one a 5?' && P.$('#chat-in').value === '', 'Mo\'s message, sent by Enter');
+      ok(P.$('.chat-by b').textContent.endsWith(' (you)'), 'your own messages are marked (you)');
+      await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count');
+      ok(Q.$('#chat-btn').getAttribute('aria-label') === 'Chat, 1 unread' && !Q.$('#chat'), 'the closed Chat button counts the message she hasn\'t read');
+      Q.$('#chat-btn').click(); await live(() => msgs(Q).length === 1, 'the message on Nia\'s page');
+      ok(!Q.$('#chat-btn .cnt') && !Q.$('.chat-by b').textContent.includes('(you)'), 'opening the chat shows it and clears the count');
+      Q.typeTo(Q.$('#chat-in'), 'See https://example.com/a_(b).\n<b>Yes</b>'); Q.$('#chat-send').click(); await live(() => msgs(P).length === 2, 'Nia\'s answer on Mo\'s page');
+      ok(msgs(P)[1] === 'See https://example.com/a_(b).\n<b>Yes</b>' && P.$('.chat-t a').getAttribute('href') === 'https://example.com/a_(b)' && !P.$('.chat-t b'), 'an address is a link, and markup stays text');
+      // Emoji: the picker by keyboard, :name, and a reaction added and taken back.
+      Q.typeTo(Q.$('#chat-in'), 'Nice '); Q.$('#chat-emoji-b').click(); await live(() => Q.$('#chat-emoji-q'), 'the emoji picker');
+      ok(Q.d.activeElement === Q.$('#chat-emoji-q') && Q.$$('#chat-emoji .emo-h').map(x => x.textContent).join() === 'Smileys,People,Animals,Food,Activities,Travel,Objects,Symbols' && Q.$$('#chat-emoji [data-emoji]').every(b => b.getAttribute('aria-label')), 'the picker opens on its search, over eight groups of emoji with a name each');
+      const eq = () => Q.$('#chat-emoji-q'), here = () => Q.d.getElementById(eq().getAttribute('aria-activedescendant'))?.dataset.emoji;
+      press(Q, 'ArrowDown', eq()); await settle(); press(Q, 'ArrowRight', eq()); await settle();
+      ok(here() === '🙃' && Q.$('[data-emoji="🙃"]').getAttribute('aria-selected') === 'true', 'the arrows move over the emoji');
+      Q.typeTo(eq(), 'party po'); await settle(); press(Q, '5', eq()); press(Q, 'Enter', eq()); await settle();
+      ok(Q.$('#chat-in').value === 'Nice 🎉' && Q.$('#chat-emoji'), 'Enter puts the emoji in the box and leaves the picker open');
+      press(Q, 'Escape', eq()); await live(() => !Q.$('#chat-emoji') && Q.d.activeElement === Q.$('#chat-in'), 'Escape back to the box');
+      ok(Q.$('[data-card="?"]').getAttribute('aria-pressed') !== 'true' && !Q.$('.pk-card[aria-pressed=true]'), 'a digit typed in the search picks no card');
+      const box = Q.$('#chat-in'); Q.typeTo(box, 'ok :thu'); box.setSelectionRange(7, 7); box.dispatchEvent(new Q.w.Event('select', {bubbles: true})); await settle();
+      ok(Q.$('#chat-sug [aria-selected=true]')?.textContent === '👍thumbs up', ':thu offers thumbs up first');
+      press(Q, 'Enter', box); await settle();
+      ok(box.value === 'ok 👍 ' && !Q.$('#chat-sug'), 'Enter takes it, and nothing is sent');
+      Q.$('[data-msg]').focus(); await live(() => Q.$('[data-react="👍"]'), 'the quick reactions');
+      Q.$('[data-react="👍"]').click(); await live(() => P.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 1 person', 'the reaction on Mo\'s page');
+      P.$('[data-reaction="👍"]').click(); await live(() => Q.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 2 people, including you', 'both reactions on Nia\'s page');
+      Q.$('[data-reaction="👍"]').click(); await live(() => P.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 1 person, including you', 'Nia\'s taken back');
+      ok(P.$('[data-reaction="👍"]').getAttribute('aria-pressed') === 'true' && Q.$('[data-reaction="👍"]').getAttribute('aria-pressed') === 'false', 'a reaction is added and taken back with a press');
+      Q.$('[data-msg]').focus(); await settle();
+      ok(!Q.$('[data-rmmsg]'), 'someone not in charge has no delete on another\'s message');
+      P.$$('[data-msg]')[1].focus(); await settle(); P.$('[data-rmmsg]').click(); await live(() => msgs(Q)[1] === 'Message deleted', 'the delete on Nia\'s page');
+      ok(msgs(P)[1] === 'Message deleted', 'who started the session deletes anyone\'s message, and its place stays');
+      Q.$('#chat [aria-label="Close the chat"]').click(); await settle();
+      ok(!Q.$('#chat'), 'the panel closes to its button');
+      P.$('#pk-task').click(); await live(() => P.$('#dr.open'), 'the task\'s panel');
+      ok(!P.$('#chat'), 'opening the task\'s panel closes the chat (#809)');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat'), 'the chat again');
+      ok(!P.$('#dr.open'), 'and opening the chat closes the task\'s panel');
+      P.$('#chat-btn').click(); await settle()}
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
     // reveal to the task with Undo
@@ -1505,8 +1598,14 @@ try {
     ok(Q.$$('[data-col="actions"] .rt-card').length === 1, 'pressing Enter twice in the card field posts the card once');
     await live(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Sam\'s card on Mo\'s page');
     ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
+    // Chat in the retro (#863): the panel says it isn't hidden as the cards are.
+    P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the retro\'s chat');
+    ok(P.$('#chat-note')?.textContent === 'Chat shows your name.', 'while cards are hidden the chat says it shows your name');
+    P.typeTo(P.$('#chat-in'), 'Two more minutes'); P.$('#chat-send').click(); await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count on Sam\'s page');
+    ok(P.$('#chat-log .chat-t').textContent === 'Two more minutes', 'a retro has its own chat');
     P.$('#rt-reveal').click();
     await live(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
+    ok(!P.$('#chat-note'), 'after the reveal the note goes');
     ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
     const cid = P.$('[data-col="actions"] .rt-card').dataset.card;
     Q.$(`[data-dot="${cid}"]`).click(); await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s dot');
@@ -1543,6 +1642,12 @@ try {
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
     ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
+    // Its chat (#863): the panel Mo left open in the retro opens here too, on the standup's own room; another day has none.
+    await live(() => P.$('#chat-none') && Q.$('#chat-btn'), 'the standup\'s chat');
+    P.typeTo(P.$('#chat-in'), 'Starting in five'); P.$('#chat-send').click(); await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count on Sam\'s Standup');
+    ok(P.$$('#chat-log .chat-t').length === 1, 'the day\'s standup has a chat of its own, open where the panel was left open');
+    P.$('#su-prev').click(); await until(() => P.$('#su-today'), 'the day before'); await settle();
+    ok(!P.$('#chat-btn') && !P.$('#chat'), 'a day that is over has no chat');
     P.close(); Q.close()}
 
   // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
@@ -1673,6 +1778,26 @@ try {
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data, it = id => P.items.find(i => i.id === id);
     ok(it('t1').owner === 'Sam Member' && it('t1').ownerId === ids[SAM] && it('t2').owner === 'Zed' && it('t2').ownerId === undefined, 'a person\'s name typed in the Grid links the task to them; other text stays text: ' + JSON.stringify([it('t1').ownerId, it('t2').ownerId]));
     ok((await api(SAM, 'GET', 'inbox')).entries.some(e => e.kind === 'assign' && e.plan.id === pl.id && e.items.some(i => i.id === 't1')), 'the person typed in the Grid\'s Owner cell gets the assignment in their Inbox');
+    // #825: the selection bar's Owner box does the same, for a task that was another person's too
+    for (const c of ['1.1.1', '1.1.2']) cell(c, 'owner').parentNode.querySelector('td.rn').dispatchEvent(new E.w.MouseEvent('click', {bubbles: true, cancelable: true, shiftKey: true}));
+    await settle(); E.$('#bulk-ow-btn').click(); await settle();
+    const offers = [...E.d.getElementById(E.$('#bulk-ow-in').getAttribute('list'))?.options ?? []].some(o => o.value === 'Pat Manager');
+    E.typeTo(E.$('#bulk-ow-in'), 'Pat Manager'); await settle(); E.$('#bulk-ow-go').click(); await saved();
+    const P2 = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
+    ok(offers && P2.length === 2 && P2.every(i => i.owner === 'Pat Manager' && i.ownerId === ids[PAT]), 'the selection bar\'s Owner box offers the people and links every selected task to the one typed (#825): ' + JSON.stringify(P2.map(i => i.ownerId)));
+    E.close()}
+
+  // #848: a sprint the team's Calendar doesn't have (deleted there) is marked in the Backlog and the Board's Sprint picker
+  {const team = (await api(MO, 'GET', 'people')).find(p => p.id === ids[MO]).team_id, real = (await api(MO, 'GET', 'sprints')).sprints.at(-1).name;
+    const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', sprint: 'Gone 7'}, {id: 't2', type: 'task', parent: 'f1', name: 'Guide', sprint: real}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Sprint marks', data: {title: 'Sprint marks', items}});
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team});
+    const E = await page(MO, html), sec = s => E.$$('#bkv .bk-sec').find(x => x.dataset.sprint === s)?.querySelector('.bk-st')?.textContent;
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=backlog]').click(); await until(() => sec('Gone 7'), 'the Backlog'); await settle();
+    ok(sec('Gone 7') === 'Gone 7 (not on the Calendar)' && !/not on the Calendar/.test(sec(real)), 'the Backlog marks a sprint the Calendar no longer has, and only that one (#848): ' + sec(real));
+    E.$('[data-view=board]').click(); await settle(); E.$('#kn-sprint').click(); await settle();
+    const opt = v => [...E.d.querySelectorAll('.sel-m [role=option]')].find(o => o.dataset.v === v)?.textContent;
+    ok(opt('Gone 7') === 'Gone 7 (not on the Calendar)' && opt(real) && !/not on the Calendar/.test(opt(real)), 'so does the Board\'s Sprint picker');
     E.close()}
 
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
@@ -1688,7 +1813,45 @@ try {
     E.$('[data-view=gantt]').click(); const bar = () => E.$('#ganttv .tk[data-tdrag="t1"]'); await until(bar, 'the Gantt bar');
     E.ptr(bar(), 'pointerdown', {clientX: 300, clientY: 5}); E.ptr(E.w, 'pointermove', {clientX: 400, clientY: 5}); await settle(); E.ptr(E.w, 'pointerup', {clientX: 400, clientY: 5}); await settle();
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1');
-    ok(/^Planned dates is locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    ok(/^Planned dates are locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    E.close()}
+
+  // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made
+  // before that is put back when its save is refused, and what else was changed saves
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Build', owner: 'Jo'}, {id: 't2', type: 'task', parent: 'f1', name: 'Guide', owner: 'Jo'}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Locked later', data: {title: 'Locked later', items}}), lock = l => api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: l});
+    await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
+    const E = await page(SAM, html), say = () => E.$('#toast')?.textContent ?? '', cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
+    const typeIn = async (td, v) => {td.dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); E.typeTo(inp, v); await settle(); inp.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
+    const stored = async id => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === id);
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid'); await saved();
+    await lock(['owner']);
+    await typeIn(cell('1.1.2', 'name'), 'Guide v2'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    await until(() => /^Owner is locked on this plan.*put back/.test(say()), 'the refused change to be put back'); await saved();
+    ok(cell('1.1.1', 'owner').textContent === 'Jo' && (await stored('t1')).owner === 'Jo' && (await stored('t2')).name === 'Guide v2' && !/Not saved/.test(E.$('#save')?.textContent ?? ''), 'a save refused for a lock just ticked puts that change back and saves the others');
+    // Leaving for another plan right after: the edit kept saves first, and the message shows over the plan opened.
+    await lock([]); await E.refresh(); await lock(['owner']);
+    await typeIn(cell('1.1.2', 'name'), 'Guide v3'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    E.$$('#plans [data-plan]').find(b => b.dataset.plan !== pl.id).click(); await until(() => /^Locked later: /.test(say()), 'the message over the other plan');
+    ok(/^Locked later: Owner is locked on this plan.*that change was put back\.$/.test(say()) && (await stored('t2')).name === 'Guide v3' && (await stored('t1')).owner === 'Jo', 'switching plans right after keeps what the lock allows, and says what went back: ' + say());
+    // A manager's save and a lock together: one conflict dialog, and Keep mine saves the rest over theirs at once.
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); E.$('[data-view=grid]').click(); await until(() => cell('1.1.1', 'owner'), 'the Grid again');
+    await lock([]); await E.refresh(); await lock(['owner']);
+    {const cur = await api(MO, 'GET', 'plans/' + pl.id); await api(MO, 'PUT', 'plans/' + pl.id, {base_rev: cur.rev, data: {...cur.data, items: cur.data.items.map(i => i.id === 'f1' ? {...i, notes: 'Theirs'} : i.id === 't2' ? {...i, owner: 'Al'} : i)}})}
+    await typeIn(cell('1.1.2', 'name'), 'Guide v4'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    await until(() => E.$('#cf-keep'), 'the conflict dialog'); E.$('#cf-keep').click();
+    await until(async () => (await stored('t2')).name === 'Guide v4', 'Keep mine to save'); await saved();
+    ok(!E.$('#cfd') && (await stored('t1')).owner === 'Jo' && (await stored('t2')).owner === 'Al' && cell('1.1.1', 'owner').textContent === 'Jo' && cell('1.1.2', 'owner').textContent === 'Al',
+      'a lock and a conflict together ask once; the locked field someone else changed too is theirs, and the rest is mine');
+    // Duplicate right after: its own message, and what went back.
+    await lock([]); await E.refresh(); await lock(['owner']); await typeIn(cell('1.1.2', 'name'), 'Guide v5'); await typeIn(cell('1.1.1', 'owner'), 'Zed');
+    E.$('#more-btn').click(); await settle(); E.$('#more [data-m=dup]').click(); await until(() => /^Copied\./.test(say()), 'the copy'); await saved();
+    ok(/^Copied\..*Locked later: Owner is locked.*put back\.$/.test(say()) && (await stored('t2')).name === 'Guide v5', 'Duplicate right after says both: ' + say());
+    E.$(`#plans [data-plan="${pl.id}"]`).click(); await settle();
+    await lock(['owner', 'status']); await E.refresh();
+    E.$('[data-view=board]').click(); const card = () => E.$('#kanv .kn-card[data-id="t1"]'); await until(card, 'the Board'); const col = card().dataset.col;
+    card().focus(); card().dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();
+    ok(/^Status is locked on this plan/.test(say()) && !/put back|moved to/.test(say()) && card().dataset.col === col, 'a lock ticked while the plan is open is known after the next check, and the move is refused: ' + say());
     E.close()}
 
   // picking a plan switches back

@@ -19,7 +19,7 @@ import { useOpenItem } from './itemLink';
 function Chip({ kind, id, fixed, tab }: { kind: LinkKind; id: string; fixed?: string; tab?: number }) {
   const open = useOpenItem(), live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
   if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted"><Ico n="unlink" />{GONE[kind]}</span>;
-  if (fixed !== undefined) return <span className="chip lt-chip" data-link={id} data-kind={kind}>{l}</span>;
+  if (fixed !== undefined) return <span className="lt-was" data-link={id} data-kind={kind}>{l}</span>;
   return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} tabIndex={tab} onClick={() => (kind === 'item' ? open(id) : kind === 'dec' ? showDecisions(id) : showRaid(id))}>{l}</button>;
 }
 

@@ -21,6 +21,7 @@ const INT_CFG = ["deployment", "base_url", "email", "start_field", "epic_field",
 // On-premises transport options. A cloud deployment never uses them; they stay stored for switching back.
 const INT_ONPREM = ["ca_file", "insecure", "allow_http"];
 export const INT_INTERVALS = [0, 5, 15, 30, 60, 240, 1440]; // minutes between background pulls; 0 = off
+const CFG_MAX = 2000; // characters in one setting
 const CTRL_RE = /[\x00-\x1f\x7f]/;
 
 interface IntRow { id: string; enabled: number; can_write: number; can_create: number; interval: number; cfg: string;
@@ -56,6 +57,21 @@ export function intCfg(r: IntRow): IntCfg {
   return c;
 }
 
+/** The allow-list with each entry once, in the order typed, whatever the case. */
+function allowed(c: Dict): string[] {
+  const seen = new Set<string>();
+  return allow(c).filter(a => { const k = a.toLowerCase(); return !seen.has(k) && !!seen.add(k) });
+}
+
+/** What is wrong with a tracker's address, to follow "The base URL", or "" when nothing is. */
+function urlSay(url: string): string {
+  const u = webUrl(url);
+  if (u) return u.search || /\?/.test(url) ? "can't have a ? part" : u.hash || url.includes("#") ? "can't have a # part" : "";
+  let bare: URL | null = null;
+  try { bare = new URL(url) } catch { /* no address at all */ }
+  return bare && (bare.username || bare.password) ? "can't have a user name or password in it" : "must be a full https:// address";
+}
+
 /** What the browser may see: never the token itself. Stored values of the other deployment are kept and shown. */
 export function intPublic(kind: string, r: IntRow | null): Dict {
   const p = INT_KINDS.get(kind)!;
@@ -66,9 +82,9 @@ export function intPublic(kind: string, r: IntRow | null): Dict {
     interval: r ? r.interval : 0, has_token: !!secretToken(kind),
     updated: r ? r.updated : null, updated_by: r ? r.updated_by : null,
     tested: r && r.tested ? loads(r.tested) : null,
-    deployments: p.deployments.map(d => [...d]), cloud_base: p.cloud_base,
+    deployments: p.deployments.map(d => [...d]), cloud_base: p.cloud_base, owns: p.owns(intEffective(kind, c)),
   };
-  for (const k of INT_CFG) out[k] = Object.hasOwn(c, k) ? c[k] : k === "insecure" || k === "allow_http" ? false : "";
+  for (const k of INT_CFG) out[k] = k === "allow" ? allowed(c).join(", ") : Object.hasOwn(c, k) ? c[k] : k === "insecure" || k === "allow_http" ? false : "";
   out.deployment = intDeployment(kind, c);
   if (p.fields.includes("field_map")) out.field_map = fieldMapOf(c);
   return out;
@@ -83,10 +99,20 @@ export function intSettings(kind: string, old: Dict, b: Dict): [Dict, string | n
     if (Object.hasOwn(b, k)) {
       const v = b[k];
       if (k === "insecure" || k === "allow_http") cfg[k] = truthy(v);
-      else cfg[k] = v !== null && v !== undefined ? Array.from(strip(text(v, k) as string)).slice(0, 2000).join("") : "";
+      else if (k === "allow") cfg[k] = v !== null && v !== undefined ? text(v, k) : ""; // its length is checked below
+      else cfg[k] = v !== null && v !== undefined ? Array.from(strip(text(v, k) as string)).slice(0, CFG_MAX).join("") : "";
     }
   }
-  cfg.allow = allow(cfg).join(" ");
+  // An entry that can match nothing is refused here, where the admin can fix it, not at some PM's sync (#664).
+  // One stored before this check matches nothing either way, and the card sends it with every Save, so it may stay.
+  const had = new Set(allow(old));
+  const bad = Object.hasOwn(b, "allow") ? allow(cfg).find(a => !had.has(a) && !p.entry_ok(a)) : undefined;
+  if (bad !== undefined) throw new BadValue(`${p.hints.allow_label}: "${Array.from(bad).slice(0, 80).join("")}" can't match anything. Use ${p.hints.allow_say!.replace(/^Project/, "project")}`, "allow");
+  // Refused, never cut (#669): a cut could turn owner/repo into the whole owner. Stored with single spaces, so a list
+  // that fits still fits when the card sends it back with commas.
+  const list = allowed(cfg).join(" ");
+  if (Array.from(list).length > CFG_MAX) throw new BadValue(`${p.hints.allow_label}: the list is too long, at most ${CFG_MAX} characters.${kind === "jira" ? "" : kind === "github" ? " Allow an owner instead of its repositories one by one." : " Allow a group instead of its projects one by one."}`, "allow");
+  cfg.allow = list;
   if (Object.hasOwn(b, "field_map")) {
     if (!p.fields.includes("field_map")) throw new BadValue(`${p.label} has no field mappings`);
     cfg.field_map = parseFieldMap(b.field_map);
@@ -104,19 +130,18 @@ export function intSettings(kind: string, old: Dict, b: Dict): [Dict, string | n
   const baseUrl = String(eff.base_url ?? "");
   // The same parser fetch() uses (webUrl), so the host checked here is the host called.
   const u = webUrl(baseUrl);
-  if (baseUrl && (!u || u.search || u.hash)) {
-    throw new BadValue("The base URL must be an https:// address, like https://jira.example.mil");
-  }
+  const why = baseUrl ? urlSay(baseUrl) : "";
+  if (why) throw new BadValue(`The base URL ${why}. Enter it like ${cfg.deployment === "cloud" && p.hints.cloud_url || p.hints.base_url}.`, "base_url");
   if (u?.protocol === "http:" && !truthy(eff.allow_http)) {
-    throw new BadValue(`The base URL must start with https://. Plain http:// can only be allowed for ${p.deployments[1]![1]}, in a test setup.`);
+    throw new BadValue(`The base URL must start with https://. Plain http:// can only be allowed for ${p.deployments[1]![1]}, in a test setup.`, "base_url");
   }
-  if (truthy(eff.ca_file) && !isFile(String(eff.ca_file))) throw new BadValue("No CA bundle at that path on the server");
+  if (truthy(eff.ca_file) && !isFile(String(eff.ca_file))) throw new BadValue("No CA bundle at that path on the server", "ca_file");
   if (CTRL_RE.test(truthy(cfg.email) ? String(cfg.email) : "")) {
-    throw new BadValue("The email can't contain line breaks or control characters");
+    throw new BadValue("The email can't contain line breaks or control characters", "email");
   }
   let tok = text(b.token ?? null, "Token") as string | null;
   tok = tok && strip(tok) ? strip(tok) : null;
-  if (tok && CTRL_RE.test(tok)) throw new BadValue("The token can't contain line breaks or control characters");
+  if (tok && CTRL_RE.test(tok)) throw new BadValue("The token can't contain line breaks or control characters", "token");
   const ob = String(intEffective(kind, old).base_url ?? "");
   const o = webUrl(ob);
   const moved = !!ob && (o?.protocol !== u?.protocol || o?.host !== u?.host);

@@ -16,6 +16,7 @@ into `dist/app.css`. To see every component in light and dark, open
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
 | `item.css` | an item's own page |
 | `calendar.css` | the Calendar: its sidebar button, header and tabs, the month grid, Month and Year views, time off, the PI plan |
+| `chat.css` | the chat panel beside a meeting |
 | `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart; Retrospectives' board, which reuses poker's lobby and bar |
 | `responsive.css` | breakpoints, last so they win |
 | `palette.ts` | the feature palette `PAL` (stored on items) |
@@ -90,6 +91,8 @@ them.
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
 | Scrum poker | `--pk-card-w` / `--pk-card-h` a card of a phone's deck, `--pk-pick-w` / `--pk-pick-h` / `--pk-pick-t` a card of the deck to pick from on a wider page and its figure, `--pk-seat-w` / `--pk-seat-h` the card in a person's row (#795), `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-count` / `--pk-count-t` the 3, 2, 1 countdown's disc and its figure (#819), `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
 | Retrospectives | `--rt-col-w` / `--rt-col-max` a column's least and most width (columns share the board's width between them, then scroll; #368), `--rt-hole` / `--rt-hole-w` a hole's ring and its line, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1; picked per column in its menu (#368). A column's count is `Count` with `tone="inv"`: the accent pulled toward `--ink` as the ground, the column's ground as the text | #359, #368 |
+| Meeting chat | `--chat-w` the panel's width, `--chat-in-h` the most its box grows before it scrolls | #863 |
+| Emoji | `--font-emoji` the device's emoji font, `--emoji-lg` a message of only emoji, `--emo-w` the picker's width, `--emo-h` its list's height | what people type (decision 244), never an icon |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
@@ -573,7 +576,9 @@ one with a two-digit day). Text that isn't a date, a day that doesn't exist
 field commits: the typed text stays, marked, with a `FieldErr` ("Not a date.
 Type one such as …", "There's no February 31, 2027: February 2027 has 28
 days.", or `outside` for an order rule). A `required` field has no clear button
-and refuses being left empty. Without a year (`Dec 24`, `12/24`) it's the next
+and refuses being left empty. While marked it is invalid to its `<form>`, so
+the form doesn't submit and focus goes to the field: put it in a `<form>` with
+the button that uses its value, as a submit button. Without a year (`Dec 24`, `12/24`) it's the next
 time that day comes. Pass `label` so the field's own `<label for>` names the
 input alone, not its buttons.
 The calendar (`.menu.dcal`, on `@radix-ui/react-popover`) follows the WAI-ARIA
@@ -719,6 +724,8 @@ and status shape on the first line, the ID and name as a button, then the releas
 and feature chips, the owner's avatar and the points pill; under them the Status
 and Sprint pickers (`.bk-pk`, quiet until hovered) and the target end. A done
 row's name is struck through. The foot (`.bk-ft`) has *Create task* and the sums.
+Quick filters (`.bk-qf`, #744) are `button.chip.bk-qc` with `aria-pressed`; a
+pressed one takes the accent, as the toolbar's pressed buttons do.
 In a list narrower than 720px (a container query) the row wraps: the whole name
 first, then the pickers, then the chips. The item editor docks beside the list
 (`.bk-split`: `.bk-col` and `.bk-dock`, #743): the drawer's own `.panel` with
@@ -771,7 +778,7 @@ and a disabled box.
 `.ilock` bar: a state chip, one muted line, then the token field and Unlock
 (one `.ilock-f` group that wraps as a unit), or
 Lock. Each tracker is an `.icard`, ruled off above rather than boxed, whose head row is its name, state chip (Off,
-Not saved yet, Read only, Can write) and a switch (`input.tgl` with
+Not saved yet, No token yet, Nothing allowed yet, Read only, Can write) and a switch (`input.tgl` with
 `role="switch"`). Off, the card is only that row. On, its fields sit two to a
 row in `.icard-f`, each cell a field and at most one short hint; `.ifw` spans
 both columns, and phones get one column. The section is
@@ -809,6 +816,21 @@ the session's *Show how long the round has run* option on; the owner has no use 
 Under the people sits the legend of poker's keys (`.pk-keys`, #837): the *Poker* group of the shortcut sheet drawn with
 the sheet's own key caps (`KeyCaps`), so the two can't disagree, as one quiet row that wraps. R shows only for someone
 who may reveal; the legend is not drawn with single-key shortcuts off, nor on a touch screen.
+
+### Meeting chat `.chat` (`chat.css`, #863)
+`<ChatButton module room>` goes in the meeting's bar and `<ChatPanel>` last in its page. The panel is a `.panel.open`
+under the bar on the right (`--chat-w`), flat against the page, which ends at its edge; under 900px it is a sheet over
+the meeting. Up to 1280px a poker round's story list steps aside for it. One panel on the right at a time: a task's
+panel (`#dr`) closes it, and the other way round. In the log (`.chat-log`, role `log`) several messages in a row from
+one person share one name line (`.chat-by`); a message's buttons (`.chat-acts`) show on its corner while it is pointed
+at or focused, and the arrow keys move between messages. They are the six quick reactions, the whole picker and Delete.
+Reactions sit under the message as `.chat-r` chips, yours marked as a pressed button is. A message of one to three
+emoji is `.chat-t.big`.
+
+**Emoji picker** (`EmojiPicker.tsx`, `.menu.emo`): a search over eight columns of emoji in groups (`.emo-h`, `.emo-g`),
+the ones picked last first, and the name of the one you are on below (`.emo-n`). Focus stays in the search; the arrows
+move, Enter picks, Escape closes. The `:name` suggestions are a `.menu.chat-sug` over the box. Emoji are text people
+type, in `--font-emoji`; the app's own buttons keep to the sprite's icons.
 
 ### Calendar month `.om` (`calendar.css`, #191)
 
@@ -876,7 +898,7 @@ view, zoom-in, zoom-out, info, maximize, minimize, x, check, chev-down, chev-up,
 grip, map, grid, gantt, flag, calendar, link, copy, sun, moon, monitor, server,
 alert, menu, panel, tree, rank, lock, unlock, trash, pencil, rename, folder-open, status, unfold,
 fold, clock, unlink, reset, swap, arrow-up, arrow-down, cards, list-checks, coffee, help, eye,
-skip, external, scale. Add a new one as a
+skip, external, scale, message, chat, send, smile. Add a new one as a
 `<symbol>` in the same style. Icons replace text stand-ins (×, ▾, ✓, ←); status
 glyphs below are data marks, not icons.
 

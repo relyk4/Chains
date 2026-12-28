@@ -19,6 +19,7 @@ import { Item } from '../ui/menus';
 import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, RowMenu, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { LinkText, LinkTextArea } from './LinkText';
+import { ChatButton, ChatPanel } from './Chat';
 import { ToolPage } from './ToolPage';
 import { when } from './Retro';
 
@@ -37,7 +38,7 @@ export function Standup() {
   // Keyed on your saved check-in, so a save (which gives new blockers their ids) refreshes the drafts.
   const mine = d?.entries.find(e => e.mine);
   const mineHere = !!d && (d.team_id ?? null) === (p?.me.team_id ?? null);
-  return <ToolPage id="standup" className="su" icon="coffee" title="Standup" narrow>
+  return <ToolPage id="standup" className="su" icon="coffee" title="Standup" narrow end={<ChatButton module="standup" room={isToday ? `standup:${d.team_id ?? 'none'}` : null} />}>
       <Toolbar>
         <Select id="su-team" aria-label="Team" value={at.team || String(p?.me.team_id ?? 'none')} onChange={v => pickStandup(v === String(p?.me.team_id ?? 'none') ? '' : v, at.day)}
           options={[...teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team' }]} />
@@ -54,6 +55,7 @@ export function Standup() {
         {d.entries.length ? <CardList id="su-entries">{d.entries.map(e => <li key={e.id}><EntryCard e={e} onName={() => setHist({ person: e.person_id, name: e.name })} /></li>)}</CardList>
           : <Empty id="su-none" icon="users">No check-ins for this day yet.</Empty>}
       </>}
+    <ChatPanel />
     <History who={hist} onClose={() => setHist(null)} />
   </ToolPage>;
 }

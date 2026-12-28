@@ -2,7 +2,7 @@
 // keeps versions and follows the live plan's access), opened like any plan; these calls fork, apply and discard one.
 import { api, ApiError, type PlanMeta } from './api';
 import { compared, compareWith } from './baseline';
-import { flush, openPlan, store, toast } from './store';
+import { flush, openPlan, store, toast, toastWithBack } from './store';
 
 const url = (id: string, p = '') => `/api/plans/${encodeURIComponent(id)}${p}`;
 
@@ -27,6 +27,7 @@ export async function compareLive(): Promise<void> {
 export async function applyScenario(): Promise<void> {
   const cur = store.get().cur!, sc = cur.scenario!;
   await flush();
+  const name = store.get().plan.S.title;
   try { await api('POST', url(cur.id, '/apply'), { base_rev: compared.get()?.meta.rev }) }
   catch (e) {
     if (!(e instanceof ApiError && e.status === 409)) throw e;
@@ -35,14 +36,14 @@ export async function applyScenario(): Promise<void> {
     return;
   }
   await openPlan(sc.of);
-  toast(`Applied "${cur.name}". Its edits are now one version in the live plan's History.`);
+  toastWithBack(`Applied "${name}". Its edits are now one version in the live plan's History.`);
 }
 
 /** Delete the open scenario and go back to its live plan. */
 export async function discardScenario(): Promise<void> {
-  const cur = store.get().cur!, sc = cur.scenario!;
+  const cur = store.get().cur!, sc = cur.scenario!, name = store.get().plan.S.title;
   await flush();
   await api('POST', url(cur.id, '/discard'));
   await openPlan(sc.of);
-  toast(`Discarded "${cur.name}".`);
+  toast(`Discarded "${name}".`);
 }

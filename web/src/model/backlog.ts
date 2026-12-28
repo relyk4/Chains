@@ -8,16 +8,17 @@ export const UNPLANNED = '';
 
 /** Story points by where the work stands; blocked work counts as in progress (doing), and on its own in blocked. */
 export interface SpSplit { todo: number; doing: number; done: number; blocked: number }
-/** A section: its sprint (UNPLANNED for none), its tasks in rank order, their story points, in all and by status
+/** A section: its sprint (UNPLANNED for none), its tasks the filter shows, in rank order, and their story points
+ * (shownSp). The rest covers all its tasks, filtered or not (#744): how many (n), their points in all (sp) and by status
  * category, how many have no points, and the team's available SP for the sprint from Capacity (null when unknown). */
-export interface BkSection { sprint: string; tasks: Item[]; sp: number; by: SpSplit; unest: number; cap: number | null }
+export interface BkSection { sprint: string; tasks: Item[]; n: number; shownSp: number; sp: number; by: SpSplit; unest: number; cap: number | null }
 
 /** The sprints the Backlog lays out and what each can take: the team Calendar's that haven't ended, in date order, and
  * their available SP. */
 export interface BkCal { upcoming: readonly string[]; avail: Readonly<Record<string, number>> }
 
 /** The tasks it lists: not done, or done in the current sprint `now` (#742), so that sprint reads complete; in the
- * plan's filter (C.fs) unless `all`, ranked ones first by rank, then the rest in plan order. */
+ * plan's filter (C.fs) unless `all`; ranked ones first by rank, then the rest in plan order. */
 export function backlogTasks(C: Computed, now: string | null = null, all = false): Item[] {
   return byRank(C, C.order.filter(t => t.type === 'task' && (t.status !== 'done' || !!now && t.sprint === now) && (all || !C.fs || C.fs.has(t.id))));
 }
@@ -27,16 +28,19 @@ export const byRank = (C: Computed, ts: readonly Item[]): Item[] =>
   [...ts.filter(t => C.rank[t.id]).sort((a, b) => C.rank[a.id]! - C.rank[b.id]!), ...ts.filter(t => !C.rank[t.id])];
 
 /** The tasks in sections: each upcoming Calendar sprint (empty ones too, so there is somewhere to drag to), then any
- * other sprint a task names, in rank order of its first task, then the Backlog. */
-export function backlogSections(tasks: readonly Item[], cal: BkCal | null): BkSection[] {
+ * other sprint a task names, in rank order of its first task, then the Backlog. `shown`: the ids
+ * the filter shows (null: all); the sections and their sums don't depend on it, so a filter never hides that a sprint is
+ * over its capacity. */
+export function backlogSections(tasks: readonly Item[], cal: BkCal | null, shown: ReadonlySet<string> | null = null): BkSection[] {
   const out = new Map<string, BkSection>();
-  const make = (sprint: string): BkSection => ({ sprint, tasks: [], sp: 0, by: { todo: 0, doing: 0, done: 0, blocked: 0 }, unest: 0, cap: cal?.avail[sprint] ?? null });
+  const make = (sprint: string): BkSection => ({ sprint, tasks: [], n: 0, shownSp: 0, sp: 0, by: { todo: 0, doing: 0, done: 0, blocked: 0 }, unest: 0, cap: cal?.avail[sprint] ?? null });
   const sec = (s: string) => { let x = out.get(s); if (!x) { x = make(s); out.set(s, x) } return x };
   for (const s of cal?.upcoming ?? []) sec(s);
   const none = make(UNPLANNED);
   for (const t of tasks) {
     const x = t.sprint ? sec(t.sprint) : none, sp = t.sp ?? 0;
-    x.tasks.push(t); x.sp += sp; if (t.sp === undefined) x.unest++;
+    if (!shown || shown.has(t.id)) { x.tasks.push(t); x.shownSp += sp }
+    x.n++; x.sp += sp; if (t.sp === undefined) x.unest++;
     // A task's stored status is its category, whatever the plan's own statuses are called (#389).
     if (t.status === 'done') x.by.done += sp; else if (t.status === 'doing') x.by.doing += sp;
     else if (t.status === 'blocked') { x.by.doing += sp; x.by.blocked += sp } else x.by.todo += sp;

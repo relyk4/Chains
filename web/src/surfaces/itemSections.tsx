@@ -1,6 +1,6 @@
 // The sections of an item's page (#754), in the order they show. The page draws whatever this list holds, so a new
 // section is one more entry here and nothing in ItemPage.tsx (web/ARCHITECTURE.md, Adding a section to the item page).
-import type { ComponentType } from 'react';
+import { useCallback, type ComponentType } from 'react';
 import { checkTxt } from '../model/core';
 import { featsOf, tasksUnder } from '../model/compute';
 import { linksText } from '../model/textLinks';
@@ -64,7 +64,10 @@ function Features({ C, it }: PageItem) {
 function Files({ pid, it, say }: PageItem & { say: (s: string) => void }) {
   return <ItemFiles key={pid + ':' + it.id} pid={pid} id={it.id} onCount={n => say(n ? String(n) : '')} />;
 }
-function Mrs({ it }: PageItem) { return <ItemMrs itemKey={it.key || ''} bare /> }
+function Mrs({ pid, it, say }: PageItem & { say: (s: string) => void }) {
+  const k = (it.key || '').trim(), count = useCallback((n: number) => { say(n ? String(n) : '') }, [say]);
+  return <ItemMrs key={pid + ':' + k} pid={pid} k={k} onCount={count} />;
+}
 function Decs({ it, decs }: PageItem) { return decs ? <ItemDecisions ds={decs} id={it.id} /> : null }
 function Raids({ it, raid }: PageItem) { return raid ? <ItemRaid rs={raid} id={it.id} /> : null }
 

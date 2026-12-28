@@ -12,11 +12,12 @@ import { FST, inTop, planCalc, viewCalc } from '../model/compute';
 import { ownerOutTips, type OwnerOutData } from '../model/ownerout';
 import { spText } from '../model/poker';
 import { planDelta, type Delta } from '../model/conflict';
+import { putBackSay, takeLocked, withoutLocked } from '../model/putBack';
 import type { Computed, Flt, Plan, ViewCtx, Who } from '../model/types';
 import { api, ApiError, db, setDemoId, setLocal, setSignin, user, type DemoPerson, type PlanDoc, type PlanLevel, type PlanMeta, type XrefInfo } from './api';
 import { applyTheme, K, LS, type Theme } from './prefs';
 import { VIEW_KEYS } from '../../../shared/plan';
-import { lockedChange, lockedSay } from '../../../shared/locks';
+import { lockedChange, lockedChanges, lockedSay } from '../../../shared/locks';
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
 
@@ -144,6 +145,12 @@ function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerO
   const reuse = keep && same && setEq(R.C.fs, keep.C.fs) && setEq(R.C.hr, keep.C.hr);
   return { plan: reuse ? keep : { S, C: R.C, oo }, v: { ...v, sel: R.sel, selRel: R.selRel, relPage: R.relPage, relHide: R.relHide } };
 }
+/** Whether the filter leaves item id out by itself: the open item always shows, but only while it is open. */
+export function filterHides(id: string): boolean {
+  if (!state.plan.C.fs) return false;
+  const { C: { fs } } = computeAll(state.plan.S, { ...state.v, sel: null, selRel: null }, state.ownerOut, state.plan).plan;
+  return !!fs && !fs.has(id);
+}
 const setEq = (a: ReadonlySet<string> | null, b: ReadonlySet<string> | null) => a === b || !!a && !!b && a.size === b.size && [...a].every(x => b.has(x));
 
 // ------------------------------------------------------------------ the store
@@ -178,8 +185,14 @@ function commit(S: Plan = state.plan.S, v: ViewState = state.v, view?: { savePla
 
 // ------------------------------------------------------------------ edits
 // Undo's steps, oldest first, and Redo's (#571): what Undo took back, until the next edit.
-let hist: string[] = [], fut: string[] = [];
-function histPush(snap: string) { hist.push(snap); while (hist.length > 80) hist.shift(); fut = [] }
+// histSaved: how many of hist's steps came before the last save, so a refused save knows each edit since (#829).
+// histSending: the same for the save in flight. Both follow hist as its oldest steps drop off and Undo takes some back.
+let hist: string[] = [], fut: string[] = [], histSaved = 0, histSending = 0;
+function histPush(snap: string) {
+  hist.push(snap); fut = [];
+  while (hist.length > 80) { hist.shift(); histSaved = Math.max(0, histSaved - 1); histSending = Math.max(0, histSending - 1) }
+}
+function histClear() { hist = []; fut = []; histSaved = 0; histSending = 0 }
 /** Whether this page may change the open plan: everything but a viewer (#375). Every edit control reads it through
  * useCanEdit(); mutate() and soft() refuse without it, so a control missed still can't change the plan. */
 export const canEdit = (s: AppState) => s.cur?.my !== 'view';
@@ -214,10 +227,19 @@ export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   commit(S);
   return r;
 }
-export function undo() { const h = hist.pop(); if (!h) return; fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan) }
+export function undo() {
+  const h = hist.at(-1); if (!h || stepLocked(h)) return;
+  hist.pop(); histSaved = Math.min(histSaved, hist.length); histSending = Math.min(histSending, hist.length); fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan);
+}
+/** Whether going to this step of Undo or Redo would change a field locked since (#829); says so. */
+function stepLocked(snap: string): boolean {
+  const locks = locksOn(state), n = locks && lockedChange(state.plan.S, JSON.parse(snap), locks);
+  if (n) toast(lockedSay(n) + '.');
+  return !!n;
+}
 export const canUndo = () => hist.length > 0;
 /** Puts back the edit Undo last took away; a new edit ends what can be redone. */
-export function redo() { const f = fut.pop(); if (!f) return; hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan) }
+export function redo() { const f = fut.at(-1); if (!f || stepLocked(f)) return; fut.pop(); hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan) }
 export const canRedo = () => fut.length > 0;
 
 // Typing: beginEdit() on a field's focus remembers the plan; the first soft() edit pushes it to Undo, so one visit to a
@@ -247,9 +269,10 @@ export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state
 
 // ------------------------------------------------------------------ toasts
 let toastT: Timer;
+const TOAST_MS = 4200;
 export interface ToastAct { label: string; run: () => void }
 /** Show a message; with `act`, a button too, and the toast stays a little longer so it can be reached. */
-export function toast(msg: string, act?: ToastAct) { clearTimeout(toastT); set({ toast: { msg, n: (state.toast?.n || 0) + 1, act } }); toastT = setTimeout(() => set({ toast: null }), act ? 8000 : 4200) }
+export function toast(msg: string, act?: ToastAct) { clearTimeout(toastT); set({ toast: { msg, n: (state.toast?.n || 0) + 1, act } }); toastT = setTimeout(() => set({ toast: null }), act ? 8000 : TOAST_MS) }
 /** Hides the toast now (a cancelled drag takes back the toast it was updating). */
 /** run, only while the plan open now is still open: for a toast's Undo, which must never land in another plan. */
 export function onThisPlan(run: () => void): () => void { const id = state.cur?.id; return () => { if (state.cur && state.cur.id === id) run() } }
@@ -293,9 +316,10 @@ const strs = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typ
 const nums = (v: unknown) => Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
 function fltLoad(id: string, S: Plan): Flt {
   let v: Partial<Flt> | null = null; try { v = JSON.parse(LS.get(K.flt(id)) || 'null') as Partial<Flt> | null } catch { /* corrupt: defaults */ }
+  const rels = strs(v?.rels).filter(x => !x || S.releases.some(r => r.id === x)), feats = strs(v?.feats).filter(x => S.items.some(i => i.id === x));
   return { hide: Array.isArray(v?.hide) ? FST.map(f => f[0]).filter(k => v.hide!.includes(k)) : [], compact: !(v && v.compact === false), ...(v?.owner === true ? { owner: true } : {}),
     ...strs(v?.owners).length ? { owners: strs(v?.owners) } : {}, ...nums(v?.teams).length ? { teams: nums(v?.teams) } : {}, ...strs(v?.labels).length ? { labels: strs(v?.labels) } : {}, ...strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)).length ? { sts: strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)) } : {}, ...typeof v?.q === 'string' && v.q.trim() ? { q: v.q.slice(0, 200) } : {},
-    ...v?.mine === true || typeof v?.mine === 'string' && v.mine.trim() ? { mine: v.mine } : {}, ...strs(v?.sprints).length ? { sprints: strs(v?.sprints) } : {} };
+    ...v?.mine === true || typeof v?.mine === 'string' && v.mine.trim() ? { mine: v.mine } : {}, ...strs(v?.sprints).length ? { sprints: strs(v?.sprints) } : {}, ...rels.length ? { rels } : {}, ...feats.length ? { feats } : {} };
 }
 
 // ------------------------------------------------------------------ saving (store.js save/flush/saveNow)
@@ -321,7 +345,8 @@ function save(view = false) {
   if (view) return;
   const p = state.plans.find(p => p.id === cur.id); if (p && p.name !== S.title) set({ plans: state.plans.map(x => x === p ? { ...p, name: S.title } : x) });
 }
-/** Resolves once S is saved (or the save failed): waits for a save in flight, then saves what changed since. */
+/** Resolves once S is saved (or the save failed): waits for a save in flight, then saves what changed since. After a save
+ * that put edits back for a lock (#829), what is left is saved too, before it resolves. */
 export async function flush(force?: boolean) {
   clearTimeout(saveT);
   while (savingP) await savingP;
@@ -329,31 +354,68 @@ export async function flush(force?: boolean) {
   if (!cur || goneId === cur.id || (conflicted && force !== true) || !canEdit(state)) return;
   const s = JSON.stringify(state.plan.S); if (s === lastSaved && force !== true) { if (state.save.cls === 'pend') set({ save: savedSay({ ...cur, updated: cur.updated ?? 0, updated_by: state.plans.find(p => p.id === cur.id)?.updated_by }) }); return }
   conflicted = false; set({ conflict: null });
-  savingP = saveNow(s, force === true);
+  let left = false;
+  savingP = saveNow(s, force === true).then(r => { left = r });
   try { await savingP } finally { savingP = null }
+  // Keep mine still saves over theirs, or the conflict dialog would open again; with nothing left to keep, theirs loads.
+  if (left) await (force === true && !edited() ? poll() : flush(force));
 }
-async function saveNow(s: string, force: boolean) {
-  setSave('Saving…', 'saving'); const id = state.cur!.id; let again = true;
+/** Saves s. true: edits were put back for a lock, so what is left is still to be saved. */
+async function saveNow(s: string, force: boolean): Promise<boolean> {
+  setSave('Saving…', 'saving'); const id = state.cur!.id; let again = true; histSending = hist.length;
   try {
     const r = await db.save(id, JSON.parse(s) as Plan, state.cur!.rev, force), ts = r.updated || Date.now() / 1000;
     reach(true);
     let plans = state.plans.map(p => p.id === id ? { ...p, updated: ts, updated_by: user() } : p);
     if (state.cur && state.cur.id === id) {
-      lastSaved = s; plans = plans.map(p => p.id === id ? { ...p, name: state.plan.S.title } : p);
+      lastSaved = s; histSaved = histSending; plans = plans.map(p => p.id === id ? { ...p, name: state.plan.S.title } : p);
       // A save with nothing new gets back the time of the last real change, which may be another day.
       const when = new Date(ts * 1000).toDateString() === new Date().toDateString() ? tmFmt(ts) : dtFmt(ts);
       set({ cur: { ...state.cur, rev: r.rev, updated: ts }, conflict: null, save: { text: 'Saved ' + when, cls: 'ok', tip: 'Saved ' + dtFmt(ts) } });
     }
     set({ plans: plans.sort((a, b) => b.updated - a.updated) });
   } catch (err) {
-    again = false; reach(!unreachable(err)); if (!state.cur || state.cur.id !== id) return;
+    again = false; reach(!unreachable(err)); if (!state.cur || state.cur.id !== id) return false;
     const e = err as ApiError;
     // Only view state was unsaved (a tab, a collapsed row): load their version, which keeps this page's view, not the dialog.
     if (e.status === 409) { if (!edited()) setTimeout(poll); else if (!conflicted) { conflicted = true; conflict(e.body) } }
     else if (e.status === 404) { goneId = id; setSave('Not saved: this plan was deleted, or you no longer have access', 'err'); toast('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.') }
     else if (!e.status || e.status >= 500) { set({ save: { text: 'Not saved: ' + (e.status ? e.message : 'cannot reach the server') + '. Retrying…', cls: 'err', tip: '', retry: true } }); saveT = setTimeout(flush, 5000) }
-    else setSave('Not saved: ' + e.message, 'err');
+    else {
+      const r = e.status === 403 ? await lockArrived(id, force) : 'other';
+      if (r === 'other') setSave('Not saved: ' + e.message, 'err');
+      return r === 'put back';
+    }
   } finally { if (again && state.cur && JSON.stringify(state.plan.S) !== lastSaved) save() }
+  return false;
+}
+// What the last put-back said, of which plan, until it has had its time on screen: another plan opening, or an action's
+// own message, would take it away sooner, so they say it again.
+let backSaid: { id: string; text: string; until: number } | null = null;
+const backLeft = () => (backSaid && Date.now() < backSaid.until ? backSaid : null);
+/** An action's own message, with what a put-back just before it said. */
+export function toastWithBack(msg: string) { const b = backLeft(); toast(b ? `${msg} ${b.text}` : msg) }
+/** A save was refused (403): when that is for a field lock this page hadn't heard of (#829), takes the lock in and puts the
+ * edits it refuses back, keeping the others, so what is left saves. Undo starts over, so it can't bring them back. 'other':
+ * it was refused for something else. keep: this was Keep mine, saving over someone else's copy. What the locks cover is
+ * then taken from their copy, or a locked field they changed too would have every try refused. */
+async function lockArrived(id: string, keep: boolean): Promise<'put back' | 'done' | 'other'> {
+  const p = await db.get(id).catch(() => null);
+  if (state.cur?.id !== id) return 'done';
+  if (!p) return 'other';
+  setAccess(p);
+  if (!canEdit(state)) return 'done';
+  const locks = locksOn(state); if (!locks) return 'other';
+  const now = JSON.stringify(state.plan.S), title = state.plan.S.title;
+  const r = lockedChange(JSON.parse(lastSaved), state.plan.S, locks) ? withoutLocked([lastSaved, ...hist.slice(histSaved), now], locks) : null;
+  let S = r?.S ?? state.plan.S, say = r && putBackSay(r);
+  const theirs = keep && unview(S) !== unview(JSON.parse(lastSaved) as Plan) ? norm(p.data) : null, over = theirs && lockedChanges(theirs, S, locks);
+  if (over?.length) { S = takeLocked(S, theirs!, locks) ?? S; say ??= `${lockedSay(...over)}, so the saved copy's was kept.` }
+  if (!say || JSON.stringify(S) === now) return 'other';
+  histClear(); if (pend) pend = JSON.stringify(S);
+  set({ save: savedSay({ ...p, updated: state.cur.updated ?? 0 }) });
+  commit(S); toast(say); backSaid = { id, text: `${title}: ${say}`, until: Date.now() + TOAST_MS };
+  return 'put back';
 }
 // The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
 let clash: Record<string, unknown> = {};
@@ -409,7 +471,7 @@ export async function setPlanTeam(team: number | null) {
 /** History > Restore: the server's restored plan replaces S, and the plan before it stays in Undo. */
 export function restored(data: unknown, rev: number) {
   histPush(JSON.stringify(state.plan.S));
-  const S = norm(data) || state.plan.S; lastSaved = JSON.stringify(S);
+  const S = norm(data) || state.plan.S; lastSaved = JSON.stringify(S); histSaved = hist.length;
   if (state.cur) set({ cur: { ...state.cur, rev } });
   commit(S);
 }
@@ -452,7 +514,7 @@ async function openBehind(id: string | undefined) {
  * the page says they have no plans, with New plan and Import. */
 async function lastGone() {
   if (state.signin === null) { await newPlan(blank(), 'Untitled plan'); return }
-  conflicted = false; hist = []; fut = []; behind = false; lastSaved = '';
+  conflicted = false; histClear(); behind = false; lastSaved = '';
   set({ cur: null, noPlans: true, conflict: null, save: { text: '', cls: '', tip: '' } });
   // What showed the plan that is gone closes with it; a team page stays.
   commit(blank(), { ...state.v, sel: null, selRel: null, relPage: null, calOpen: false, histOpen: false, focus: null, msel: [], qe: null, flt: { hide: [], compact: true }, gCol: [], bdSprint: null,
@@ -482,8 +544,9 @@ export const isConflicted = () => conflicted;
 // ------------------------------------------------------------------ plans
 export async function openPlan(id: string) {
   if (state.cur) await flush();
+  const said = backLeft();
   let p; try { p = await db.get(id) } catch (e) { toast('Could not open that plan: ' + (e as Error).message); return false }
-  conflicted = false; hist = []; fut = []; behind = false; toastClear();
+  conflicted = false; histClear(); behind = false; toastClear();
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
@@ -492,6 +555,8 @@ export async function openPlan(id: string) {
     save: savedSay(p),
   });
   commit(S, { ...v, railOpen: false });
+  // Edits of the plan just left were put back (#829): said here, as its own toast went with it.
+  if (said && said.id !== p.id) toast(said.text);
   return true;
 }
 /** The save line for a version loaded from the server: when it was saved, and by whom in its tooltip. */
@@ -552,8 +617,8 @@ async function pollRun() {
     if (gone && still()) await planLost(id, true);
     return;
   }
-  // Access changed since (#375): the page follows at once, without waiting for a new rev.
-  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage)) setAccess(r);
+  // Access or the field locks (#829) changed since (#375): the page follows at once, without waiting for a new rev.
+  if (r && still() && (r.my_access !== state.cur!.my || r.manage_access !== state.cur!.manage || String(r.locks) !== String(state.cur!.locks))) setAccess(r);
   if (!r || !still() || !(r.rev > state.cur!.rev)) return;
   if (busy()) { behind = true; return }
   const p = await db.get(id);
@@ -573,7 +638,7 @@ function pullIn(p: PlanDoc) {
   for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
-  lastSaved = theirs; hist = []; fut = []; behind = false;
+  lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
   // A Scrum poker save (#157) names its points: "Mo set 5 SP via Scrum poker".
@@ -595,14 +660,14 @@ export async function newPlan(data: Plan | null, name?: string) {
 }
 export async function duplicatePlan() {
   await flush();
-  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toast('Copied. You are now editing the copy.') } catch (e) { toast((e as Error).message) }
+  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast((e as Error).message) }
 }
 export async function archivePlan() {
   await flush();
   try {
     await db.patch(state.cur!.id, { archived: true }); const rest = state.plans.filter(p => p.id !== state.cur!.id); set({ plans: rest, cur: null });
     if (rest.length) await openPlan(rest[0]!.id); else await lastGone();
-    toast('Plan archived. Find it with the archive button next to Plans in the sidebar.');
+    toastWithBack('Plan archived. Find it with the archive button next to Plans in the sidebar.');
   } catch (e) { toast((e as Error).message) }
 }
 export async function restorePlan(id: string) {

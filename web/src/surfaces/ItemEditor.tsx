@@ -7,7 +7,7 @@ import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, planTeams, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -40,7 +40,7 @@ import { LabelsField } from './Labels';
 import { statuses, stOf } from '../model/statuses';
 import { useCommentCount } from '../state/comments';
 import { ItemFiles } from './ItemFiles';
-import { ItemMrs } from './ItemMrs';
+import { ItemMrs, useMrPlan } from './ItemMrs';
 import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
@@ -69,8 +69,14 @@ export interface Change { user?: string; ts: number; field: string; old?: string
 /** The changes recorded for an item, newest first (the server keeps to the newest 100). */
 export const loadChanges = (plan: string, id: string) => api<Change[]>('GET', `/api/plans/${encodeURIComponent(plan)}/changes?item=${encodeURIComponent(id)}&limit=100`);
 export function ChangeRow({ c }: { c: Change }) {
+  const { S, C } = useStore(s => s.plan), say = (t?: string) => linksText(t ?? '', S, C) || 'empty';
   return <div className="hc"><div className="hcm"><b>{c.user || ''}</b>{' '}<span className="muted">{dtFmt(c.ts)}</span></div>
-    <div>{(c.old || c.new) && !['Created', 'Deleted', 'Plan created'].includes(c.field) ? <>{c.field + ' '}<span className="hold">{c.old || 'empty'}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{c.new || 'empty'}</span></> : c.field}</div></div>;
+    <div>{(c.old || c.new) && !['Created', 'Deleted', 'Plan created'].includes(c.field) ? <>{c.field + ' '}<span className="hold">{say(c.old)}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{say(c.new)}</span></> : c.field}</div></div>;
+}
+/** A GitLab issue's merge requests (#542), open until folded: they load with the item, so the heading can count them. */
+function Mrs({ itemKey }: { itemKey: string }) {
+  const pid = useMrPlan(itemKey), [n, setN] = useState(0), key = itemKey.trim();
+  return pid ? <EdBox k="mrs" title="Merge requests" n={n} unit="merge request" first><ItemMrs key={pid + ':' + key} pid={pid} k={key} onCount={setN} /></EdBox> : null;
 }
 /** Item change history (history.js): loads when opened. */
 function ItemHistory({ id }: { id: string }) {
@@ -120,6 +126,13 @@ type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
 export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'type' | 'id'>; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <input id={id} data-f={f} value={it[f]} onFocus={beginEdit} onChange={e => { const v = unspace(e.target.value); soft(S => { const o = itm(S, it.id); if (o) o[f] = v }) }} {...rest} />;
+}
+/** The Team field: text, offering the teams other items name; spaces around it go once the field is left (#833). */
+function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
+  const teams = planTeams(useStore(s => s.plan.S).items.filter(n => n.id !== it.id));
+  const trim = () => { const t = it.team.trim(); if (t !== it.team) soft(S => { const o = itm(S, it.id); if (o) o.team = t }) };
+  return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
+    {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
 }
 /** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
 export function putOwner(o: Item, v: string, ps: readonly { id: number; name: string }[] | undefined) {
@@ -297,7 +310,6 @@ export function statusOpts(S: Plan, it: Item): { opts: [string, string][]; val: 
     : { opts: it.type === 'ext' && !it.xref ? XS : [], val: it.status };
 }
 const statusF = (p: Parts) => { const { opts, val } = statusOpts(p.S, p.it); return p.status(p.it.type === 'ms' ? 'Reached' : 'Status', opts, val) };
-const teamF = (it: Item, eg: string) => <label className="field">Team<F it={it} f="team" id="f-team" placeholder={eg} /></label>;
 
 // Each kind's own fields and its status line (.info), by name, so the panel and the page place the same controls.
 export function taskFields(p: Parts) {
@@ -315,7 +327,7 @@ export function taskFields(p: Parts) {
     sp: <SpField it={it} id="f-sp" />, blocker: <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label>,
     repeats: <label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat; delete t.repeatDay; delete t.repeatStartDay })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label>,
     repeatH: it.repeat ? <p className="hint">When it's marked done, a copy is added for the next one, its dates moved on.</p> : null,
-    team: teamF(it, 'e.g. Data platform'),
+    team: <TeamF it={it} placeholder="e.g. Data platform" />,
     timeH: <p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p>,
     info: <>
       <div className={'info ' + ef}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + LBL[ef], ef === 'blocked' && it.blocker.trim() ? ': ' + it.blocker : '',
@@ -337,7 +349,7 @@ export function msFields(p: Parts) {
 export function extFields(p: Parts) {
   const { C, it, id, crit } = p, ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
   return {
-    st: it.xref ? null : statusF(p), team: teamF(it, 'e.g. Platform team'), ref: <label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>,
+    st: it.xref ? null : statusF(p), team: <TeamF it={it} placeholder="e.g. Platform team" />, ref: <label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>,
     doneOn: it.xref ? null : p.date('doneOn', 'Delivered on'),
     info: <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
         f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
@@ -492,7 +504,7 @@ export function ItemEditor({ S, C, it, dock = false }: { S: Plan; C: Computed; i
       {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
       {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
-      <ItemMrs itemKey={String(it.key || '')} />
+      <Mrs itemKey={String(it.key || '')} />
       <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>

@@ -74,7 +74,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // Five rows moved to step 6 (#592): the three that wait on the others land after them, and the toast says so.
     {const five = ['1.1.1', '1.1.2', '1.1.3', '1.2.1', '1.2.2'], rnOf = c => cell(c, 'step').parentNode.querySelector('td.rn');
       for (const c of ['1.1.1', '1.2.2']) rnOf(c).dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, shiftKey: true}));
-      await settle(); await typeIn(cell('1.2.2', 'step'), '6'); await settle();
+      await settle();
+      // A Step cell left with nothing typed moves none of them (#832); Enter on it gives its step to all of them.
+      {const steps = () => five.map(c => cell(c, 'step').textContent).join(), was = steps(), open = async () => {cell('1.1.2', 'step').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); return cell('1.1.2', 'step').querySelector('input')};
+        (await open()).blur(); await settle();
+        ok(steps() === was && !$('#gridv td.editing'), 'with five rows selected, a Step cell opened and left without typing moves none of them (#832)');
+        (await open()).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle();
+        const all = steps(); $('#undo').click(); await settle();
+        ok(all !== was && steps() === was, 'Enter in it still gives its step to every selected row, in one Undo: ' + all)}
+      await typeIn(cell('1.2.2', 'step'), '6'); await settle();
       ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
       $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
@@ -318,10 +326,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const before = !!$('#met-team');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     const has = !!$('#f-team');
-    if (has) {typeTo($('#f-team'), 'Data platform'); await saved()}
+    if (has) {typeTo($('#f-team'), 'Data platform  '); $('#f-team').blur(); await saved()}
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
     $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
-    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved and brings up the Metrics Team picker (#608)');
+    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
     $('#dr [data-act=close]').click(); await settle()}
@@ -717,7 +725,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await submit('Smoke-admin-token');
     ok($('#ap-adm') && /isn't this server's admin token/.test($('#ap-admmsg').textContent) && /--integrations-admin-token/.test($('#ap-admmsg').textContent), 'a wrong token (here only its case) says so and where the real one is set');
     await submit('smoke-admin-token');
-    ok($('#ap-lock') && !$('#ap-adm'), 'the right token unlocks');
+    ok($('#ap-lock') && !$('#ap-adm') && d.activeElement === $('#ap-lock') && d.getElementById($('#ap-lock').getAttribute('aria-describedby')).textContent === 'Unlocked', 'the right token unlocks, with focus on Lock, which reads Unlocked');
     ok(card() && chip() === 'Off' && !card().querySelector('[data-ik]') && card().querySelector('[data-ion][role=switch]'), 'an off Jira card is only its head and switch');
     {const cal = () => $('#ap-intb [data-int=calendar]'), s = () => cal().querySelector('[data-ion]');
       ok(cal().classList.contains('off') && !$('#cal-hosts') && s(), 'the Calendar sync card is folded to its head and switch while off');
@@ -734,10 +742,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     card().querySelector('[data-idep=server]').click(); await settle();
     ok(pane('cloud').hidden && !pane('server').hidden && pane('server').querySelector('[data-ik=ca_file]') && !pane('server').querySelector('[data-ik=email]'), 'the Data Center/Server tab swaps in base URL, access token and certificate options');
     ok(!isOn(card().querySelector('[data-ik=can_write]')) && card().querySelector('[data-ik=can_create]').disabled, 'Jira starts read only');
+    pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9/?x=1'; card().querySelector('[data-ia=save]').click();
+    await until(() => pane('server').querySelector('[data-ik=base_url]').getAttribute('aria-invalid') === 'true', 'the refused address');
+    {const f = pane('server').querySelector('[data-ik=base_url]'); await settle();
+      ok(d.activeElement === f && /can't have a \? part/.test(d.getElementById(f.getAttribute('aria-describedby')).textContent) && /Check the marked field/.test(card().querySelector('[role=status]').textContent), 'a refused Save marks its field, says why beside it and moves there')}
     pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9'; pane('server').querySelector('[data-ik=token]').value = 'tok-123';
     card().querySelector('[data-ia=save]').click();
-    await until(() => chip() === 'Read only' && /token is saved/.test(card().textContent), 'the card to say Read only and that the token is saved');
-    ok(chip() === 'Read only' && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
+    await until(() => chip() === 'Nothing allowed yet' && /token is saved/.test(card().textContent), 'the card to say that no project is allowed and that the token is saved');
+    ok(!isOn(card().querySelector('[data-ik=can_write]')) && !card().querySelector('.chip.ok') && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
     ok(!card().querySelector('[data-ia=test]').disabled, 'unlocked, an on Jira offers Test connection');
     $('#ap-lock').click(); await settle();
     ok(card().querySelector('[data-ia=test]').disabled && card().querySelector('[data-ia=save]').disabled, 'locked, Test connection is off like Save (#668)');
@@ -745,7 +757,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await flip(false);
     ok(chip() === 'Off' && !card().querySelector('[data-ik]'), 'switching Jira off hides its settings');
     await flip(true);
-    ok(chip() === 'Read only' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
+    ok(chip() === 'Nothing allowed yet' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
     {const f = card().querySelector('[data-ik=allow]'); f.value = 'TYPED'; f.dispatchEvent(new w.Event('input', {bubbles: true}))}
     {const cw = card().querySelector('[data-ik=can_write]'); cw.click(); await settle();
       ok(!card().querySelector('[data-ik=can_create]').disabled, 'allowing writing enables creating issues');
@@ -754,6 +766,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const gh = () => $('#ap-intb [data-int=github]'), gp = k => gh().querySelector(`[data-pane=${k}]`), gl = $('#ap-intb [data-int=gitlab]');
       ok(gh() && gl && !gh().querySelector('[data-ik]') && !gl.querySelector('[data-ik]'), 'GitHub and GitLab get their own cards, folded while off');
       const s = gh().querySelector('[data-ion]'); s.focus(); s.click(); await settle();
+      ok(gh().querySelector('.chip').textContent === 'Not saved yet' && /Fill in the settings below/.test(gh().textContent), 'GitHub switched on for the first time is not on until Save, like Jira');
       ok(!gp('cloud').hidden && gp('cloud').querySelector('input[readonly]').value === 'https://api.github.com' && !gp('cloud').querySelector('[data-ik=base_url]') && !gp('cloud').querySelector('[data-ik=email]') && gp('cloud').querySelector('[data-ik=token]'), 'GitHub.com shows its fixed API address read only, and a token');
       ok(card().querySelector('[data-ik=allow]').value === 'TYPED', 'switching GitHub on redraws only its card: Jira keeps what was typed');
       w.location.hash = '#settings/gen'; await settle(); w.location.hash = '#settings/int'; await settle();
@@ -879,6 +892,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(d.activeElement === $('#f-pick') && !$('#f-q'), 'Close link search returns focus to its button');
     $('#f-pick').click(); await settle(); key('Escape', {}, $('#f-q')); await settle();
     ok(d.activeElement === $('#f-pick') && !$('#f-q') && $('#dr.open'), 'Esc in the link search closes only the search (#677)');
+    $('#f-labels').focus(); setv($('#f-labels'), 'half'); await settle(); key('Escape', {}, $('#f-labels')); await settle();
+    ok($('#dr.open') && !$('#f-labels').value && !$$('#dr [data-rmlab=half]').length, 'Esc in the label box drops the typed label and keeps the editor open (#616)');
+    setv($('#f-ckadd'), 'step'); await settle(); $('#dr [data-act=ck-add]').click(); await settle();
+    {const s = $('#dr .ckl li input:not([type=checkbox])'); s.focus(); setv(s, ''); await settle(); s.blur(); await settle()}
+    ok(!$('#dr .ckl li'), 'a checklist step emptied of its words goes (#616)');
     {const t = $(`#dlo-${lid}`), body = () => $('#dlk-' + lid);
       ok(body().hidden && t.getAttribute('aria-expanded') === 'false', 'a link is one compact row until edited');
       t.click(); await settle();
@@ -940,6 +958,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // History, Save version, Quick find, the shortcuts panel and Import (smoke.mjs 790-821, 852-857, 862-917)
   {    $('#hist-btn').click(); await settle();
     ok($('#hp #ver-btn') && $('#hist-btn').getAttribute('aria-pressed') === 'true', 'History opens with Save version at its top');
+    ok(d.activeElement === $('#hp'), 'opening History moves focus into it (#623)');
     ok($('#hp').parentElement.getAttribute('role') === 'complementary' && $('#hp').parentElement.querySelector('[data-pw=hpw]'), 'open History and its width handle share one landmark');
     ok($('#hp.open #hpl .hc') && /Smoke test/.test($('#hpl').textContent), 'the change log lists who changed what');
     $('#ver-btn').click(); await settle();
@@ -1564,6 +1583,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#raids') && $('#raid-empty #raid-add1') && !$('#raid-filt'), 'the Risks & issues log opens in the main area, empty: a centered New risk or issue');
     $('#raid-add1').click(); await settle();
     ok($('#raid-filt') && $('#raid-pane'), 'New risk or issue opens the form beside the list and its filters');
+    ok($('#raid-btn .cnt')?.textContent.startsWith('1'), 'the sidebar counts the new entry at once, not when it is saved (#638)');
     typeTo($('#raid-title'), 'Vendor feed slips'); typeTo($('#raid-notes'), 'The zebrafeed contract is unsigned'); d.activeElement.blur(); await settle();
     commit($('#raid-due'), '2020-01-02'); await settle();
     commit($('#raid-due'), '13/45/2026'); await settle();

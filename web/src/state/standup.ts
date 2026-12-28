@@ -3,6 +3,7 @@
 // gets the day only when a check-in changed. Nothing polls while it isn't shown or the tab is hidden.
 import { api } from './api';
 import { cell } from './cell';
+import { chat, pollChat } from './chat';
 import { flush, openPlan, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
@@ -21,7 +22,8 @@ export const standupDay = cell<Day | null>(null);
 /** Which day and team are shown: team '' is your own, 'none' people on no team; day null is today. */
 export const standupAt = cell<{ team: string; day: string | null }>({ team: '', day: null });
 
-const POLL = 3000;
+/** Every second while the day's chat is on the page (#863), so a message shows about as soon as in the other meetings. */
+const POLL = 3000, CHAT_POLL = 1000;
 const on = () => moduleOn(people.get(), 'standup');
 const shown = () => store.get().v.tool === 'standup';
 const query = () => { const a = standupAt.get(); return new URLSearchParams({ ...(a.team ? { team: a.team } : {}), ...(a.day ? { day: a.day } : {}) }) };
@@ -30,13 +32,14 @@ let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0;
 async function poll(fresh = false) {
   clearTimeout(pollT);
   if (!on() || !shown() || document.visibilityState === 'hidden') return;
+  void pollChat();
   const n = ++asked, at = standupAt.get(), cur = standupDay.get(), q = query();
   if (cur && !fresh) q.set('rev', String(cur.rev));
   try {
     const r = await api<Day | { rev: number; unchanged: true }>('GET', '/api/standups?' + q.toString());
     if (n === asked && standupAt.get() === at && !('unchanged' in r)) standupDay.set(r);
   } catch (e) { if (n === asked) toast('Couldn\'t load the standup: ' + (e as Error).message) }
-  if (n === asked) pollT = setTimeout(() => void poll(), POLL);
+  if (n === asked) pollT = setTimeout(() => void poll(), chat.get() ? CHAT_POLL : POLL);
 }
 
 export function showStandup() {
