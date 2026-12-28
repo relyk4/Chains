@@ -50,7 +50,7 @@ export function Cmd({ label, groups, reset, start, onKeyDown, children, ...rest 
     if (gs.length) mark(gs[i < 0 ? 0 : (i + (e.key === 'PageUp' ? -1 : 1) + gs.length) % gs.length]![0]!);
   };
   return <Base value={base}><Active value={active}><Mark value={mark}>
-    <Command {...rest} label={label} value={(sel ?? '') + (again ? ' ' : '')} onValueChange={v => { if (byKey.current) mark(v); else setAgain(x => !x) }} shouldFilter={false} filter={all} loop disablePointerSelection vimBindings={false} onKeyDown={key}>{children}</Command>
+    <Command {...rest} label={label} value={(sel ?? '') + (again ? ' ' : '')} onValueChange={v => { if (byKey.current) mark(v); else setAgain(!again) }} shouldFilter={false} filter={all} loop disablePointerSelection vimBindings={false} onKeyDown={key}>{children}</Command>
   </Mark></Active></Base>;
 }
 

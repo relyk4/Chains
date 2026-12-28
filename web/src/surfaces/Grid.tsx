@@ -31,6 +31,7 @@ import { kl } from '../state/platform';
 import { PopAt } from '../ui/menus';
 import { blockText, cellVal, DATES, depsText, fld, parseBlock, toText, type Put } from '../model/cells';
 import { alsoSay, clearCells, putBlock, putCell, putMany, setStep } from '../state/cells';
+import { SuggestInput } from '../ui/pick';
 import { usePeopleList } from './ItemEditor';
 import { DEF_ST, statuses, stOf, type PStatus } from '../model/statuses';
 import { hrs, isTime, rollup, timeOf } from '../model/time';
@@ -225,7 +226,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   // A date cell's text refused on Enter or Tab: marked until the next key.
   const [bad, setBad] = useState(false);
   // The Owner cell offers the people the item editor's Owner box does.
-  const people = usePeopleList('gcell');
+  const people = usePeopleList();
   useLayoutEffect(() => { cur.current = val });
   const commit = (mv: [number, number] | null, v = cur.current) => {
     if (fin.current) return; fin.current = true;
@@ -291,7 +292,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
       if (v === null || why) { if (why) toast(why); fin.current = true; done(null) } else commit(null, v);
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
-  if (k === 'owner') return <><input {...p} type="text" value={val} list={people.list} autoComplete="off" onChange={e => setVal(e.target.value)} />{people.el}</>;
+  if (k === 'owner') return <SuggestInput {...p} value={val} options={people.opts} onText={setVal} onPick={(v, key) => commit(key ? [1, 0] : null, v)} />;
   return <input {...p} type="text" value={val} onChange={e => { typed.current = true; setVal(e.target.value) }} {...(k === 'prio' ? { inputMode: 'numeric' as const, placeholder: 'Not prioritised' } : k === 'sp' ? { inputMode: 'decimal' as const, placeholder: 'Not estimated' } : k === 'step' ? { inputMode: 'numeric' as const, placeholder: 'Auto' } : isTime(k) ? { inputMode: 'decimal' as const, placeholder: 'Hours' } : k === 'deps' ? { placeholder: 'e.g. 1.2.2, X3 SS+1, UDM-1031' } : ps ? { maxLength: 120 } : cf?.type === 'number' ? { inputMode: 'decimal' as const } : {})} />;
 }
 
@@ -396,7 +397,7 @@ let meters: ReturnType<typeof textMeter>[] | null = null;
 const px = (t: string, bold: boolean) => (meters ??= [textMeter(document.body, 400), textMeter(document.body, 600)])[bold ? 1 : 0]?.(t) ?? 0;
 /** The table's rows, the ones near the window when there are many. pins: rows to keep drawn wherever the page is. */
 function Rows({ args, rows, hot, pins, look }: { args: RowArgs; rows: GRow[]; hot: Hot; pins: readonly (string | undefined)[]; look: string }) {
-  const box = useRef<HTMLTableSectionElement>(null), { S, C, cols, flat, gwrap } = args;
+  const box = useRef<HTMLTableSectionElement>(null), cur = useStore(s => s.cur?.id), { S, C, cols, flat, gwrap } = args;
   // Each item's row number, and the list as useRows() takes it.
   const nos = useMemo(() => { let n = 0; return rows.map(r => isItem(r) ? ++n : 0) }, [rows]);
   const list = useMemo((): RowList => ({
@@ -407,7 +408,7 @@ function Rows({ args, rows, hot, pins, look }: { args: RowArgs; rows: GRow[]; ho
   }), [rows, cols, gwrap, flat, S]);
   const chg = compared.use(), big = rows.length > WHOLE;
   const wide = useMemo(() => big ? widest(S, C, rows.filter(isItem), cols, px, id => { const d = chg?.byId[id]; return d ? changeParts(d).map(p => p.short) : [] }) : [], [big, S, C, rows, cols, chg]);
-  const { on, parts, measure, shown } = useRows(list, box, { look, pins: [...pins, ...wide], guess });
+  const { on, parts, measure, shown } = useRows(list, box, { look, pins: [...pins, ...wide], guess, place: 'grid ' + cur, under: () => box.current?.closest('table')?.tHead?.querySelector('th')?.getBoundingClientRect().bottom ?? 0 });
   useLayoutEffect(() => { shownRows.grid = shown; return () => { delete shownRows.grid } }, [shown]);
   // Rows drawn while the view is scrolled sideways: their pinned cells follow.
   useLayoutEffect(() => { if (on) hsFit('grid') });

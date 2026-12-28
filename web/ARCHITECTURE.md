@@ -238,6 +238,9 @@ scroll box of its own uses `useWindow.ts`.
   which draws a row at once wherever the page is, and `place(id)`, where it is in the window. Only then look its element up.
 - **Pin what is in use** (the selected cell, an open editor, a popover's anchor): a pinned row stays drawn wherever the page
   scrolls. The row with the focus and the rows Tab goes to next are pinned by the hook.
+- **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
+  it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
+  out from under what is stuck above them.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.
@@ -252,6 +255,9 @@ popover, never cmdk's own dialog.
   around any other control, so its Enter and arrows stay its own.
 - cmdk's filter is off: rank and cap the rows yourself (`model/search.ts`) and build only those you draw.
 - Ids: cmdk owns the box's and the list's, so find the box by its class; row ids come from `Cmd`.
+
+`src/ui/pick.tsx` has the two ready-made ones (decision 277): `SuggestInput`, a text box that suggests values and still
+takes anything typed (never a `<datalist>`), and `PickList`, a search box and list for inside a `Pop`.
 
 ## Drag and drop
 

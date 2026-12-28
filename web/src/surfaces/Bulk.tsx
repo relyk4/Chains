@@ -17,6 +17,7 @@ import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop, Sep } from '../ui/menus';
 import { Arm } from './edparts';
 import { asKind, putOwner } from '../model/cells';
+import { SuggestInput } from '../ui/pick';
 import { usePeopleList } from './ItemEditor';
 import { TYPE_KEYS } from '../model/gridCols';
 import { askType, copyRows, moveUnder } from '../state/rowEdits';
@@ -121,7 +122,7 @@ function barHeight(el: HTMLElement | null) {
 
 export function BulkBar() {
   const msel = useStore(s => s.v.msel), { S, C } = usePlan(), [owner, setOwner] = useState(''), [days, setDays] = useState('7'), [sb, setSb] = useState(''), [due, setDue] = useState('');
-  const [asb, setAsb] = useState(''), [aend, setAend] = useState(''), people = usePeopleList('bulk-ow');
+  const [asb, setAsb] = useState(''), [aend, setAend] = useState(''), people = usePeopleList();
   const ids = msel.filter(id => C.map[id]), n = ids.length, edit = useCanEdit();
   if (!n || !edit) return null;
   const tasks = ids.filter(id => C.map[id]!.type === 'task').length, dated = ids.some(id => C.map[id]!.startBy || C.map[id]!.due);
@@ -134,7 +135,7 @@ export function BulkBar() {
     </Menu>
     <Pop id="bulk-ow" label="Set owner" trigger={<button className="btn sm" id="bulk-ow-btn">Owner<Ico n="chev-down" /></button>}>
       <form className="bulk-f" onSubmit={e => { e.preventDefault(); const o = owner.trim(); each(ids, it => putOwner(it, o, people.ps)) }}>
-        <label className="field">Owner<input id="bulk-ow-in" value={owner} list={people.list} autoComplete="off" placeholder="Leave blank to clear the owner" onChange={e => setOwner(e.target.value)} /></label>{people.el}
+        <label className="field">Owner<SuggestInput id="bulk-ow-in" value={owner} options={people.opts} placeholder="Leave blank to clear the owner" onText={setOwner} /></label>
         <button className="btn sm pri" id="bulk-ow-go">{`Set for ${n}`}</button></form>
     </Pop>
     <Menu id="bulk-rel" label="Move to release" trigger={<Tip tip={tasks ? undefined : 'Only tasks have a release'} wrap={!tasks}><button className="btn sm" id="bulk-rel-btn" disabled={!tasks}>Release<Ico n="chev-down" /></button></Tip>}>

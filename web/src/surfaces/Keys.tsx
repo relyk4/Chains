@@ -7,7 +7,7 @@ import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings,
 import { del } from '../state/items';
 import { leaveItemPage, onItemPage } from '../state/itemRoute';
 import { inSettings } from '../state/route';
-import { onItems, overlayOpen, singleKeys, typingIn, undoesTyping, watchTyping } from '../state/shortcuts';
+import { goStart, onItems, overlayOpen, pressed, singleKeys, touring, typingIn, undoesTyping, watchTyping, type KeyId } from '../state/shortcuts';
 import { redo, setView, store, undo } from '../state/store';
 import { useBack } from '../ui/back';
 import { DialogShell } from '../ui/Dialog';
@@ -18,7 +18,9 @@ import { escHistory } from './History';
 import { clearHits } from '../state/search';
 import { mselAll, mselClear } from './Bulk';
 
-const GO: Record<string, () => void> = { m: () => goView('map'), g: () => goView('grid'), t: () => goView('gantt'), r: () => goView('rel'), b: () => goView('board'), k: () => goView('backlog'), i: () => goView('metrics'), y: () => goView('story'), c: goCalendar, p: goPoker, s: goSettings };
+const GO: [KeyId, () => void][] = [['map', () => goView('map')], ['grid', () => goView('grid')], ['gantt', () => goView('gantt')], ['rel', () => goView('rel')], ['board', () => goView('board')], ['backlog', () => goView('backlog')], ['metrics', () => goView('metrics')], ['story', () => goView('story')],
+  ['cal', goCalendar], ['poker', goPoker], ['settings', goSettings]];
+const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const;
 /** G was pressed: the next key, within a moment, picks where to go. */
 let gAt = 0;
 const G_WAIT = 1500;
@@ -37,51 +39,52 @@ function esc() {
   else if (v.full) { if (document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(() => {}); setView({ full: false }) }
 }
 /** A single key on the plan's views. true: it was used. */
-function planKey(e: KeyboardEvent, k: string, single: boolean): boolean {
-  const v = store.get().v, items = onItems(e.target), it = selItem();
-  if (!items && (e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === 'Delete' || e.key === 'Backspace')) return false;
-  if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') return !e.shiftKey && moveSel(e.key);
-  if (e.key === 'Enter') { if (!it) return false; openSel(); return true }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (!it) return false; delSel(); return true }
+function planKey(e: KeyboardEvent, single: boolean): boolean {
+  const v = store.get().v, it = selItem(), is = (id: KeyId) => pressed(e, id);
+  if (onItems(e.target)) {
+    const arrow = ARROWS.find(a => a === e.key);
+    if (arrow) return !e.shiftKey && moveSel(arrow);
+    if (is('open')) { if (!it) return false; openSel(); return true }
+    if (is('del') || is('del2')) { if (!it || touring()) return false; delSel(); return true }
+  }
   if (!single) return false;
-  if (k === 'n') { newTask(); return true }
-  if (k === 'e') { if (!it) return false; editSel(); return true }
+  if (is('newTask')) { newTask(); return true }
+  if (is('edit')) { if (!it) return false; editSel(); return true }
   // L links from the row with focus or the selection; with neither it is the View menu's Dependency lines, as before.
-  if (k === 'l') { if (it) return linkSel(); if (v.view !== 'map') return false; toggleLines(); return true }
-  if (k === 't' && v.view !== 'rel' && v.linesOn) { toggleTags(); return true }
+  if (it ? is('link') : is('lines')) { if (it) return linkSel(); if (v.view !== 'map') return false; toggleLines(); return true }
+  if (is('tags') && v.view !== 'rel' && v.linesOn) { toggleTags(); return true }
   return false;
 }
 
 function keydown(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-  // AltGr (Ctrl+Alt on Windows) types [ and ] on many layouts: not a modifier here.
-  const altGr = e.getModifierState('AltGraph'), mod = !altGr && (e.ctrlKey || e.metaKey), alt = !altGr && e.altKey, k = e.key.toLowerCase();
-  const undoKey = mod && k === 'z' && !e.shiftKey && !undoesTyping(e.target);
-  // Redo (#571): Shift with Undo's key, or Ctrl+Y.
-  const redoKey = mod && !alt && (k === 'z' ? e.shiftKey : k === 'y' && !e.shiftKey) && !undoesTyping(e.target);
+  const is = (id: KeyId) => pressed(e, id), run = (f: () => void) => { e.preventDefault(); f() };
+  const undoKey = is('undo') && !undoesTyping(e.target), redoKey = (is('redo') || is('redo2')) && !undoesTyping(e.target);
   // Under a dialog only Undo and Redo go through, and only from one that saves as you go (Plan settings' rules and
   // scoring, a roadmap entry); Ctrl+K must not open Find over any dialog.
   const ov = document.querySelector('.ov');
-  if (ov) { if ((undoKey || redoKey) && ov.querySelector('.dlg[data-live]')) { e.preventDefault(); if (undoKey) undo(); else redo() } return }
-  if (mod && !alt && k === 'k') { e.preventDefault(); openFind(); return }
-  if (undoKey) { e.preventDefault(); undo(); return }
-  if (redoKey) { e.preventDefault(); redo(); return }
+  if (ov) { if ((undoKey || redoKey) && ov.querySelector('.dlg[data-live]')) run(undoKey ? undo : redo); return }
+  if (is('find')) { run(openFind); return }
+  if (undoKey || redoKey) { run(undoKey ? undo : redo); return }
   if (e.key === 'Escape') { esc(); return }
-  if (mod && !alt && !e.shiftKey && k === 'a' && !typingIn(e.target) && !overlayOpen() && mselAll()) { e.preventDefault(); return }
-  if (mod || alt || typingIn(e.target) || overlayOpen()) return;
+  if (is('selAll') && !typingIn(e.target) && !overlayOpen() && !touring() && mselAll()) { e.preventDefault(); return }
+  // AltGr (Ctrl+Alt on Windows) types [ and ] on many layouts: not a modifier here.
+  if ((e.ctrlKey || e.metaKey || e.altKey) && !e.getModifierState('AltGraph') || typingIn(e.target) || overlayOpen()) return;
   const s = store.get(), single = singleKeys.get() && e.key.length === 1;
   if (single) {
+    // A held G is one press: its repeats aren't the second G.
+    if (e.repeat && goStart(e)) { e.preventDefault(); return }
     // A G waits for one more key: a letter that goes nowhere is swallowed, not run.
-    if (gAt && performance.now() - gAt < G_WAIT) { gAt = 0; e.preventDefault(); GO[k]?.(); return }
+    if (gAt && performance.now() - gAt < G_WAIT) { gAt = 0; e.preventDefault(); GO.find(([id]) => is(id))?.[1](); return }
     gAt = 0;
-    if (k === 'g' && !e.shiftKey) { gAt = performance.now(); e.preventDefault(); return }
-    if (e.key === '/') { e.preventDefault(); openFind(); return }
+    if (goStart(e)) { run(() => { gAt = performance.now() }); return }
+    if (is('slash')) { run(openFind); return }
   }
   if (s.v.poker && !inSettings()) return;
-  if (single && e.key === '?') { e.preventDefault(); keysOpen.set(true); return }
+  if (single && is('sheet')) { run(() => keysOpen.set(true)); return }
   if (inSettings() || onItemPage()) return;
-  if (s.v.calendar) { const f = CAL[k]; if (single && f && !e.shiftKey) { e.preventDefault(); f() } return }
-  if (s.cur && planKey(e, k, single)) e.preventDefault();
+  if (s.v.calendar) { const id = single && (Object.keys(CAL) as (keyof typeof CAL)[]).find(is); if (id) run(CAL[id]); return }
+  if (s.cur && planKey(e, single)) e.preventDefault();
 }
 
 /** Delete from the keyboard asks first, in the words of the item menu's Delete. */

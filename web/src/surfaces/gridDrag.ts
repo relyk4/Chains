@@ -27,7 +27,8 @@ export function rowDown(rows: Row[] | null, prio: boolean) {
     const move = (at: At) => {
       const head = g.querySelector('th.rn')!.getBoundingClientRect(), more = edgeScroll(at.y, at.dy, head.bottom, innerHeight, pageY);
       // The height in rows, part way through the row under the pointer; over an Add row, the end of the row above it.
-      let y = 0; for (const tr of g.querySelectorAll<HTMLElement>('tr[data-row]')) { const i = no.get(tr.dataset.row!), r = tr.getBoundingClientRect(); if (i !== undefined && at.y >= r.top) y = i + Math.min(1, (at.y - r.top) / r.height) }
+      const L = shownRows.grid; let k = L?.over(at.y) ?? -1; while (k >= 0 && !no.has(L!.ids[k]!)) k--;
+      const r = k < 0 ? null : L!.place(L!.ids[k]!), y = r ? no.get(L!.ids[k]!)! + Math.min(1, (at.y - r.top) / (r.bottom - r.top)) : 0;
       const G = g.getBoundingClientRect(), x0 = head.right, { C } = store.get().plan;
       const s = tgt = rowSlotAt(slots, y, 1, Math.round((at.x - x0 - gridPad(0)) / (gridPad(1) - gridPad(0))));
       // The slot's row may be one that isn't drawn.

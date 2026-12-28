@@ -7,6 +7,7 @@ import { dtFmt, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Item, Sep } from '../ui/menus';
 import { Meta, RowMenu } from '../ui/parts';
@@ -84,7 +85,7 @@ function Words({ c, text, onText, onClose }: { c: Card; text: string; onText: (t
   };
   return <form className="rt-words" onSubmit={e => { e.preventDefault(); save() }}>
     <textarea ref={box} aria-label="The card's words" rows={3} maxLength={500} value={text} data-words={c.id} onChange={e => onText(e.target.value)} onKeyDown={key} />
-    <div className="btns"><button className="btn sm pri" type="submit" disabled={!text.trim()}>Save</button><button className="btn sm" type="button" onClick={onClose}>Cancel</button></div>
+    <div className="btns"><button className="btn sm" type="button" onClick={onClose}>Cancel</button><button className="btn sm pri" type="submit" disabled={!text.trim()}>Save</button></div>
   </form>;
 }
 
@@ -96,7 +97,7 @@ function GroupWith({ b, c, mates, onClose }: { b: Board; c: Card; mates: Card[];
     <h2 id={`rt-gr-h-${c.id}`}>Group with another card</h2>
     <p>{c.text}</p>
     <label className="field">Group it under<Select id="rt-gr-pick" value={pick} onChange={setInto} options={mates.map(x => ({ v: x.id, l: `${x.text} (${colName(x.col)})` }))} /></label>
-    <div className="btns"><button className="btn pri" id="rt-gr-ok" type="submit" disabled={!pick}><Ico n="link" />Group</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
+    <FormFoot id="rt-gr" okId="rt-gr-ok" ok={<><Ico n="link" />Group</>} off={!pick} onCancel={onClose} />
   </form>;
 }
 
