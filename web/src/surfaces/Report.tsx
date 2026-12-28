@@ -15,7 +15,7 @@ import { go } from '../state/items';
 import { usePlanModCan } from '../state/planModules';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type Saved, type SavedMeta } from '../state/report';
 import { dtFmt, flush, toast } from '../state/store';
-import { K, SS } from '../state/prefs';
+import { K, person, SS } from '../state/prefs';
 import { CheckRow, Count, Segmented } from '../ui/controls';
 import { calendar } from '../state/ooo';
 import { currentSprint } from '../../../shared/sprintstate';
@@ -43,7 +43,7 @@ interface DraftState { rag: Rag | null; summary: string; burn: boolean; rm: bool
 const NO_DRAFT: DraftState = { rag: null, summary: '', burn: false, rm: false, since: null };
 function readDraft(plan: string): DraftState {
   try {
-    const o = JSON.parse(SS.get(K.rptDraft(plan)) || '{}') as Record<string, unknown>;
+    const o = JSON.parse(SS.get(K.rptDraft(person.get(), plan)) || '{}') as Record<string, unknown>;
     return { rag: RAG_KEYS.includes(o.rag as Rag) ? o.rag as Rag : null, summary: typeof o.summary === 'string' ? o.summary : '', burn: o.burn === true, rm: o.rm === true,
       since: Number.isInteger(o.since) ? o.since as number : null };
   } catch { return NO_DRAFT }
@@ -103,7 +103,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
   const edit = useCanEdit();
   const { S, C } = usePlan(), raidOn = useRaidOn(), decOn = useDecOn();
   const [draft, setDraft] = useState(() => readDraft(plan)), pick = draft.since;
-  const keep = (p: Partial<DraftState>) => { const n = { ...draft, ...p }; setDraft(n); SS.set(K.rptDraft(plan), JSON.stringify(n)) };
+  const keep = (p: Partial<DraftState>) => { const n = { ...draft, ...p }; setDraft(n); SS.set(K.rptDraft(person.get(), plan), JSON.stringify(n)) };
   const [got, setGot] = useState<{ all: Version[]; now: number } | null>(null), [bad, setBad] = useState<number[]>([]);
   // A version that failed to load drops out of the list, so the default falls back to another (or none) instead of waiting.
   const vs = got ? got.all.filter(x => !bad.includes(x.id)) : null;
@@ -149,7 +149,7 @@ function Draft({ plan, lastAt, onSaved, saves }: { plan: string; lastAt: number 
       const sum = summary.trim();
       const m = await saveReport(plan, { rag, summary: sum, since_vid: since, data: { report: data, since: sinceMeta, links: freezeLinks(sum, S, C) } });
       toast('Report saved.');
-      SS.del(K.rptDraft(plan));
+      SS.del(K.rptDraft(person.get(), plan));
       onSaved(m);
     } catch (e) { toast('Couldn\'t save the report: ' + (e as Error).message) } finally { setBusy(false) }
   };

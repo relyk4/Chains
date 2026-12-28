@@ -21,6 +21,9 @@ describe("PulseTest", () => {
     async test_2_the_pm_changes_the_questions() {
       expect(await call(MO, "PUT", "/api/pulse/questions", { questions: ["Fun?"] })).toEqual([403, { error: "Only the team's PM or an admin can change its questions" }]);
       expect(await call(PAT, "PUT", "/api/pulse/questions", { questions: [" "] })).toEqual([400, { error: "Ask at least one question" }]);
+      // The same question twice (#681), capitals and spacing aside, is refused and changes nothing.
+      expect(await call(PAT, "PUT", "/api/pulse/questions", { questions: ["Pace", "Fun", " pace"] })).toEqual([400, { error: "That question is already on the list" }]);
+      expect((await as(PAT, "GET", "/api/pulse")).questions.length).toBe(5);
       expect((await as(PAT, "PUT", "/api/pulse/questions", { questions: ["Pace", "Fun", "Learning"] })).questions).toEqual(["Pace", "Fun", "Learning"]);
     },
 
