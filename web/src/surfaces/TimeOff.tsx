@@ -14,6 +14,7 @@ import { Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
 import { monDay } from '../../../shared/dates';
@@ -205,14 +206,13 @@ function YearEnd({ row, data }: { row: TimeOffRow; data: Data }) {
 /** + Adjustment (hours with a note) or Set balance from HR… (the balance as of a day). */
 function LedgerDialog({ kind, row, today, year, onClose }: { kind: 'adjust' | 'set'; row: TimeOffRow; today: string; year: number; onClose: () => void }) {
   const first = String(year) === today.slice(0, 4) ? today : `${year}-12-31`;
-  const [day, setDay] = useState(first), [hours, setHours] = useState(''), [note, setNote] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [day, setDay] = useState(first), [hours, setHours] = useState(''), [note, setNote] = useState(''), { busy, err, setErr, run } = useBusy();
   const dirty = day !== first || hours !== '' || note !== '';
   const save = async () => {
     const h = num(hours);
     if (h === null || (kind === 'adjust' && h === 0)) { setErr(kind === 'adjust' ? 'Enter the hours to add, or a negative number to take some away.' : 'Enter the balance in hours.'); return }
     if (kind === 'adjust' && !note.trim()) { setErr('Say what the adjustment is for.'); return }
-    setBusy(true); setErr('');
-    try { await addLedger(row.person_id, kind, day, h, note.trim()); toast(kind === 'adjust' ? `Adjusted ${row.name}'s PTO` : `Set ${row.name}'s PTO balance`); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+    if (await run(() => addLedger(row.person_id, kind, day, h, note.trim()))) { toast(kind === 'adjust' ? `Adjusted ${row.name}'s PTO` : `Set ${row.name}'s PTO balance`); onClose() }
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg" id="to-dlg" labelledBy="to-dlg-h" dismiss="form" dirty={dirty}>
     <h2 id="to-dlg-h">{kind === 'adjust' ? `PTO adjustment for ${row.name}` : `Set ${row.name}'s balance from HR`}</h2>
@@ -223,11 +223,7 @@ function LedgerDialog({ kind, row, today, year, onClose }: { kind: 'adjust' | 's
       </div>
       <label className="field">{kind === 'adjust' ? 'What for' : 'Note (optional)'}<input id="to-note" maxLength={120} value={note} onChange={e => setNote(e.target.value)} /></label>
       <p className="hint">{kind === 'adjust' ? 'Added to the balance on that day; it shows in the ledger and History.' : 'The balance at the end of that day; accrual and PTO after it count on from there.'}</p>
-      {err ? <p className="ferr" id="to-err" role="alert">{err}</p> : null}
-      <div className="btns"><span className="grow"></span>
-        <button type="button" className="btn" id="to-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="to-save" disabled={busy}>Save</button>
-      </div>
+      <FormFoot id="to" err={err} ok="Save" off={busy} onCancel={onClose} />
     </form>
   </DialogShell>;
 }
@@ -238,26 +234,27 @@ function LedgerDialog({ kind, row, today, year, onClose }: { kind: 'adjust' | 's
 function Settings({ data, team, onClose }: { data: Data; team: number | null; onClose: () => void }) {
   const s = data.settings, init = () => Object.fromEntries(data.rows.map(r => [r.person_id, { start: r.start.toFixed(2), rate: r.custom ? r.rate.toFixed(2) : '', joined: r.joined ?? '' }]));
   const [rate, setRate] = useState(s.rate.toFixed(2)), [carry, setCarry] = useState(String(s.carry)), [start, setStart] = useState(s.start);
-  const [per, setPer] = useState(init), [err, setErr] = useState(''), [busy, setBusy] = useState(false), was = init();
+  const [per, setPer] = useState(init), { busy, err, setErr, run } = useBusy(), was = init();
   const dirty = rate !== s.rate.toFixed(2) || carry !== String(s.carry) || start !== s.start || JSON.stringify(per) !== JSON.stringify(was);
   const set = (id: number, k: 'start' | 'rate' | 'joined', v: string) => setPer({ ...per, [id]: { ...per[id]!, [k]: v } });
   const save = async () => {
     const r = num(rate), c = num(carry);
     if (r === null || r < 0) { setErr('The default rate must be hours per pay day.'); return }
     if (c === null || c < 0) { setErr('The carryover limit must be hours, 0 or more.'); return }
-    setBusy(true); setErr('');
-    try {
-      if (r !== s.rate || c !== s.carry || start !== s.start) await saveSettings(team, { ...(r !== s.rate ? { rate: r } : {}), ...(c !== s.carry ? { carry: c } : {}), ...(start !== s.start ? { start } : {}) });
-      for (const row of data.rows) {
-        const a = per[row.person_id]!, b = was[row.person_id]!, ch: { rate?: number | null; joined?: string | null; start_balance?: number } = {};
-        if (a.start !== b.start) { const v = num(a.start); if (v === null) throw new Error(`${row.name}: the starting balance must be hours`); ch.start_balance = v }
-        if (a.rate !== b.rate) { const v = a.rate.trim() ? num(a.rate) : null; if (a.rate.trim() && v === null) throw new Error(`${row.name}: the rate must be hours per pay day`); ch.rate = v }
-        if (a.joined !== b.joined) ch.joined = a.joined || null;
-        if (Object.keys(ch).length) await savePerson(row.person_id, data.year, ch);
-      }
-      await loadTimeOff();
-      onClose();
-    } catch (e) { setErr((e as Error).message); await loadTimeOff() } finally { setBusy(false) }
+    // The list is read again after a refusal too, as part of it may have been saved: Save stays off until then.
+    if (await run(async () => {
+      try {
+        if (r !== s.rate || c !== s.carry || start !== s.start) await saveSettings(team, { ...(r !== s.rate ? { rate: r } : {}), ...(c !== s.carry ? { carry: c } : {}), ...(start !== s.start ? { start } : {}) });
+        for (const row of data.rows) {
+          const a = per[row.person_id]!, b = was[row.person_id]!, ch: { rate?: number | null; joined?: string | null; start_balance?: number } = {};
+          if (a.start !== b.start) { const v = num(a.start); if (v === null) throw new Error(`${row.name}: the starting balance must be hours`); ch.start_balance = v }
+          if (a.rate !== b.rate) { const v = a.rate.trim() ? num(a.rate) : null; if (a.rate.trim() && v === null) throw new Error(`${row.name}: the rate must be hours per pay day`); ch.rate = v }
+          if (a.joined !== b.joined) ch.joined = a.joined || null;
+          if (Object.keys(ch).length) await savePerson(row.person_id, data.year, ch);
+        }
+        await loadTimeOff();
+      } catch (e) { await loadTimeOff().catch(() => {}); throw e }
+    })) onClose();
   };
   return <DialogShell open onClose={onClose} className="ooo-dlg to-set-dlg" id="to-set-dlg" labelledBy="to-set-h" dismiss="form" dirty={dirty}>
     <h2 id="to-set-h">{`PTO settings · ${data.year}`}</h2>
@@ -281,11 +278,7 @@ function Settings({ data, team, onClose }: { data: Data; team: number | null; on
         </table>
       </div>
       <p className="hint">A person who starts mid-year accrues from their start date. Changing a rate applies from the next pay day; past accrual is kept.</p>
-      {err ? <p className="ferr" id="to-set-err" role="alert">{err}</p> : null}
-      <div className="btns"><span className="grow"></span>
-        <button type="button" className="btn" id="to-set-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="to-set-save" disabled={busy}>Save</button>
-      </div>
+      <FormFoot id="to-set" err={err} ok="Save" off={busy} onCancel={onClose} />
     </form>
   </DialogShell>;
 }

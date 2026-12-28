@@ -10,7 +10,7 @@ await smoke(async ({$, $$, d, w, press, typeTo, api}) => {
   $('#note-x').click(); await until(() => $('#news-card'), 'the card');
   ok(/^\d+ new updates$/.test($('.news-t').textContent) && $('#news-btn').getAttribute('aria-label').startsWith('What\'s new, '), 'someone who was here before is told of the updates, on a card and on the sidebar\'s button');
   press('k', d, {ctrlKey: true}); await settle();
-  typeTo($('#qf-q'), 'what\'s new'); await settle();
+  typeTo($('#qf .qf-q'), 'what\'s new'); await settle();
   [...$$('[role=option]')].find(o => o.textContent.includes('What\'s new')).click(); await until(() => $('#news'), 'the page'); await settle();
   const dates = (await api('whatsnew')).seen, ids = $$('[data-news]').map(e => e.dataset.news);
   ok(ids.at(-1) === 'welcome' && ids[0] !== 'gantt-links' && $$('.news-new').length === ids.length - 1 && !$('#news-card'), 'Search opens the page: newest first, the unread updates marked, and no card over it');
