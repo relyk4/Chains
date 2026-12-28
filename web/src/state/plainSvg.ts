@@ -69,12 +69,12 @@ export function plainSvg(el: HTMLElement, o: { light: boolean; cls: string; bg: 
       if (cs.display === 'none') return [];
       const geo = Object.fromEntries(GEO.map(k => [k, e.getAttribute(k) ?? undefined])), op = parseFloat(cs.opacity || '1'), opacity = op < 1 ? op : undefined;
       const kids = () => [...e.children].flatMap(shape);
-      if (tag === 'title') return e.textContent ? [node('title', {}, [e.textContent])] : [];
       if (tag === 'text') return textAt(e.textContent ?? '', Number(geo.x), Number(geo.y) + (cs.dominantBaseline === 'central' ? middleToBase(rule(cs).asc, rule(cs).desc) : 0), look(cs, ...PAINT, ...FONT));
       if (tag === 'stop') { const c = paint({ fill: cs.getPropertyValue('stop-color'), 'fill-opacity': cs.getPropertyValue('stop-opacity') }); return [node('stop', { ...geo, 'stop-color': c?.fill ?? '#ffffff', 'stop-opacity': c ? c['fill-opacity'] : 0 })] }
       if (['g', 'defs', 'pattern', 'linearGradient', 'clipPath'].includes(tag)) {
-        const ks = kids();
-        return ks.some(k => k.tag !== 'title') ? [node(tag, { ...geo, opacity }, ks)] : [];
+        // The page's tooltips go with it as <title>s, which any viewer shows.
+        const ks = kids(), tip = e.getAttribute('data-tip');
+        return ks.length ? [node(tag, { ...geo, opacity }, tip ? [node('title', {}, [tip]), ...ks] : ks)] : [];
       }
       // Inside a clip only the outline counts.
       if (e.parentElement?.tagName === 'clipPath') return [node(tag, geo)];

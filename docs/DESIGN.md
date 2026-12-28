@@ -655,7 +655,11 @@ be optional or also said elsewhere. The page uses no `title` attribute, with
 two exceptions where a tooltip can't attach: the `<title>` inside the map's SVG
 dependency lines and their drag handles, and the link handles and line tags the
 map's drag layer builds outside React (`mapDrag.ts`, `mapLayout.tsx`). Lint
-stops a `title` on any HTML element in JSX.
+stops a `title` on any HTML element in JSX, and an SVG `<title>` outside
+`mapLayout.tsx`. A chart's shapes carry `data-tip` too; a long line adds
+`data-tipat`, which shows the tip where the pointer met it. The roadmap's
+downloaded SVG writes its tips as `<title>`s (`state/plainSvg.ts`), as no
+tooltip of ours goes with the file.
 
 ### Colour picker `.swp`
 `<SwatchPicker value onPick onHex onFocus>` in the feature editor: a `.btn`

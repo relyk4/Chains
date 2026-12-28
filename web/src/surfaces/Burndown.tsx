@@ -87,9 +87,9 @@ function BurnChart({ b, mode, id }: { b: Burn; mode: BurnMode; id: string }) {
     <svg className="vel-svg burn-chart" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img"
       aria-label={`${mode === 'down' ? 'Remaining' : 'Scope and done'} ${u} per working day of ${b.sprint}`}>
       <Axis w={w} ticks={ticks} y={y} f={F} labels={b.days.flatMap((d, i) => (n - 1 - i) % every === 0 ? [{ x: x(i), t: monDay(d), anchor: i === n - 1 ? 'end' as const : i === 0 ? 'start' as const : undefined }] : [])} />
-      {series.map(s => <path key={s.c} className={s.c} d={s.d} data-k={s.c}><title>{s.l}</title></path>)}
-      {b.points.map((p, k) => addedAt.has(p.day) ? <circle key={p.day} className="burn-add" cx={x(k)} cy={y(mode === 'down' ? p.remaining : p.scope)} r="4" data-day={p.day}>
-        <title>{`${monDay(p.day)}: ${round1(addedAt.get(p.day)!)} ${u} added`}</title></circle> : null)}
+      {series.map(s => <path key={s.c} className={s.c} d={s.d} data-k={s.c} data-tip={s.l} data-tipat="" />)}
+      {b.points.map((p, k) => addedAt.has(p.day) ? <circle key={p.day} className="burn-add" cx={x(k)} cy={y(mode === 'down' ? p.remaining : p.scope)} r="4" data-day={p.day}
+        data-tip={`${monDay(p.day)}: ${round1(addedAt.get(p.day)!)} ${u} added`} /> : null)}
     </svg>
     <figcaption className="vel-key">{series.map(s => <span key={s.c}><svg className="vel-sw" viewBox="0 0 10 10" aria-hidden="true"><line className={s.c} x1="0" y1="5" x2="10" y2="5" /></svg>{s.l}</span>)}
       {b.added.length ? <span><svg className="vel-sw" viewBox="0 0 10 10" aria-hidden="true"><circle className="burn-add" cx="5" cy="5" r="4" /></svg>Scope added</span> : null}</figcaption>
