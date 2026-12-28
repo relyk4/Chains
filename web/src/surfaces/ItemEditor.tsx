@@ -23,7 +23,7 @@ import { Ico } from '../ui/Icon';
 import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
-import { bkMove } from './bkMove';
+import { afterPress, bkMove } from './bkMove';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
 import { useDecOn } from '../state/decisions';
@@ -281,7 +281,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit, dock }: Parts):
     const repeats = <label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat; delete t.repeatDay; delete t.repeatStartDay })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label>;
     const body = <>
       {dock ? <>
-        <div className="two">{st}<PsF it={it} f="sprint" id="f-sprint" onPick={v => bkMove(id, v, null, false)} /></div>
+        <div className="two">{st}<PsF it={it} f="sprint" id="f-sprint" onPick={v => afterPress(() => bkMove(id, v, null, false))} /></div>
         <div className="two">{sp}{prio}</div>{prioH}
         <div className="two">{feat}{rel}</div>
         <LabelsField S={S} it={it} />

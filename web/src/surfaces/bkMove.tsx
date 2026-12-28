@@ -18,6 +18,17 @@ const asking = cell<Move | null>(null);
 const focusRow = (id: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`#bkv .bk-row[data-id="${id}"] .bk-name`)?.focus());
 /** Every task the Backlog has, those the filter hides too: what a move is ranked among. */
 export const everyTask = () => backlogTasks(store.get().plan.C, calNames.get()?.now, true);
+// A press under way: from the pointer going down until it is up again.
+let pressing = false;
+document.addEventListener('pointerdown', () => { pressing = true }, true);
+for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => { pressing = false }, true);
+/** Runs f, but not before the press that blurred the field it came from is over (#743): moving a row shifts the list, so
+ * the click would land on another row than the one pressed, or on none. */
+export function afterPress(f: () => void) {
+  if (!pressing) { f(); return }
+  const over = new AbortController(), run = () => { over.abort(); setTimeout(f) };
+  for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, run, { signal: over.signal });
+}
 /** Moves a task to section `to`, before task `before` (null: its end), and keeps focus on it unless told not to. */
 export function bkMove(id: string, to: string, before: string | null, focus = true) {
   // A task the list leaves out (done in another sprint, or filtered) can still be open in the panel, and moves too.

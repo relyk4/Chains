@@ -14,7 +14,7 @@ import { Ico } from '../ui/Icon';
 import { Item as MItem, Sep } from '../ui/menus';
 import { RowMenu } from '../ui/parts';
 import { mselToggle } from './Bulk';
-import { bkMove, bkStep, secName } from './bkMove';
+import { afterPress, bkMove, bkStep, secName } from './bkMove';
 import { OwnerPick, PointsPick, SprintPick, StatusPick } from './bkPickers';
 import { openItem } from './QuickEdit';
 import { fcol, KindGlyph } from './rowbits';
@@ -57,7 +57,7 @@ export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
       </div>
       <div className="bk-l2">
         <StatusPick t={t} label={l} edit={edit} />
-        <SprintPick t={t} label={l} edit={edit} cal={cal} onPick={(to, focus) => bkMove(t.id, to, null, focus)} />
+        <SprintPick t={t} label={l} edit={edit} cal={cal} onPick={(to, focus) => afterPress(() => bkMove(t.id, to, null, focus))} />
         {due === null ? null : <span className={'bk-due' + (od ? ' late' : '')} data-tip={od ? `Overdue by ${days(od)}` : undefined}>{`Target end ${fd(due)}`}</span>}
       </div>
     </div>
