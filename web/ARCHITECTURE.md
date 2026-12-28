@@ -216,7 +216,7 @@ uses the part there, and a Radix part without one gets one there first. The pop-
   ids passed explicitly (`id`, `aria-controls`, `aria-labelledby`).
 - Mounted only while open: a closed menu or dialog's id is absent. Tests check `!$('#more')`, not `.hidden`.
 - Context menus: one Radix `ContextMenu` for the page (`surfaces/ContextMenus.tsx`, `#cm`), built from `CtxMenu`, `CtxItem`,
-  `CtxSub`, `CtxPick` and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
+  `CtxSub`, `CtxWhere` and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
   (`resolve()`) and opens the menu through a zero-size anchor; an unresolved target or a text field keeps the browser's
   menu. A new right-click target is a case in `resolve()` and a body that calls actions the page already has.
 
