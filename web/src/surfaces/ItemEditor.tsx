@@ -69,10 +69,11 @@ function ItemHistory({ id }: { id: string }) {
     try {
       const cs = await api<{ user?: string; ts: number; field: string; old?: string; new?: string }[]>('GET', `/api/plans/${encodeURIComponent(cur.id)}/changes?item=${encodeURIComponent(id)}&limit=100`);
       if (!live()) return;
+      const { S, C } = store.get().plan, say = (t?: string) => linksText(t ?? '', S, C) || 'empty';
       // A read-only snapshot, replaced whole on each load.
       // eslint-disable-next-line @eslint-react/no-array-index-key
       setBody(cs.length ? cs.map((c, i) => <div key={i} className="hc"><div className="hcm"><b>{c.user || ''}</b>{' '}<span className="muted">{dtFmt(c.ts)}</span></div>
-        <div>{(c.old || c.new) && !['Created', 'Deleted', 'Plan created'].includes(c.field) ? <>{c.field + ' '}<span className="hold">{c.old || 'empty'}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{c.new || 'empty'}</span></> : c.field}</div></div>) : <p className="muted">No changes recorded yet.</p>);
+        <div>{(c.old || c.new) && !['Created', 'Deleted', 'Plan created'].includes(c.field) ? <>{c.field + ' '}<span className="hold">{say(c.old)}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{say(c.new)}</span></> : c.field}</div></div>) : <p className="muted">No changes recorded yet.</p>);
     } catch (err) { if (live()) setBody(<p className="muted">{(err as Error).message}</p>) }
   };
   return <details className="more" data-ih={id} onToggle={toggle}><summary><Ico n="chev-right" c="cv" />Change history</summary><div className="ihl">{body}</div></details>;
@@ -405,8 +406,8 @@ export function ItemEditor({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
 }
 /** Comments (#376): only behind a sign-in, since they say who wrote them. */
 function Comments({ id }: { id: string }) {
-  const who = useStore(s => s.signin), cur = useStore(s => s.cur?.id), pid = who !== null ? cur : null, n = useCommentCount(id);
-  return pid ? <EdBox k="comments" title="Comments" n={n} unit="comment"><ItemComments key={`${pid}:${id}:${who}`} pid={pid} id={id} /></EdBox> : null;
+  const pid = useStore(s => (s.signin !== null ? s.cur?.id : null)), n = useCommentCount(id);
+  return pid ? <EdBox k="comments" title="Comments" n={n} unit="comment"><ItemComments key={pid + ':' + id} pid={pid} id={id} /></EdBox> : null;
 }
 /** Files (#417): on the server, so only for a plan stored there. */
 function Files({ id }: { id: string }) {

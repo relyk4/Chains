@@ -3,8 +3,9 @@
 // gets the day only when a check-in changed. Nothing polls while it isn't shown or the tab is hidden.
 import { api } from './api';
 import { cell } from './cell';
+import { chat, pollChat } from './chat';
 import { flush, openPlan, setView, store, toast } from './store';
-import { moduleOn, onSwitch, people, type People } from './team';
+import { moduleOn, people, type People } from './team';
 
 /** The issue a blocker became: plan and plan_name null when it's in a plan you can't view; gone when it was deleted since. */
 export interface RaidRef { plan: string | null; plan_name: string | null; id: string; gone: boolean; status: string | null }
@@ -30,7 +31,8 @@ export const standupTeams = (p: People | null): { v: string; l: string }[] => {
   return [...(admin ? p.teams : p.team ? [p.team] : []).map(t => ({ v: String(t.id), l: t.name })), ...(none ? [{ v: 'none', l: 'No team' }] : [])];
 };
 
-const POLL = 3000;
+/** Every second while the day's chat is on the page (#863), so a message shows about as soon as in the other meetings. */
+const POLL = 3000, CHAT_POLL = 1000;
 const on = () => moduleOn(people.get(), 'standup');
 const shown = () => store.get().v.tool === 'standup';
 const query = () => { const a = standupAt.get(); return new URLSearchParams({ ...(a.team ? { team: a.team } : {}), ...(a.day ? { day: a.day } : {}) }) };
@@ -39,6 +41,7 @@ let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0;
 async function poll(fresh = false) {
   clearTimeout(pollT);
   if (!on() || !shown() || document.visibilityState === 'hidden') return;
+  void pollChat();
   const n = ++asked, at = standupAt.get(), cur = standupDay.get(), q = query();
   if (cur && !fresh) q.set('rev', String(cur.rev));
   try {
@@ -48,7 +51,7 @@ async function poll(fresh = false) {
     // With no day on screen the page itself says so, in place of the placeholder; the next poll tries again.
     if (n === asked) { if (standupDay.get()) toast('Couldn\'t load the standup: ' + (e as Error).message); else standupErr.set((e as Error).message) }
   }
-  if (n === asked) pollT = setTimeout(() => void poll(), POLL);
+  if (n === asked) pollT = setTimeout(() => void poll(), chat.get() ? CHAT_POLL : POLL);
 }
 
 export function showStandup() {
@@ -93,13 +96,11 @@ export const standupHistory = (person: number | null) =>
   api<{ from: string; entries: Entry[] }>('GET', '/api/standups/history?' + (person !== null ? 'person=' + person : new URLSearchParams(standupAt.get().team ? { team: standupAt.get().team } : {}).toString()));
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
-onSwitch(() => { clearTimeout(pollT); asked++; standupAt.set({ team: '', day: standupAt.get().day }); standupDay.set(null); standupErr.set('') });
 people.subscribe(() => {
   if (on()) {
     // Moved off the team shown, or no longer an admin: back to your own rather than one that can't open.
     const { team, day } = standupAt.get();
     if (team && !standupTeams(people.get()).some(t => t.v === team)) pickStandup('', day);
-    else if (!standupDay.get()) void poll(true);
     return;
   }
   clearTimeout(pollT); standupDay.set(null);

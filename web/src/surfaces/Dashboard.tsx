@@ -58,7 +58,7 @@ export function Dashboard() {
     let live = true;
     fetchLayout(tid).then(w => { if (live) setMine({ key: `${me}.${tid}`, w: reconcile(me, tid, w) }) },
       (e: Error) => { if (live) toast('Couldn\'t load your dashboard layout, so this browser\'s copy shows: ' + e.message) });
-    return () => { live = false; flushLayouts() };
+    return () => { live = false; void flushLayouts() };
   }, [me, tid]);
   const own = mine?.key === key ? mine.w : null, widgets = own ?? (b ? fromPins(b.pins) : null);
   const [dlg, setDlg] = useState<Dlg>(null);

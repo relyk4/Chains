@@ -98,7 +98,7 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
           onChange={v => { const t = left.find(x => String(x.id) === v); if (t) add({ team: t.id, name: t.name, level: 'view' }) }} /></label> : null}
         <p className="fh">Only managers can change</p>
         {LOCKS.map(([k, l]) => <CheckRow key={k} cls="fo" data-lock={k} checked={locks.includes(k)} onChange={on => { setLocks(x => LOCKS.map(m => m[0]).filter(m => m === k ? on : x.includes(m))); setDirty(true) }} inner={<span className="fl1">{l}</span>} />)}
-        <p className="hint">People who can edit still change everything else; a change to a locked field is refused.</p>
+        <p className="hint">People who can edit still change everything else; a change to a locked field is refused. These cover the fields of items: a release's own name, date and status aren't locked.</p>
       </> : <p className="hint">Every signed-in person can open, edit, rename and delete this plan.</p>}
     </> : null}
     {err ? <p className="ferr" id="acc-err" role="alert">{err}</p> : null}
