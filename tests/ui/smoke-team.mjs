@@ -897,6 +897,11 @@ try {
     await settle(); await settle();
     await B.more('to-settings');
     const rateIn = B.$(`#to-people tr[data-person="${ids[MO]}"] input[aria-label$="own rate, blank for the default"]`);
+    // Refused partway: Save stays off until the list is read again, so a second press can't resend what was saved.
+    {let free; const held = new Promise(r => {free = r}); fake = (u, o) => o?.method === 'PUT' && String(u).startsWith('/api/timeoff/people/') ? Promise.reject(new Error('no network'))
+      : (o?.method ?? 'GET') === 'GET' && String(u).startsWith('/api/timeoff?') ? held.then(async () => new Response(JSON.stringify(await api(PAT, 'GET', String(u).slice(5))), {status: 200})) : undefined;
+      B.typeTo(rateIn, '8'); B.$('#to-set-save').click(); await new Promise(r => setTimeout(r, 100)); const off = B.$('#to-set-save').disabled; fake = null; free(); await until(() => !B.$('#to-set-save').disabled, 'Save again');
+      ok(off && B.$('#to-set-err')?.textContent.includes('Cannot reach the server'), 'refused PTO settings keep Save off until the list is back, then say why (#1022)')}
     B.typeTo(rateIn, '8'); B.$('#to-set-save').click(); await settle(); await settle();
     ok(!B.$('#to-set-dlg') && cellOf(ids[MO], 2).textContent === '6.67', 'a new rate applies from the next pay day, so today\'s rate stays');
     ok(B.d.activeElement?.id === 'cal-more-btn', 'closing PTO settings gives focus back to the More button: ' + B.d.activeElement?.id);

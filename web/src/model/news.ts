@@ -87,7 +87,7 @@ export interface Entry {
 export const ENTRIES: readonly Entry[] = [
   { id: 'welcome', kind: 'welcome', date: '2026-12-27', title: 'Find your way around', need: {},
     text: 'A short tour of your plan: the Dependency map, adding a task, linking two tasks, dates, search and the keyboard shortcuts.',
-    pictures: [{ name: 'map', alt: 'The Dependency map: tasks as boxes along the days, with lines from each to what waits on it' }],
+    pictures: [{ name: 'map', alt: 'The Dependency map: tasks as boxes from left to right, with a line from each to what waits on it' }],
     steps: [
       { go: 'map', at: '#tab-map', title: 'The Dependency map', pic: 0,
         text: 'Every task is a box, and a line runs from it to each one that waits for it. Read it left to right: what is on the left comes first.' },
@@ -104,14 +104,14 @@ export const ENTRIES: readonly Entry[] = [
     ] },
   { id: 'gantt-links', kind: 'update', date: '2026-12-27', title: 'Drag to link on the Gantt', need: { edit: true, items: true, mouse: true },
     text: 'Point at a task\'s bar and drag the handle at its end onto a milestone: the milestone then waits for that task. An external item has a handle too.',
-    pictures: [{ name: 'gantt-links', alt: 'The handle at the end of a task\'s bar is dragged onto Launch day, and a line joins them', moves: 5 }],
+    pictures: [{ name: 'gantt-links', alt: 'The handle at the end of a task\'s bar is dragged onto Launch day, and a line joins them', moves: 6 }],
     steps: [
       { go: 'gantt', at: '.tk[data-tdrag]', title: 'Drag from the end of a bar', pic: 0,
         text: 'Point at a bar: a handle appears at its end. Drag it onto a milestone, and the milestone waits for that task.' },
     ] },
   { id: 'grid-paste', kind: 'update', date: '2026-12-28', title: 'Edit many cells at once in the Grid', need: { edit: true, items: true, mouse: true },
     text: 'Select a block of cells, then copy, paste or fill down, as in a spreadsheet. It works to and from Excel too.',
-    pictures: [{ name: 'grid-paste', alt: 'One owner is copied in the Grid and pasted over the three tasks below', moves: 7 }],
+    pictures: [{ name: 'grid-paste', alt: 'One owner is copied in the Grid and pasted over the three tasks below', moves: 8 }],
     steps: [
       { go: 'grid', at: '#gridv td.ed[data-k=owner]', title: 'Select, copy, paste', pic: 0,
         text: 'Click a cell, then Shift and click another for a block. Copy it, click where it should go, and paste.' },

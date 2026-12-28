@@ -1,6 +1,5 @@
 // The timeline's task pickers (#564): a click on a milestone or external there lists the plan's tasks by feature, to
 // tick the ones a milestone requires or an external holds up. Every tick is one plan edit on the real link.
-import * as PO from '@radix-ui/react-popover';
 import { Fragment, useMemo, useState } from 'react';
 import { pl } from '../model/core';
 import { markLocked, markTasks, markWhy, setMark, type MarkTask } from '../model/tlPick';
@@ -10,7 +9,7 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { mutate, store, VIEW_ONLY } from '../state/store';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
-import { inFlow, POP_PAD } from '../ui/menus';
+import { PopAt } from '../ui/menus';
 import { openItem } from './QuickEdit';
 
 /** The open picker: its milestone or external, the plan and view it was opened in (leaving either closes it). */
@@ -35,18 +34,14 @@ export function TimelinePick() {
   const at = picking.use(), { C } = usePlan(), view = useStore(s => s.v.view), plan = useStore(s => s.cur?.id);
   const m = at && at.view === view && at.plan === plan ? C.map[at.id] : undefined, id = m?.id;
   const vref = useMemo(() => ({ current: { getBoundingClientRect: () => (id && markEl(id)?.getBoundingClientRect()) || new DOMRect() } }), [id]);
-  return <PO.Root open={!!m} onOpenChange={o => { if (!o) picking.set(null) }}>
-    <PO.Anchor virtualRef={vref} />
-    <PO.Portal>
-      {m ? <PO.Content key={m.id} id="tlpk" className="menu qe tlpk" aria-labelledby="tlpk-h" tabIndex={-1} side="bottom" align="start" sideOffset={6} collisionPadding={POP_PAD} sticky="always" style={inFlow('popover')}
-        onOpenAutoFocus={e => { e.preventDefault(); const b = e.currentTarget as HTMLElement; b.focus(); requestAnimationFrame(() => showFirst(b.querySelector('.pick')!)) }}
-        // A press on its own marker is that marker's click, which closes it.
-        onPointerDownOutside={e => { if ((e.target as Element).closest<HTMLElement>('.tmk')?.dataset.id === m.id) e.preventDefault() }}
-        onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body) markEl(m.id)?.focus({ preventScroll: true }) }}>
-        <Body C={C} m={m} />
-      </PO.Content> : null}
-    </PO.Portal>
-  </PO.Root>;
+  if (!m) return null;
+  return <PopAt key={m.id} at={vref} onClose={() => picking.set(null)} id="tlpk" className="menu qe tlpk" aria-labelledby="tlpk-h" tabIndex={-1} sideOffset={6} sticky="always"
+    onOpenAutoFocus={e => { e.preventDefault(); const b = e.currentTarget as HTMLElement; b.focus(); requestAnimationFrame(() => showFirst(b.querySelector('.pick')!)) }}
+    // A press on its own marker is that marker's click, which closes it.
+    onPointerDownOutside={e => { if ((e.target as Element).closest<HTMLElement>('.tmk')?.dataset.id === m.id) e.preventDefault() }}
+    onCloseAutoFocus={e => { e.preventDefault(); const a = document.activeElement; if (!a || a === document.body) markEl(m.id)?.focus({ preventScroll: true }) }}>
+    <Body C={C} m={m} />
+  </PopAt>;
 }
 
 function Body({ C, m }: { C: Computed; m: Item }) {

@@ -75,7 +75,7 @@ web/
       news.ts           What's new (#988): how far you have read, on the server or in this browser
       tour.ts           the tour that is showing (#990), and the step each was left at
       rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
-    ui/                 Dialog (the modal shell), Confirm (the question before a delete), menus (Radix patterns), controls (icon button, panel header, segmented
+    ui/                 Dialog (the modal shell), Confirm (the question before a delete), form (a saving form's busy state and last row), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
@@ -84,7 +84,7 @@ web/
                         ReleaseEditor, PlanSettings, edparts), ItemPage (+ itemSections, ItemDetails, ItemActivity, ItemMap, itemLink), PanelEdge, History, Import (+ ImportPick), Find, Search
                         (+ searchGroups), Keys (+ commands), Sync, Settings, Integrations, Modules, People, Subscribe,
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
-                        OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
+                        OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooPanel, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
                         Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
                         RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ NewsPicture, Tour, newsGo, newsMine, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
                         hold pieces the views share, legend.html the map legend
@@ -198,13 +198,18 @@ Use the panel's own components for fields, never a copy (`ItemEditor.tsx` export
 
 ## Radix usage
 
-Radix parts are unstyled; the classic classes style them. Two patterns, in `src/ui/menus.tsx`:
+Radix parts are unstyled; the classic classes style them. Only `src/ui/` imports Radix (a lint rule, decision 270): a page
+uses the part there, and a Radix part without one gets one there first. The pop-ups, in `src/ui/menus.tsx`:
 
 - `Menu` (role=menu lists: More, View, Add) with `Item`, `Check` (menuitemcheckbox) and `Sep`. Items are
   `<button role=menuitem>` via `asChild`, with the classic ids and `data-*`. `onSelect` runs after the menu closes.
-- `Pop` (popovers holding fields: account, Filter). For one that needs its own header (Legend), use
-  `@radix-ui/react-popover` directly as Main.tsx does, with `style={inFlow('popover')}`.
-- Both: your own `<button>` is the trigger (with its classic id and classes) and toggles on click, as `menuSet()` did;
+- `Pop` (popovers holding fields under their button: account, Filter, Legend) focuses itself as it opens. `DayPop` is the
+  small one on a calendar day (the Holiday bank, *+2 more*), which focuses its first control.
+- `PopAt` has no button: it opens under an element it draws in place (a Grid cell, the text caret) or a box it measures
+  (quick edit, the timeline's task picker). Its focus, placement and what closes it are Radix's own props, since each
+  of these differs on purpose.
+- All of them, `Info` and the date field's calendar draw `PopBody`: portalled, in flow, over the dialog they came from.
+- `Menu` and `Pop`: your own `<button>` is the trigger (with its classic id and classes) and toggles on click, as `menuSet()` did;
   content is portalled into `<body>` with the classic id, class and `aria-label`; placed 6 px under the trigger and
   slid inside the window (8 px), flipping up when there's more room above. `.menu` is `position:fixed` in components.css, so
   Radix content always carries `inFlow(…)`, or Radix measures it as 0×0.
@@ -217,8 +222,8 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
 - Segmented controls: `Segmented` in `ui/controls.tsx`, on Radix ToggleGroup with `type="multiple"`, which keeps
   `aria-pressed`. A Radix part around a `Tip` goes outside it (`<Part asChild><Tip><button>`), or the tip keeps its focus event from Radix.
 - Mounted only while open: a closed menu or dialog's id is absent. Tests check `!$('#more')`, not `.hidden`.
-- Context menus: one Radix `ContextMenu` for the page (`surfaces/ContextMenus.tsx`, `#cm`), built from `CtxItem`, `CtxSub`
-  and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
+- Context menus: one Radix `ContextMenu` for the page (`surfaces/ContextMenus.tsx`, `#cm`), built from `CtxMenu`, `CtxItem`,
+  `CtxSub`, `CtxWhere` and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
   (`resolve()`) and opens the menu through a zero-size anchor; an unresolved target or a text field keeps the browser's
   menu. A new right-click target is a case in `resolve()` and a body that calls actions the page already has.
 
