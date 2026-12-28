@@ -75,13 +75,15 @@ export function deleteLane(id: string) {
   const es = r0.entries.filter(e => e.lane === id), gone = new Set(es.map(e => e.id)), as = (r0.arrows ?? []).filter(a => gone.has(a.from) || gone.has(a.to));
   mutate(S => { const r = rm(S); r.lanes = r.lanes.filter(x => x.id !== id); r.entries = r.entries.filter(e => e.lane !== id); dropArrows(r, gone) });
   if (laneEdit.get() === id) laneEdit.set('');
-  toast(`Deleted the lane ${l.name.trim() || 'Untitled'}${es.length ? ' and its entries' : ''}`, { label: 'Undo', run: onThisPlan(() => mutate(S => {
-    const r = rm(S);
-    if (r.lanes.some(x => x.id === id)) return;
-    r.lanes.splice(Math.min(at, r.lanes.length), 0, l);
-    r.entries.push(...es.filter(e => !r.entries.some(x => x.id === e.id)));
-    putArrows(r, as);
-  })) });
+  toast(`Deleted the lane ${l.name.trim() || 'Untitled'}${es.length ? ' and its entries' : ''}`, { label: 'Undo', run: onThisPlan(() => {
+    if (store.get().plan.S.roadmap?.lanes.some(x => x.id === id)) { toast('That lane is already back.'); return }
+    mutate(S => {
+      const r = rm(S);
+      r.lanes.splice(Math.min(at, r.lanes.length), 0, l);
+      r.entries.push(...es.filter(e => !r.entries.some(x => x.id === e.id)));
+      putArrows(r, as);
+    });
+  }) });
 }
 /** Takes away the arrows to or from the ids. */
 function dropArrows(r: Roadmap, ids: ReadonlySet<string>) {
@@ -259,12 +261,16 @@ export function deleteEntry(id: string) {
   const as = (r0?.arrows ?? []).filter(a => a.from === id || a.to === id);
   mutate(S => { const r = rm(S); r.entries = r.entries.filter(x => x.id !== id); dropArrows(r, new Set([id])) });
   if (rmEdit.get() === id) rmEdit.set(null);
-  toast(`Deleted ${e.label.trim() || 'the ' + RM_KINDS[e.kind].toLowerCase()}`, { label: 'Undo', run: onThisPlan(() => mutate(S => {
-    const r = rm(S), lane = r.lanes.find(l => l.id === e.lane) ?? r.lanes[0];
-    if (!lane || r.entries.some(x => x.id === id)) return;
-    r.entries.splice(Math.min(at, r.entries.length), 0, { ...e, lane: lane.id });
-    putArrows(r, as);
-  })) });
+  toast(`Deleted ${e.label.trim() || 'the ' + RM_KINDS[e.kind].toLowerCase()}`, { label: 'Undo', run: onThisPlan(() => {
+    const now = store.get().plan.S.roadmap, lane = now?.lanes.find(l => l.id === e.lane) ?? now?.lanes[0];
+    if (now?.entries.some(x => x.id === id)) { toast('That entry is already back.'); return }
+    if (!lane) { toast('The roadmap has no lanes now, so the entry can\'t go back.'); return }
+    mutate(S => {
+      const r = rm(S);
+      r.entries.splice(Math.min(at, r.entries.length), 0, { ...e, lane: lane.id });
+      putArrows(r, as);
+    });
+  }) });
 }
 /** A copy of an entry after it (#571), open in the editor: the same dates, look and links, a little lower when it was
  * placed by hand so the two don't lie on each other. Its arrows are not copied. */

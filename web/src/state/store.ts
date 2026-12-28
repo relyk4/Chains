@@ -122,8 +122,8 @@ export interface AppState {
   /** The conflict dialog's comparison (#690): what the saved copy and this page each changed since this page's last
    * save or load, null while it loads; err when their copy couldn't be loaded. */
   clashDelta: { by: string; theirs: Delta[]; mine: Delta[] } | { err: string } | null;
-  /** act: one button in the toast (Undo after moving an OOO block, #189). */
-  toast: { msg: string; n: number; act?: ToastAct } | null;
+  /** The messages on screen, oldest first; past TOASTS_MAX they wait for a place. */
+  toasts: readonly ToastMsg[];
   me: string; theme: Theme;
   /** Whether the sample note was dismissed for the open plan. */
   noteX: boolean;
@@ -165,7 +165,7 @@ export const store = {
 };
 {
   const S = blank(), v = initView();
-  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, noPlans: false, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, clashDelta: null, toast: null, me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
+  state = { ...computeAll(S, v, null, undefined, false, null), ownerOut: null, who: null, cur: null, plans: [], archList: [], showArch: false, server: { up: false, ver: '' }, bootErr: null, loading: true, noPlans: false, signin: null, localVia: null, gate: null, signOut: null, demo: null, pulled: 0, save: { text: '', cls: '', tip: '' }, conflict: null, clashDelta: null, toasts: [], me: LS.get(K.user) || '', theme: applyTheme(LS.get(K.theme)), noteX: false };
 }
 /** Recompute C from S and the view, then publish. view: only view state changed (setView, editView), so the plan part
  * of C is reused; savePlan says whether S may hold anything new to save. */
@@ -278,15 +278,24 @@ export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state
 }
 
 // ------------------------------------------------------------------ toasts
-let toastT: Timer;
-const TOAST_MS = 4200;
+// How long a message stays, and one with a button, so it can be reached; surfaces/Toasts.tsx draws and times them.
+export const TOAST_MS = 4200, TOAST_ACT_MS = 8000, TOASTS_MAX = 3;
+/** One button in a message. Its run may come after other changes, so it undoes only its own change, or says it can't. */
 export interface ToastAct { label: string; run: () => void }
-/** Show a message; with `act`, a button too, and the toast stays a little longer so it can be reached. */
-export function toast(msg: string, act?: ToastAct) { clearTimeout(toastT); set({ toast: { msg, n: (state.toast?.n || 0) + 1, act } }); toastT = setTimeout(() => set({ toast: null }), act ? 8000 : TOAST_MS) }
-/** Hides the toast now (a cancelled drag takes back the toast it was updating). */
+export interface ToastMsg { msg: string; n: number; act?: ToastAct }
+let toastN = 0;
+/** Show a message, in place of the one without a button that was showing; with `act`, a button too. A message with a
+ * button leaves only when its time is up or it is closed: a full stack drops the one without, or the new one waits. */
+export function toast(msg: string, act?: ToastAct) {
+  const xs = state.toasts;
+  set({ toasts: [...(!act || xs.length === TOASTS_MAX ? xs.filter(x => x.act) : xs), { msg, n: ++toastN, act }] });
+}
+export const newestToast = (xs: readonly ToastMsg[]) => xs.reduce<ToastMsg | undefined>((a, b) => (a && a.n > b.n ? a : b), undefined);
+export function toastShut(n: number) { set({ toasts: state.toasts.filter(t => t.n !== n) }) }
+/** Takes back the message without a button (a cancelled drag's, which it was updating). */
+export function toastClear() { if (state.toasts.some(t => !t.act)) set({ toasts: state.toasts.filter(t => t.act) }) }
 /** run, only while the plan open now is still open: for a toast's Undo, which must never land in another plan. */
 export function onThisPlan(run: () => void): () => void { const id = state.cur?.id; return () => { if (state.cur && state.cur.id === id) run() } }
-export function toastClear() { clearTimeout(toastT); if (state.toast) set({ toast: null }) }
 
 // ------------------------------------------------------------------ preferences
 export function setTheme(t: string) { const v = applyTheme(t); LS.set(K.theme, v); set({ theme: v }) }
@@ -609,7 +618,7 @@ export async function openPlan(id: string, onFail?: (e: Error) => void) {
   conflicted = false; histClear(); behind = false;
   // The last plan's messages (an Undo) go with it. The first plan of a visit leaves what was said while it loaded, such
   // as why an invite link didn't open (#671).
-  if (state.cur) toastClear();
+  if (state.cur) set({ toasts: [] });
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
   const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };

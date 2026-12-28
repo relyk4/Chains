@@ -90,6 +90,6 @@ export function deleteGridView(id: string) {
   const own = s.mine.some(x => x.id === id);
   if (own) put({ mine: s.mine.filter(x => x.id !== id) }); else setShared(vs => vs.filter(x => x.id !== id));
   if (s.active === id) put({ active: DEFAULT_ID, draft: null });
-  // A private view isn't in the plan's Undo, so the toast brings it back; a shared one comes back with Undo.
-  toast(`Deleted the view ${v.name}`, own ? { label: 'Undo', run: () => put({ mine: [...gv.get().mine, v], ...(s.active === id ? { active: id } : {}) }) } : undefined);
+  // A private view isn't in the plan's Undo, so the toast brings it back, and shows it unless another was picked since; a shared one comes back with Undo.
+  toast(`Deleted the view ${v.name}`, own ? { label: 'Undo', run: () => { const now = gv.get(); put({ mine: [...now.mine, v], ...(s.active === id && now.active === DEFAULT_ID && !now.draft ? { active: id } : {}) }) } } : undefined);
 }

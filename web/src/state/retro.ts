@@ -196,8 +196,13 @@ export async function deleteTemplate(t: Template) {
 export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
   // Your unsaved edits to that plan go first, so the server's save of the task doesn't conflict with them.
   if (store.get().cur?.id === f.plan) await flush();
-  if (!await act(card(id) + '/task', f)) return false;
-  toast(`Task added to ${planName}.`, { label: 'Undo', run: () => { void act(card(id) + '/task', {}, 'DELETE').then(ok => { if (ok) toast('Task removed.') }) } });
+  const board = retroBoard.get()?.b.id;
+  if (!board || !await act(card(id) + '/task', f)) return false;
+  // The retro it came from, which may not be the one open by then.
+  toast(`Task added to ${planName}.`, { label: 'Undo', run: () => void api<Board>('DELETE', base(board) + card(id) + '/task', {}).then(b => {
+    if (retroBoard.get()?.b.id === board) newer(b);
+    toast('Task removed.');
+  }, (e: Error) => toast('Couldn\'t take the task out again: ' + e.message)) });
   return true;
 }
 

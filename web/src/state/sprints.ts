@@ -184,7 +184,7 @@ export const editPi = (p: Pi, f: PiFields) => change('PATCH', '/api/pis/' + p.id
 export const deletePi = (p: Pi) => change('DELETE', '/api/pis/' + p.id, { rev: p.rev }, p.name);
 /** Copy the planned SP set by hand in the sprint before `s`. from: that sprint; n: how many people's changed here; undo:
  * puts each back (auto rows to auto), unless someone has changed it since. */
-export async function copyForward(s: Sprint): Promise<{ from: string; n: number; undo: () => Promise<void> }> {
+export async function copyForward(s: Sprint): Promise<{ from: string; n: number; undo: () => Promise<number> }> {
   const url = '/api/capacity?sprint=' + s.id, was = await api<CapTable>('GET', url), now = await api<CapTable & { copied_from: number }>('POST', `/api/capacity/${s.id}/copy`, {});
   const same = (a: CapRow, b: CapRow) => a.planned_sp === b.planned_sp && a.planned_auto === b.planned_auto;
   const moved = now.rows.flatMap(r => { const w = was.rows.find(x => x.person_id === r.person_id); return w && !same(w, r) ? [{ w, r }] : [] });
@@ -193,7 +193,9 @@ export async function copyForward(s: Sprint): Promise<{ from: string; n: number;
     from: sprints.get()?.sprints.find(x => x.id === now.copied_from)?.name ?? 'the sprint before', n: moved.length,
     undo: async () => {
       const cur = (await api<CapTable>('GET', url)).rows;
-      await Promise.all(moved.map(async ({ w, r }) => { const c = cur.find(x => x.person_id === r.person_id); if (c && same(c, r)) await setSp(s, c, 'planned_sp', w.planned_auto ? null : w.planned_sp) }));
+      const mine = moved.flatMap(({ w, r }) => { const c = cur.find(x => x.person_id === r.person_id); return c && same(c, r) ? [{ w, c }] : [] });
+      await Promise.all(mine.map(({ w, c }) => setSp(s, c, 'planned_sp', w.planned_auto ? null : w.planned_sp)));
+      return moved.length - mine.length;
     },
   };
 }

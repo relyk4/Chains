@@ -3,7 +3,7 @@
 import { useState, type PointerEvent as RPointerEvent } from 'react';
 import { longSpan, minTime, type DaySpec } from '../../../shared/timeoff';
 import { monDay } from '../../../shared/dates';
-import { editOoo, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
+import { editOoo, undoOoo, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { toast } from '../state/store';
 import type { Form } from './Ooo';
 
@@ -87,7 +87,7 @@ async function saveMove(o: OooEntry, bl: Block, to: Move, whose: string) {
   const fields = day !== bl.d.day ? { start: day, end: day, days } : { days };
   try {
     const saved = await editOoo(o, fields);
-    if (saved) toast(`Moved ${whose} OOO to ${monDay(day)}, ${longSpan(f, t)}`, { label: 'Undo', run: () => { void editOoo(saved, { start: o.start, end: o.end, days: o.days }).catch((e: Error) => toast(e.message)) } });
+    if (saved) toast(`Moved ${whose} OOO to ${monDay(day)}, ${longSpan(f, t)}`, { label: 'Undo', run: () => void undoOoo(saved, o) });
   } catch (e) {
     toast((e as Error).message);
   }

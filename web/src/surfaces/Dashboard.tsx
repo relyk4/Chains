@@ -53,6 +53,8 @@ function useBoard(tid: number | null, me: number) {
 }
 
 interface Mine { key: string; w: Widget[] | null; ready: boolean; err: string }
+/** The same widgets with the same settings, both as the server or this browser's copy gave them. */
+const same = (a: readonly Widget[] | null, b: readonly Widget[] | null) => JSON.stringify(a) === JSON.stringify(b);
 type Dlg = { add: true } | { set: string } | null;
 
 export function Dashboard() {
@@ -84,27 +86,44 @@ export function Dashboard() {
   const change = (f: (l: Widget[]) => Widget[]) => { if (widgets) put(f(widgets)) };
   const edit = (id: string, x: Partial<Widget>) => change(l => l.map(w => w.id === id ? { ...w, ...x } : w));
   const remove = (w: Widget) => {
-    const before = widgets, was = own;
-    change(l => l.filter(x => x.id !== w.id));
-    toast(`Removed ${titleOf(w)}.`, { label: 'Undo', run: () => { if (before) put(was === null ? null : before) } });
+    if (!widgets || tid === null) return;
+    const was = own, after = widgets.slice(widgets.indexOf(w) + 1).map(x => x.id), rest = widgets.filter(x => x !== w), name = titleOf(w);
+    put(rest);
+    const left = cachedLayout(me, tid).w;
+    toast(`Removed ${name}.`, { label: 'Undo', run: () => {
+      // Only this widget goes back: what changed since stays, and so does a layout picked in place of this one.
+      const now = cachedLayout(me, tid).w;
+      if (now && same(now, left)) put(was === null ? null : widgets);
+      else if (!now || now.length >= MAX_WIDGETS || now.some(x => x.id === w.id)) toast(`${name} can't go back: ${!now ? 'the dashboard shows the team\'s layout now' : now.length >= MAX_WIDGETS ? 'the dashboard is full' : 'it is there already'}.`);
+      else {
+        // Before whichever of those that followed it is still there.
+        const at = now.findIndex(x => after.includes(x.id)), i = at < 0 ? now.length : at;
+        put([...now.slice(0, i), w, ...now.slice(i)]);
+      }
+    } });
   };
   const reset = () => {
     const was = own;
     put(null);
-    toast('Back to the team\'s layout.', { label: 'Undo', run: () => put(was) });
+    toast('Back to the team\'s layout.', { label: 'Undo', run: () => {
+      if (tid !== null && cachedLayout(me, tid).w) toast('The dashboard has changed since, so your earlier layout can\'t come back.'); else put(was);
+    } });
   };
   const share = () => {
     if (!b || !widgets) return;
     // A widget of a plan that's gone or hidden from this person would make the server refuse the whole list.
     const ok = widgets.filter(w => w.kind === 'velocity' || planName(w.plan) !== null), skip = widgets.length - ok.length;
-    const was = b.pins, set = (pins: readonly Widget[], say: string, undo?: () => void) => api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins })
+    const was = b.pins, set = (pins: readonly Widget[], say: string, undo?: (made: Board) => void) => api<Board>('PUT', '/api/dashboard?team=' + b.team_id, { pins })
       .then(n => {
         if (store.get().v.tool !== 'dashboard') return;
         setB(n);
-        toast(say, undo && { label: 'Undo', run: undo });
+        toast(say, undo && { label: 'Undo', run: () => undo(n) });
       }, (e: Error) => toast('Couldn\'t change the team\'s default: ' + e.message));
     void set(ok, `The team's default is now this dashboard, with its sizes and settings${skip ? `, less ${pl(skip, 'widget')} whose plan you can't open` : ''}.`,
-      () => void set(was, 'The team\'s default is back as it was.'));
+      made => void api<Board>('GET', '/api/dashboard?team=' + b.team_id).then(n => {
+        if (same(n.pins, made.pins)) void set(was, 'The team\'s default is back as it was.');
+        else toast('The team\'s default has changed since, so this can\'t be undone.');
+      }, (e: Error) => toast('Couldn\'t change the team\'s default: ' + e.message)));
   };
 
   const full = (widgets?.length ?? 0) >= MAX_WIDGETS, off: Partial<Record<Kind, string>> = {};

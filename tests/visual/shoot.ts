@@ -268,7 +268,7 @@ const STATES: State[] = [
     sv.data.items.find(i => i.type === 'task')!.notes = 'Alex, rev ' + sv.rev;
     await fetch(u, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-User': 'Alex' }, body: JSON.stringify({ data: sv.data, base_rev: sv.rev }) });
     document.dispatchEvent(new Event('visibilitychange'));
-  }); await p.waitForSelector('#toast:not([hidden])'); await p.waitForTimeout(400) } },
+  }); await p.waitForSelector('#toast'); await p.waitForTimeout(400) } },
   // Team states (--demo-users, signed in as Mo): the Calendar's tabs, and a Scrum poker round while voting and revealed.
   ...['team', 'week', 'month', 'year', 'timeoff', 'cap'].map((k): State => ({ name: 'cal-' + k, team: true, prep: k === 'timeoff' || k === 'cap' ? asPat : undefined, run: async p => { await p.waitForSelector('#cal-btn'); await press('#cal-btn')(p); await p.waitForSelector('#calendar'); await press('#cal-tab-' + k)(p); await p.waitForSelector('#cal-p-' + k); await p.waitForTimeout(300) } })),
   // Days off by month (#569): the months table in both units and both federal settings (fed on is the default).

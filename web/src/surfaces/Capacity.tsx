@@ -175,7 +175,7 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
 async function copyLast(s: Sprint) {
   try {
     const { from, n, undo } = await copyForward(s);
-    if (n) toast(`Copied ${from}'s planned SP: ${pl(n, 'person', 'people')} changed.`, { label: 'Undo', run: () => void undo().catch(fail) });
+    if (n) toast(`Copied ${from}'s planned SP: ${pl(n, 'person', 'people')} changed.`, { label: 'Undo', run: () => void undo().then(kept => { if (kept) toast(`${pl(kept, 'person\'s SP has', 'people\'s SP have')} changed since, so ${kept === 1 ? 'it was' : 'they were'} left as ${kept === 1 ? 'it is' : 'they are'}.`) }).catch(fail) });
     else toast(`Nothing to copy: ${from} has no other planned SP set by hand.`);
   } catch (e) { fail(e as Error) }
 }

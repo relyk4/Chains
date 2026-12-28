@@ -37,11 +37,13 @@ export function ItemFiles({ pid, id, onCount }: { pid: string; id: string; onCou
     if (!fs?.length || !l) return;
     setBusy(true);
     // Each file on its own: one refused (too big, plan full) doesn't stop the rest, and the toast names it.
+    const no: string[] = [];
     for (const f of fs) {
-      if (f.size > l.max) { toast(`${f.name} is over ${size(l.max)}, the most one file can be.`); continue }
+      if (f.size > l.max) { no.push(`${f.name} is over ${size(l.max)}, the most one file can be.`); continue }
       try { await api('POST', `${base}/items/${encodeURIComponent(id)}/files`, { name: f.name, data: await b64(f) }) }
-      catch (e) { toast(`Couldn't upload ${f.name}: ${(e as Error).message}`) }
+      catch (e) { no.push(`Couldn't upload ${f.name}: ${(e as Error).message}`) }
     }
+    if (no.length) toast(no.join(' '));
     if (mounted.current) setBusy(false);
     if (pick.current) pick.current.value = '';
     load();

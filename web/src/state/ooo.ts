@@ -140,17 +140,17 @@ interface CapMove { sprint_id: number; sprint: string; planned_sp: number; auto:
 export const oooCapNote = cell<{ person: number; moves: CapMove[] } | null>(null);
 
 /** Resolves to the server's reply (for an add or edit, the entry with its new rev), or null when a 409 meant it
- * wasn't saved (the toast says so); callers offering Undo must not on null. */
-async function change<T>(method: string, url: string, body: unknown, person: number): Promise<T | null> {
+ * wasn't saved (the toast says so: stale, when given); callers offering Undo must not on null. */
+async function change<T>(method: string, url: string, body: unknown, person: number, stale?: string): Promise<T | null> {
   oooCapNote.set(null);
   let r: (T & { capacity?: CapMove[] }) | null = null;
   try {
     r = await api<T & { capacity?: CapMove[] }>(method, url, body);
     if (r.capacity?.length) oooCapNote.set({ person, moves: r.capacity });
   } catch (e) {
-    if (!(e instanceof ApiError) || e.status !== 409) throw e;
+    if (!(e instanceof ApiError) || e.status !== 409 && !(stale && e.status === 404)) throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
-    toast(`${by} changed this OOO just now, so your change wasn't saved. Showing theirs.`);
+    toast(stale ?? `${by} changed this OOO just now, so your change wasn't saved. Showing theirs.`);
   }
   await loadOoo();
   reloadOwnerOut();
@@ -160,6 +160,10 @@ async function change<T>(method: string, url: string, body: unknown, person: num
 interface OooFields { start: string; end: string; note: string; days: DaySpec[]; type: DayType }
 export const addOoo = (person_id: number, f: OooFields) => change<OooEntry>('POST', '/api/ooo', { person_id, ...f }, person_id);
 export const editOoo = (o: OooEntry, f: Partial<OooFields>) => change<OooEntry>('PATCH', '/api/ooo/' + o.id, { ...f, rev: o.rev }, o.person_id);
+/** Puts an entry back as it was before a change, days and types included, unless anyone has changed or deleted it since
+ * that save, which the toast says. */
+export const undoOoo = (saved: OooEntry, was: OooEntry) => change<OooEntry>('PATCH', '/api/ooo/' + saved.id, { start: was.start, end: was.end, days: was.days, rev: saved.rev }, was.person_id, 'That time off has changed since, so this can\'t be undone.')
+  .catch((e: Error) => toast(e.message));
 export const deleteOoo = (o: OooEntry) => change<unknown>('DELETE', '/api/ooo/' + o.id, { rev: o.rev }, o.person_id);
 
 /** Floating holidays per year in the Holiday bank (#149, #208): everyone's (admins), or one person's (their PM or an

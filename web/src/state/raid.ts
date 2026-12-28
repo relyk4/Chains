@@ -52,8 +52,8 @@ export function deleteRaid(id: string) {
   mutate(S => { const rest = (S.raid ?? []).filter(r => r.id !== id); if (rest.length) S.raid = rest; else delete S.raid });
   if (store.get().v.selRaid === id) setView({ selRaid: null });
   toast(`Deleted ${was.title.trim() || 'the entry'}`, { label: 'Undo', run: onThisPlan(() => {
+    if (find(store.get().plan.S, id)) { toast('That entry is already back.'); return }
     mutate(S => {
-      if (find(S, id)) return;
       const xs = [...S.raid ?? []], has = new Set(S.items.map(t => t.id));
       xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
       S.raid = xs;

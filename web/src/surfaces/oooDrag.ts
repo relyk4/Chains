@@ -10,7 +10,7 @@ import { entryDays, shiftDays, type DaySpec } from '../../../shared/timeoff';
 import { pl } from '../model/core';
 import { cell } from '../state/cell';
 import { holidayYears, overridesOf } from '../state/holidays';
-import { calendar, calPick, editOoo, showCal, workedBy, type OooEntry } from '../state/ooo';
+import { calendar, calPick, editOoo, showCal, undoOoo, workedBy, type OooEntry } from '../state/ooo';
 import { toast } from '../state/store';
 import { addMonth, dayRange } from './Ooo';
 import { NO_WORK } from './oooTypes';
@@ -130,18 +130,12 @@ async function save(o: OooEntry, start: string, end: string, whose: string) {
   const verb = end !== o.end && start !== o.start && dayNum(end)! - dayNum(start)! === dayNum(o.end)! - dayNum(o.start)! ? 'Moved' : 'Changed';
   try {
     const saved = await editOoo(o, { start, end });
-    if (saved) toast(`${verb} ${whose} time off to ${dayRange(start, end)}`, { label: 'Undo', run: () => void undo(saved, o) });
+    if (saved) toast(`${verb} ${whose} time off to ${dayRange(start, end)}`, { label: 'Undo', run: () => void undoOoo(saved, o) });
   } catch (e) {
     toast((e as Error).message);
   } finally {
     oooDrag.set(null);
   }
-}
-
-/** Put the entry back as it was, days and types included, at the rev the save left; if someone changed it since, the
- * 409 toast says so and nothing is overwritten. */
-async function undo(saved: OooEntry, was: OooEntry) {
-  try { await editOoo(saved, { start: was.start, end: was.end, days: was.days }) } catch (e) { toast((e as Error).message) }
 }
 
 /** dayAt for cells carrying data-date: the Team grid's header cells (columns; `rows` false, any height counts) or the

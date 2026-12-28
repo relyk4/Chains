@@ -56,8 +56,8 @@ export function deleteDecision(id: string) {
   });
   if (store.get().v.selDec === id) setView({ selDec: null });
   toast(`Deleted ${was.title.trim() || 'the decision'}`, { label: 'Undo', run: onThisPlan(() => {
+    if (find(store.get().plan.S, id)) { toast('That decision is already back.'); return }
     mutate(S => {
-      if (find(S, id)) return;
       const xs = S.decisions ??= [], has = new Set(S.items.map(t => t.id));
       xs.splice(Math.min(at, xs.length), 0, { ...was, items: was.items.filter(x => has.has(x)) });
       for (const d of xs) if (replaced.includes(d.id) && d.status === 'superseded' && !d.supersededBy) d.supersededBy = id;
