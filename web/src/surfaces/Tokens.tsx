@@ -1,13 +1,12 @@
 // Settings > Access tokens (#710): make, see and revoke your access tokens (#707), and for an admin everyone's. Shown
 // only while the module is on and you may use it. The secret shows once, in the dialog that made it, as the calendar
 // feed's address does (Subscribe.tsx): the server keeps only its hash.
-import * as Form from '@radix-ui/react-form';
 import { useEffect, useState, type FormEvent } from 'react';
-import { dayNum, isoDay, today } from '../../../shared/dates';
+import { dayNum, isoDay, today, yearDay } from '../../../shared/dates';
 import { ago, toast } from '../state/store';
 import { people, type Role } from '../state/team';
 import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Token } from '../state/tokens';
-import { Field, FormError, Text, useSend, val } from '../ui/authForm';
+import { Field, Form, FormError, Submit, Text, useSend, val } from '../ui/authForm';
 import { Confirm } from '../ui/Confirm';
 import { Segmented } from '../ui/controls';
 import { CopyField } from './CopyField';
@@ -18,8 +17,6 @@ import { Empty, Skeleton } from '../ui/parts';
 
 const ROLE_AS: Record<Role, string> = { admin: 'an admin', pm: 'a PM', member: 'a member' };
 const ROLE_NAME: Record<Role, string> = { admin: 'Admin', pm: 'PM', member: 'Member' };
-/** A YYYY-MM-DD day as "Mar 21, 2027". */
-const longDay = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 /** How long a new token lasts unless you pick another day. */
 const DEFAULT_DAYS = 90;
 
@@ -55,7 +52,7 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
       {/* Once made, only Done closes it, so a stray click or Esc can't lose the secret before it's copied. */}
       {secret ? <><Secret secret={secret} />
         <div className="btns"><span className="grow"></span><button type="button" className="btn pri" id="tok-done" onClick={close}>Done</button></div></>
-        : <Form.Root id="tok-form" onSubmit={submit} onChange={() => { setDirty(true); clear() }}>
+        : <Form id="tok-form" onSubmit={submit} onChange={() => { setDirty(true); clear() }}>
           <p className="tok-can" id="tok-can"><Ico n="lock" />{`This token can do everything you can do in Relyk Chains as ${ROLE_AS[role]}. It can't make tokens, sign in or set passwords.`}</p>
           <Field name="name" label="Name" empty="Enter a name" err={errs.name} hint="Say what uses it, such as Claude or a nightly script."><Text autoFocus autoComplete="off" /></Field>
           <div className="field" role="group" aria-labelledby="tok-exp-l"><span id="tok-exp-l">Expires</span>
@@ -69,8 +66,8 @@ function NewToken({ role, onMade }: { role: Role; onMade: () => void }) {
           </div>
           <FormError err={errs.form} />
           <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button>
-            <Form.Submit className="btn pri" id="tok-make" disabled={busy}>Create</Form.Submit></div>
-        </Form.Root>}
+            <Submit className="btn pri" id="tok-make" disabled={busy}>Create</Submit></div>
+        </Form>}
     </DialogShell>
   </>;
 }
@@ -93,7 +90,7 @@ function Table({ id, list, onRevoke }: { id: string; list: (Token | OwnedToken)[
       {'person' in t ? <><td>{t.person.name}</td><td className="tok-opt">{t.person.role ? ROLE_NAME[t.person.role] : ''}</td></> : null}
       <td>{t.name}</td>
       <td className="tok-opt">{ago(t.created)}</td>
-      <td>{t.expires === null ? 'Never' : t.expired ? `Expired ${longDay(t.expires)}` : longDay(t.expires)}</td>
+      <td>{t.expires === null ? 'Never' : t.expired ? `Expired ${yearDay(t.expires)}` : yearDay(t.expires)}</td>
       <td className="tok-opt">{t.last_used === null ? 'Not yet' : ago(t.last_used)}</td>
       <td><button className="btn sm quiet danger" data-tok-revoke={t.id} aria-label={`Revoke ${t.name}${'person' in t ? `, ${t.person.name}'s` : ''}`} onClick={() => onRevoke(t)}>Revoke</button></td>
     </tr>)}</tbody>

@@ -3,6 +3,7 @@
 // without a sign-in. The server keeps only the token's hash, so the address shows once, when it is made; Regenerate
 // makes a new one and turns the old one off, and Turn off stops the feed.
 import { useEffect, useState } from 'react';
+import { stampDay } from '../../../shared/dates';
 import { dropFeed, getFeed, newFeed, type Feed } from '../state/ooo';
 import { CopyField } from './CopyField';
 import { DialogShell } from '../ui/Dialog';
@@ -28,7 +29,7 @@ export function SubscribeDialog({ onClose }: { onClose: () => void }) {
     {feed && url ? <CopyField key={url} id="feed-url" btnId="feed-copy" label="Your feed address" what="address" value={url}>
       <p className="hint" id="feed-once">Copy it now; for safety it won't be shown again. Regenerate to get a new one. Anyone with this address can see your team's time off.</p>
     </CopyField> : null}
-    {feed && !url && feed.on ? <p className="hint" id="feed-on">{`You have a feed address, made ${feed.created ? new Date(feed.created * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : 'earlier'}. For safety it isn't shown again: Regenerate makes a new one and turns the old one off.`}</p> : null}
+    {feed && !url && feed.on ? <p className="hint" id="feed-on">{`You have a feed address, made ${feed.created ? stampDay(feed.created) : 'earlier'}. For safety it isn't shown again: Regenerate makes a new one and turns the old one off.`}</p> : null}
     {feed && !feed.on ? <p className="hint" id="feed-none">You have no feed address yet.</p> : null}
     {err ? <p className="ferr" id="feed-err" role="alert">{err}</p> : null}
     <div className="btns">
