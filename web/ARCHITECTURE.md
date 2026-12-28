@@ -207,8 +207,10 @@ Radix parts are unstyled; the classic classes style them. Two patterns, in `src/
   `aria-labelledby` set to the classic heading id, and `onPointerDownOutside`/`onInteractOutside` prevented: classic
   dialogs close from their buttons and Esc only. Focus the classic first field in `onOpenAutoFocus` (prevent the
   default). See Settings.tsx and `Conflict` in App.tsx.
-- Tabs: Radix Tabs with `forceMount` and `hidden={k !== cur}` on each panel (panels keep typed values), and the classic
-  ids passed explicitly (`id`, `aria-controls`, `aria-labelledby`).
+- Tabs: `Tabs` in `ui/Tabs.tsx` (Radix Tabs), which draws only the chosen panel and sets its own ids (`<id>-tab-<value>`,
+  `<id>-p-<value>`). The plan's view tabs in `Main.tsx` are hand-built, since they fold into *More*.
+- Segmented controls: `Segmented` in `ui/controls.tsx`, on Radix ToggleGroup with `type="multiple"`, which keeps
+  `aria-pressed`. A Radix part around a `Tip` goes outside it (`<Part asChild><Tip><button>`), or the tip keeps its focus event from Radix.
 - Mounted only while open: a closed menu or dialog's id is absent. Tests check `!$('#more')`, not `.hidden`.
 - Context menus: one Radix `ContextMenu` for the page (`surfaces/ContextMenus.tsx`, `#cm`), built from `CtxItem`, `CtxSub`
   and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
