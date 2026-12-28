@@ -9,6 +9,7 @@ import { DialogShell } from '../ui/Dialog';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { LOCKS } from '../../../shared/locks';
 import { Select } from '../ui/fields';
+import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Skeleton } from '../ui/parts';
 import { Arm } from './edparts';
@@ -22,7 +23,7 @@ const key = (g: Grant) => (g.person !== undefined ? 'p' + g.person : 't' + g.tea
 
 export function AccessDialog({ onClose }: { onClose: () => void }) {
   const id = useStore(s => s.cur?.id), plan = useStore(s => s.cur?.name) ?? 'this plan', teams = people.use()?.teams ?? [];
-  const [a, setA] = useState<Access | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
+  const [a, setA] = useState<Access | null>(null), { busy, err, setErr, run } = useBusy(), [dirty, setDirty] = useState(false);
   const [q, setQ] = useState(''), [found, setFound] = useState<{ q: string; people: Person[] } | null>(null), [xfer, setXfer] = useState(false);
   const [locks, setLocks] = useState<string[]>([]), [locks0, setLocks0] = useState<string[]>([]);
   useEffect(() => {
@@ -31,39 +32,33 @@ export function AccessDialog({ onClose }: { onClose: () => void }) {
     api<Access>('GET', url(id)).then(x => { if (live) setA(x) }).catch((e: Error) => { if (live) setErr(e.message) });
     api<{ locks: string[] }>('GET', lockUrl(id)).then(x => { if (live) { setLocks(x.locks); setLocks0(x.locks) } }).catch((e: Error) => { if (live) setErr(e.message) });
     return () => { live = false };
-  }, [id]);
+  }, [id, setErr]);
   useEffect(() => {
     const t = q.trim(); let live = true;
     // An empty search clears the list in the handler.
     if (t) peoplePage('all', t, 0, 8, undefined, true).then(r => { if (live) setFound({ q: t, people: r.people }) }).catch((e: Error) => { if (live) setErr(e.message) });
     return () => { live = false };
-  }, [q]);
+  }, [q, setErr]);
   const edit = (f: (x: Access) => Access) => { setA(x => x && f(x)); setDirty(true) };
   const add = (g: Grant) => edit(x => x.grants.some(h => key(h) === key(g)) ? x : { ...x, grants: [...x.grants, g] });
-  const save = async () => {
+  const save = () => run(async () => {
     if (!id || !a) return;
-    setBusy(true); setErr('');
-    try {
-      if (locks.join() !== locks0.join()) await api('PUT', lockUrl(id), { locks });
-      await api('PUT', url(id), { restricted: a.restricted, grants: a.grants.map(g => (g.person !== undefined ? { person: g.person, level: g.level } : { team: g.team, level: g.level })) });
-      await accessChanged();
-      onClose(); toast(a.restricted ? 'Access saved. Only the people and teams listed can open this plan.' : 'This plan is open to everyone again.');
-    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
+    if (locks.join() !== locks0.join()) await api('PUT', lockUrl(id), { locks });
+    await api('PUT', url(id), { restricted: a.restricted, grants: a.grants.map(g => (g.person !== undefined ? { person: g.person, level: g.level } : { team: g.team, level: g.level })) });
+    await accessChanged();
+    onClose(); toast(a.restricted ? 'Access saved. Only the people and teams listed can open this plan.' : 'This plan is open to everyone again.');
+  });
   /** Hands the plan to p (#419) at once, apart from the grants being edited. */
-  const transfer = async (p: Person) => {
+  const transfer = (p: Person) => run(async () => {
     if (!id) return;
-    setBusy(true); setErr('');
-    try {
-      const x = await api<Access>('PUT', `/api/plans/${encodeURIComponent(id)}/owner`, { person: p.id });
-      // With nothing left, the page leaves the plan (#692): the message names it.
-      await accessChanged();
-      if (x.my_access === 'none') { onClose(); toast(`${p.name} now owns ${plan}. You no longer have access to it.`); return }
-      setA(y => y && { ...y, creator: x.creator, can_transfer: x.can_transfer, can_change: x.can_change });
-      setXfer(false); setQ(''); setFound(null);
-      toast(`${p.name} now owns this plan.`);
-    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
+    const x = await api<Access>('PUT', `/api/plans/${encodeURIComponent(id)}/owner`, { person: p.id });
+    // With nothing left, the page leaves the plan (#692): the message names it.
+    await accessChanged();
+    if (x.my_access === 'none') { onClose(); toast(`${p.name} now owns ${plan}. You no longer have access to it.`); return }
+    setA(y => y && { ...y, creator: x.creator, can_transfer: x.can_transfer, can_change: x.can_change });
+    setXfer(false); setQ(''); setFound(null);
+    toast(`${p.name} now owns this plan.`);
+  });
   const others = found?.people.filter(p => p.id !== a?.creator?.id) ?? [];
   // Said for a search that has answered; while the next one runs, the last one's people stay.
   const nobody = (n: number) => found && !n && found.q === q.trim() ? <p className="hint" id="acc-nobody" role="status">{`Nobody matches “${found.q}”.`}</p> : null;

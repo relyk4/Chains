@@ -13,6 +13,7 @@ import { toast } from '../state/store';
 import { Confirm } from '../ui/Confirm';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
+import { FormFoot, useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Item as MItem } from '../ui/menus';
 import { Tip } from '../ui/Tip';
@@ -101,11 +102,10 @@ const close = () => asking.set(null);
 
 function StartDlg({ s }: { s: Sprint }) {
   const [name, setName] = useState(s.name), [goal, setGoal] = useState(s.goal ?? ''), [start, setStart] = useState(s.start), [end, setEnd] = useState(s.end);
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), dirty = name !== s.name || goal !== (s.goal ?? '') || start !== s.start || end !== s.end;
+  const { busy, err, setErr, run } = useBusy(), dirty = name !== s.name || goal !== (s.goal ?? '') || start !== s.start || end !== s.end;
   const go = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
-    setBusy(true); setErr('');
-    change(startSprint(s, { name: name.trim(), goal: goal.trim() || null, start, end }), `${name.trim()} started.`).catch((e: Error) => { setErr(e.message); setBusy(false) });
+    void run(() => change(startSprint(s, { name: name.trim(), goal: goal.trim() || null, start, end }), `${name.trim()} started.`));
   };
   return <DialogShell open onClose={close} className="ooo-dlg" id="sps-dlg" labelledBy="sps-h" dismiss="form" dirty={dirty}>
     <h2 id="sps-h">{`Start ${sprintTitle(s)}`}</h2>
@@ -117,9 +117,7 @@ function StartDlg({ s }: { s: Sprint }) {
       </div>
       <label className="field">Goal<input id="sps-goal" maxLength={200} placeholder="Optional: what the sprint should achieve, in one sentence" value={goal} onChange={e => setGoal(e.target.value)} /></label>
       <p className="hint">It stays active until someone closes it, even past its last day. {from(s)}</p>
-      {err ? <p className="ferr" id="sps-err" role="alert">{err}</p> : null}
-      <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button>
-        <button type="submit" className="btn pri" id="sps-go" disabled={busy}>Start sprint</button></div>
+      <FormFoot id="sps" okId="sps-go" err={err} ok="Start sprint" off={busy} onCancel={close} />
     </form>
   </DialogShell>;
 }

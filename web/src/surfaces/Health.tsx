@@ -12,6 +12,7 @@ import { moduleOn, people } from '../state/team';
 import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr, Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
@@ -89,10 +90,7 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
       {sprints.length ? <label className="field">Sprint<Select id="hc-sprint" value={sprint} onChange={setSprint}
         options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label> : null}
       {sprint === 'name' ? <label className="field">Name<input id="hc-name" maxLength={120} placeholder={def} value={name} onChange={e => setName(e.target.value)} /></label> : null}
-      <div className="btns"><span className="grow"></span>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn pri" id="hc-go" type="submit" disabled={busy}><Ico n="plus" />Start round</button>
-      </div>
+      <FormFoot id="hc-start" okId="hc-go" ok={<><Ico n="plus" />Start round</>} off={busy} onCancel={onClose} />
     </form>
   </>;
 }

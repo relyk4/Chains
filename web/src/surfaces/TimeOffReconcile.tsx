@@ -10,6 +10,7 @@ import { reconcile, type Reconciled, type UnanetLinks } from '../state/timeoff';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 
 const h2 = (n: number) => n.toFixed(2);
@@ -47,10 +48,7 @@ export function ReconcileDialog({ team, onClose }: { team: number | null; onClos
       </div>
       {err ? <p className="ferr" id="to-rec-err" role="alert">{err}</p> : null}
       {res ? <Preview res={res} fills={fills} onLink={link} /> : null}
-      <div className="btns"><span className="grow"></span>
-        <button type="button" className="btn" id="to-rec-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="to-rec-apply" disabled={busy || !res || !todo}>{res && !todo ? 'Nothing to change' : `Apply${todo ? ` ${pl(todo, 'change')}` : ''}`}</button>
-      </div>
+      <FormFoot id="to-rec" okId="to-rec-apply" ok={res && !todo ? 'Nothing to change' : `Apply${todo ? ` ${pl(todo, 'change')}` : ''}`} off={busy || !res || !todo} onCancel={onClose} />
     </form>
   </DialogShell>;
 }
