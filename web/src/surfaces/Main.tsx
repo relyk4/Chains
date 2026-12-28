@@ -188,7 +188,7 @@ function Tabs({ view }: { view: View }) {
     return () => ro.disconnect();
   }, [view]);
   // A click on the Grid tab hands focus to the grid; arrow keys keep it on the tabs.
-  const go = (v: View, kb?: boolean) => { tl.reset = true; setView({ view: v, relPage: v === 'rel' ? null : store.get().v.relPage }); if (v === 'grid' && !kb) setTimeout(() => document.getElementById('gridv')?.focus({ preventScroll: true })) };
+  const go = (v: View, kb?: boolean) => { tl.reset = true; setView({ view: v, relPage: v === 'rel' ? null : store.get().v.relPage }); if (v === 'grid' && !kb) setTimeout(() => document.querySelector<HTMLElement>('#gridv .gt')?.focus({ preventScroll: true })) };
   // APG tabs, automatic activation: Left and Right, Home and End move to a tab and show its view.
   const key = (e: KeyboardEvent) => {
     const ts = [...ref.current!.querySelectorAll<HTMLButtonElement>('[role=tab]')], i = ts.indexOf(e.target as HTMLButtonElement), k = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ts.length - 1 } as Record<string, number>)[e.key];

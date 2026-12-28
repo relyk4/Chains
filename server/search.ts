@@ -33,7 +33,7 @@ function prepare(con: Database, id: string, rev: number, name: string): Entry[] 
   // A plan's own task statuses (#389): a task is found by its status's name too; without st, by its category's first.
   const sts = (Array.isArray(d.statuses) ? d.statuses : []).filter(isDict), stName = (i: Dict) => low((sts.find(x => x.id === i.st && x.cat === i.status) ?? sts.find(x => x.cat === i.status))?.name);
   // A task without its own release is in its feature's (the page's relOf); '-' opts it out.
-  const relOf = (i: Dict): string => { for (let x: Dict | undefined = i, n = 0; x && n < 50; x = byId.get(str(x.parent)), n++) { const v = str(x.rel); if (v) return v === "-" ? "" : relName.get(v) ?? "" } return "" };
+  const relOf = (i: Dict): string => { const v = str(i.rel) || (i.type === "task" ? str(byId.get(str(i.parent))?.rel) : ""); return v === "-" ? "" : relName.get(v) ?? "" };
   const entries: Entry[] = items.map(i => {
     const key = str(i.type === "ext" ? i.ref : i.key), rel = relOf(i), labels = (Array.isArray(i.labels) ? i.labels : []).map(low);
     return { id: str(i.id), type: str(i.type), name: str(i.name), notes: str(i.notes), extra: { key, owner: str(i.owner), status: str(i.status) }, f: {

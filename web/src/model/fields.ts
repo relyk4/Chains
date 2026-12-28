@@ -31,6 +31,8 @@ export function normFields(v: unknown, sid: (x: unknown) => string): CField[] {
   return out;
 }
 
+/** Why cfParse() took nothing for field f. */
+export const cfWhy = (f: CField) => f.type === 'number' ? `${f.name} takes a number.` : f.type === 'date' ? `${f.name} takes a date.` : `${f.name} is one of: ${(f.options ?? []).join(', ') || 'no choices yet'}.`;
 /** A value for field f from a stored value or typed text: '' when empty (the value is cleared), null when it doesn't fit
  * the field (not a number, not a YYYY-MM-DD date, not one of the choices). */
 export function cfParse(f: CField, raw: unknown): CValue | null {

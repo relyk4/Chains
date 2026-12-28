@@ -31,17 +31,18 @@ const longDate = (n: number) => { const d = dObj(n); return `${DOW[wd(n)]}, ${MO
  * caller says why instead (the Grid's toast) and no message shows. A refused text also makes the input invalid to its
  * form (#826), so a dialog's Save doesn't submit the date from before: the browser stops it and the field gets focus. A
  * button that uses a date field's value therefore submits a <form> around both. onFocus also runs as the calendar opens, so a
- * picked date has its undo snapshot. `label` names the input alone (give it an id); without one, use aria-label.
+ * picked date has its undo snapshot. `typed` is text the field opens with as if typed over the value (a Grid cell's
+ * first key). `label` names the input alone (give it an id); without one, use aria-label.
  */
-export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, outside, check, required, clearable = !required, label, ref, id, disabled, ...rest }: {
+export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, max, outside, check, required, clearable = !required, typed, label, ref, id, disabled, ...rest }: {
   label?: ReactNode; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void; onFocus?: () => void; onRefuse?: (why: string) => void; min?: string; max?: string;
-  outside?: string; check?: (v: string) => string; required?: boolean; clearable?: boolean; ref?: Ref<HTMLInputElement>; id?: string; disabled?: boolean; placeholder?: string; 'aria-label'?: string;
+  outside?: string; check?: (v: string) => string; required?: boolean; clearable?: boolean; typed?: string; ref?: Ref<HTMLInputElement>; id?: string; disabled?: boolean; placeholder?: string; 'aria-label'?: string;
   'aria-describedby'?: string; 'aria-invalid'?: boolean; onKeyDown?: KeyboardEventHandler<HTMLInputElement>; onBlur?: FocusEventHandler<HTMLInputElement>;
 } & Data) {
   const inp = useRef<HTMLInputElement>(null), cb = useRef({ value, onChange, onCommit, onRefuse, min, max, outside, check, required });
   // from: the value before this edit's typing; keep: a value put back after a refusal, which leaves the typed text up;
   // refused: the text refused and why, so the mark goes while the text is another and is back if it's typed again.
-  const from = useRef<string | null>(null), keep = useRef<string | null>(null), refused = useRef({ text: '', why: '' });
+  const from = useRef<string | null>(typed === undefined ? null : value), shown = useRef(value), keep = useRef<string | null>(null), refused = useRef({ text: '', why: '' });
   const [open, setOpen] = useState(false), [mark, setMark] = useState(NO_MARK), cls = usePopClass('menu dcal'), uid = useId(), errId = (id ?? uid) + '-err';
   useLayoutEffect(() => { cb.current = { value, onChange, onCommit, onRefuse, min, max, outside, check, required } });
   /** What the text means now: its date, or why it's refused. */
@@ -56,6 +57,8 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
   // Show the value when it changed elsewhere (Undo, Use today), but not over a typed text that already means it.
   useEffect(() => {
     const el = inp.current!;
+    if (shown.current === value) return;
+    shown.current = value;
     if (keep.current === value) { keep.current = null; return }
     if (readDate(el.value, false) !== value) { el.value = value; from.current = null }
   }, [value]);
@@ -92,7 +95,7 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
   const say = bad && !onRefuse, desc = [rest['aria-describedby'], say ? errId : ''].filter(Boolean).join(' ') || undefined;
   const field = <PO.Root open={open} onOpenChange={o => { if (o) onFocus?.(); setOpen(o) }}>
     <PO.Anchor asChild><span className="datef">
-      <input {...rest} ref={setRef} id={id} type="text" defaultValue={value} disabled={disabled} autoComplete="off" spellCheck={false}
+      <input {...rest} ref={setRef} id={id} type="text" defaultValue={typed ?? value} disabled={disabled} autoComplete="off" spellCheck={false}
         placeholder={rest.placeholder ?? 'YYYY-MM-DD'} onFocus={onFocus} aria-invalid={bad ? true : rest['aria-invalid']} aria-describedby={desc}
         onInvalid={e => {
           // Focus in place of the browser's own bubble; the message is already under the field.
