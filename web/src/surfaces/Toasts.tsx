@@ -24,7 +24,7 @@ function stopRepeat() {
 
 /** One message. last: the newest, which has the ids. alone: no other is there. */
 function Message({ t, last, alone, leave }: { t: ToastMsg; last: boolean; alone: boolean; leave: () => void }) {
-  const [ms] = useState(() => left.get(t) ?? (t.act ? TOAST_ACT_MS : TOAST_MS)), run = useRef({ ms, since: 0 }), clicked = useRef(false), li = useRef<HTMLLIElement>(null);
+  const [ms] = useState(() => left.get(t) ?? (t.act ? TOAST_ACT_MS : TOAST_MS)), run = useRef({ ms, since: 0 }), clicked = useRef(false), touch = useRef(false), li = useRef<HTMLLIElement>(null);
   const [held, setHeld] = useState(false), pause = () => { const r = run.current; if (r.since) { r.ms -= Date.now() - r.since; r.since = 0 } }, { n } = t;
   useEffect(() => {
     const r = run.current;
@@ -33,7 +33,7 @@ function Message({ t, last, alone, leave }: { t: ToastMsg; last: boolean; alone:
   }, [t]);
   useEffect(() => {
     if (!held) return;
-    const el = li.current, shut = () => toastShut(n), still = !alone && el?.matches(':hover'), timer = still ? 0 : setTimeout(shut, HOLD_MS);
+    const el = li.current, shut = () => toastShut(n), still = !alone && !touch.current && el?.matches(':hover'), timer = still ? 0 : setTimeout(shut, HOLD_MS);
     if (still) el!.addEventListener('pointerleave', shut);
     return () => { clearTimeout(timer); el?.removeEventListener('pointerleave', shut) };
   }, [held, alone, n]);
@@ -41,6 +41,7 @@ function Message({ t, last, alone, leave }: { t: ToastMsg; last: boolean; alone:
   useEffect(() => held ? () => toastShut(n) : undefined, [held, n]);
   const press = (e: MouseEvent) => { clicked.current = e.detail > 0; if (!clicked.current) stopRepeat() };
   return <T.Root ref={li} className={'toast' + (held ? ' held' : '')} id={last ? 'toast' : undefined} data-toast={n} duration={held ? Infinity : ms} aria-hidden={held || undefined} tabIndex={held ? -1 : 0}
+    onPointerDown={e => { touch.current = e.pointerType !== 'mouse' }} onMouseDown={e => { if (held) e.preventDefault() }}
     style={{ pointerEvents: undefined }} open onOpenChange={() => { leave(); if (clicked.current && !held) setHeld(true); else toastShut(n) }} onPause={pause} onResume={() => { run.current.since = Date.now() }}>
     <T.Description className="toast-m">{t.msg}</T.Description>
     {t.act ? <T.Action asChild altText={t.act.label} onClick={e => { press(e); t.act!.run() }}><button className="btn sm toast-act" id={last ? 'toast-act' : undefined}>{t.act.label}</button></T.Action> : null}
