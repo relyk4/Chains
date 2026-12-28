@@ -3,15 +3,15 @@
    .sm (compact). aria-pressed=true shows a toggle as on; data-armed is the "click again to confirm" state (arm()). */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--ctl);padding:0 var(--s4);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-medium);line-height:1.2;white-space:nowrap;cursor:pointer;text-decoration:none}
 @media(hover:hover){.btn:hover{background:var(--chrome)}}
-.btn:disabled{opacity:.4;cursor:not-allowed;background:var(--bg)}
+.btn:is(:disabled,[aria-disabled=true]){opacity:.4;cursor:not-allowed;background:var(--bg)}
 .btn.pri{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
 @media(hover:hover){.btn.pri:hover{background:var(--solid-hover)}}
 .btn.pri{--press:var(--press-solid)}
 .btn.quiet{border-color:transparent;background:none;padding:0 var(--s3)}
 @media(hover:hover){.btn.quiet:hover{background:var(--hover)}}
-.btn.quiet:disabled{background:none}
+.btn.quiet:is(:disabled,[aria-disabled=true]){background:none}
 /* A main action that can't run yet looks like any off button, not a faded accent (#514). */
-.btn.pri:disabled{background:var(--bg);border-color:var(--hair);color:var(--ink)}
+.btn.pri:is(:disabled,[aria-disabled=true]){background:var(--bg);border-color:var(--hair);color:var(--ink)}
 .btn[aria-pressed=true]{background:var(--pick);color:var(--accent);border-color:var(--pick-line)}
 .btn.danger{color:var(--red)}
 @media(hover:hover){.btn.danger:hover{background:var(--red-soft);border-color:var(--red)}}
