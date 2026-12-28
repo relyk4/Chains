@@ -143,7 +143,7 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
     {step ? <CmdAside className="qf-step"><IconButton icon="chev-left" id="qf-back" className="sm quiet" label="Back" tip="Back (Backspace)" onClick={() => { back(); input.current?.focus() }} /><span className="qf-step-n">{title}</span></CmdAside> : null}
     {/* Focus stays in the box from step to step, so where it leads is said. */}
     <p className="vh" role="status">{step ? `${title}. Backspace goes back.` : ''}</p>
-    <CmdInput ref={input} className="qf-q" placeholder={!step ? 'Search, or type a filter like owner:' : step.step ? STEP_HINT[step.step] : 'What do you want to do?'} value={q} onValueChange={setQ} />
+    <CmdInput ref={input} className="qf-q" placeholder={!step ? 'Search, or type a filter like owner:' : !n ? 'Backspace goes back to search' : step.step ? STEP_HINT[step.step] : 'What do you want to do?'} value={q} onValueChange={setQ} />
     {step ? null : <Chips q={q} setQ={setQ} />}
     <div id="qf-list" className="qf-list" ref={list} onMouseDown={e => e.preventDefault()} onScroll={scrolled}>
       <CmdList label="Results">
