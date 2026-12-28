@@ -213,8 +213,21 @@ export const DST: Record<DecStatus, string> = { proposed: 'Proposed', decided: '
  * stop there too, and what is shown is what is kept. */
 export const LOG_MAX = { title: 200, by: 200, owner: 200, decision: 10000, why: 10000, options: 10000, notes: 10000 } as const;
 const MAX_DEC = 1000, txt = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
+/** Breaks each loop of replaced decisions (#881): a whole-plan save can store one, where every decision in it is
+ * superseded and none is in force. The last link of a loop, followed from its first decision in the list, goes. */
+function breakLoops(ds: readonly Decision[]): void {
+  const by = new Map(ds.map(d => [d.id, d])), done = new Set<string>();
+  for (const d of ds) {
+    const path = new Set<string>();
+    for (let at: Decision | undefined = d; at && !done.has(at.id); at = at.supersededBy ? by.get(at.supersededBy) : undefined) {
+      path.add(at.id);
+      if (at.supersededBy && path.has(at.supersededBy)) delete at.supersededBy;
+    }
+    for (const id of path) done.add(id);
+  }
+}
 /** The stored decisions made whole: ids kept to [\w-]{1,64} (as sid renames them), links only to items the plan holds,
- * and a replacement only when it names another decision. */
+ * and a replacement only when it names another decision and closes no loop. */
 export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id: string) => boolean): Decision[] {
   const seen = new Set<string>(), out: Decision[] = [];
   for (const d of Array.isArray(ds) ? ds : []) {
@@ -229,6 +242,7 @@ export function normDecisions(ds: unknown, sid: (x: unknown) => string, has: (id
     if (out.length === MAX_DEC) break;
   }
   for (const o of out) if (o.supersededBy && (o.status !== 'superseded' || o.supersededBy === o.id || !seen.has(o.supersededBy))) delete o.supersededBy;
+  breakLoops(out);
   return out;
 }
 /** The decisions `id` replaces, directly or through others (#633): naming any of them as its replacement would close a
