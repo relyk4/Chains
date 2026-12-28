@@ -18,6 +18,7 @@ import { daysOf, type OooRow } from "./ooo";
 import { dayWeight } from "../shared/timeoff";
 import { perDay } from "../shared/capacity";
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor, type Cadence } from "../shared/cadence";
+import { mayPriv, seesSprints } from "./privs";
 import { dateArg, err, type Reply } from "./routes";
 import { teamPis } from "./pis";
 import { renameSprints, sprintNames } from "./sprintrename";
@@ -62,6 +63,8 @@ interface CadenceRow extends Cadence { team_id: number; updated_by: number | nul
 interface CapRow { sprint_id: number; person_id: number; planned_sp: number | null; base_sp: number | null; completed_sp: number | null; synced_sp: number | null; ext_id: string | null; counted: number | null; updated_by: number | null; updated: number; rev: number }
 
 export const NOT_ALLOWED = "Only an admin or the team's PM can change sprints and story points";
+/** For what the Manage sprints privilege (#748) allows too. */
+export const NOT_SPRINTS = "Only an admin, the team's PM or someone they let manage sprints can change sprints";
 /** The longest a sprint may run. */
 export const MAX_DAYS = 120;
 /** The most SP one person may be given in one sprint. */
@@ -267,7 +270,7 @@ export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person
 }
 
 /** The 400 when another of the team's sprints has the name: items name their sprint, so the two couldn't be told apart (#746). */
-const taken = (con: Database, team: number, name: string, except: number): Reply | null =>
+export const taken = (con: Database, team: number, name: string, except: number): Reply | null =>
   sprintNames(con, team).some(x => x.id !== except && sameName(x.name, name)) ? err(400, `${name} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`) : null;
 
 /** Write a sprint's edited fields, with a new revision when any changed; the caller logs it. A Reply is why not. */
@@ -304,7 +307,7 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     if (p.length === 1 && method === "GET") {
       const team = teamArg(q.get("team"), me);
       if (Array.isArray(team)) return team;
-      if (team !== null && team !== me.team_id && !canSee(me, { team_id: team })) return err(403, "You can only see your own team's sprints");
+      if (team !== null && team !== me.team_id && !seesSprints(con, me, team)) return err(403, "You can only see your own team's sprints");
       if (team !== null) fillCadence(con, team, me);
       return [sprintList(con, me, team), 200];
     }
@@ -314,7 +317,7 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
       if (Array.isArray(team)) return team;
       if (team === null) return err(400, "You are not on a team, so there is nowhere to add a sprint");
       if (!con.query("SELECT 1 FROM teams WHERE id=?").get(team)) return err(404, "Team not found");
-      if (!can(me, "team", { team_id: team })) return err(403, NOT_ALLOWED);
+      if (!mayPriv(con, me, "sprints", team)) return err(403, NOT_SPRINTS);
       const f = sprintFields(b, null);
       if (Array.isArray(f)) return f;
       const clash = overlap(con, team, f.start, f.end, 0) ?? taken(con, team, f.name, 0);
@@ -328,10 +331,10 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     }
     if (p.length !== 2) return err(404, "Unknown endpoint");
     const s = Number.isInteger(Number(p[1])) ? sprintById(con, Number(p[1])) : null;
-    if (!s || !canSee(me, { team_id: s.team_id })) return err(404, "Sprint not found");
+    if (!s || !seesSprints(con, me, s.team_id)) return err(404, "Sprint not found");
     if (method === "GET") return [sprintJson(con, s), 200];
     if (method !== "PATCH" && method !== "DELETE") return err(404, "Unknown endpoint");
-    if (!can(me, "team", { team_id: s.team_id })) return err(403, NOT_ALLOWED);
+    if (!mayPriv(con, me, "sprints", s.team_id)) return err(403, NOT_SPRINTS);
     const conflict = stale(con, b, "sprint", s.rev, s.id, () => sprintJson(con, s));
     if (conflict) return conflict;
     const ts = now();
@@ -419,10 +422,11 @@ function copyPlanned(con: Database, me: Person, s: SprintRow, ts: number): { pre
 const cadenceRow = (con: Database, team: number) => con.query("SELECT * FROM sprint_cadence WHERE team_id=?").get(team) as CadenceRow | null;
 const cadenceRec = (c: CadenceRow): Dict => ({ team_id: c.team_id, weeks: c.weeks, first: c.first, pattern: c.pattern, first_n: c.first_n, ahead: c.ahead, rev: c.rev });
 
-/** The sprint list GET /api/sprints and the cadence endpoints reply with. */
+/** The sprint list GET /api/sprints and the cadence endpoints reply with. can_edit: change the sprints, by role or
+ * privilege (#748); can_setup: the rest too (capacity, PIs, the cadence, how sprints start), by role alone. */
 export function sprintList(con: Database, me: Person, team: number | null): Dict {
   const c = team === null ? null : cadenceRow(con, team);
-  return { team_id: team, can_edit: team !== null && can(me, "team", { team_id: team }), cadence: c && cadenceRec(c), ...(team === null ? {} : { by_hand: byHand(con, team) }),
+  return { team_id: team, can_edit: team !== null && mayPriv(con, me, "sprints", team), can_setup: team !== null && can(me, "team", { team_id: team }), cadence: c && cadenceRec(c), ...(team === null ? {} : { by_hand: byHand(con, team) }),
     sprints: (team === null ? [] : teamSprints(con, team)).map(s => withTotals(con, s)), pis: team === null ? [] : teamPis(con, team) };
 }
 

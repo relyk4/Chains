@@ -85,7 +85,7 @@ describe("PeopleTest", () => {
       await refused("pat@agency.mil", "DELETE", `/api/teams/${dp}`, {});
       const ps = await as("pat@agency.mil", "GET", "/api/people");
       const canOf = (id?: number) => ps.find((x: Json) => x.id === id).can;
-      expect([canOf(ids.mo), canOf(ids.kim), canOf(ids.wes), canOf(ids.root)]).toEqual([["name", "team", "role", "capacity"], ["name", "team"], [], []]);
+      expect([canOf(ids.mo), canOf(ids.kim), canOf(ids.wes), canOf(ids.root)]).toEqual([["name", "team", "role", "capacity", "privs"], ["name", "team"], [], []]);
     },
 
     async test_6_member_changes_only_their_own_name() {

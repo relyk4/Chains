@@ -7,16 +7,16 @@ import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, heldUp, inTop, linkBase, linkState, planTeams, prioPut, prioWhy, rkTxt, ROOT, stateSay, tasksUnder, taskState } from '../model/compute';
-import { markAt, markRows, placeMark } from '../model/items';
+import { downOf, featsOf, held, heldBy, heldUp, linkBase, linkState, planTeams, prioPut, prioWhy, rkTxt, stateSay, tasksUnder, taskState } from '../model/compute';
+import { markAt, markRows, parentsOf, placeMark, setParent } from '../model/items';
 import { setLink } from '../model/tlPick';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useCanEdit, useStore } from '../state/hooks';
-import { del, edLk, move, moveGate, moveSteps, moveTo, placeItem, prioMove, gateTxt, allowTxt } from '../state/items';
+import { del, edLk, move, moveGate, moveSteps, moveTo, prioMove, gateTxt, allowTxt } from '../state/items';
 import { openItemPage } from '../state/itemRoute';
 import { K, LS } from '../state/prefs';
-import { beginEdit, dtFmt, mutate, soft, store, toast } from '../state/store';
+import { beginEdit, dtFmt, mutate, soft, store } from '../state/store';
 import { calNames, psNames, psOpts } from '../state/planCal';
 import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
@@ -26,6 +26,8 @@ import { ItemLink } from './itemLink';
 import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, linkWarn, ItemChip, J, lateTxt, nameOf, RowOwner } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
+import { putOwner } from '../model/cells';
+import { putCell } from '../state/cells';
 import { afterPress, bkMove } from './bkMove';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
@@ -46,8 +48,8 @@ import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
 import { openItem } from './QuickEdit';
-import { hrs, hrsWhy, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
-import { ownerChoices, readOwner, sameText, type OutPerson } from '../model/ownerout';
+import { hrs, hrsWhy, leftOf, MAX_HRS, sumTxt, TIME_KEYS, TIME_LBL, timeSum } from '../model/time';
+import { ownerChoices, sameText } from '../model/ownerout';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -100,29 +102,13 @@ function ItemHistory({ id }: { id: string }) {
 
 // ------------------------------------------------------------------ fields
 export const itm = (S: Plan, id: string) => S.items.find(i => i.id === id);
-/** Writes a task's story points (#157) from typed text; blank unsets them. false when the text isn't 0 to MAX_SP in halves. */
-export function setSp(id: string, text: string) {
-  const t = text.trim(), n = Number(t);
-  const why = spWhy(t); if (why) { toast(why); return false }
-  if ((t ? n : undefined) === itm(store.get().plan.S, id)?.sp) return true;
-  mutate(S => { const it = itm(S, id)!; if (t) it.sp = n; else delete it.sp });
-  return true;
-}
 export function SpField({ it, id }: { it: Item; id: string }) {
-  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} check={spWhy} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
-}
-/** Writes one of a task's hours (#401) from typed text; blank unsets it. false when the text isn't hours in range. */
-export function setHrs(id: string, k: TimeKey, text: string) {
-  const n = parseHrs(text);
-  if (n === null) { toast(hrsWhy(k, text)); return false }
-  if ((n === '' ? undefined : n) === itm(store.get().plan.S, id)?.[k]) return true;
-  mutate(S => { const it = itm(S, id)!; if (n === '') delete it[k]; else it[k] = n });
-  return true;
+  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} check={spWhy} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => putCell(it.id, 'sp', v)} /></label>;
 }
 export function TimeFields({ it }: { it: Item }) {
   const l = leftOf(it);
   return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5} check={v => hrsWhy(k, v)}
-    value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => setHrs(it.id, k, v)} /></label>)}</div>;
+    value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => putCell(it.id, k, v)} /></label>)}</div>;
 }
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 /** A text field typed straight into the item: one Undo step per visit (beginEdit + soft). */
@@ -135,13 +121,6 @@ function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
   const trim = () => { const t = it.team.trim(); if (t !== it.team) soft(S => { const o = itm(S, it.id); if (o) o.team = t }) };
   return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
     {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
-}
-/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see);
- * `was` is the one linked before the typing, who keeps the link when several share the name. */
-export function putOwner(o: Item, v: string, ps: readonly OutPerson[] | undefined, was = o.ownerId) {
-  const r = readOwner(v, ps ?? [], was);
-  o.owner = r.owner;
-  if (r.id !== undefined) o.ownerId = r.id; else delete o.ownerId;
 }
 /** The people an owner box offers (#200), those from People & teams the user may see, when the owner-out flags are on:
  * `list` for the box's `list` attribute (none without people) and the datalist to render beside it. */
@@ -263,11 +242,10 @@ export function GateRow({ C, it }: { C: Computed; it: Item }) {
 /** "Show under" for milestones and externals: their top section, between objectives, or any objective or feature; and
  * "Position" among that group's rows (#175). It only moves the row. */
 export function UnderRow({ C, it }: { C: Computed; it: Item }) {
-  const o = (n: Item, pad: string) => ({ v: n.id, l: `${pad}${C.lbl[n.id]} ${n.name}` }), { g, k } = markAt(C, it.id), R = markRows(C, it.id, g);
-  // A new group keeps its order in S.items for the top section (as before #175) and puts it last anywhere else.
-  const set = (v: string) => mutate((S, C) => { const g = v === '' ? null : v; placeMark(S, C, it.id, g, g === null ? S.items.filter(n => n.type === it.type && inTop(n) && S.items.indexOf(n) < S.items.indexOf(itm(S, it.id)!)).length : markRows(C, it.id, g).length) });
+  const { g, k } = markAt(C, it.id), R = markRows(C, it.id, g);
+  const set = (v: string) => mutate((S, C) => setParent(S, C, it.id, v));
   const pos = [{ v: '0', l: 'First' }, ...R.slice(0, -1).map((n, i) => ({ v: String(i + 1), l: `After ${C.lbl[n.id]} ${n.name}` })), ...R.length ? [{ v: String(R.length), l: 'Last' }] : []];
-  return <><div className="two"><label className="field">Show under<Select id="f-parent" data-f="parent" value={g ?? ''} onChange={set} options={[{ v: '', l: `${it.type === 'ms' ? 'Milestones' : 'External dependencies'} section (top)` }, { v: ROOT, l: 'Between objectives' }, ...(C.kids.root || []).filter(n => n.type === 'obj').flatMap(ob => [o(ob, ''), ...featsOf(C, ob).map(f => o(f, '\u00a0\u00a0\u00a0'))])]} /></label>
+  return <><div className="two"><label className="field">Show under<Select id="f-parent" data-f="parent" value={g ?? ''} onChange={set} options={parentsOf(C, it.type).map(p => ({ v: p.id, l: '\u00a0'.repeat(3 * p.lvl) + p.name }))} /></label>
     {R.length ? <label className="field">Position<Select id="f-pos" value={String(k)} onChange={v => mutate((S, C) => placeMark(S, C, it.id, g, +v))} options={pos} /></label> : null}</div>
     <p className="hint">This only changes where its row appears. It doesn't add links.</p></>;
 }
@@ -329,7 +307,7 @@ export function taskFields(p: Parts) {
     const frn = relName(S, C.map[it.parent!]?.rel || ''), w = linkWarn(C, id), rk = C.rank[id];
   return {
     st: statusF(p),
-    feat: <label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>,
+    feat: <label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => setParent(S, C, id, p))} options={parentsOf(C, 'task').map(p => ({ v: p.id, l: p.name }))} /></label>,
     rel: <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label>,
     prio: <label className="field">Priority<NumberField id="f-prio" min={1} check={prioWhy} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
         onCommit={val => { const t = val.trim(), n = +t, r = C.rank[id] || null; if (t ? n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>,

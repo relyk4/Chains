@@ -507,6 +507,41 @@ things:
 - **A field that kind of item doesn't have** shows a dash. Point at it to see
   why ("Milestones have one date: Target end").
 
+Rows can be changed too:
+
+- **Add**: *Add task*, *Add feature*, *Add objective*, *Add milestone* and *Add
+  external dependency*, or *Insert row* above or below in a row's ⋯ menu.
+- **Move**: drag a row by its number, pick another *Parent*, or press Alt+↑ or
+  Alt+↓ (past the end of a group it goes into the next one). In a sorted or
+  grouped view rows keep the sort's order, so only *Parent* moves them.
+- **Change type**: the *Type* column or the ⋯ menu. When the new type has no
+  place for something the item holds, it lists what goes and asks first. A
+  feature with tasks can become an objective: its tasks go in a feature inside
+  it, which takes its ticket too. An item that still holds others can't become a task, milestone or external
+  dependency. A pull from a tracker leaves an item whose type you changed as it is,
+  and says so.
+- **Duplicate** copies the item and everything in it as new work: not started,
+  without actual dates, logged hours or tickets.
+- **Delete** says how many tasks go with it, and Undo brings it all back.
+
+Several cells or rows change at once, each time as one Undo:
+
+- **Selected rows** (Shift+click their numbers, or Shift+Space on a cell and then
+  Shift+↑ ↓ for more): an edit in one of them goes to every selected row that has
+  the field and is shown; collapsed or filtered ones stay as they are. Name and
+  Ticket stay with their own row. The bar at the bottom also has *Move to*, *Type*
+  and *Duplicate*.
+- **A block of cells**: Shift+arrows, or Shift+click its far corner. Ctrl+C and
+  Ctrl+V (⌘ on a Mac) copy and paste it, also to and from a spreadsheet. Ctrl+D
+  fills its top row down, and Delete clears it. On a single cell Ctrl+D takes the
+  cell above.
+- A message says how many cells were pasted. A value that doesn't fit its cell is
+  left out, and the message names the cell and why. A code such as 1.1.4 means the
+  item it named before the paste.
+- A pasted column of dates is read one way: day first when one of them can only be
+  that (13/02/2030), else month first.
+- *Type* can't be pasted: change it from its list, which says what goes.
+
 ## Story map
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
@@ -659,15 +694,22 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   task* at the foot of a section, which puts it in that sprint, ranked last. It
   goes into the feature of the item you have selected (else the plan's last
   feature).
-- **Create sprint** (PMs), in the toolbar and the *Backlog* section's header,
+- **Create sprint** (PMs, and anyone they let manage sprints), in the toolbar and the *Backlog* section's header,
   suggests the next name and dates after the team's last sprint. It is the same
   sprint the Calendar shows.
 - **A sprint's ⋯**: *Edit sprint*, *Move all tasks to* another sprint or back to
   the backlog, *Open the sprint report*, *Open in Capacity* and *Delete sprint*,
   which puts its tasks back in the backlog. One Undo takes the tasks back.
+- **Complete sprint**, on the current sprint's header and in its ⋯, lists what
+  isn't done and moves it to the next sprint, another one or the backlog. When
+  the team closes its sprints by hand it closes the sprint too, and offers to
+  start the next. One Undo puts the tasks back; *Reopen sprint* is what reopens
+  the sprint. Only the open plan's tasks move. The sprint report under
+  *Calendar* > *Capacity* has the same button.
 - **Start and close**: when the team starts its sprints by hand (*Calendar* >
-  *Capacity* > ⋯), a PM has *Start sprint* or *Close sprint* in the header, and
-  *Reopen sprint* in the ⋯ of a closed one that still has tasks.
+  *Capacity* > ⋯), a PM has *Start sprint* in the header, *Close sprint* in the
+  current one's ⋯ (its tasks stay in it), and *Reopen sprint* in the ⋯ of a
+  closed one that still has tasks.
 - **Edit in the row**: status, sprint, story points and owner. Without a team
   or the Calendar, Sprint is free text.
 - **Details beside the list**: click a row (or press Enter on it) to open the
@@ -680,7 +722,7 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   beside the sidebar is narrower than 900px, a click opens that side panel
   instead.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
-  release, dates, delete).
+  release, parent, type, dates, duplicate, delete).
 - **Quick filters** above the list narrow it in one click: a search box (words
   or a query, as in *Query*), a chip per person who owns a task in it and
   *Unassigned*, *Active work* (hides done tasks), and *Release*, *Feature* and
@@ -733,6 +775,13 @@ points (SP) per person: planned, days off, available and completed.
   that come from Jira or GitLab start and close as they do there; one changed
   here is listed as a difference to accept, and Chains never closes the
   tracker's sprint.
+- **Letting someone else manage the sprints**: in *People & teams*, a PM opens
+  someone's *Edit* (or the ⋯ beside them in the team's *Members*) and ticks
+  *Manage sprints*. That person can then create, edit, delete, start, close and
+  complete the team's sprints, here and on the Backlog, and nothing else: story
+  points, PIs, repeating sprints and people stay with the PM. They get a
+  *Sprints* chip. An admin can tick it for another team too. It ends when the
+  person leaves the team.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change. On the *Team* tab they

@@ -5,12 +5,10 @@ import { cellEditable, cellMode, whyNone } from '../src/model/gridEdit';
 import { mk } from '../src/model/core';
 import { MATRIX, TYPES } from './gridMatrix';
 
-/** Columns whose editing comes with the row changes (Type, Parent). */
-const LATER = new Set(['kind', 'parent']);
-const cols = Object.keys(MATRIX).filter(k => !LATER.has(k));
+const cols = Object.keys(MATRIX);
 
 test('every Grid column is in the matrix, and every cell does what the matrix says', () => {
-  expect(GCOLS.map(c => c.k).filter(k => !MATRIX[k])).toEqual([]);
+  expect(GCOLS.map(c => c.k).toSorted()).toEqual(cols.toSorted());
   for (const k of cols) expect([k, ...TYPES.map(t => cellMode(t, k))]).toEqual([k, ...TYPES.map(t => MATRIX[k]![t])]);
 });
 test('a cell is editable exactly where the matrix says edit, and never in a plan that is view only for you', () => {

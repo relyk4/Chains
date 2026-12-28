@@ -67,6 +67,8 @@ async function open(base, html, errors) {
     const ce = w.console.error; w.console.error = (...a) => {errors.push(a.map(String).join(' ')); ce(...a)};
     // The minute tick (Live sync) is captured so a check can run it without waiting a minute.
     const si = w.setInterval; w.ticks = []; w.setInterval = (f, ms, ...a) => {if (ms === 60000) w.ticks.push(f); return si.call(w, f, ms, ...a)};
+    // Every browser the app runs in has it; jsdom doesn't.
+    w.structuredClone = v => w.JSON.parse(JSON.stringify(v));
     instrument(w);
     loaded = new Promise(r => w.addEventListener('load', r));
   }});

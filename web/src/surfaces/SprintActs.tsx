@@ -4,15 +4,18 @@
 import { useState } from 'react';
 import { monDay, today } from '../../../shared/dates';
 import { pastEnd, stateOf } from '../../../shared/sprintstate';
+import { inSprint } from '../model/burndown';
 import { cell } from '../state/cell';
-import { reloadCal } from '../state/planCal';
-import { closeSprint, reopenSprint, sprintNow, sprintTitle, startSprint, type Sprint } from '../state/sprints';
+import { useCanEdit, usePlan } from '../state/hooks';
+import { calNames, reloadCal } from '../state/planCal';
+import { closeSprint, CHANGED_SAY, reopenSprint, sprintNow, sprintTitle, startSprint, type Sprint } from '../state/sprints';
 import { toast } from '../state/store';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Item as MItem } from '../ui/menus';
 import { Tip } from '../ui/Tip';
+import { CompleteDlg, type Completing } from './CompleteDlg';
 
 /** Where the sprint is: the team's sprints in date order, whether they start by hand, and whether the user may change them. */
 export interface SprintCtx { all: readonly Sprint[]; byHand: boolean; canEdit: boolean }
@@ -22,7 +25,7 @@ const TRACKER = { jira: 'Jira', gitlab: 'GitLab' } as const;
 /** Whose word its state is, for a synced sprint: closing it here never closes the tracker's. */
 const from = (s: Sprint) => s.tracker ? `Its state comes from ${TRACKER[s.tracker]}. Changing it here doesn't change ${TRACKER[s.tracker]}'s sprint.` : '';
 
-const asking = cell<{ kind: 'start' | 'close'; s: Sprint; all: readonly Sprint[] } | null>(null);
+const asking = cell<{ kind: 'start' | 'close'; s: Sprint; all: readonly Sprint[] } | { kind: 'complete'; c: Completing; report?: () => void } | null>(null);
 const dayOf = (ts: number) => monDay(new Date(ts * 1000).toLocaleDateString('en-CA'));
 
 /** "Past its end date" on an active sprint nobody has closed, and "Closed" with when, by whom and its planned end. */
@@ -32,6 +35,31 @@ export function StateChips({ s, x }: { s: Sprint; x: SprintCtx }) {
   if (s.state !== 'closed') return null;
   const when = s.closed === null ? '' : dayOf(s.closed), who = s.closed_by ? ` by ${s.closed_by}` : '';
   return <Tip tip={s.planned_end ? `Planned to ${monDay(s.planned_end)}, closed ${when}${who}` : `Closed ${when}${who}`}><span className="chip" data-sprint-state="closed">Closed</span></Tip>;
+}
+
+/** Complete sprint (#747), or null when there is nothing for the user to complete. Completing the active sprint of a team
+ * that closes them by hand closes it, so that needs the server's say; otherwise it only moves the plan's tasks. */
+function useComplete(s: Sprint, x: SprintCtx, report?: () => void): (() => void) | null {
+  const edit = useCanEdit(), { S, C } = usePlan(), closes = stated(s, x) && s.state === 'active';
+  if (!edit || s.state === 'planned' || (closes ? !x.canEdit : !S.items.some(i => inSprint(i, s.name) && !C.done(i.id)))) return null;
+  return () => asking.set({ kind: 'complete', c: { s, all: x.all, closes, note: closes ? from(s) : '' }, report });
+}
+export function CompleteButton({ s, x, id }: { s: Sprint; x: SprintCtx; id?: string }) {
+  const go = useComplete(s, x);
+  return go ? <button type="button" className="btn sm" id={id} data-sprint-act="complete" onClick={go}><Ico n="check" />Complete sprint…</button> : null;
+}
+/** The Backlog's: the button on the active sprint's header, with a way to the report in the dialog. */
+export function CompleteActive({ s, x, report }: { s: Sprint; x: SprintCtx; report?: (() => void) | undefined }) {
+  const go = useComplete(s, x, report);
+  return go && s.state === 'active' ? <button type="button" className="btn sm" data-sprint-act="complete" onClick={go}>Complete sprint</button> : null;
+}
+/** Complete sprint and Close sprint in a sprint's menu: closing alone leaves its tasks in it. */
+export function CompleteItems({ s, x, report }: { s: Sprint; x: SprintCtx; report?: (() => void) | undefined }) {
+  const go = useComplete(s, x, report);
+  return <>
+    {go ? <MItem data-sprint-act="complete-menu" onSelect={go}><Ico n="check" />Complete sprint…</MItem> : null}
+    {x.canEdit && stated(s, x) && s.state === 'active' ? <MItem data-sprint-act="close" tip={from(s) || undefined} onSelect={() => asking.set({ kind: 'close', s, all: x.all })}><Ico n="x" />Close sprint…</MItem> : null}
+  </>;
 }
 
 /** Start sprint on a planned one, Close sprint on the active one. */
@@ -54,6 +82,7 @@ export function ReopenItem({ s, x }: { s: Sprint; x: SprintCtx }) {
 export function SprintAsk() {
   const a = asking.use();
   if (!a) return null;
+  if (a.kind === 'complete') return <CompleteDlg key={a.c.s.id} {...a.c} onClose={close} onReport={a.report} onStart={s => asking.set({ kind: 'start', s: calNames.get()?.list.find(y => y.id === s.id) ?? s, all: a.c.all })} />;
   return a.kind === 'start' ? <StartDlg key={a.s.id} s={a.s} /> : <CloseDlg key={a.s.id} s={a.s} all={a.all} />;
 }
 
@@ -68,8 +97,8 @@ function useSend(done: string) {
       reloadCal();
       if (saved) { asking.set(null); toast(done); return }
       const a = asking.get();
-      if (a) asking.set({ ...a, s: await sprintNow(a.s.id) });
-      setErr('Someone changed this sprint just now, so nothing was saved. Check it and try again.');
+      if (a && a.kind !== 'complete') asking.set({ ...a, s: await sprintNow(a.s.id) });
+      setErr(CHANGED_SAY);
     } catch (e) { setErr((e as Error).message) }
     setBusy(false);
   };
