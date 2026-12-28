@@ -25,6 +25,7 @@ export function changeParts(d: ItemDiff): { k: string; short: string; long: stri
   if (d.kind === 'removed') return [{ k: 'gone', short: 'Removed', long: 'Removed since the baseline', cls: 'late' }];
   const o: { k: string; short: string; long: string; cls: string }[] = [];
   if (d.step) o.push({ k: 'step', short: `Step ${stepTxt(d.step.delta)}`, long: `Step ${d.step.from} to ${d.step.to}`, cls: d.step.delta > 0 ? 'late' : 'ok' });
+  if (d.unplaced) o.push({ k: 'step', short: 'No step', long: `Step ${d.unplaced} in the baseline; it waits on nothing now, so it has no step`, cls: 'late' });
   const ds = DATE_KEYS.filter(k => d.dates?.[k]);
   if (ds.length) o.push({ k: 'dates', short: ds.length === 1 ? dateL(d, ds[0]!) : 'Dates', long: ds.map(k => `${dateL(d, k)} ${dTxt(d.dates![k]!.from)} to ${dTxt(d.dates![k]!.to)}`).join('; '), cls: '' });
   if (d.owner) o.push({ k: 'owner', short: 'Owner', long: `Owner ${d.owner.from || 'none'} to ${d.owner.to || 'none'}`, cls: '' });
@@ -53,11 +54,11 @@ export function BaselineBar({ nested = false }: { nested?: boolean }) {
   const c = compared.use(), of = useStore(s => s.cur?.scenario?.of), view = useStore(s => s.v.view);
   const hidden = view === 'rel' || view === 'metrics' || view === 'board' || view === 'backlog' || view === 'story';
   if (!c || nested !== (!!of && c.meta.plan === of)) return null;
-  const t = c.totals, gone = c.items.filter(d => d.kind === 'removed');
-  const counts = `${t.later} moved later, ${t.earlier} earlier, ${t.added} added, ${t.removed} removed`;
+  const t = c.totals, moved = t.later + t.earlier + t.unplaced, gone = c.items.filter(d => d.kind === 'removed');
+  const counts = `${t.later} moved later, ${t.earlier} earlier, ${t.unplaced ? `${t.unplaced} without a step now, ` : ''}${t.added} added, ${t.removed} removed`;
   return <div className={'cmpbar' + (nested ? ' nest' : '')} id="cmpbar" role="status" hidden={hidden}>
     <Ico n="swap" c="nti" />
-    <p><span className="muted">Compared with </span><b>{baseName(c.meta.note)}</b><span className="muted">{`, ${dtFmt(c.meta.ts)}: `}</span>{counts}{t.changed > t.later + t.earlier ? <span className="muted">{` · ${plural(t.changed - t.later - t.earlier, 'other item changed', 'other items changed')}`}</span> : null}</p>
+    <p><span className="muted">Compared with </span><b>{baseName(c.meta.note)}</b><span className="muted">{`, ${dtFmt(c.meta.ts)}: `}</span>{counts}{t.changed > moved ? <span className="muted">{` · ${plural(t.changed - moved, 'other item changed', 'other items changed')}`}</span> : null}</p>
     {gone.length ? <Pop id="cmp-gone" label="Removed since the baseline" className="menu cmpgone" trigger={<button className="btn sm" id="cmp-gone-btn"><Ico n="trash" />Removed<Count n={gone.length} /></button>}>
       <p className="fh">Removed since the baseline</p>
       <ul>{gone.map(d => <li key={d.id}><span className="muted">{KIND[d.type]}</span>{' '}<b>{d.label}</b>{' '}{d.name || 'Untitled'}</li>)}</ul>
