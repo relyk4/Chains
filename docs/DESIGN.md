@@ -639,7 +639,9 @@ bars, Grid and release rows) have hundreds of hinted elements, so they carry
 `data-tip` instead and share the one tooltip of `<TipLayer>` (mounted once in
 `App`), which follows the pointer or keyboard focus to them with the same
 look and timing, and shows nothing while a drag is under way. Esc hides an open tip and still reaches the dialog, menu or
-shortcut it was meant for. Touch screens show no tooltips: anything a tip says must
+shortcut it was meant for. A screen reader gets every text tip, `Tip` or `data-tip`, as the element's
+description (`aria-description`, kept by `TipLayer`; with `wrap`, on the button inside),
+less what its name already says. Touch screens show no tooltips: anything a tip says must
 be optional or also said elsewhere. The page uses no `title` attribute, with
 two exceptions where a tooltip can't attach: the `<title>` inside the map's SVG
 dependency lines and their drag handles, and the link handles and line tags the
