@@ -18,22 +18,22 @@ document.addEventListener('focusin', e => {
 }, true);
 
 /** Where focus goes when what had it is gone or off: the heading of the dialog still open, or of the page. */
-function toHeading() {
-  const box = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ?? document.querySelector('main');
+function toHeading(d: Document) {
+  const box = [...d.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ?? d.querySelector('main');
   for (const el of box ? [...box.querySelectorAll<HTMLElement>('h1, h2, h3'), box] : []) {
     el.tabIndex = -1; el.focus();
-    if (document.activeElement === el) return;
+    if (d.activeElement === el) return;
   }
 }
 /** Focus back to b, or the button drawn in its place. A list that comes in later may still take it off the page (a deleted
  * idea's row, #992): then the focus goes on to the heading. */
 function giveBack(b: HTMLElement) {
-  const to = b.isConnected ? b : b.id ? document.getElementById(b.id) : null; to?.focus();
-  if (!to || document.activeElement !== to) { toHeading(); return }
-  const d = document, seen = new MutationObserver(() => {
+  const d = b.ownerDocument, to = b.isConnected ? b : b.id ? d.getElementById(b.id) : null; to?.focus();
+  if (!to || d.activeElement !== to) { toHeading(d); return }
+  const seen = new MutationObserver(() => {
     if (d.activeElement === to) return;
     seen.disconnect();
-    if (!to.isConnected && d.activeElement?.tagName === 'BODY') giveBack(to);
+    if (!to.isConnected && d.activeElement === d.body) giveBack(to);
   });
   seen.observe(d.body, { childList: true, subtree: true });
 }
