@@ -265,7 +265,10 @@
 .pt-click{cursor:pointer}
 @media(hover:hover){.pt-click:hover>td{background:var(--hover)}}
 .pt-who{display:flex;align-items:center;gap:var(--s3);min-width:0}
-.pt-tbl td.pt-who{display:table-cell}
+/* The name takes what the other columns leave and ends in … (#589); they keep one line. */
+.pt-tbl td.pt-who{display:table-cell;width:100%;max-width:0}
+.pt-tbl td:is(.pt-c-role,.pt-c-team,.pt-c-seen){white-space:nowrap}
+.pt-tbl td.pt-c-team{max-width:calc(var(--s6)*8);overflow:hidden;text-overflow:ellipsis}
 .pt-tbl td.pt-who>*{vertical-align:middle}
 /* Initials on the person's Calendar colour (whoColor), mixed into the ground so the ink reads in both themes. */
 .pt-av{display:inline-grid;place-items:center;width:var(--ctl-sm);height:var(--ctl-sm);margin-right:var(--s3);border-radius:var(--r-full);background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-bold)}

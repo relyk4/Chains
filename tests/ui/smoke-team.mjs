@@ -214,7 +214,7 @@ try {
     await A.more('plan-wk');
     const tables = await Promise.all(ss.map(s => api(MO, 'GET', 'capacity?sprint=' + s.id))), mo = tables.map(t => t.rows.find(r => r.person_id === ids[MO]));
     const fi = mo.findIndex(r => r.flag === 'open'), cell = $(`#plan-cap tr[data-cap="${ids[MO]}"] td[data-flag=open] .plan-cb`);
-    ok(fi >= 0 && cell?.getAttribute('aria-label') === `Mo Member, ${ss[fi].name}: planned ${mo[fi].planned_sp}, available ${mo[fi].available_sp}, ${mo[fi].planned_sp - mo[fi].available_sp} over, ${daysOffTxt(mo[fi].ooo_days - mo[fi].worked_days)}`,
+    ok(fi >= 0 && cell?.getAttribute('aria-label') === `Mo Member, ${ss[fi].name}: planned ${mo[fi].planned_sp}, available ${mo[fi].available_sp}, ${mo[fi].planned_sp - mo[fi].available_sp} over, ${daysOffTxt(mo[fi].ooo_days)}`,
       'Mo\'s flagged sprint is an orange cell saying so: ' + cell?.getAttribute('aria-label'));
     ok(cell.querySelector('[data-n=planned]')?.textContent === String(mo[fi].planned_sp) && cell.querySelector('[data-n=available]')?.textContent === String(mo[fi].available_sp)
       && /Short/.test(cell.querySelector('.plan-fl')?.textContent) && !/→/.test($('#plan-cap').textContent), 'it shows Planned and Available in their own columns, with a Short flag and no arrows');
@@ -222,8 +222,10 @@ try {
     const sum = k => mo.reduce((n, r) => n + (r[k] ?? 0), 0), tot = k => tables.reduce((n, t) => n + t.totals[k], 0);
     const cols = el => ['planned', 'available', 'free'].map(k => el?.querySelector(`[data-n=${k}]`)?.textContent).join();
     const free = (p, a) => (a < p ? `${p - a} over` : `${a - p} free`);
-    ok(cols($(`#plan-cap tr[data-cap="${ids[MO]}"] .plan-tally`)) === [sum('planned_sp'), sum('available_sp'), free(sum('planned_sp'), sum('available_sp'))].join(), 'the PI tally totals Mo\'s sprints, as the Capacity tab counts them');
-    ok(cols($('#plan-total')) === [tot('planned_sp'), tot('available_sp'), free(tot('planned_sp'), tot('available_sp'))].join() && $('#plan-planned').textContent === String(tot('planned_sp')), 'the team row and the summary total the PI');
+    // Free counts the sprints that haven't ended (#589).
+    const live = tables.map(t => !t.ended), sumL = k => mo.reduce((n, r, i) => n + (live[i] ? r[k] ?? 0 : 0), 0), totL = k => tables.reduce((n, t, i) => n + (live[i] ? t.totals[k] : 0), 0);
+    ok(cols($(`#plan-cap tr[data-cap="${ids[MO]}"] .plan-tally`)) === [sum('planned_sp'), sum('available_sp'), free(sumL('planned_sp'), sumL('available_sp'))].join(), 'the PI tally totals Mo\'s sprints, as the Capacity tab counts them');
+    ok(cols($('#plan-total')) === [tot('planned_sp'), tot('available_sp'), free(totL('planned_sp'), totL('available_sp'))].join() && $('#plan-planned').textContent === String(tot('planned_sp')), 'the team row and the summary total the PI');
     ok(!await A.inMore('plan-edit'), 'a member gets no Edit sprints');
     $('#plan-zoom [data-zoom=month]').click(); await settle()}
   ok($('#cal-tab-team').getAttribute('aria-selected') === 'true' && $('#cal-month').textContent === `${MONTHS[+today.slice(5, 7) - 1]} ${today.slice(0, 4)}`, 'Month zoom shows this month');
@@ -526,8 +528,7 @@ try {
   $('#ooo-setall [data-type=holiday]').click(); await settle();
   // Tuesday and Wednesday: the Monday is a federal holiday.
   ok($$('#ooo-daylist li .ooo-type').length === 2 && $$('#ooo-daylist li [data-type=holiday][aria-pressed=true]').length === 2 && $('#ooo-bank.bad'), 'Set all makes every working day Holiday, and the form warns there aren\'t enough left');
-  $('#ooo-save').click(); await settle();
-  ok(new RegExp(`^That would use 2 Holiday days in ${year}, but Mo Member has 1 left \\(\\d+ federal \\+ 2 floating\\)`).test($('#ooo-err')?.textContent), 'booking more than is left is refused with a message: ' + $('#ooo-err')?.textContent);
+  ok($('#ooo-save').disabled && $('#ooo-bank').textContent === `This needs 2 Holiday days but Mo has 1 left in ${year}. Pick PTO for the rest.` && !$('#ooo-err'), 'booking more than is left is off, with one message (#589): ' + $('#ooo-bank').textContent);
   $('#ooo-cancel').click(); await settle();
   const cm = el => el.dispatchEvent(new A.w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40}));
   cm(fl); await settle();
@@ -550,6 +551,21 @@ try {
     ok($('#ooo-one'), 'a worked federal day can be booked like any working day'); $('#ooo-cancel').click(); await settle();
     fc().querySelector('button').click(); await settle();
     ok($('#hb-act')?.textContent === 'Took this day off after all', 'its pop-up offers to take it off after all'); $('#hb-act').click(); await settle();
+    // Inside someone's time off the holiday keeps its chip, over their block (#589). The month's third Monday, and Pat,
+    // who has no start date: a holiday before a person starts isn't theirs, and Sam starts in March.
+    const at = k => days[days.indexOf(mon) + 14 + k], o = await api(PAT, 'POST', 'ooo', {start: at(-3), end: at(1), note: 'Long weekend'}); await A.refresh();
+    const sc = A.row(ids[PAT]).querySelector(`td[data-date="${at(0)}"]`);
+    ok(sc.dataset.fed === 'booked' && sc.querySelector('.hb-c')?.getAttribute('aria-label').endsWith('Pat Manager: booked as Holiday. Details') && A.block(ids[PAT], 'Long weekend'), 'a federal holiday inside time off still shows HOL and opens its details');
+    {const S = await page(PAT, html); S.$('#cal-btn').click(); await settle(); S.$('#plan-zoom [data-zoom=month]').click(); await settle(); await toMonth(S, workMonth);
+      S.row(ids[PAT]).querySelector(`td[data-date="${at(0)}"] .hb-c`).click(); await settle();
+      ok(/^Pat has time off covering .+\. To mark it worked, change the time off first\.$/.test(S.$('#hb-why')?.textContent) && !S.$('#hb-act'), 'its pop-up says to change the time off first, and offers no Worked this day: ' + S.$('#hb-why')?.textContent);
+      S.$$('.hb-pop button').find(x => x.textContent === 'Close').click(); await settle();
+      // A refusal over it writes its days as the page does, and goes once the days change.
+      S.$('#ooo-add').click(); await settle();
+      S.commit(S.$('#ooo-start'), at(1)); await settle(); S.commit(S.$('#ooo-end'), at(2)); await settle(); S.$('#ooo-save').click(); await until(() => S.$('#ooo-err'), 'the overlap to be refused');
+      ok(/^That overlaps time off already booked, [A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+, \d{4}$/.test(S.$('#ooo-err').textContent), 'an overlap names the days in words: ' + S.$('#ooo-err').textContent);
+      S.commit(S.$('#ooo-end'), at(3)); await settle(); ok(!S.$('#ooo-err'), 'and changing the days takes the message away'); S.close()}
+    await api(PAT, 'DELETE', 'ooo/' + o.id, {}); await A.refresh();
     ok(fc()?.dataset.fed === 'booked' && flText(A.row(ids[MO])) === '1 left', 'and that books it again');
     // Holiday banking off (#222): the pop-up says why and offers nothing; the server refuses too.
     await api('ada@demo.example', 'PUT', 'floating/banking', {mode: 'off'}); await A.refresh();
@@ -580,8 +596,7 @@ try {
     $('#ooo-add').click(); await settle(); A.commit($('#ooo-start'), days[days.indexOf(mon) + 15]); await settle(); A.commit($('#ooo-end'), days[days.indexOf(mon) + 15]); await settle();
     $('#ooo-one [data-type=holiday]').click(); await settle();
     ok($('#ooo-bank.bad')?.textContent.startsWith(`Mo Member has no Holiday days left in ${year} (`), 'with the bank empty, choosing Holiday says so: ' + $('#ooo-bank')?.textContent);
-    $('#ooo-save').click(); await settle();
-    ok($('#ooo-err')?.textContent.endsWith('Pick PTO instead, or a PM can free one by marking a federal day as worked.'), 'and saving is refused');
+    ok($('#ooo-save').disabled && $('#ooo-bank').textContent.endsWith('Pick PTO instead, or a PM can free one by marking a federal day as worked.'), 'and Add is off');
     $('#ooo-cancel').click(); await settle();
     await api(PAT, 'PUT', 'floating/people/' + ids[MO], {allowance: null}); await A.refresh()}
 
@@ -594,6 +609,8 @@ try {
     ok(li(f).querySelector('[data-t=from]')?.getAttribute('aria-label') === `${A.$('#ooo-daylist li .ooo-dl').textContent}, away from` && li(f).querySelector('.ooo-hrs').textContent === '2 h', 'choosing OOO shows labelled from and to times');
     await A.pick(li(f).querySelector('[data-t=to]'), '17:00'); await A.pick(li(f).querySelector('[data-t=from]'), '09:00');
     ok(li(f).querySelector('.ooo-full')?.textContent.startsWith('That\'s a full day; use PTO instead?'), 'an OOO over the whole working day suggests PTO');
+    await A.pick(li(f).querySelector('[data-t=to]'), '08:00');
+    ok(li(f).querySelector('.ooo-hrs').textContent === 'The end time must be after the start time.' && !/-/.test($('#ooo-uses').textContent) && $('#ooo-save').disabled, 'an end before the start says so once, with no negative total, and Add is off (#589)');
     await A.pick(li(f).querySelector('[data-t=from]'), '13:00'); await A.pick(li(f).querySelector('[data-t=to]'), '15:30');
     li(t).querySelector('[data-type=holiday]').click(); await settle();
     ok($$('#ooo-uses .tt-chip').map(c => c.textContent).join('|') === '1 PTO day|1 Holiday|2.5 h OOO' && !li(f).querySelector('.ooo-full'), 'the live total counts PTO days, Holiday days and OOO hours: ' + $('#ooo-uses').textContent);
@@ -628,6 +645,11 @@ try {
     };
     await edit('1.25');
     ok(/whole or half numbers/.test(B.$('#toast').textContent), 'a planned SP that isn\'t in halves is refused');
+    // Too much, then Enter: said in words, and the cell stays open with what was typed (#589).
+    B.$(`#plan-cap tr[data-cap="${ids[SAM]}"] button.plan-cb`).click(); await settle();
+    {const input = B.$('#plan-cap td.editing input'); B.typeTo(input, '1000'); input.dispatchEvent(new B.w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
+      ok(B.$('#toast').textContent === 'Story points are whole or half numbers from 0 to 999.' && B.$('#plan-cap td.editing input')?.value === '1000' && input.getAttribute('aria-invalid') === 'true', 'planned SP 1000 is refused in words and stays to be corrected: ' + B.$('#toast').textContent);
+      input.dispatchEvent(new B.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle()}
     await edit('12.5');
     await until(async () => (await api(PAT, 'GET', 'capacity?sprint=' + s.id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === 12.5, 'the new SP saved');
     await until(() => B.$(`#plan-cap tr[data-cap="${ids[SAM]}"] .plan-cb [data-n=planned]`)?.textContent === '12.5', 'the PM\'s cell');
@@ -805,15 +827,15 @@ try {
     // the bottom row averages the team total per person
     {const tips = () => B.$$('#to-mo-table .to-mc').map(c => c.dataset.tip), yr = () => B.$('#to-mo-table tfoot .to-yr')?.textContent;
       const jan = () => B.$(`#to-mo-table tr[data-person="${ids[MO]}"] .to-mc[data-month="1"]`);
-      ok(B.$$('#to-mo-table tbody tr').length === 4 && B.$$('#to-mo-table thead th').length === 15 && B.$('#to-mo-table tfoot .to-who')?.textContent === 'Average per personteam total ÷ 4 people · PTO + Holiday', 'Days off by month has a row per person, Jan to Dec and the year, and the average per person');
+      ok(B.$$('#to-mo-table tbody tr').length === 4 && B.$$('#to-mo-table thead th').length === 15 && B.$('#to-mo-table tfoot .to-who')?.textContent === 'Average per personteam total ÷ 4 people · with federal holidays', 'Days off by month has a row per person, Jan to Dec and the year, and the average per person');
       ok(B.$(`#to-mo-table thead th.to-now`)?.textContent === ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+today.slice(5, 7) - 1], 'this month is tinted');
       ok(/^Mo M · January \d{4}$/m.test(jan()?.dataset.tip) && /^Federal holiday \(Jan [^)]+\) \d+ h$/m.test(jan()?.dataset.tip) && tips().some(t => /\nPTO, (taken|booked) \(/.test(t)), 'a cell lists its days by type and date: ' + jan()?.dataset.tip);
-      ok(B.$(`#to-mo-table tr[data-person="${ids[MO]}"] .to-lbl`)?.textContent === 'PTO:Holiday:' && jan().querySelectorAll('.to-h').length === 2 && !B.$('#to-mo-table .to-bk') && !/booked/.test(B.$('#to-mo-table tbody').textContent), 'cells split into PTO over Holiday, labelled once per row, with no booked line');
-      ok(/ · average per person: \([\d.]+ h PTO \+ [\d.]+ h Holiday\) ÷ 4 people = \d+ h$/.test(B.$('#to-mo-table tfoot .to-yr')?.dataset.tip) && /^\d+ h$/.test(yr()), 'the average spells out its sum: ' + B.$('#to-mo-table tfoot .to-yr')?.dataset.tip);
+      ok(B.$(`#to-mo-table tr[data-person="${ids[MO]}"] .to-lbl`)?.textContent === 'PTO + Holiday:Federal:' && jan().querySelectorAll('.to-h').length === 2 && !B.$('#to-mo-table .to-bk') && !/booked/.test(B.$('#to-mo-table tbody').textContent), 'cells split into PTO over Holiday, labelled once per row, with no booked line');
+      ok(/ · average per person: \([\d.]+ h PTO and Holiday \+ [\d.]+ h federal\) ÷ 4 people = \d+ h$/.test(B.$('#to-mo-table tfoot .to-yr')?.dataset.tip) && /^\d+ h$/.test(yr()), 'the average spells out its sum: ' + B.$('#to-mo-table tfoot .to-yr')?.dataset.tip);
       const was = yr(), h = parseFloat(was);
       B.$('#to-mo-fed').click(); await settle();
       ok(parseFloat(yr()) < h && /Federal holiday \(Jan [^)]+\) not counted/.test(jan()?.dataset.tip), `turning off federal holidays lowers the average: ${was} → ${yr()}`);
-      ok(B.$$('#to-mo-table thead th').length === 14 && !B.$('#to-mo-table .to-lbl') && jan().querySelectorAll('.to-h').length === 1 && / [\d.]+ h PTO ÷ 4 people = /.test(B.$('#to-mo-table tfoot .to-yr')?.dataset.tip), 'and leaves one PTO number per cell, with no label column');
+      ok(B.$$('#to-mo-table thead th').length === 14 && !B.$('#to-mo-table .to-lbl') && jan().querySelectorAll('.to-h').length === 1 && / [\d.]+ h PTO and Holiday ÷ 4 people = /.test(B.$('#to-mo-table tfoot .to-yr')?.dataset.tip), 'and leaves one PTO number per cell, with no label column');
       B.$('#to-mo-unit [data-unit="d"]').click(); await settle();
       ok(/^[\d.]+ d$/.test(yr()) && !B.$('#to-mo-table .to-d') && B.$$('#to-mo-table .to-h').every(s => s.classList.contains('to-zero') || / d$/.test(s.textContent)), 'Days shows days alone, no second unit: ' + yr());
       B.$('#to-mo-unit [data-unit="h"]').click(); await settle(); B.$('#to-mo-fed').click(); await settle();
@@ -993,7 +1015,7 @@ try {
     await A.as('ada@demo.example'); await settle(); await A.as(MO); await settle();
     ok(/Couldn't load the Jira sprint sync: Jira is down/.test($('#toast').textContent), 'a Jira sprint sync that fails to load says why: ' + $('#toast').textContent);
     A.w.fetch = f0}
-  ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,Available SP,OOO days,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
+  ok([...D.$('#cap-table tbody tr').children].slice(1).map(c => c.dataset.l).join() === 'Planned SP,Available SP,Days off,Completed SP', 'each Capacity figure carries its label, shown beside it on a phone (#265)');
   {const o = (await api(MO, 'GET', 'ooo')).out_soon, li = D.$$('#who-out li').map(x => x.textContent);
     ok(D.$('#who-out') && li.length === o.people.reduce((k, p) => k + p.spans.length, 0) + o.holidays.length && (li.length || D.$('#who-out-none')?.textContent === "Everyone's in for the next two weeks."), "Capacity starts with who's out in the next two weeks: " + li.join(' | '));}
   ok(/^Sprint \d+ · .+ · \d+ working days?$/.test(D.$('#cap-ttl').textContent), 'the sprint shows its working days: ' + D.$('#cap-ttl').textContent);
@@ -1031,7 +1053,7 @@ try {
   // A flag's Accept, Edit and Keep anyway sit in the row's one Resolve menu.
   const resolve = async act => {capRow(D, ids[MO]).querySelector('[data-act=resolve]').click(); await settle(); D.$(`#cap-res-${ids[MO]} [data-act=${act}]`).click(); await settle()};
   ok(capRow(D, ids[MO]).querySelector('[data-act=resolve]')?.getAttribute('aria-label').startsWith('Resolve ') && !capRow(D, ids[MO]).querySelector('[data-act=keep]'), 'a flagged row has one Resolve button, its actions in a menu');
-  ok(D.$$('#cap-table thead th').map(t => t.textContent).join() === 'Person,Planned SP,Available SP,OOO days,Completed SP' && capRow(D, ids[MO]).querySelector('.cap-dash')?.textContent === '–' && !capRow(D, ids[MO]).querySelector('input[data-k=completed_sp]'), 'Available sits next to Planned, and a running sprint\'s completed SP is a dash until it is entered');
+  ok(D.$$('#cap-table thead th').map(t => t.textContent).join() === 'Person,Planned SP,Available SP,Days off,Completed SP' && capRow(D, ids[MO]).querySelector('.cap-dash')?.textContent === '–' && !capRow(D, ids[MO]).querySelector('input[data-k=completed_sp]'), 'Available sits next to Planned, and a running sprint\'s completed SP is a dash until it is entered');
   await resolve('keep');
   ok(capRow(D, ids[MO]).classList.contains('cap-ack'), 'Keep anyway leaves the number and quiets the flag');
   await resolve('unkeep');
@@ -1041,7 +1063,7 @@ try {
   // velocity (#107): a chart of the last ended sprints with a table fallback, the average and the next sprint
   ok(D.$$('#vel-chart g[data-sprint]').length === 8 && D.$$('#vel-chart g[data-sprint] rect').length === 24, 'the velocity chart shows planned, available and completed SP for the last 8 sprints');
   const ended = (await api(MO, 'GET', 'sprints')).sprints.filter(s => s.end < today).slice(-3), avg = Math.round(ended.reduce((n, s) => n + s.totals.completed_sp, 0) / ended.length * 10) / 10;
-  ok(D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after OOO/.test(D.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + D.$('#vel-next').textContent);
+  ok(D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after time off/.test(D.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + D.$('#vel-next').textContent);
   D.$('#vel-table-btn').click(); await settle();
   ok(!D.$('#vel-chart') && D.$$('#vel-table tbody tr').length === 8 && D.$('#vel-table-btn').getAttribute('aria-pressed') === 'true', 'Table shows the same numbers as a table');
   D.$('#vel-chart-btn').click(); await settle();
@@ -1077,8 +1099,14 @@ try {
   D.$('#sp-cancel').click(); await settle();
   D.$('#cap-add').click(); await settle(); D.$('#sp-save').click(); await settle();
   ok(!D.$('#sp-dlg') && D.$('#cap-ttl').textContent.startsWith(`Sprint ${nSprints + 1} · `) && D.$$('#cap-table .cap-auto').length === 4 && D.$('#cap-table input[data-k=planned_sp]').value && !D.$('#cap-table [data-flag]'), 'saving adds the sprint, its planned SP filled in from working days as Auto, with no flags (#493)');
-  D.$('#cap-copy').click(); await settle();
-  const planned = P => P.$$('#cap-table input[data-k=planned_sp]').map(i => i.value).join();
+  const planned = P => P.$$('#cap-table input[data-k=planned_sp]').map(i => i.value).join(), auto0 = planned(D);
+  D.$('#cap-copy').click(); await until(() => /^Nothing to copy: Sprint \d+ has no other/.test(D.$('#toast')?.textContent), 'the copy of a sprint with no SP set by hand');
+  const setLast = async v => {const r = (await api(PAT, 'GET', 'capacity?sprint=' + last.id)).rows.find(x => x.person_id === ids[SAM]); await api(PAT, 'PATCH', `capacity/${last.id}/${ids[SAM]}`, {planned_sp: v, rev: r.rev})};
+  await setLast(3.5); await D.refresh();
+  D.$('#cap-copy').click(); await until(() => /^Copied /.test(D.$('#toast')?.textContent), 'the copy');
+  ok(/^Copied Sprint \d+'s planned SP: \d (person|people) changed\./.test(D.$('#toast').textContent) && planned(D) !== auto0, 'Copy last sprint says what it changed (#589): ' + D.$('#toast').textContent);
+  D.$('#toast-act').click(); await until(() => planned(D) === auto0 && D.$$('#cap-table .cap-auto').length === 4, 'Undo to put the numbers back');
+  await setLast(null); await D.refresh();
   ok(planned(D) && !planned(D).split(',').includes(''), 'copy fills planned SP from the previous sprint: ' + planned(D));
   // Out of range is refused, never changed to fit (#584): -3 isn't pinned at 0, 1000 isn't cut to 999.
   {const lastSp = async () => (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[MO]).planned_sp;

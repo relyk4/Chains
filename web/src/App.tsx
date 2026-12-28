@@ -114,8 +114,9 @@ function SaveAlert() {
 
 function Toast() {
   const t = useStore(s => s.toast);
-  // The live region is always there, so a toast that appears is announced; only the box inside it hides.
-  return <div role="status"><div id="toast" className="toast" hidden={!t}>{t?.msg}
+  // The live region is always there, so a toast that appears is announced; only the box inside it hides. An open dialog
+  // hides the rest of the page from screen readers, but not what says aria-live (#599).
+  return <div role="status" aria-live="polite"><div id="toast" className="toast" hidden={!t}>{t?.msg}
     {t?.act ? <button className="btn sm toast-act" id="toast-act" onClick={() => { const run = t.act!.run; toastClear(); run() }}>{t.act.label}</button> : null}</div></div>;
 }
 
