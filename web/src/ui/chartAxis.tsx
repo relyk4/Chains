@@ -1,6 +1,7 @@
-// The value axis and labels the line charts share (Burndown, Metrics, the release forecast): gridlines at nice steps
-// from 0 to the top, and text labels along the foot.
-import { niceStep } from '../model/velocity';
+// What the charts share: the value axis (gridlines at nice steps from 0 to the top) and text labels along the foot, one per
+// point for the line charts (Burndown, Metrics, the release forecast), one per band for the bars (Velocity, Health check).
+import type { ReactNode } from 'react';
+import { chartLabel, niceStep } from '../model/velocity';
 
 /** A chart's height and the margins around its plot area. */
 export interface Frame { H: number; LEFT: number; RIGHT: number; TOP: number; BOTTOM: number }
@@ -41,4 +42,15 @@ export function Axis({ w, ticks, y, labels, keep, f = FRAME }: { w: number; tick
     {ticks.map(t => <g key={t}><line className="vel-grid" x1={f.LEFT} x2={w - f.RIGHT} y1={y(t)} y2={y(t)} /><text className="vel-ax" x={f.LEFT - 6} y={y(t)} dy="0.32em" textAnchor="end">{t}</text></g>)}
     {fitLabels(labels, w, keep).map(l => <text key={l.x} className="vel-ax" x={l.x} y={f.H - 8} textAnchor={l.anchor}>{l.t}</text>)}
   </>;
+}
+
+/** Bars: a band per item, left to right, with what draw puts round its middle over its name. A name is cut to its room (the
+ * tooltip has it whole), and where bands are narrower than a short one, only every second (third…) shows, back from the last. */
+export function Bands<T extends { key: string | number; name: string }>({ w, f, items, draw }: { w: number; f: Frame; items: readonly T[]; draw: (item: T, mid: number, band: number) => ReactNode }) {
+  const band = (w - f.LEFT - f.RIGHT) / items.length, every = Math.max(1, Math.ceil(CHAR * 8 / band));
+  return items.map((it, i) => {
+    const mid = f.LEFT + (i + 0.5) * band, lbl = chartLabel(it.name, Math.floor(band * every / CHAR));
+    return <g key={it.key}>{draw(it, mid, band)}
+      {(items.length - 1 - i) % every === 0 ? <text className="vel-ax" x={mid} y={f.H - 8} textAnchor="middle" data-tip={lbl === it.name ? undefined : it.name}>{lbl}</text> : null}</g>;
+  });
 }

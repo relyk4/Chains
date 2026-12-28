@@ -7,6 +7,7 @@ import { editPerson, ROLE_LABEL, sameGrants, type Grant, type People as P, type 
 import { CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { FieldErr, NumberField, Select } from '../ui/fields';
+import { FormFoot, useBusy } from '../ui/form';
 import { numIn } from '../model/numText';
 import { Tip } from '../ui/Tip';
 import { Privileges } from './Privileges';
@@ -20,7 +21,7 @@ const ROLE_SAYS = /^This is the only admin|an admin from --admins|^Only an admin
 export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: () => void }) {
   const may = (k: Person['can'][number]) => p.can.includes(k);
   const [name, setName] = useState(p.name), [role, setRole] = useState<Role>(p.role), [team, setTeam] = useState(String(p.team_id ?? ''));
-  const [cap, setCap] = useState(String(p.capacity_pct ?? 100)), [err, setErr] = useState(''), [capErr, setCapErr] = useState(''), [busy, setBusy] = useState(false);
+  const [cap, setCap] = useState(String(p.capacity_pct ?? 100)), { busy, err, setErr, run } = useBusy(), [capErr, setCapErr] = useState('');
   const [counted, setCounted] = useState(p.cap_counted ?? true), [picked, setPicked] = useState<Grant[] | null>(null);
   const roles: Role[] = data.me.role === 'admin' ? ['admin', 'pm', 'member'] : ['pm', 'member'];
   // An admin puts people in any team, a PM only theirs; a team that follows its group takes no one by hand.
@@ -39,8 +40,7 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
   const save = () => {
     if (may('capacity') && n === null) { setCapErr(CAP_SAY); return }
     if (!dirty) { onClose(); return }
-    setBusy(true);
-    editPerson(p, patch).then(onClose, (e: Error) => { setErr(e.message); setBusy(false) });
+    void run(() => editPerson(p, patch).then(onClose));
   };
   const who = p.name || p.login, roleErr = may('role') && ROLE_SAYS.test(err) ? err : '';
   return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-edit" labelledBy="pt-edit-h" dismiss="form" dirty={dirty}>
@@ -58,8 +58,7 @@ export function PersonEdit({ p, data, onClose }: { p: Person; data: P; onClose: 
       {may('capacity') ? <CheckRow cls="ckf" data-capcount={p.id} checked={counted} onChange={setCounted}
         inner={<span>Counts toward capacity<span className="hint">Off: still shown with their numbers, but left out of the team's totals, flags count, velocity and suggestions. Ended sprints keep what they counted.</span></span>} /> : null}
       {may('privs') ? <Privileges p={p} data={data} role={role} team={to} value={privs} onChange={l => { setPicked(l); setErr('') }} /> : null}
-      {err && !roleErr ? <p className="ferr" role="alert">{err}</p> : null}
-      <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn pri" id="pt-edit-save" disabled={busy}>Save</button></div>
+      <FormFoot id="pt-edit" err={roleErr ? '' : err} ok="Save" off={busy} onCancel={onClose} />
     </form>
   </DialogShell>;
 }

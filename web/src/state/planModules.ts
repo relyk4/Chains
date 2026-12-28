@@ -17,14 +17,16 @@ store.subscribe(() => {
   if (asked || !s.server.up || s.signin !== null || s.gate !== null) return;
   asked = true;
   api<{ locked?: string[] }>('GET', '/api/me').then(me => { locked.set(me.locked ?? []) })
-    .catch((e: Error) => toast('Couldn\'t ask the server which modules are on: ' + e.message));
+    .catch((e: Error) => toast.err('Couldn\'t ask the server which modules are on: ' + e.message));
 });
 
 /** Is the module on? Behind a sign-in as Settings says; without one unless the server locked it off. */
 export function usePlanModOn(id: PlanModule) {
-  const si = useStore(s => s.signin) !== null, p = people.use(), off = locked.use().includes(id);
-  return si ? moduleOn(p, id) : !off;
+  useStore(s => s.signin); people.use(); locked.use();
+  return planModOn(id);
 }
+/** The same, asked once. */
+export const planModOn = (id: PlanModule) => store.get().signin !== null ? moduleOn(people.get(), id) : !locked.get().includes(id);
 
 /** May you change the module's data (#429)? Always without a sign-in, where roles don't apply. */
 export function usePlanModCan(id: PlanModule) {

@@ -29,7 +29,7 @@ export function LanesDialog() {
     <h2 id="rm-lanes-h">Lanes</h2>
     <p id="rm-lanes-p">The stakeholder categories down the roadmap, top to bottom. They are the roadmap's own, separate from objectives. Changes save as you make them.</p>
     <SortableList ids={lanes.map(l => l.id)} onMove={moveLane} name={name} overlay={id => <div className="drag-card"><Ico n="grip" />{name(id)}</div>}>
-      <ul className="rm-ll" id="rm-ll">{lanes.map((l, i) => <LaneRow key={l.id} l={l} i={i} n={lanes.length} folded={folded.includes(l.id)} />)}</ul>
+      <ul className="stack rm-ll" id="rm-ll">{lanes.map((l, i) => <LaneRow key={l.id} l={l} i={i} n={lanes.length} folded={folded.includes(l.id)} />)}</ul>
     </SortableList>
     <div className="btns"><button className="btn sm" id="rm-lane-add" onClick={addLane}><Ico n="plus" />Add lane</button><span className="grow" />
       <button className="btn pri" id="rm-lanes-done" onClick={() => laneEdit.set(null)}>Done</button></div>

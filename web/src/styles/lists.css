@@ -70,7 +70,7 @@
 /* The Name column's width is --gnw on #gridv (#91, set from state/sizes.ts in Grid.tsx); longer names end in an ellipsis. Its header's right
    edge (.gnw) drags to resize it. */
 .gt .nmc{z-index:2;width:var(--gnw,var(--gn-def));min-width:var(--gnw,var(--gn-def));max-width:var(--gnw,var(--gn-def))}
-.gnw{position:absolute;top:0;bottom:0;right:-7px;width:var(--grab);cursor:col-resize;touch-action:none}
+.gnw{right:-7px}
 html.gndrag,html.gndrag *{cursor:col-resize!important;user-select:none}
 .gt th.nmc{z-index:4}
 .gt tr.obj td{background:var(--pane);font-weight:var(--w-medium)}
@@ -147,7 +147,7 @@ html.gridrow,html.gridrow *{cursor:grabbing!important;user-select:none}
 .gt th .gsb:hover{color:var(--ink)}
 .gt th .gsb sup{font-size:var(--t-xs)}
 .gt th[aria-sort] .gsb{color:var(--ink)}
-.gcw{position:absolute;top:0;bottom:0;right:0;width:var(--grab);cursor:col-resize;touch-action:none;z-index:1}
+.gcw{right:0;z-index:1}
 /* 24px to press (#676): half in this header, half (.nx) in the next, which would cover anything reaching over from here.
    The last column has no next one. */
 .gcw.nx{left:0;right:auto}
@@ -216,11 +216,12 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 
 /* ======================================================================= quick find and keyboard shortcuts (find.js) */
 .qf-dlg{width:min(640px,100%);max-height:70vh}
+.qf-cmd{display:flex;flex-direction:column;min-height:0;flex:1}
 .qf-dlg kbd,.pk-keys kbd{display:inline-block;min-width:1.4em;padding:1px var(--s2);margin:0 var(--s1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-1);background:var(--pane);color:var(--ink);font:inherit;font-size:var(--t-xs);text-align:center}
 .qf-q{font:inherit;font-size:var(--t-lg);padding:var(--s4) var(--s5);border:0;border-bottom:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none}
 .qf-list{list-style:none;margin:0;padding:var(--s2) 0;overflow:auto;flex:1}
 .qf-o{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);cursor:pointer;font-size:var(--t-md)}
-.qf-o.on{background:var(--accent-soft);box-shadow:var(--sel-bar)}
+.qf-o[aria-selected=true]{background:var(--accent-soft);box-shadow:var(--sel-bar)}
 .qf-ic{flex:none;width:18px;display:inline-flex;justify-content:center;color:var(--mute)}
 .qf-ic .dot,.qf-ic .dia,.qf-ic .xq{margin:0;--z:.85}
 .qf-cd{flex:none;min-width:3.5em;font-variant-numeric:tabular-nums;color:var(--mute);font-size:var(--t-sm)}
@@ -233,12 +234,19 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-chip{line-height:calc(var(--ctl-xs) - 2px);cursor:pointer;color:var(--mute);border-color:var(--hair)}
 .qf-chip:hover{color:var(--ink);border-color:var(--mute)}
 .qf-chip.on{display:inline-flex;align-items:center;gap:var(--s1);color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
-.qf-gh{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:var(--s2) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
-.qf-onmap{margin-left:auto;min-height:var(--ctl-xs);font-size:var(--t-xs)}
+.qf-list [cmdk-group-heading]{padding:var(--s3) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.qf-step{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s4) 0}
+.qf-step-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
+.qf-nx,.qf-now{flex:none;color:var(--mute)}
+.qf-now{color:var(--accent)}
+.qf-hint{flex:1}
+.qf-onmap{flex:none;margin:0;min-height:var(--ctl-xs);font-size:var(--t-xs)}
 .qf-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .qf-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
 .qf-more{color:var(--accent);font-size:var(--t-sm)}
-.qf-foot{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
+.qf-grow{margin:0;padding:var(--s3) var(--s5);color:var(--mute);font-size:var(--t-sm)}
+.qf-foot{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:var(--s2) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
+.qf-hint{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qf-kg{overflow:auto;padding:0 var(--s4) var(--s4)}
 /* It has focus the whole time the dialog is open, only so the arrow keys scroll it: a ring would say nothing (#677). */
 .qf-kg:focus-visible{outline:none}
@@ -451,7 +459,7 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 /* The row pickers' pop-ups. */
 .bk-q{--fh:var(--ctl-sm);width:100%;margin-bottom:var(--s2)}
 .bk-opts{display:flex;flex-direction:column;gap:1px;max-height:calc(var(--ctl-sm) * 8);overflow:auto}
-.bk-opt{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;font-size:var(--t-md);text-align:left;cursor:pointer}
+.bk-opt{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);font-size:var(--t-md)}
 .bk-opt:is(:hover,:focus-visible){background:var(--hover)}
 .bk-opt:focus-visible{outline:var(--focus);outline-offset:-2px}
 .bk-opt .bk-on{margin-left:auto;color:var(--accent)}
@@ -517,13 +525,12 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 .sm-feat.done .sm-fmeta{color:var(--ok)}
 .sm-cell{display:flex;flex-direction:column;gap:var(--s2);min-height:calc(var(--ctl) + var(--s4));background:color-mix(in oklab,var(--fc,var(--bg)) var(--sm-cell-tint),var(--bg));transition:background var(--dur)}
 .sm-cell.over,.sm-cell:has(.drag-gap){background:var(--accent-soft);outline:1px solid var(--accent-line);outline-offset:-1px}
-.sm-list{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
 .sm-item{display:flex;align-items:stretch;border:1px solid var(--hair);border-left:var(--kn-stripe) solid var(--fc,var(--line));border-radius:var(--r-2);background:var(--raised);box-shadow:var(--e1);transition:border-color var(--dur),box-shadow var(--dur)}
 .sm-item:hover{border-color:var(--rim);border-left-color:var(--fc,var(--rim))}
 .sm-item:has(.sm-card:focus-visible){outline:var(--focus);outline-offset:1px}
 .sm-item.on{border-color:var(--accent);border-left-color:var(--fc,var(--accent));box-shadow:0 0 0 1px var(--accent),var(--e1)}
 .sm-item>.drag-handle{flex:none;align-self:flex-start;margin:var(--s1) 0 0 var(--s1)}
-.sm-card{display:flex;flex:1;flex-direction:column;gap:var(--s1);min-width:0;padding:var(--s2) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;font-size:var(--t-sm);text-align:left;cursor:pointer}
+.sm-card{display:flex;flex:1;flex-direction:column;gap:var(--s1);min-width:0;padding:var(--s2) var(--s3);font-size:var(--t-sm)}
 .sm-card:focus-visible{outline:0}
 .sm-item>.drag-handle+.sm-card{padding-left:var(--s1)}
 .sm-top,.sm-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}

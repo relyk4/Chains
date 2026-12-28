@@ -12,12 +12,14 @@ into `dist/app.css`. To see every component in light and dark, open
 | `tokens.css` | every semantic token below |
 | `base.css` | the page, focus, icons |
 | `components.css` | buttons, segmented control, menus, panels, dialogs, chips, fields, callouts, glyphs |
+| `motion.css` | how menus, dialogs, tooltips, messages and folded sections open |
 | `shell.css` | rail, app bar, Settings, toolbar, summary line |
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
 | `item.css` | an item's own page |
 | `calendar.css` | the Calendar: its sidebar button, header and tabs, the month grid, Month and Year views, time off, the PI plan |
 | `chat.css` | the chat panel beside a meeting |
 | `poker.css` | Scrum poker: the lobby, story list, round, cards and vote chart; Retrospectives' board, which reuses poker's lobby and bar |
+| `news.css` | What's new: the corner card, the page's list, the sidebar button's dot |
 | `responsive.css` | breakpoints, last so they win |
 | `palette.ts` | the feature palette `PAL` (stored on items) |
 
@@ -93,6 +95,7 @@ them.
 | Retrospectives | `--rt-col-w` / `--rt-col-max` a column's least and most width (columns share the board's width between them, then scroll; #368), `--rt-hole` / `--rt-hole-w` a hole's ring and its line, `--rt-stripe` a column's and card's accent edge, `--rt-timer-t` the timer's size, `--rt-tone-1` … `--rt-tone-6` the column accents (Went well, To improve, Actions, then added columns by id), from the feature palette so both themes have 3:1; picked per column in its menu (#368). A column's count is `Count` with `tone="inv"`: the accent pulled toward `--ink` as the ground, the column's ground as the text | #359, #368 |
 | Meeting chat | `--chat-w` the panel's width, `--chat-in-h` the most its box grows before it scrolls | #863 |
 | Emoji | `--font-emoji` the device's emoji font, `--emoji-lg` a message of only emoji, `--emo-w` the picker's width, `--emo-h` its list's height | what people type (decision 244), never an icon |
+| What's new | `--news-w` the corner card's width | #988 |
 | Rail | `--rail --railedge --railhi --railon --railline --railmute --railink --railstrong --railfield --railacc --brand --brandhi` | the dark sidebar: Indigo grounds under Slate borders and text, taken from the dark steps because `.rail` is `color-scheme:dark` in both themes; on a dark page it turns Slate with a `--railedge` hairline (transparent in light) |
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
@@ -130,6 +133,19 @@ number for anything that floats over the page.
 Inside a view (`.board`, `.ganttv` and `.gridv` each isolate their own
 stack) and inside one component (a panel's sticky header, the rail footer),
 plain `1`-`8` order the layers locally; they never meet the page scale.
+
+### Motion
+
+Quick and quiet: a thing that opens fades in over `--dur` and slides a few pixels from where it came (`motion.css`,
+decision 284). It is CSS on the `data-state` Radix sets; a new pop-up on `.menu`, `.sel-m`, `.tip` or `DialogShell` has it.
+
+- **Nothing waits for it.** What opens has the focus and takes typing from its first frame.
+- **What takes the focus closes at once.** Radix keeps a closing menu, pop-up or dialog until its animation ends, and
+  gives the focus back only then, so keys pressed meanwhile would be lost. A message fades out, since it hands the
+  focus back first. A tooltip closes at once too, or it would swallow an Esc.
+- **No motion for what repeats:** quick edit and a Grid note (new for each item or cell), a tooltip that follows
+  another, the drawn views' tooltip, a message in place of another.
+- **None with reduced motion:** use `--dur`, `--dur-hover` or `--dur-flash`, which are 0s then, never a time of your own.
 
 ## Colour
 
@@ -219,10 +235,10 @@ Shared React pieces live in `web/src/ui/`: `controls.tsx` (`IconButton`,
 "Owner out" chip, `LateFlag`), `fields.tsx` (`Select`,
 `Checkbox`, `NumberField`, `SwatchPicker`), `DateField.tsx` (`DateField`, and
 `readDate` its parser), `Tip.tsx` (`Tip`, `TipProvider`, `TipLayer`),
-`Dialog.tsx` (`DialogShell`), `Confirm.tsx` (`Confirm`), `back.ts` (`useBack`, focus back to a dialog's opener),
-`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`; `CtxItem`, `CtxSep`, `CtxSub` for
-right-click menus; `InDialog`, `usePopClass` and `inFlow` for pop-ups opened from a
-dialog and placed by Radix) and `Icon.tsx` (`Ico`). Row and editor bits shared
+`Dialog.tsx` (`DialogShell`), `Confirm.tsx` (`Confirm`), `form.tsx` (`useBusy`, `FormFoot`), `back.ts` (`useBack`, focus back to a dialog's opener),
+`menus.tsx` (`Menu`, `Item`, `Check`, `Sep`, `Pop`, `DayPop`, `PopAt`, `PopClose`; `CtxMenu`, `CtxItem`,
+`CtxSep`, `CtxSub`, `CtxWhere` for right-click menus; `PopBody`, `InDialog`, `usePopClass` and `inFlow` for
+new pop-ups in `ui/`), `authForm.tsx` (`Form`, `Field`, `Text`, `Password`, `SetupCode`, `Submit`) and `Icon.tsx` (`Ico`). Row and editor bits shared
 by several surfaces live in `web/src/surfaces/rowbits.tsx` (`KindGlyph`, `Fcs`,
 `Tk`, `rowLbl`, `fcol`, `featDone`/`featLate`/`featRisk`) and `edparts.tsx` (`J`,
 `ItemChip`, `FeatDot`, `DateSay`, `RelSay`, `CommitInput`, `DateIn`, `Arm`,
@@ -277,21 +293,31 @@ inside a sentence, `.lnk.bare` inside a line with no padding or size of its own
 `.bad`/`.late` in a state.
 
 ### Segmented control `.seg`
-One choice of a few: map zoom, Rows, Gantt scale, theme, History's
+One choice of a few: Rows, Gantt scale, theme, History's
 Change log / Versions, an integration's deployment. Build one with
 `<Segmented attr="data-<key>" choices value onPick>`: a `role="group"` of
 buttons, the chosen one `aria-pressed="true"`, drawn in the soft accent
 (`--accent-soft` ground, `--accent` text, `--accent-line` edge), never solid.
 One exception: Scrum poker's *Final estimate* is `className="solid"`
 (`--solid` ground, `--on-solid` text), as the owner's mockup draws it (#261).
-Its buttons never shrink below their content (`min-width:max-content`). It stays hand-built rather than Radix ToggleGroup, which would swap
-`aria-pressed` for radio roles. The view tabs share the look but are a real tab
-list (`role="tablist"`, `aria-selected`, arrow keys; see `Main.tsx`). The map
-zoom uses the `.seg` frame for three plain buttons.
+Its buttons never shrink below their content (`min-width:max-content`). The
+group is one Tab stop (Radix ToggleGroup, decision 282): Left, Right, Home and
+End move inside it, Space or Enter picks. A choice may carry an `id`, a `tip`
+and `say`, its accessible name where the label says too little (*3* is read "3,
+Some"). The view tabs share the look but are a real tab list (see *Tabs*
+below and `Main.tsx`). The zoom of the map and of an item's own map is
+`ZoomButtons`: the `.seg` frame around three plain buttons, none ever pressed.
 
 ```tsx
 <Segmented aria-label="Show" attr="data-ht" value={t} onPick={setT} choices={[{ v: 'changes', label: 'Change log' }, { v: 'versions', label: 'Versions' }]} />
 ```
+
+### Tabs `.seg.tabs`
+A few panels in one place, one shown: the Calendar, *People & teams*. Build a
+row with `<Tabs id label tabs value onPick>` (`ui/Tabs.tsx`, Radix Tabs) around
+the chosen tab's content. Left, Right, Home and End show the tab they reach.
+Its ids are `<id>-tab-<value>` and `<id>-p-<value>`. A choice that changes how
+one thing is shown (Chart or Table) is a segmented control, not tabs.
 
 ### Plan summary `#tal`
 One quiet line under the app bar: the status bar (each part a button that
@@ -475,6 +501,9 @@ A question before something is deleted or ended is a `<Confirm>` (`ui/Confirm.ts
 it opens on Cancel, so Enter changes nothing, sends once, and stays open with
 the reason when it fails.
 
+A form that saves takes `useBusy()` and ends in a `<FormFoot>` (`ui/form.tsx`): the
+reason it failed, then Cancel and the button that sends it, off while it saves.
+
 ### Button rows `.btns` and `.acts`
 `.btns`: buttons (and a short `.muted` note) in a wrapping row. `.acts`: the
 same, ruled off as a panel's footer.
@@ -538,7 +567,8 @@ in a toast.
 ```
 
 Text helpers: `.muted` secondary text, `.hint` a field's help line, `.empty`
-an empty state ("No tasks yet. …"), `.dsay` a sentence in a panel.
+an empty state ("No tasks yet. …"), `.dsay` a sentence in a panel. A plain
+stacked list is `ul.stack`, or `ul.cards` with more room between its rows.
 
 ### Select `.sel`
 `<Select value options onChange>` from `ui/fields.tsx`, on
@@ -935,8 +965,33 @@ blocked chain lchain`, `reached`, `committed atrisk delivered`. The link tag
 `.tp` (`.FS .SS .FF .SF`, `.bk`) letters a link in its colour.
 
 ### Toast `.toast`
-A short message at the bottom (`toast(text)`). While saving fails, a lasting one (`.savealert`, role `alert`) sits at
+A short message at the bottom (`toast(text)`, or `toast(text, { label, run })` with one button), on Radix Toast
+(`ui/Toasts.tsx`, decision 283). It leaves after 4.2 seconds, 8 with a button. Time stands still for all of them
+while the pointer or the focus is on one. Each has a close button; a swipe to the right closes it too.
+
+- **At most three show.** A plain message takes the place of the plain one before it. One with a button stays until
+  its time is up or someone closes it: when three are up, the next message waits for a place.
+- **An error (`toast.err(text)`) gives way only to another error**, and never before it has shown.
+- **A message closed by a click keeps its place, empty, until the pointer leaves it** (half a second on a touch screen or
+  when it is the only one), so a second click never lands on the next Undo.
+- **Those with a button sit lowest, the oldest at the very bottom**, so a new message never moves the button someone
+  is reaching for.
+- **An Undo takes back its own change only.** By the time it is pressed others may have followed, so `run` puts back
+  what it changed, not the whole as it was, and says so when that can't be done any more.
+  Deletions in one list go through `trail()` (`model/trail.ts`): undone in any order, each goes back beside its
+  neighbours, and a link between two of them comes back with the last.
+- **Keyboard:** F8 goes to the newest message, from inside a dialog too, and closing it goes back. Esc closes a message
+  only while it has the focus; otherwise Esc is the page's.
+
+While saving fails, a lasting one (`.savealert`, role `alert`) sits at
 the top instead, over the side panels that cover the save dot, until a save gets through (#618).
+
+### What's new `#news`, `.news-card` (`news.css`, #988)
+The page is a narrow `ToolPage` of `Card`s, newest first; an unread one carries a `.chip.news-new` in the soft accent.
+The corner card is a compact `Card` on `--raised` with one filled button and *Later*. It sits under every panel, menu
+and dialog, never comes back between one cell typed in and the next (`newsQuiet.ts`), and the page's end scrolls clear
+of it (`--news-h`). The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
+you can now do, its sentence how; a change that explains itself gets none.
 
 ## Writing
 

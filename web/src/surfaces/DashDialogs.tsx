@@ -6,6 +6,7 @@ import { planOptions } from '../state/planNames';
 import { CheckRow, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { FieldGroup } from '../ui/parts';
 import { KIND, titleOf } from './DashWidgets';
@@ -62,11 +63,7 @@ export function WidgetSettings({ w, onSave, onClose }: { w: Widget; onSave: (w: 
       <FieldGroup label="Width" labelId="db-w-l">
         <Segmented aria-labelledby="db-w-l" attr="data-w" value={String(d.w) as '1'} onPick={v => set({ w: +v as Width })} choices={WIDTHS} /></FieldGroup>
       <CheckRow cls="ckf" id="db-tall" checked={d.tall} onChange={v => set({ tall: v })} inner={<span>Tall: twice the height</span>} />
-      <div className="btns">
-        <span className="grow"></span>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="db-set-save" disabled={!dirty || (w.kind !== 'velocity' && !plans.some(x => x.v === d.plan))}>Save</button>
-      </div>
+      <FormFoot id="db-set" ok="Save" off={!dirty || (w.kind !== 'velocity' && !plans.some(x => x.v === d.plan))} onCancel={onClose} />
     </form>
   </DialogShell>;
 }

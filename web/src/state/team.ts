@@ -95,7 +95,7 @@ async function change(method: string, url: string, body: unknown, what: string) 
   try { await api(method, url, body) } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 409) throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
-    toast(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
+    toast.err(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
     made = false;
   }
   await loadPeople();
@@ -186,5 +186,5 @@ store.subscribe(() => {
   const s = store.get().signin;
   if (s === seen) return;
   seen = s; since = null; clearTimeout(pollT);
-  loadPeople().then(() => poll()).catch((e: Error) => { people.set(null); toast('Couldn\'t load people and teams: ' + e.message) });
+  loadPeople().then(() => poll()).catch((e: Error) => { people.set(null); toast.err('Couldn\'t load people and teams: ' + e.message) });
 });
