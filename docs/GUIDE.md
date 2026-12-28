@@ -25,6 +25,7 @@ Jira. The [README](../README.md) has the short tour.
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
   *Cannot reach the server*; the page keeps your edits and saves them once the server is back.
+  A team page that can't load (Standup, Health check, Objectives and the others) says why, with *Try again*.
 - **Access** (behind a sign-in): *More > Access…* restricts a plan to the
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or
@@ -97,6 +98,18 @@ Jira. The [README](../README.md) has the short tour.
   them; adding or deleting needs edit access. Files on an item that was
   deleted still count toward the plan's 50 MB: *Plan settings* lists them under
   *Files on removed items*, to download or delete.
+- **An item's own page**: any task, feature, objective, milestone or external
+  item opens as a full page: *Open as page* at the top of its side panel (next to
+  Close) and in quick edit, or *Open page* in the right-click menu. It holds
+  the panel's fields, edited in place, plus the item's linked tickets, its tasks
+  or features, files, decisions and risks, and an *Activity* section with
+  comments and changes by date. The right side has the people, the dates and
+  the release, sprint and milestones it is part of. A section's title opens and
+  closes it, and the page remembers which you closed. The page has its own
+  address: *Copy link* copies it to send or bookmark; whoever opens it needs
+  access to the plan. Back, or the button at the top left, returns to where you
+  were; *Open in panel* does too, with the panel open on the item, and *Show on
+  map* finds it there. Clicking an item still opens what it did before.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
@@ -1226,7 +1239,7 @@ title to see or edit its details; click a linked item to open it in its plan.
 **Key results** are optional measures under an objective: in its details,
 *Add key result* takes a name, the current value and the target. The table
 shows, under the objective's title, how many it has and their average
-progress; hover it for each one's numbers.
+progress; hover it, or Tab to it, for each one's numbers.
 **Predictability** shows the actual BV of all objectives as a share of the
 planned BV of the committed ones. Stretch objectives add to the actual BV
 only, so a team can score over 100%.
@@ -1372,7 +1385,7 @@ draw, worked out fresh each time you open the page.
   burndown's story points or task count), moves it earlier or later
   without dragging, and **removes** it (with Undo).
 - Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
-  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
+  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. While your layout can't be loaded, the page says so with *Try again*, and nothing can be changed. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
   and the team's PM or an admin can **Make this the team's default**: the same
   widgets, order, sizes, titles and settings, for everyone who hasn't arranged

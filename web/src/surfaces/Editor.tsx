@@ -3,6 +3,7 @@
 // editor.js (renderDrawer, calForm, mapSet, depBlock, depCard, pickList, closeEditor, edBack), the drawer handlers in
 // handlers.js, actions.js (moveRow, gateRow, relGateRow, underRow) and the outside click in wiring.js.
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { KIND } from '../model/core';
 import { inDock, useDockRoom } from '../state/dock';
 import { usePlan, useStore } from '../state/hooks';
 import { hsReveal } from '../state/hscroll';
@@ -83,19 +84,20 @@ export function Editor({ openSettings, planPage }: { openSettings: () => void; p
   if (calOpen && !it && !rx) body = <PlanSettings S={S} openSettings={openSettings} />;
   else if (rx) body = <ReleaseEditor key={rx.r.id} C={C} rx={rx} />;
   else if (it) body = <ItemEditor key={it.id} S={S} C={C} it={it} />;
-  return <Aside id={it?.id ?? null} rid={rx?.r.id ?? null} cal={calOpen && !it && !rx} body={body} />;
+  const name = it ? `Edit ${KIND[it.type].toLowerCase()} ${C.lbl[it.id] ?? ''}`.trim() : rx ? 'Edit release' : calOpen ? 'Plan settings' : 'Edit item';
+  return <Aside id={it?.id ?? null} rid={rx?.r.id ?? null} cal={calOpen && !it && !rx} name={name} body={body} />;
 }
 /** The item's editor docked beside the Backlog's list, with its own remembered width; nothing while none is open there. */
 export function EditorDock() {
   const { S, C } = usePlan(), sel = useStore(s => s.v.sel), shut = useStore(s => s.v.drShut), docked = useDocked();
   const it = docked && sel && shut !== sel ? C.map[sel] : undefined;
   return <div className="bk-dock" hidden={!it}>
-    <Aside dock id={it?.id ?? null} rid={null} cal={false} body={it ? <ItemEditor key={it.id} S={S} C={C} it={it} dock /> : null} />
+    <Aside dock id={it?.id ?? null} rid={null} cal={false} name="Task details" body={it ? <ItemEditor key={it.id} S={S} C={C} it={it} dock /> : null} />
     {it ? <PanelEdge pw="bkw" controls="dr" label="Details width" /> : null}
   </div>;
 }
 /** aside#dr around the editor `body` of item id, release rid or Plan settings (cal). */
-function Aside({ id, rid, cal, body, dock }: { id: string | null; rid: string | null; cal: boolean; body: ReactNode; dock?: boolean }) {
+function Aside({ id, rid, cal, name, body, dock }: { id: string | null; rid: string | null; cal: boolean; name: string; body: ReactNode; dock?: boolean }) {
   const open = body !== null;
   // Focus return: when the editor closes with focus inside it, focus goes back to where it was opened from.
   const was = useRef<[string | null, string | null, boolean]>([null, null, false]), ref = useRef<HTMLElement>(null), gone = useRef(false);
@@ -110,7 +112,7 @@ function Aside({ id, rid, cal, body, dock }: { id: string | null; rid: string | 
   });
   // The docked aside is the page's #dr only while it's open; the drawer steps aside for it then.
   // The probe comes first: React removes children in order, so it reads focus before the fields go.
-  return <aside id={dock && !open ? undefined : 'dr'} ref={ref} className={'panel' + (dock ? ' docked' : '') + (open ? ' open' : '')} aria-label={dock ? 'Task details' : 'Edit item'}>{open ? <FocusProbe box={ref} onGone={x => { gone.current = x }} /> : null}{body}</aside>;
+  return <aside id={dock && !open ? undefined : 'dr'} ref={ref} className={'panel' + (dock ? ' docked' : '') + (open ? ' open' : '')} aria-label={name}>{open ? <FocusProbe box={ref} onGone={x => { gone.current = x }} /> : null}{body}</aside>;
 }
 /** Records, as the drawer's fields unmount and before the commit removes them, whether focus was in them. */
 function FocusProbe({ box, onGone }: { box: React.RefObject<HTMLElement | null>; onGone: (inside: boolean) => void }) {

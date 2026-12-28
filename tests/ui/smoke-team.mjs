@@ -131,7 +131,7 @@ try {
   ok($('#me-n').textContent === 'Mo Member' && $('#demo-bar'), 'the page signs in as the person picked last, with the demo warning');
   ok($('.brand #inbox-btn'), 'signed in, the top of the sidebar has the inbox bell (#384, #488)');
   $('#inbox-btn').click(); await until(() => $('#inbox-none'), 'the empty inbox');
-  ok($('#inbox-none h4')?.textContent === 'Nothing yet' && $('#inbox-watch')?.textContent === 'Watch this plan', 'an empty inbox says how to watch, with Watch this plan (#518)');
+  ok($('#inbox-none h2')?.textContent === 'Nothing yet' && $('#inbox-watch')?.textContent === 'Watch this plan', 'an empty inbox says how to watch, with Watch this plan (#518)');
   $('#inbox-btn').click(); await settle();
   await A.as(SAM);
   ok($('#me-n').textContent === 'Sam Member', 'switching person in Signed in as changes who you are');
@@ -213,7 +213,20 @@ try {
     F.$('#db-btn').click(); await until(() => F.$('#db-pins .dw[data-kind=velocity]'), 'the dashboard on the next page'); await saved();
     const srv = await api(MO, 'GET', 'dashboard/layout?team=' + team);
     ok(F.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && srv.widgets?.find(w => w.kind === 'velocity')?.tall === true && JSON.parse(F.w.localStorage.getItem(k)).synced === true, 'a layout change the server never got comes back after a reload, and is sent then');
-    F.close()}
+    F.close();
+    // The layout on the server can't be read (#936): nothing can be changed, so what the page shows instead (nothing, or
+    // this browser's older copy) never replaces it; Try again brings it and the controls back.
+    const old = JSON.stringify({widgets: [{id: 'old', kind: 'velocity', plan: null, w: 1, tall: false}], synced: true});
+    for (const [had, what] of [[null, 'no copy'], [old, 'an older copy']]) {
+      const G = await page(MO, html), f = G.w.fetch; let puts = 0; if (had) G.w.localStorage.setItem(k, had);
+      G.w.fetch = (u, o) => {if (!String(u).startsWith('/api/dashboard/layout')) return f(u, o); if (o?.method === 'PUT') puts++; return Promise.reject(new Error('no network'))};
+      G.$('#db-btn').click(); await until(() => G.$('#db-err'), 'the layout\'s failed load'); await settle();
+      ok(G.$('#db-add').disabled && G.$('#db-more').disabled && !G.$('#dash .drag-handle') && !G.$('#dash .dw-more') && !!G.$('#db-pins') === !!had && /Cannot reach the server/.test(G.$('#db-err').textContent),
+        `with the person's layout not loaded and ${what} here, the Dashboard says so and offers no change`);
+      G.w.fetch = f; G.$('#db-retry').click(); await until(() => !G.$('#db-err') && !G.$('#db-add').disabled, 'Try again');
+      ok(G.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && G.$('#db-pins .drag-handle') && !puts && JSON.stringify((await api(MO, 'GET', 'dashboard/layout?team=' + team)).widgets) === JSON.stringify(srv.widgets),
+        `Try again loads the person's own layout (${what}) and leaves the saved one as it was`);
+      G.close()}}
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;
@@ -731,10 +744,13 @@ try {
     for (const v of ['f', 'm', 'x', 'o', 't']) await B.pick(B.$('#pio-item'), v);
     ok(B.$$('#pio-items [data-item]').map(x => x.dataset.item + ':' + x.querySelector('.lnk').textContent).join() === 'f:Index,m:Beta,x:Vendor,o:Goal,t:Crawl', 'an objective links a feature, a milestone, an external and an objective of a plan as well as a task');
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
+    // Esc with something typed is refused with the nudge (#647).
+    B.$('#pio-title').dispatchEvent(new B.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(B.$('#pio-title')?.value === 'Ship search' && /unsaved changes/.test(B.$('#pio-dlg .dlg-nudge').textContent), 'Esc keeps an objective being typed and says there are unsaved changes');
     B.$('#pio-save').click();
     await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
     await until(() => B.d.activeElement?.id === 'pio-add', 'focus back on Add objective (#648)');
-    ok(B.$('#pio-list .pio-kr')?.textContent === '1 key result · 25%', 'a key result shows its progress under the objective (#407)');
+    ok(B.$('#pio-list button.pio-kr')?.textContent === '1 key result · 25%' && B.$('#pio-list .pio-kr').dataset.tip === 'Queries served: 25 of 100 (25%)', 'a key result shows its progress under the objective (#407)');
     const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
     ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch && sec.objectives[0].items.map(i => i.type).join() === 'feat,ms,ext,obj,task', 'the PM adds a committed objective with its planned BV and its linked items');
     await api(PAT, 'PATCH', 'plans/' + lk.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + lk.id);
@@ -1698,6 +1714,10 @@ try {
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back');
     ok(P.$('[data-final="13"][aria-pressed=true]'), 'Undo takes the points off the task and leaves the pick to the room');
     press(P, 'v'); await live(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round again, by V');
+    // Nobody voted: nothing is picked, and Enter writes nothing to the task (#647).
+    press(P, 'r'); await live(() => P.$('#pk-save'), 'the reveal with no votes'); press(P, 'Enter'); await settle();
+    ok(P.$('#pk-save').disabled && !P.$('[data-final][aria-pressed=true]') && await t2() === undefined, 'a reveal with no votes picks no estimate, and Enter saves none');
+    press(P, 'v'); await live(() => P.$('#pk-deck') && !P.$('#pk-save') && Q.$('#pk-deck'), 'the round once more');
     press(P, '8'); Q.$('[data-card="13"]').click(); await live(() => P.$('#pk-status')?.textContent === '2 of 2 voted', 'both voted again');
     press(P, 'r'); await live(() => P.$('#pk-saved'), 'the reveal by R');
     P.$('#pk-undo').click(); await live(async () => await t2() === undefined && P.$('#pk-save'), 'the points taken back again');
@@ -1980,6 +2000,14 @@ try {
       await until(() => !W.$('#hc-del-dlg') && !W.$(`#hc-table tr[data-round="${rid}"]`), 'the round deleted');
       ok(!(await api(PAT, 'GET', 'pulse')).rounds.some(r => r.id === rid), 'Delete round removes it from the trend');
       W.close()}
+    // #936: a team page that can't load says so and offers Try again, instead of its loading placeholder for good
+    {const X = await page(PAT, html), pages = [['hc', '#health'], ['id', '#ideas'], ['pk', '#poker'], ['rt', '#retro'], ['pio', '#pio'], ['db', '#dash']], bad = [];
+      fake = u => /^\/api\/(pulse|ideas|poker|retros|objectives|dashboard)(\?|$)/.test(String(u)) ? Promise.reject(new Error('no network')) : undefined;
+      await X.reload(); // the lists loaded for the sidebar's badges go
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await until(() => X.$(`#${k}-err`), 'the failed load of ' + main); if (!/^Couldn't load .+: ./.test(X.$(`#${k}-err p`).textContent) || X.$(main + ' .skel')) bad.push(k)}
+      fake = null;
+      for (const [k, main] of pages) {X.$(`#${k}-btn`).click(); await settle(); X.$(`#${k}-retry`)?.click(); await until(() => X.$(main) && !X.$(`#${k}-err`) && !X.$(main + ' .skel'), main + ' after Try again')}
+      ok(!bad.length, 'Health check, Ideas, Scrum poker, Retrospectives, Objectives and the Dashboard say when they can\'t load, and Try again loads them: ' + bad.join()); X.close()}
     await api('ada@demo.example', 'PATCH', 'modules/health', {on: false}); P.close()}
 
   // #631: on a plan you can only view, nothing offers a change the server would refuse
@@ -2032,6 +2060,10 @@ try {
     // The Backlog's panel (#743) shows a viewer the task, with nothing to press that would do nothing.
     V.$('[data-view=backlog]').click(); await settle(); V.$('#bkv .bk-name').click(); await settle();
     ok(V.$('.bk-dock #f-name') && V.$('.bk-dock #f-name').matches(':disabled') && !V.$('[data-act=assign-me]') && !V.$('#bkv .drag-handle'), 'a viewer reads a task in the Backlog\'s panel, its fields off');
+    // The item's page (#754): the same, and its links still open.
+    V.$('#ed-page').click(); await settle();
+    ok(V.$('#itp-h').textContent && !V.$('#itemp #f-name') && ['#f-status', '#f-notes', '#f-owner', '#f-pick'].every(s => !V.$(s) || V.$(s).matches(':disabled')) && !V.$('#itp-more-btn') && !V.$('#itp-assign') && V.$('#itp-activity') && !V.$('#itp-activity').matches(':disabled'), 'a viewer reads the item\'s page with nothing to edit; its sections still open and close');
+    V.$('#itp-panel').click(); await settle();
     V.$('.bk-dock [data-act=close]').click(); await settle();
     ok(!N.$(`#plans [data-plan="${pl.id}"]`), 'a restricted plan is left out of the sidebar of someone not granted it');
     // #692: taken off the list, the viewer's page leaves the plan at its next check and says why

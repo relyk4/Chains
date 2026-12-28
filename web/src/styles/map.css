@@ -11,7 +11,7 @@
 .ch span{color:var(--mute)}
 .labels{position:relative;z-index:5;background:var(--bg);border-right:1px solid var(--hair);container:wbs/inline-size}
 /* Jumping to an item (reveal) keeps it clear of the sticky header above and the sideways scrollbar below. */
-.grid :is(.b,.mk,.xk,.lr){scroll-margin:calc(var(--stk,0px) + var(--hh,0px) + 8px) 0 28px}
+.grid :is(.b,.mk,.xk,.lr){scroll-margin:var(--hh,0px) 0 28px}
 /* The views' sideways scrollbar (scroll.js): sticky at the bottom of the window while its view is on screen. */
 .hsb{position:sticky;bottom:0;z-index:8;min-height:13px;overflow-x:auto;overflow-y:hidden;background:var(--bg);border-top:1px solid var(--hair);touch-action:auto}
 .hsb[hidden]{display:none}
@@ -361,7 +361,7 @@ html.tlcn .tlno{cursor:not-allowed!important}
 .ganttv .tlb{overflow:visible}
 .ganttv .tla{top:var(--stk,0px)}
 .ganttv :is(.tlc,.tll){position:relative}
-.ganttv .tll{scroll-margin:calc(var(--stk,0px) + 50px) 0 28px}
+.ganttv .tll{scroll-margin:42px 0 28px}
 /* Dragging, linking and panning on the map. */
 .b.drag{z-index:8;cursor:grabbing;opacity:.95;box-shadow:var(--e2)!important;transition:none}
 .grid.dragging .lk,.grid.dragging .edges{opacity:.35}

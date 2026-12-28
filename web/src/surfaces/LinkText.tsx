@@ -12,16 +12,16 @@ import { GONE } from '../../../shared/links';
 import { chipText, hasLinks, linkPool, linkToken, linkTrigger, mentionTrigger, parseLinks, rankLinks, splitMentions, whoFits, type LinkHit, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
-import { go } from '../state/items';
 import { showRaid, useRaidOn } from '../state/raid';
 import { inFlow, POP_PAD, usePopClass } from '../ui/menus';
 import { Ico } from '../ui/Icon';
+import { useOpenItem } from './itemLink';
 
 const TITLE: Record<LinkKind, string> = { item: 'f-name', dec: 'dec-title', raid: 'raid-title' };
 /** Opens what a chip points at. Opened by key (a click with no detail), its title takes focus, since the chip goes with
  * the text it was in (#648). */
-function openLink(kind: LinkKind, id: string, byKey: boolean) {
-  if (kind === 'item') go(id); else if (kind === 'dec') showDecisions(id); else showRaid(id);
+function openLink(kind: LinkKind, id: string, byKey: boolean, open: (id: string) => void) {
+  if (kind === 'item') open(id); else if (kind === 'dec') showDecisions(id); else showRaid(id);
   if (byKey) requestAnimationFrame(() => document.getElementById(TITLE[kind])?.focus());
 }
 
@@ -30,10 +30,10 @@ type OpenLink = (kind: LinkKind) => ((id: string) => void) | undefined;
 /** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and opening only through `open`, since
  * the record keeps what was true then and its plan may not be the one open. */
 function Chip({ kind, id, fixed, open }: { kind: LinkKind; id: string; fixed?: string; open?: OpenLink | undefined }) {
-  const live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live, to = open?.(kind);
+  const openItem = useOpenItem(), live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live, to = open?.(kind);
   if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted"><Ico n="unlink" />{GONE[kind]}</span>;
   if (fixed !== undefined && !to) return <span className="lt-was" data-link={id} data-kind={kind}>{l}</span>;
-  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={e => (to ? to(id) : openLink(kind, id, e.detail === 0))}>{l}</button>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={e => (to ? to(id) : openLink(kind, id, e.detail === 0, openItem))}>{l}</button>;
 }
 
 /** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report

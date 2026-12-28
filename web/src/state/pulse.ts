@@ -15,6 +15,8 @@ export interface Pulse { rev: number; team_id: number; team: string; team_size: 
 export const pulse = cell<Pulse | null>(null);
 /** The team shown: '' your own. */
 export const pulseTeam = cell('');
+/** Why the rounds can't be shown, when they never loaded; '' otherwise. */
+export const pulseErr = cell('');
 
 const POLL = 3000;
 const on = () => moduleOn(people.get(), 'health');
@@ -29,8 +31,11 @@ async function poll(fresh = false) {
   if (cur && !fresh) q.set('rev', String(cur.rev));
   try {
     const r = await api<Pulse | { rev: number; unchanged: true }>('GET', '/api/pulse?' + q.toString());
-    if (n === asked && pulseTeam.get() === team && !('unchanged' in r)) pulse.set(r);
-  } catch (e) { if (n === asked) toast('Couldn\'t load the health check: ' + (e as Error).message) }
+    if (n === asked && pulseTeam.get() === team) { pulseErr.set(''); if (!('unchanged' in r)) pulse.set(r) }
+  } catch (e) {
+    // With nothing on screen the page itself says so, in place of the placeholder; the next poll tries again.
+    if (n === asked) { if (pulse.get()) toast('Couldn\'t load the health check: ' + (e as Error).message); else pulseErr.set((e as Error).message) }
+  }
   if (n === asked) pollT = setTimeout(() => void poll(), POLL);
 }
 
@@ -38,7 +43,8 @@ export function showHealth() {
   setView({ tool: 'health', retro: false, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
   void poll(true);
 }
-export function pickPulseTeam(team: string) { pulseTeam.set(team); pulse.set(null); void poll(true) }
+export function pickPulseTeam(team: string) { pulseTeam.set(team); pulse.set(null); retryPulse() }
+export function retryPulse() { pulseErr.set(''); void poll(true) }
 
 /** Every change answers with the whole list; true when it went through. */
 async function act(method: string, url: string, body: unknown, what: string): Promise<boolean> {
