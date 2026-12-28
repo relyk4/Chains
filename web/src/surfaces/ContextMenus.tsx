@@ -19,12 +19,15 @@ import { addRaid, useRaidOn } from '../state/raid';
 import { calendar, editOoo } from '../state/ooo';
 import type { DayType, Half } from '../../../shared/timeoff';
 import { delRel, relShow } from '../state/releases';
-import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, setView, store, toast } from '../state/store';
+import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, restorePlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow, POP_PAD } from '../ui/menus';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
 import { statuses, stOf } from '../model/statuses';
+import { planDelAsk } from './DeletePlan';
+import { mayDelete } from '../model/mayDelete';
+import { people } from '../state/team';
 import { openCal } from './Editor';
 import { setStatus } from './ItemEditor';
 import { addLine, lineLink } from './mapDrag';
@@ -287,7 +290,7 @@ function StepMenu({ s }: { s: number }) {
 /** Plan actions act on the open plan, so a plan that isn't open is opened first. */
 const onPlan = (id: string, f: () => void | Promise<void>) => async () => { if (store.get().cur?.id !== id && !await openPlan(id)) return; await f() };
 function PlanMenu({ id }: { id: string }) {
-  const p = store.get().plans.find(p => p.id === id), name = p?.name || 'Untitled plan', manage = !p?.my_access || p.my_access === 'manage';
+  const arch = store.get().archList.find(p => p.id === id), p = store.get().plans.find(p => p.id === id) ?? arch, name = p?.name || 'Untitled plan', manage = !p?.my_access || p.my_access === 'manage';
   const rename = () => { later(() => { const t = document.getElementById('ttl') as HTMLInputElement | null; t?.focus(); t?.select() }) };
   const json = () => { const S = store.get().plan.S; download('relyk-chains-' + fileSafe(S.title) + '.json', exportText(S)) };
   return <>
@@ -296,7 +299,10 @@ function PlanMenu({ id }: { id: string }) {
     {manage ? <I data-cm="p-rename" onSelect={() => void onPlan(id, rename)()}><Ico n="rename" />Rename</I> : null}
     <I data-cm="p-dup" onSelect={() => void onPlan(id, duplicatePlan)()}><Ico n="copy" />Duplicate</I>
     <I data-cm="p-json" onSelect={() => void onPlan(id, json)()}><Ico n="download" />Export plan file (JSON)</I>
-    {manage ? <><Sep /><I data-cm="p-arch" onSelect={() => void onPlan(id, archivePlan)()}><Ico n="archive" />Archive</I></> : null}
+    {!manage ? null : arch === p && arch ? <><Sep />
+      <I data-cm="p-unarch" onSelect={() => void restorePlan(id)}><Ico n="undo" />Restore</I>
+      {mayDelete({ ...arch, my: arch.my_access }, people.get()?.me) ? <I data-cm="p-del" onSelect={() => later(() => planDelAsk.set({ id, name }))}><Ico n="trash" />Delete for good…</I> : null}</>
+      : <><Sep /><I data-cm="p-arch" onSelect={() => void onPlan(id, archivePlan)()}><Ico n="archive" />Archive</I></>}
   </>;
 }
 

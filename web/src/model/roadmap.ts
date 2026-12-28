@@ -12,6 +12,10 @@ export const RM_ZOOMS: Record<RmZoom, string> = { day: 'Days', week: 'Weeks', mo
 export const MAX_LANES = 50, MAX_ENTRIES = 1000, MAX_LINKS = 50, MAX_ARROWS = 1000;
 /** How far from its lane's top an entry may be placed, in pixels, either way; also the tallest a lane is set by hand. */
 export const MAX_Y = 4000;
+/** Where a line lies in an empty lane, in pixels from its top. */
+export const RM_LINE_Y = 12;
+/** The most characters a name keeps, a note, and a short name. */
+export const MAX_NAME = 200, MAX_NOTE = 1000, MAX_SHORT = 60;
 /** A lane's least height in pixels. */
 export const MIN_LANE = 44;
 /** Sizes in pixels, [least, most, default] (#554): a bar's height, a marker's or symbol's, a note's text, a line's width. */
@@ -58,7 +62,7 @@ function normEntry(o: Record<string, unknown>, sid: (x: unknown) => string, lane
   // A line runs from its start to its end: swapping its dates swaps which end is where.
   if (start && end && end < start) { [start, end] = [end, start]; if (line) [y, y2] = [y2, y] }
   if (line && !end) end = start;
-  const e: RmEntry = { id: sid(o.id), lane: lane.id, kind, label: txt(o.label, kind === 'text' ? 1000 : 200), start, end };
+  const e: RmEntry = { id: sid(o.id), lane: lane.id, kind, label: txt(o.label, kind === 'text' ? MAX_NOTE : MAX_NAME), start, end };
   const ls = linkable(kind) && Array.isArray(o.links) ? o.links.filter(x => typeof x === 'string' && x) : [];
   const links = [...new Set(ls.map(sid))].slice(0, kind === 'bar' ? MAX_LINKS : 1);
   if (links.length) e.links = links;
@@ -75,7 +79,7 @@ function normEntry(o: Record<string, unknown>, sid: (x: unknown) => string, lane
     const from = txt(o.from, 200); if (from) e.from = from;
   }
   if ((kind === 'rel' || kind === 'ms') && !links.length && o.done === true) e.done = true;
-  if (isKey(kind)) { const short = txt(o.short, 60).trim(); if (short) e.short = short }
+  if (isKey(kind)) { const short = txt(o.short, MAX_SHORT).trim(); if (short) e.short = short }
   normLook(e, o, y, y2);
   return e;
 }
@@ -83,7 +87,7 @@ function normEntry(o: Record<string, unknown>, sid: (x: unknown) => string, lane
 /** How an entry looks (#554), each field only when it's one the entry can have. */
 function normLook(e: RmEntry, o: Record<string, unknown>, y: number | undefined, y2: number | undefined) {
   const k = e.kind, [lo, hi] = sizeOf(k), h = num(o.h, lo, hi), ink = hex(o.ink, ''), z = num(o.z, -100000, 100000);
-  if (k === 'line') { e.y = y ?? 12; e.y2 = y2 ?? e.y } else if (y !== undefined) e.y = y;
+  if (k === 'line') { e.y = y ?? RM_LINE_Y; e.y2 = y2 ?? e.y } else if (y !== undefined) e.y = y;
   if (h !== undefined) e.h = h;
   if (ink && k !== 'line') e.ink = ink;
   const shape = k === 'bar' ? oneOf(RM_BAR_SHAPES, o.shape) : isMark(k) ? oneOf(RM_SYM_SHAPES, o.shape) : undefined;
@@ -121,7 +125,7 @@ export function normRoadmap(v: unknown, sid: (x: unknown) => string): Roadmap | 
     if (!isObj(l) || !l.id) continue;
     const id = sid(l.id);
     if (seen.has(id)) continue; seen.add(id);
-    const ln: RmLane = { id, name: txt(l.name, 200), color: hex(l.color, laneColor(lanes.length)) }, fill = hex(l.fill, ''), h = num(l.h, MIN_LANE, MAX_Y);
+    const ln: RmLane = { id, name: txt(l.name, MAX_NAME), color: hex(l.color, laneColor(lanes.length)) }, fill = hex(l.fill, ''), h = num(l.h, MIN_LANE, MAX_Y);
     if (fill) ln.fill = fill;
     if (h !== undefined) ln.h = h;
     lanes.push(ln);
