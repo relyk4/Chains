@@ -1409,8 +1409,13 @@ try {
     const mo = T.$$('#tok-all [data-tok]').find(r => r.textContent.includes('Mo script'));
     mo.querySelector('[data-tok-revoke]').click(); await settle();
     ok(T.$('#tok-rev-dlg')?.textContent.includes('programs using this token stop working') && T.$$('#tok-all [data-tok]').length === 2, 'revoking asks first');
-    await asks(T, 'tok-rev', 'Revoke', 'tok-rev-yes'); T.$('#tok-rev-yes').click(); await settle();
-    await until(() => T.$$('#tok-all [data-tok]').length === 1, 'the revoked token to go');
+    await cancel(T);
+    // The list without it comes in after the question has given the focus back to its row.
+    {const b = mo.querySelector('[data-tok-revoke]'); b.focus(); b.click(); await until(() => T.$('#tok-rev-yes'), 'the question again'); await asks(T, 'tok-rev', 'Revoke', 'tok-rev-yes');
+      let free; const held = new Promise(r => {free = r});
+      fake = (u, o) => (o?.method ?? 'GET') === 'GET' && /\/api\/tokens/.test(String(u)) ? held.then(async () => new Response(JSON.stringify(await api('ada@demo.example', 'GET', String(u).slice(5))), {status: 200})) : undefined;
+      T.$('#tok-rev-yes').click(); await until(() => !T.$('#tok-rev-dlg') && T.d.activeElement === b, 'the focus back on Revoke'); free(); await settle(); fake = null}
+    await until(() => T.$$('#tok-all [data-tok]').length === 1, 'the revoked token to go'); await kept(T, 'Revoking a token');
     ok(!T.$('#tok-rev-dlg'), 'an admin revokes someone else\'s token');
     await T.pick(T.$('[data-macc=tokens]'), 'pm');
     await M.refresh();

@@ -25,6 +25,18 @@ function toHeading() {
     if (document.activeElement === el) return;
   }
 }
+/** Focus back to b, or the button drawn in its place. A list that comes in later may still take it off the page (a deleted
+ * idea's row, #992): then the focus goes on to the heading. */
+function giveBack(b: HTMLElement) {
+  const to = b.isConnected ? b : b.id ? document.getElementById(b.id) : null; to?.focus();
+  if (!to || document.activeElement !== to) { toHeading(); return }
+  const d = document, seen = new MutationObserver(() => {
+    if (d.activeElement === to) return;
+    seen.disconnect();
+    if (!to.isConnected && d.activeElement?.tagName === 'BODY') giveBack(to);
+  });
+  seen.observe(d.body, { childList: true, subtree: true });
+}
 
 /** A button drawn anew meanwhile (the page's first objective moves Add) is found again by its id.
  * first: what to focus on open; without it Radix focuses the dialog's first control. */
@@ -37,9 +49,7 @@ export function useBack(first?: () => HTMLElement | null | undefined) {
     onCloseAutoFocus(e: Event) {
       e.preventDefault();
       const b = opener.current ?? (e.target ? came.get(e.target) : undefined); opener.current = null;
-      if (skip.current || !b) return;
-      const to = b.isConnected ? b : b.id ? document.getElementById(b.id) : null; to?.focus();
-      if (!to || document.activeElement !== to) toHeading();
+      if (!skip.current && b) giveBack(b);
     },
   };
 }
