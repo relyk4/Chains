@@ -24,7 +24,7 @@ export function ItemMrs({ pid, k, onCount }: { pid: string; k: string; onCount: 
   const got = useLoad(`${pid}:${k}`, () => api<{ mrs: Mr[]; more: number }>('GET', `/api/plans/${encodeURIComponent(pid)}/sync/mrs?key=${encodeURIComponent(k)}`)), mrs = got.data?.mrs, more = got.data?.more ?? 0;
   useEffect(() => { if (mrs) onCount(mrs.length + more) }, [mrs, more, onCount]);
   return <div data-mrs={k}>
-    {got.err ? <ErrorRetry onRetry={got.retry}>{got.err}</ErrorRetry>
+    {got.err ? <ErrorRetry busy={got.busy} onRetry={got.retry}>{got.err}</ErrorRetry>
       : !mrs ? <Skeleton label="Loading merge requests" />
       : !mrs.length ? <Empty>No merge requests mention this issue.</Empty>
       : <><ul className="stack mr-list">{mrs.map(m => <li key={m.url} className="mr-row">

@@ -262,9 +262,9 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `Card`, `CardHead`, `CardText`, `CardList` | `.card(.compact)`, `.card-hd`, `p.card-p`, `ul.cards` | A thing in a list: hairline box on `--bg`. The head is one line, the name `.card-t` (a `<button>` when it opens something) growing, chips and pickers at their size. `CardText` keeps line breaks and takes a quiet `label`. `compact` for boards and narrow columns. |
 | `Meta` | `.meta` | A small muted line: who and when, a count, a hint after an icon. |
 | `Empty` | `p.empty-state`, or `div.empty-state.empty-block` | Nothing to show. Inline: one muted line with an icon, left-aligned with the content it stands in for, with less air directly in a chart (`.vel`) or `Section`. With a `title`: a centred heading, the reason, the way out (`action`); `framed` gives the dashed box that stands in for a list. Children sit in a `<p>`: inline content only. |
-| `ErrorRetry` | `.empty-state.empty-block.err` | A load that failed: the message (role `alert`, words in ink, icon in `--late`; inline content) and *Try again* (`retryId`). |
+| `ErrorRetry` | `.empty-state.empty-block.err` | A load that failed: the message (role `alert`, words in ink, icon in `--late`; inline content) and *Try again* (`retryId`). `busy` while it is asked again: the button stays, off, and keeps the focus; once it goes, its section's heading has it. |
 | `Skeleton` | `.skel.skel-block` / `.skel-fill` | While something loads, in place of a "Loading…" line: a quiet `--hover` pulse, still under reduced motion. Role `status` with `label` as hidden text. `size="fill"` grows to its container. |
-| `LoadState` | `ErrorRetry` or `Skeleton` | For what `useLoad` reads (`state/useLoad.ts`): the skeleton until it is in, the reason and *Try again* when it fails, else nothing. Put it over the content: a refresh that fails says so and what was there stays. |
+| `LoadState` | `ErrorRetry` or `Skeleton` | For what `useLoad` reads (`state/useLoad.ts`): the skeleton until it is in, the reason and *Try again* when it fails, else nothing. Put it over the content: a refresh that fails says so and what was there stays, unless you may no longer see it (401, 403, 404). |
 | `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
 | `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
@@ -995,8 +995,14 @@ the top instead, over the side panels that cover the save dot, until a save gets
 The page is a narrow `ToolPage` of `Card`s, newest first; an unread one carries a `.chip.news-new` in the soft accent.
 The corner card is a compact `Card` on `--raised` with one filled button and *Later*. It sits under every panel, menu
 and dialog, never comes back between one cell typed in and the next (`newsQuiet.ts`), and the page's end scrolls clear
-of it (`--news-h`). The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
+of it (`--news-h`). An entry's pictures (`.news-pic`) are stills in the page's theme; one that moves has a *Play* button
+in its corner and plays once. A still shows the thing being done, from whole rows to whole rows, with no word cut at
+its top or left. The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
 you can now do, its sentence how; a change that explains itself gets none.
+
+### Tour `#tour`, `.tour-ring` (`news.css`, #990)
+A popover beside a 2px accent ring round the real control, at most `--news-w` wide: a title, a sentence or two, *Back*
+and *Next*. The page isn't dimmed or locked. Never point at something that isn't a control the reader uses next.
 
 ## Writing
 
