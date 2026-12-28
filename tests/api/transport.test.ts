@@ -1,5 +1,6 @@
 // Request checks in server/http.ts that a client can trip (unknown methods, writes to static paths, bad or oversized
 // bodies) and the plan endpoints the History panel pages through: one version, changes?before, copy_from.
+import { connect } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { api, dumps, http, plan, rawExchange, removeDir, request, startServer, stopServer, tempDir, type Json, type Server } from "./helpers";
 
@@ -62,6 +63,26 @@ describe("TransportTest", () => {
     expect(code).toBe(400);
     expect(body).toEqual({ error: "Request is too large" });
   });
+
+  // Closing with a body still arriving resets the connection, which throws the reply away before the client reads it.
+  for (const [how, head, wrap] of [
+    ["with a Content-Length", `Content-Length: ${26 << 20}`, (s: string) => s],
+    ["chunked", "Transfer-Encoding: chunked", (s: string) => `${s.length.toString(16)}\r\n${s}\r\n`],
+  ] as const) {
+    for (const [what, path, code, error] of [["too large", "/api/plans", 400, "Request is too large"], ["to nowhere", "/ext/nope", 404, "Not found"]] as const) {
+      test(`a client that sends its whole body before reading gets the refusal: ${what}, ${how}`, async () => {
+        const mb = wrap("x".repeat(1 << 20)), { promise, resolve, reject } = Promise.withResolvers<string>();
+        const s = connect(port, "127.0.0.1");
+        s.pause(); s.on("error", reject); s.once("data", d => { s.destroy(); resolve(d.toString("latin1")) });
+        s.write(`POST ${path} HTTP/1.1\r\n${JSON_HEAD}${head}\r\n\r\n`);
+        for (let i = 0; i < 26; i++) await new Promise<void>((ok, no) => { s.write(mb, e => { if (e) no(e); else ok() }) }).catch(reject);
+        await Bun.sleep(50);
+        if (head.startsWith("T")) s.write("0\r\n\r\n");
+        s.resume();
+        expect(parse(await promise)).toEqual([code, { error }]);
+      });
+    }
+  }
 
   test("a body that is valid JSON but not an object is 400", async () => {
     for (const b of ["[]", "1", '"x"', "null"]) {
