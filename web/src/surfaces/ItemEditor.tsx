@@ -13,7 +13,8 @@ import { setLink } from '../model/tlPick';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useCanEdit, useStore } from '../state/hooks';
-import { del, edLk, go, move, moveGate, moveSteps, moveTo, prioMove, gateTxt, allowTxt } from '../state/items';
+import { del, edLk, move, moveGate, moveSteps, moveTo, prioMove, gateTxt, allowTxt } from '../state/items';
+import { openItemPage } from '../state/itemRoute';
 import { K, LS } from '../state/prefs';
 import { beginEdit, dtFmt, mutate, soft, store } from '../state/store';
 import { calNames, psNames, psOpts } from '../state/planCal';
@@ -21,7 +22,8 @@ import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, linkWarn, ItemChip, J, lateTxt, nameOf } from './edparts';
+import { ItemLink } from './itemLink';
+import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, linkWarn, ItemChip, J, lateTxt, nameOf, RowOwner } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
 import { putOwner } from '../model/cells';
@@ -66,12 +68,20 @@ function EdBox({ k, title, say, n, unit, first, children }: { k: string; title: 
   </details>;
 }
 
+/** One recorded change. */
+export interface Change { user?: string; ts: number; field: string; old?: string; new?: string }
+/** The changes recorded for an item, newest first (the server keeps to the newest 100). */
+export const loadChanges = (plan: string, id: string) => api<Change[]>('GET', `/api/plans/${encodeURIComponent(plan)}/changes?item=${encodeURIComponent(id)}&limit=100`);
+export function ChangeRow({ c }: { c: Change }) {
+  const { S, C } = useStore(s => s.plan), say = (t?: string) => linksText(t ?? '', S, C) || 'empty';
+  return <div className="hc"><div className="hcm"><b>{c.user || ''}</b>{' '}<span className="muted">{dtFmt(c.ts)}</span></div>
+    <div>{(c.old || c.new) && !['Created', 'Deleted', 'Plan created'].includes(c.field) ? <>{c.field + ' '}<span className="hold">{say(c.old)}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{say(c.new)}</span></> : c.field}</div></div>;
+}
 /** A GitLab issue's merge requests (#542), open until folded: they load with the item, so the heading can count them. */
 function Mrs({ itemKey }: { itemKey: string }) {
   const pid = useMrPlan(itemKey), [n, setN] = useState(0), key = itemKey.trim();
   return pid ? <EdBox k="mrs" title="Merge requests" n={n} unit="merge request" first><ItemMrs key={pid + ':' + key} pid={pid} k={key} onCount={setN} /></EdBox> : null;
 }
-
 /** Item change history (history.js): loads when opened. */
 function ItemHistory({ id }: { id: string }) {
   const cur = useStore(s => s.cur), [body, setBody] = useState<ReactNode>(<p className="muted">Loading…</p>), seq = useRef(0);
@@ -80,13 +90,11 @@ function ItemHistory({ id }: { id: string }) {
     // Only the newest load lands, and only while the same plan is open.
     const n = ++seq.current, live = () => n === seq.current && store.get().cur?.id === cur.id;
     try {
-      const cs = await api<{ user?: string; ts: number; field: string; old?: string; new?: string }[]>('GET', `/api/plans/${encodeURIComponent(cur.id)}/changes?item=${encodeURIComponent(id)}&limit=100`);
+      const cs = await loadChanges(cur.id, id);
       if (!live()) return;
-      const { S, C } = store.get().plan, say = (t?: string) => linksText(t ?? '', S, C) || 'empty';
       // A read-only snapshot, replaced whole on each load.
       // eslint-disable-next-line @eslint-react/no-array-index-key
-      setBody(cs.length ? cs.map((c, i) => <div key={i} className="hc"><div className="hcm"><b>{c.user || ''}</b>{' '}<span className="muted">{dtFmt(c.ts)}</span></div>
-        <div>{(c.old || c.new) && !['Created', 'Deleted', 'Plan created'].includes(c.field) ? <>{c.field + ' '}<span className="hold">{say(c.old)}</span>{' '}<Ico n="chev-right" c="harr" />{' '}<span className="hnew">{say(c.new)}</span></> : c.field}</div></div>) : <p className="muted">No changes recorded yet.</p>);
+      setBody(cs.length ? cs.map((c, i) => <ChangeRow key={i} c={c} />) : <p className="muted">No changes recorded yet.</p>);
     } catch (err) { if (live()) setBody(<p className="muted">{(err as Error).message}</p>) }
   };
   return <details className="more" data-ih={id} onToggle={toggle}><summary><Ico n="chev-right" c="cv" />Change history</summary><div className="ihl">{body}</div></details>;
@@ -97,7 +105,7 @@ export const itm = (S: Plan, id: string) => S.items.find(i => i.id === id);
 export function SpField({ it, id }: { it: Item; id: string }) {
   return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} check={spWhy} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => putCell(it.id, 'sp', v)} /></label>;
 }
-function TimeFields({ it }: { it: Item }) {
+export function TimeFields({ it }: { it: Item }) {
   const l = leftOf(it);
   return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5} check={v => hrsWhy(k, v)}
     value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => putCell(it.id, k, v)} /></label>)}</div>;
@@ -134,7 +142,7 @@ export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.Inp
 }
 /** The PI or sprint field (#336): a pick from the plan team's Calendar when there is one, else free text. onPick: what a
  * pick, or text once it's typed, does instead of setting the field (the Backlog's panel moves the row, #743). */
-function PsF({ it, f, id, onPick }: { it: Item; f: 'pi' | 'sprint'; id: string; onPick?: (v: string) => void }) {
+export function PsF({ it, f, id, onPick }: { it: Item; f: 'pi' | 'sprint'; id: string; onPick?: (v: string) => void }) {
   const cal = calNames.use(), names = psNames(cal, f), v = it[f] || '', l = f === 'pi' ? 'PI' : 'Sprint';
   const set = (S: Plan, x: string) => { const o = itm(S, it.id); if (!o) return; if (x) o[f] = x.slice(0, 120); else delete o[f] };
   return <label className="field">{l}{names
@@ -160,7 +168,7 @@ function DepCard({ C, n, l, bump }: { C: Computed; n: Item; l: Link; bump: () =>
   // The selects offer only LinkType and Link['st'] values.
   const setL = (f: 'type' | 'st' | 'lag', v: string) => mutate(S => { const x = linkOf(S, n.id, id); if (!x) return; if (f === 'lag') x.lag = clampLag(v); else if (f === 'type') x.type = v as Link['type']; else x.st = v === 'blocked' ? 'blocked' : 'auto' });
   return <div className={`dep ${l.type}${bk ? ' bk' : ''}`} id={'dep-' + id}>
-    <div className="dtop"><KindGlyph C={C} n={C.map[id]!} /><button className="lnk" data-go={id} onClick={() => go(id)}>{nameOf(C, id)}</button><i className={`tp ${l.type}${bk ? ' bk' : ''}`}>{l.type + lagTxt(l)}</i><span className={'dst ' + s.toLowerCase()}>{s}</span>
+    <div className="dtop"><KindGlyph C={C} n={C.map[id]!} /><ItemLink className="lnk" d={id}>{nameOf(C, id)}</ItemLink><i className={`tp ${l.type}${bk ? ' bk' : ''}`}>{l.type + lagTxt(l)}</i><span className={'dst ' + s.toLowerCase()}>{s}</span><RowOwner it={C.map[id]!} />
       <Tip tip="Type, lag, status and note"><button className="btn icon sm dlk" id={'dlo-' + id} data-lko={id} aria-expanded={on} aria-controls={'dlk-' + id} aria-label={`Edit the link to ${name}`} onClick={e => { const k = n.id + '>' + id; if (!edLk.delete(k)) edLk.add(k); e.currentTarget.focus(); bump() }}><Ico n="chev-down" c="cv" /></button></Tip>
       <IconButton icon="x" className="sm danger" data-rmdep={id} label={`Remove link to ${name}`} tip="Remove link" onClick={() => mutate(S => setLink(S, n.id, id, null))} /></div>
     {!on && l.note ? <p className="dnote">{l.note}</p> : null}
@@ -188,7 +196,7 @@ function PickList({ C, it, q }: { C: Computed; it: Item; q: string }) {
 /** The item whose Add link picker is open (editor.js edPick). */
 let edPick: string | null = null;
 /** Links in, as rows, then Add link (the search picker, which also unticks links), then links out. */
-function DepBlock({ C, it, title, say }: { C: Computed; it: Item; title: string; say?: string }) {
+export function DepBlock({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' | 'h4' }) {
   const [, bump] = useReducer((n: number) => n + 1, 0), [q, setQ] = useState(''), pickRef = useRef<HTMLButtonElement>(null), qRef = useRef<HTMLInputElement>(null), focusQ = useRef<boolean | null>(null);
   const ls = C.own(it), inh = it.type === 'task' ? C.links(it).filter(l => !it.deps.includes(l)) : [], out = C.succL[it.id] || [], on = edPick === it.id;
   useLayoutEffect(() => { if (focusQ.current === null) return; (focusQ.current ? qRef.current : pickRef.current)?.focus(); focusQ.current = null });
@@ -196,12 +204,12 @@ function DepBlock({ C, it, title, say }: { C: Computed; it: Item; title: string;
   // Esc closes the search and goes back to its button; the next one closes the editor (#677).
   const esc = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); toggle() } };
   return <>
-    <h3>{title + ' '}<span>{ls.length}</span></h3>{say && ls.length ? <p className="hint">{say}</p> : null}
+    <H>{DEP_TITLE[it.type] + ' '}<span>{ls.length}</span></H>{it.type === 'feat' && ls.length ? <p className="hint">Every task in it waits on these.</p> : null}
     <div className="ilist">{ls.map(l => <DepCard key={l.id} C={C} n={it} l={l} bump={bump} />)}{!ls.length && !inh.length ? <p className="muted">None yet.</p> : null}</div>
     {inh.length ? <><p className="hint">{`Set on feature ${C.lbl[it.parent!]}. Change them there:`}</p><div className="ilist">{inh.map(l => <ItemChip key={l.id} C={C} d={l.id} all l={l} />)}</div></> : null}
     <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={toggle}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
     {on ? <div id="pickw" className="pickw" onKeyDown={esc}><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" aria-controls="pick" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
-    {it.type === 'feat' ? null : <><h3>{'Waiting on this '}<span>{out.length}</span></h3><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
+    {it.type === 'feat' ? null : <><H>{'Waiting on this '}<span>{out.length}</span></H><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
   </>;
 }
 
@@ -215,7 +223,7 @@ const commitStep = (id: string, was: number) => (v: string, el: HTMLInputElement
   el.value = String(store.get().plan.C.step[id] ?? was);
 };
 // One step control (#506): a typed step goes through moveSteps(), which snaps one set too early and says why.
-function MoveRow({ C, it }: { C: Computed; it: Item }) {
+export function MoveRow({ C, it }: { C: Computed; it: Item }) {
   const s = C.step[it.id]!, mn = C.minOf(it.id), pin = !!it.earliest && it.earliest > mn;
   return <>
     <div className="two"><label className="field">Step<NumberField id="f-step" data-f="step" min={1} downOff={s <= mn} max={C.N + 1} value={String(s)} aria-describedby="f-steph" onCommit={commitStep(it.id, s)} /></label>
@@ -223,7 +231,7 @@ function MoveRow({ C, it }: { C: Computed; it: Item }) {
     <p className="hint" id="f-steph">{!pin && s <= mn && mn > 1 ? `This is the earliest step its links allow (step ${mn}).` : 'You can also drag its bar on the map.'}</p>
   </>;
 }
-function GateRow({ C, it }: { C: Computed; it: Item }) {
+export function GateRow({ C, it }: { C: Computed; it: Item }) {
   const g = C.step[it.id]!, mn = C.minOf(it.id), p = it.gate;
   return <>
     <div className="two"><label className="field">Gate after step<NumberField id="f-step" data-f="gate" min={0} downOff={g <= mn} max={C.N} value={String(g)} aria-describedby="f-steph" onCommit={commitStep(it.id, g)} /></label>
@@ -233,7 +241,7 @@ function GateRow({ C, it }: { C: Computed; it: Item }) {
 }
 /** "Show under" for milestones and externals: their top section, between objectives, or any objective or feature; and
  * "Position" among that group's rows (#175). It only moves the row. */
-function UnderRow({ C, it }: { C: Computed; it: Item }) {
+export function UnderRow({ C, it }: { C: Computed; it: Item }) {
   const { g, k } = markAt(C, it.id), R = markRows(C, it.id, g);
   const set = (v: string) => mutate((S, C) => setParent(S, C, it.id, v));
   const pos = [{ v: '0', l: 'First' }, ...R.slice(0, -1).map((n, i) => ({ v: String(i + 1), l: `After ${C.lbl[n.id]} ${n.name}` })), ...R.length ? [{ v: String(R.length), l: 'Last' }] : []];
@@ -256,7 +264,7 @@ export const relName = (S: Plan, id: string) => S.releases.find(r => r.id === id
 export const relOpts = (S: Plan): Opt[] => S.releases.map(r => ({ v: r.id, l: r.name || 'Untitled release' }));
 
 /** The release of an objective, milestone or external (#565): its own only; the work under or before it keeps its own. */
-function RelF({ S, it }: { S: Plan; it: Item }) {
+export function RelF({ S, it }: { S: Plan; it: Item }) {
   return <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, it.id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label>;
 }
 
@@ -265,120 +273,194 @@ type Parts = {
   S: Plan; C: Computed; it: Item; id: string; owner: ReactNode; key: ReactNode; kk: string; crit: ReactNode[];
   /** Docked beside the Backlog (#743): what grooming changes most comes first, unfolded. */
   dock: boolean;
+  /** The custom ticket link with its hint; null for a kind without a ticket. */
+  url: ReactNode;
   status: (label: string, opts: [string, string][], val?: string) => ReactNode; due: (label: string) => ReactNode; date: (f: 'startBy' | 'doneOn', label: string) => ReactNode;
 };
-function taskParts({ S, C, it, id, owner, key, kk, status, crit, dock }: Parts): [ReactNode, ReactNode[]] {
-  const side: ReactNode[] = [];
+/** The fields every kind shares, for the panel and the item's page (#754). */
+export function partsOf(S: Plan, C: Computed, it: Item, dock = false): Parts {
+  const id = it.id, ext = it.type === 'ext';
+  const ownerL = <label className="field">{ext ? 'Contact' : 'Owner'}{ext ? <F it={it} f="owner" id="f-owner" placeholder="Who to ask on their side" /> : <OwnerF it={it} id="f-owner" placeholder="Unassigned" />}</label>;
+  return {
+    S, C, it, id, dock, owner: dock ? <div className="ownr">{ownerL}<AssignMe it={it} /></div> : ownerL,
+    key: <label className="field">Ticket key<F it={it} f="key" id="f-key" placeholder="e.g. UDM-1031" /></label>, kk: String(it.key || '').trim(),
+    url: it.type === 'ms' ? null : <><label className="field">Custom ticket link<input id="f-url" data-f="url" type="url" value={it.url} aria-invalid={urlBad(it) ? true : undefined} placeholder="Optional full https:// link" autoComplete="off" onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { itm(S, id)!.url = v }) }} /></label><p className="hint" id="f-tkl"><TkSay S={S} it={it} /></p></>,
+    status: (label, opts, val = it.status) => <label className="field">{label}<Select id="f-status" data-f="status" value={val} onChange={v => setStatus(id, v)} options={opts.map(([v, l]) => ({ v, l }))} /></label>,
+    due: label => <DateIn label={label} id="f-due" data-f="due" value={it.due} set={(S, v) => { itm(S, id)!.due = v }} check={v => itemDateWhy(it, 'due', v, today())} />,
+    date: (f, label) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />,
+    crit: C.crit.has(id) ? [<br />, 'On the critical path.'] : [],
+  };
+}
+/** The statuses an item can be set to and the one it has; none for a kind whose status is worked out. */
+export function statusOpts(S: Plan, it: Item): { opts: [string, string][]; val: string } {
+  return it.type === 'task' ? { opts: statuses(S).map(s => [s.id, s.name]), val: stOf(statuses(S), it).id }
+    : it.type === 'ms' ? { opts: [['todo', 'When links are met'], ['done', 'Mark as reached']], val: it.status === 'done' ? 'done' : 'todo' }
+    : { opts: it.type === 'ext' && !it.xref ? XS : [], val: it.status };
+}
+const statusF = (p: Parts) => { const { opts, val } = statusOpts(p.S, p.it); return p.status(p.it.type === 'ms' ? 'Reached' : 'Status', opts, val) };
+
+// Each kind's own fields and its status line (.info), by name, so the panel and the page place the same controls.
+export function taskFields(p: Parts) {
+  const { S, C, it, id, crit } = p;
     const s = C.step[id], ef = taskState(C, it), said = stateSay(C, it), xb = it.blocker.trim(), ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
     const sw = ls.filter(l => l.type[1] === 'S' && !C.sat(l)), fw = ls.filter(l => l.type[1] === 'F' && !C.sat(l)), bl = ls.filter(l => l.st === 'blocked');
-    const frn = relName(S, C.map[it.parent!]?.rel || ''), orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '';
-    const w = linkWarn(C, id), rk = C.rank[id];
-    const st = status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id);
-    const feat = <label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => setParent(S, C, id, p))} options={parentsOf(C, 'task').map(p => ({ v: p.id, l: p.name }))} /></label>;
-    const rel = <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label>;
-    const prio = <label className="field">Priority<NumberField id="f-prio" min={1} check={prioWhy} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
-        onCommit={val => { const t = val.trim(), n = +t, r = C.rank[id] || null; if (t ? n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>;
-    const prioH = <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>;
-    const sp = <SpField it={it} id="f-sp" />, blocker = <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label>;
-    const repeats = <label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat; delete t.repeatDay; delete t.repeatStartDay })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label>;
-    const body = <>
-      {dock ? <>
-        <div className="two">{st}<PsF it={it} f="sprint" id="f-sprint" onPick={v => afterPress(() => bkMove(id, v, null, false))} /></div>
-        <div className="two">{sp}{prio}</div>{prioH}
-        <div className="two">{feat}{rel}</div>
-        <LabelsField S={S} it={it} />
-        {owner}
-      </> : <div className="two">{st}{owner}</div>}
+    const frn = relName(S, C.map[it.parent!]?.rel || ''), w = linkWarn(C, id), rk = C.rank[id];
+  return {
+    st: statusF(p),
+    feat: <label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => setParent(S, C, id, p))} options={parentsOf(C, 'task').map(p => ({ v: p.id, l: p.name }))} /></label>,
+    rel: <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label>,
+    prio: <label className="field">Priority<NumberField id="f-prio" min={1} check={prioWhy} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
+        onCommit={val => { const t = val.trim(), n = +t, r = C.rank[id] || null; if (t ? n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>,
+    prioH: <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>,
+    sp: <SpField it={it} id="f-sp" />, blocker: <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label>,
+    repeats: <label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat; delete t.repeatDay; delete t.repeatStartDay })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label>,
+    repeatH: it.repeat ? <p className="hint">When it's marked done, a copy is added for the next one, its dates moved on.</p> : null,
+    team: <TeamF it={it} placeholder="e.g. Data platform" />,
+    timeH: <p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p>,
+    info: <>
       <div className={'info ' + (heldUp(C, it) ? 'blocked' : ef)}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + said, !xb || ef === 'done' ? '' : (ef === 'blocked' || said.endsWith('held up') ? ': ' : '. External blocker: ') + xb,
         bl.length ? [<br />, `Blocked link${bl.length > 1 ? 's' : ''}: ` + bl.map(l => C.lbl[l.id] + (l.note ? ` (${l.note})` : '')).join(', ')] : null,
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,
         fw.length && it.status !== 'done' ? [<br />, "Can't finish until: " + fw.map(lt).join(', ')] : null,
         ef === 'done' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
       {w ? <div className="info warn">{w}</div> : null}
+    </>,
+  };
+}
+export function msFields(p: Parts) {
+  const { C, it, id, crit } = p, ls = C.links(it), dd = ls.filter(C.sat).length, ef = C.eff[id];
+  return {
+    st: statusF(p), target: <label className="field">Target<F it={it} f="target" id="f-target" placeholder="e.g. sprint 3" /></label>,
+    info: <div className={'info' + (held(C, id) ? ' blocked' : '')}>{J(<b>{`Gate after step ${C.step[id]}`}</b>, '. ' + (ef === 'reached' ? (it.status === 'done' ? 'Marked as reached' : 'Reached: every link is satisfied') : ls.length ? `Not reached yet: ${dd} of ${ls.length} links satisfied` : 'Not reached yet. Link the work it needs, or mark it reached') + '.', ef === 'reached' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>,
+  };
+}
+export function extFields(p: Parts) {
+  const { C, it, id, crit } = p, ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
+  return {
+    st: it.xref ? null : statusF(p), team: <TeamF it={it} placeholder="e.g. Platform team" />, ref: <label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>,
+    startBy: p.date('startBy', 'Target start'), doneOn: it.xref ? null : p.date('doneOn', 'Delivered on'),
+    info: <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
+        f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
+        ef === 'delivered' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>,
+  };
+}
+export function featFields({ S, C, it, id }: Parts) {
+  const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), over = ts.filter(t => t.rel).length;
+  return {
+    rel: <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label>,
+    over: over ? <p className="hint">{`${over} ${over === 1 ? 'task sets' : 'tasks set'} its own release.`}</p> : null,
+    color: <div className="field">Color<SwatchPicker value={palNow(it.color)} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div>,
+    info: <div className="info">{J(<b>{`${ts.length} ${ts.length === 1 ? 'task' : 'tasks'}`}</b>, ts.length ? `, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t => t.status === 'done').length} done` : '', (s => s ? [<br />, `Time: ${s}.`] : null)(sumTxt(timeSum(ts))))}</div>,
+  };
+}
+export function objFields({ C, it }: Parts) {
+  const fs = featsOf(C, it), fdn = fs.filter(f => featDone(C, f)).length, fl = fs.filter(f => featLate(C, f)).length, frk = fs.filter(f => featRisk(C, f)).length;
+  return {
+    info: <div className="info">{J(<b>{`${fdn} of ${fs.length} ${fs.length === 1 ? 'feature' : 'features'} done`}</b>, fl ? [<br />, <span className="ltc">{`${fl} ${fl === 1 ? 'feature has' : 'features have'} late work`}</span>] : null, frk ? [<br />, <span className="ltc">{`${frk} ${frk === 1 ? 'feature is' : 'features are'} at risk`}</span>] : null)}</div>,
+  };
+}
+/** An objective's features, each with how many of its tasks are done. */
+export function FeatureList({ C, it }: { C: Computed; it: Item }) {
+  const fs = featsOf(C, it);
+  return <div className="ilist">{fs.length ? fs.map(f => { const t = tasksUnder(C, f); return <ItemChip key={f.id} C={C} d={f.id} pre={<FeatDot C={C} f={f} />} meta={<span className="muted">{`${t.filter(x => x.status === 'done').length}/${t.length} tasks`}</span>} /> }) : <p className="muted">No features yet.</p>}</div>;
+}
+/** What a feature's tasks wait on outside it, and what outside it waits on them, each a feature, milestone or external. */
+export function featFlow(C: Computed, it: Item) {
+  const ts = tasksUnder(C, it), own = new Set(ts.map(t => t.id)), up = (d: string) => C.isP(d) ? d : C.map[d]!.parent!;
+  return { waits: [...new Set(ts.flatMap(t => C.links(t).map(l => l.id)).filter(d => !own.has(d)).map(up))], feeds: [...new Set(ts.flatMap(t => C.succ[t.id] || []).filter(d => !own.has(d)).map(up))] };
+}
+export function FeatFlow({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' | 'h4' }) {
+  const { waits, feeds } = featFlow(C, it);
+  return <>
+    <H>{'Its tasks wait on '}<span>{waits.length}</span></H><div className="ilist">{waits.length ? waits.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">No outside dependencies.</p>}</div>
+    <H>{'Waiting on this '}<span>{feeds.length}</span></H><div className="ilist">{feeds.length ? feeds.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">Nothing outside this feature waits on it.</p>}</div></>;
+}
+/** What the editor calls the links into an item of each kind. */
+export const DEP_TITLE: Record<Item['type'], string> = { task: 'Depends on', ms: 'Requires', ext: 'Needs from us first', feat: 'Feature depends on', obj: '' };
+
+function taskParts(p: Parts): [ReactNode, ReactNode[]] {
+  const { S, C, it, id, owner, key, kk, dock } = p, f = taskFields(p), side: ReactNode[] = [];
+    const s = C.step[id], orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '', rk = C.rank[id];
+    const body = <>
+      {dock ? <>
+        <div className="two">{f.st}<PsF it={it} f="sprint" id="f-sprint" onPick={v => afterPress(() => bkMove(id, v, null, false))} /></div>
+        <div className="two">{f.sp}{f.prio}</div>{f.prioH}
+        <div className="two">{f.feat}{f.rel}</div>
+        <LabelsField S={S} it={it} />
+        {owner}
+      </> : <div className="two">{f.st}{owner}</div>}
+      {f.info}
       <DatesBox C={C} it={it} />
-      <DepBlock C={C} it={it} title="Depends on" />
+      <DepBlock C={C} it={it} />
     </>;
     side.push(<EdBox key="det" k="det" title="Details" say={[kk, it.team && 'team ' + it.team, ...dock ? [it.pi] : [orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it)], it.repeat && 'repeats ' + repeatTxt(it.repeat), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>
-      <div className="two">{key}<TeamF it={it} placeholder="e.g. Data platform" /></div>
-      {dock ? <div className="two">{blocker}{repeats}</div> : <>
-        <div className="two">{feat}{rel}</div>
-        <div className="two">{prio}{blocker}</div>
-        {prioH}
-        <div className="two">{sp}{repeats}</div></>}
-      {it.repeat ? <p className="hint">When it's marked done, a copy is added for the next one, its dates moved on.</p> : null}
+      <div className="two">{key}{f.team}</div>
+      {dock ? <div className="two">{f.blocker}{f.repeats}</div> : <>
+        <div className="two">{f.feat}{f.rel}</div>
+        <div className="two">{f.prio}{f.blocker}</div>
+        {f.prioH}
+        <div className="two">{f.sp}{f.repeats}</div></>}
+      {f.repeatH}
       {dock ? <PsF it={it} f="pi" id="f-pi" /> : psRow(it)}
     </EdBox>);
     side.push(<EdBox key="step" k="step" title="Step" say={'step ' + s + (it.earliest && it.earliest > C.minOf(id) ? ', pinned' : '')}><MoveRow C={C} it={it} /></EdBox>);
     const lf = leftOf(it);
     side.push(<EdBox key="time" k="time" title="Time" say={[it.est !== undefined && hrs(it.est) + ' estimated', it.logged !== undefined && hrs(it.logged) + ' logged', lf !== undefined && hrs(lf) + ' remaining'].filter(Boolean).join(', ')}>
-      <TimeFields it={it} /><p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p></EdBox>);
+      <TimeFields it={it} />{f.timeH}</EdBox>);
   return [body, side];
 }
-function msParts({ S, C, it, id, owner, key, kk, status, due, crit }: Parts): [ReactNode, ReactNode[]] {
-  const side: ReactNode[] = [];
-    const ls = C.links(it), dd = ls.filter(C.sat).length, ef = C.eff[id];
-    const body = <>
-      <div className="two">{status('Reached', [['todo', 'When links are met'], ['done', 'Mark as reached']], it.status === 'done' ? 'done' : 'todo')}{owner}</div>
-      <div className={'info' + (held(C, id) ? ' blocked' : '')}>{J(<b>{`Gate after step ${C.step[id]}`}</b>, '. ' + (ef === 'reached' ? (it.status === 'done' ? 'Marked as reached' : 'Reached: every link is satisfied') : ls.length ? `Not reached yet: ${dd} of ${ls.length} links satisfied` : 'Not reached yet. Link the work it needs, or mark it reached') + '.', ef === 'reached' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
-      <div className="two"><label className="field">Target<F it={it} f="target" id="f-target" placeholder="e.g. sprint 3" /></label>{due('Due date')}</div><DateSay C={C} it={it} />
+function msParts(p: Parts): [ReactNode, ReactNode[]] {
+  const { S, C, it, owner, due, key, kk } = p, f = msFields(p);
+  return [<>
+      <div className="two">{f.st}{owner}</div>
+      {f.info}
+      <div className="two">{f.target}{due('Due date')}</div><DateSay C={C} it={it} />
       {psRow(it)}
-      <DepBlock C={C} it={it} title="Requires" />
-    </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>);
-    side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
-  return [body, side];
+      <DepBlock C={C} it={it} />
+    </>, [<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>,
+      <EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>]];
 }
-function extParts({ S, C, it, id, owner, status, due, date, crit }: Parts): [ReactNode, ReactNode[]] {
-  const side: ReactNode[] = [];
-    const ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
-    const body = <>
-      {it.xref ? <XrefFacts it={it} /> : <div className="two">{status('Status', XS)}{due('Expected date')}</div>}
-      <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
-        f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
-        ef === 'delivered' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
-      <div className="two"><TeamF it={it} placeholder="e.g. Platform team" />{owner}</div>
-      <DepBlock C={C} it={it} title="Needs from us first" />
-    </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, relName(S, it.rel), it.startBy && 'starts ' + fd(dn(it.startBy)!), it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label><RelF S={S} it={it} /></div>
-      <div className="two">{date('startBy', 'Target start')}{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
-    side.push(<EdBox key="xref" k="xref" title="Another plan" say={it.xref ? 'following an item' : ''}><XrefPicker it={it} /></EdBox>);
-    side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
-  return [body, side];
+function extParts(p: Parts): [ReactNode, ReactNode[]] {
+  const { S, C, it, owner, due } = p, f = extFields(p);
+  return [<>
+      {it.xref ? <XrefFacts it={it} /> : <div className="two">{f.st}{due('Expected date')}</div>}
+      {f.info}
+      <div className="two">{f.team}{owner}</div>
+      <DepBlock C={C} it={it} />
+    </>, [
+    <EdBox key="det" k="det" title="Details" say={[it.ref, relName(S, it.rel), it.startBy && 'starts ' + fd(dn(it.startBy)!), it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two">{f.ref}<RelF S={S} it={it} /></div>
+      <div className="two">{f.startBy}{f.doneOn}</div></EdBox>,
+    <EdBox key="xref" k="xref" title="Another plan" say={it.xref ? 'following an item' : ''}><XrefPicker it={it} /></EdBox>,
+    <EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>]];
 }
-function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {
-  const side: ReactNode[] = [];
-    const ts = tasksUnder(C, it), ss = ts.map(t => C.step[t.id]!), own = new Set(ts.map(t => t.id)), up = (d: string) => C.isP(d) ? d : C.map[d]!.parent!;
-    const waits = [...new Set(ts.flatMap(t => C.links(t).map(l => l.id)).filter(d => !own.has(d)).map(up))];
-    const feeds = [...new Set(ts.flatMap(t => C.succ[t.id] || []).filter(d => !own.has(d)).map(up))];
-    const over = ts.filter(t => t.rel).length, pc = palNow(it.color);
-    const body = <>
-      <div className="two">{owner}<label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label></div>{over ? <p className="hint">{`${over} ${over === 1 ? 'task sets' : 'tasks set'} its own release.`}</p> : null}
-      <div className="info">{J(<b>{`${ts.length} ${ts.length === 1 ? 'task' : 'tasks'}`}</b>, ts.length ? `, steps ${Math.min(...ss)} to ${Math.max(...ss)}, ${ts.filter(t => t.status === 'done').length} done` : '', (s => s ? [<br />, `Time: ${s}.`] : null)(sumTxt(timeSum(ts))))}</div>
+function featParts(p: Parts): [ReactNode, ReactNode[]] {
+  const { C, it, id, owner, key, kk } = p, f = featFields(p), { waits, feeds } = featFlow(C, it);
+  return [<>
+      <div className="two">{owner}{f.rel}</div>{f.over}
+      {f.info}
       <DatesBox C={C} it={it} />
       <div className="btns"><button className="btn sm" data-act="add-task" onClick={() => addItem('task', id)}><Ico n="plus" />Add task</button></div>
-      <DepBlock C={C} it={it} title="Feature depends on" say="Every task in it waits on these." />
-    </>;
-    side.push(<EdBox key="flow" k="flow" title="Waits on and waiting on this" say={`waits on ${waits.length}, ${feeds.length} waiting on this`}>
-      <h3>{'Its tasks wait on '}<span>{waits.length}</span></h3><div className="ilist">{waits.length ? waits.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">No outside dependencies.</p>}</div>
-      <h3>{'Waiting on this '}<span>{feeds.length}</span></h3><div className="ilist">{feeds.length ? feeds.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">Nothing outside this feature waits on it.</p>}</div></EdBox>);
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'Color set'].filter(Boolean).join(', ')}>{key}{psRow(it)}<div className="field">Color<SwatchPicker value={pc} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div></EdBox>);
-  return [body, side];
+      <DepBlock C={C} it={it} />
+    </>, [
+    <EdBox key="flow" k="flow" title="Waits on and waiting on this" say={`waits on ${waits.length}, ${feeds.length} waiting on this`}><FeatFlow C={C} it={it} /></EdBox>,
+    <EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'Color set'].filter(Boolean).join(', ')}>{key}{psRow(it)}{f.color}</EdBox>]];
 }
-function objParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {
-  const side: ReactNode[] = [];
-    const fs = featsOf(C, it), fdn = fs.filter(f => featDone(C, f)).length, fl = fs.filter(f => featLate(C, f)).length, frk = fs.filter(f => featRisk(C, f)).length;
-    const body = <>
-      {owner}<div className="info">{J(<b>{`${fdn} of ${fs.length} ${fs.length === 1 ? 'feature' : 'features'} done`}</b>, fl ? [<br />, <span className="ltc">{`${fl} ${fl === 1 ? 'feature has' : 'features have'} late work`}</span>] : null, frk ? [<br />, <span className="ltc">{`${frk} ${frk === 1 ? 'feature is' : 'features are'} at risk`}</span>] : null)}</div>
+function objParts(p: Parts): [ReactNode, ReactNode[]] {
+  const { S, C, it, id, owner, key, kk } = p;
+  return [<>
+      {owner}{objFields(p).info}
       <DatesBox C={C} it={it} />
-      <h3>{'Features '}<span>{fs.length}</span></h3><div className="ilist">{fs.length ? fs.map(f => { const t = tasksUnder(C, f); return <ItemChip key={f.id} C={C} d={f.id} pre={<FeatDot C={C} f={f} />} meta={<span className="muted">{`${t.filter(x => x.status === 'done').length}/${t.length} tasks`}</span>} /> }) : <p className="muted">No features yet.</p>}</div>
+      <h3>{'Features '}<span>{featsOf(C, it).length}</span></h3><FeatureList C={C} it={it} />
       <div className="btns"><button className="btn sm" data-act="add-feat" onClick={() => addItem('feat', id)}><Ico n="plus" />Add feature</button></div>
-    </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>);
-  return [body, side];
+    </>, [<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>]];
 }
 
+/** An item's notes: markdown, and # links to other items. */
+export function NotesF({ it }: { it: Item }) {
+  return <LinkTextArea md id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item; **bold**, - lists and `code` work" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, it.id)!.notes = v })} />;
+}
 /** Behind a sign-in, gives the item to the person signed in; nothing once it is theirs. */
-function AssignMe({ it }: { it: Item }) {
+export function AssignMe({ it }: { it: Item }) {
   const me = useStore(s => s.who?.me), edit = useCanEdit();
   if (!me || !edit || it.type === 'ext' || ownerOf(it, [me])) return null;
   return <button type="button" className="btn sm quiet asg-me" data-act="assign-me" onClick={() => mutate(S => { const o = itm(S, it.id); if (o) putOwner(o, me.name, [me]) })}><Ico n="user" />Assign to me</button>;
@@ -387,41 +469,38 @@ function AssignMe({ it }: { it: Item }) {
 export function ItemEditor({ S, C, it, dock = false }: { S: Plan; C: Computed; it: Item; dock?: boolean }) {
   const pr = useStore(s => s.v.view === 'map' && s.v.prioRows);
   const kind = KIND[it.type], pm = pr && it.type === 'task', ext = it.type === 'ext', id = it.id;
-  const hasTk = ['task', 'feat', 'obj', 'ext'].includes(it.type), mo: string[] = [], more: ReactNode[] = [];
-  if (hasTk) { more.push(<Frag key="url"><label className="field">Custom ticket link<input id="f-url" data-f="url" type="url" value={it.url} aria-invalid={urlBad(it) ? true : undefined} placeholder="Optional full https:// link" autoComplete="off" onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { itm(S, id)!.url = v }) }} /></label><p className="hint" id="f-tkl"><TkSay S={S} it={it} /></p></Frag>); if (okUrl(it.url) || String(it.url || '').trim()) mo.push('custom ticket link') }
+  const base = partsOf(S, C, it, dock), mo: string[] = [], more: ReactNode[] = [];
+  if (base.url) { more.push(<Frag key="url">{base.url}</Frag>); if (okUrl(it.url) || String(it.url || '').trim()) mo.push('custom ticket link') }
   if (it.type === 'ms' || ext) { more.push(<UnderRow key="under" C={C} it={it} />); if (it.parent) mo.push('shown under ' + (C.lbl[it.parent] || '')); else if (it.after !== undefined) mo.push('shown between objectives') }
-  const ownerL = <label className="field">{ext ? 'Contact' : 'Owner'}{ext ? <F it={it} f="owner" id="f-owner" placeholder="Who to ask on their side" /> : <OwnerF it={it} id="f-owner" placeholder="Unassigned" />}</label>;
-  const owner = dock ? <div className="ownr">{ownerL}<AssignMe it={it} /></div> : ownerL;
-  const key = <label className="field">Ticket key<F it={it} f="key" id="f-key" placeholder="e.g. UDM-1031" /></label>, kk = String(it.key || '').trim();
-  const status = (label: string, opts: [string, string][], val = it.status) => <label className="field">{label}<Select id="f-status" data-f="status" value={val} onChange={v => setStatus(id, v)} options={opts.map(([v, l]) => ({ v, l }))} /></label>;
-  const due = (label: string) => <DateIn label={label} id="f-due" data-f="due" value={it.due} set={(S, v) => { itm(S, id)!.due = v }} check={v => itemDateWhy(it, 'due', v, today())} />;
-  const date = (f: 'startBy' | 'doneOn', label: string) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />;
-  const crit = C.crit.has(id) ? [<br />, 'On the critical path.'] : [];
-  const [body, side] = (it.type === 'task' ? taskParts : it.type === 'ms' ? msParts : ext ? extParts : it.type === 'feat' ? featParts : objParts)({ S, C, it, id, owner, key, kk, status, due, date, crit, dock });
+  const [body, side] = (it.type === 'task' ? taskParts : it.type === 'ms' ? msParts : ext ? extParts : it.type === 'feat' ? featParts : objParts)(base);
   const nt = linksText(String(it.notes || ''), S, C).trim(), decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null;
   const raid = useRaidOn() ? live(S.raid).filter(r => r.items.includes(id)) : null, raidOpen = raid?.filter(r => r.status === 'open').length ?? 0;
   const up = (a: 'up' | 'down') => act(a, () => (pm ? prioMove : move)(id, a === 'up' ? -1 : 1));
   // A starter plan's lessons are its items' notes (#836): there Notes is the first section, and open, so a lesson shows
   // without scrolling for it.
-  const notes = <EdBox k="notes" title="Notes" first={S.starter} say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><LinkTextArea md id="f-notes" data-f="notes" aria-label="Notes" placeholder="Acceptance criteria, links, ticket numbers. Type # to link an item; **bold**, - lists and `code` work" value={it.notes} onFocus={beginEdit} onType={v => soft(S => { itm(S, id)!.notes = v })} /></EdBox>;
+  const notes = <EdBox k="notes" title="Notes" first={S.starter} say={nt && (nt.length > 40 ? nt.slice(0, 40).trimEnd() + '…' : nt)}><NotesF it={it} /></EdBox>;
   return <>
     <PanelHeader title={`${kind} ${C.lbl[id] || ''}`} close={{ label: 'Close editor', 'data-act': 'close', onClick: closeEditor }}>
-      {dock ? <IconButton icon="panel" className="quiet" id="bk-full" label="Full editor" tip="Open in the full editor" onClick={() => openItem(id, { full: true, key: true })} /> : null}</PanelHeader>
+      {dock ? <IconButton icon="panel" className="quiet" id="bk-full" label="Full editor" tip="Open in the full editor" onClick={() => openItem(id, { full: true, key: true })} /> : null}
+      <IconButton icon="maximize" className="quiet" id="ed-page" label="Open as page" tip="Open as page" onClick={() => openItemPage(id)} /></PanelHeader>
     <EditOnly>
     <label className="field">Name<F it={it} f="name" id="f-name" /></label>
     {dock && it.type === 'task' ? null : <LabelsField key={it.id} S={S} it={it} />}
     {body}
-    <div className="edsecs">{S.starter ? notes : null}{side}
+    </EditOnly>
+    <div className="edsecs"><EditOnly>{S.starter ? notes : null}{side}
       <EdBox k="check" title="Checklist" say={checkTxt(it)}><Checklist it={it} /></EdBox>
       {S.starter ? null : notes}
       <EdBox k="cf" title="Custom fields" say={fieldsSay(S, it)}><ItemFields S={S} it={it} /></EdBox>
       {decs ? <EdBox k="dec" title="Decisions" n={decs.length} unit="decision"><ItemDecisions ds={decs} id={id} /></EdBox> : null}
       {raid ? <EdBox k="raid" title="Risks & issues" say={raid.length ? `${raidOpen} open of ${raid.length}` : ''}><ItemRaid rs={raid} id={id} /></EdBox> : null}
-      {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}
+      {more.length ? <EdBox k="more" title="More options" say={mo.join(', ')}>{more}</EdBox> : null}</EditOnly>
+      {/* Outside the gate: whoever can view the plan may comment, watch and download its files (decision 120, #627). */}
       <Mrs itemKey={String(it.key || '')} />
       <Files id={id} />
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
+    <EditOnly>
     <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
       : <><button className="btn" data-act="up" onClick={up('up')}><Ico n="arrow-up" />Move up</button><button className="btn" data-act="down" onClick={up('down')}><Ico n="arrow-down" />Move down</button></>}
       <Arm key={id} className="btn danger" data-act="del" icon="trash" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>

@@ -6,13 +6,13 @@
 // a menu with Open, Archive and Delete for its facilitator or an admin.
 import { useState } from 'react';
 import { K, LS } from '../state/prefs';
-import { archiveRetro, cloneRetro, copyRetroLink, deleteRetro, openRetro, retroList, type Summary } from '../state/retro';
+import { archiveRetro, cloneRetro, copyRetroLink, deleteRetro, openRetro, retroErr, retroList, retryRetros, type Summary } from '../state/retro';
 import { people } from '../state/team';
 import { IconButton, Segmented, CheckRow } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Item, Sep } from '../ui/menus';
-import { Empty, Meta, RowMenu, SectionHead, Skeleton } from '../ui/parts';
+import { Empty, ErrorRetry, Meta, RowMenu, SectionHead, Skeleton } from '../ui/parts';
 import { when } from './Retro';
 import { toneOf } from './RetroBoard';
 import { StartDialog } from './RetroStart';
@@ -28,7 +28,7 @@ interface Sec { key: number | 'none'; name: string; boards: Summary[] }
 const dateOf = (x: Summary) => x.archived ?? x.finished ?? x.created;
 
 export function Lobby() {
-  const list = retroList.use(), p = people.use();
+  const list = retroList.use(), err = retroErr.use(), p = people.use();
   const [view, setV] = useState<View>(() => LS.get(K.retroView) === 'list' ? 'list' : 'grid');
   const pickView = (v: View) => { setV(v); if (v === 'list') LS.set(K.retroView, v); else LS.del(K.retroView) };
   const [order, setOrder] = useState<Order>('new'), [arch, setArch] = useState(false), [q, setQ] = useState('');
@@ -60,7 +60,7 @@ export function Lobby() {
         <Segmented id="rt-order" aria-label="Order" attr="data-rtorder" choices={ORDERS} value={order} onPick={setOrder} />
         <CheckRow cls="ckf rt-arch" id="rt-show-arch" checked={arch} onChange={setArch} inner={<span>Show archived</span>} />
       </div>
-      {!list ? <Skeleton label="Loading the boards" /> : <div id="rt-boards" className="rt-secs">
+      {!list ? (err ? <ErrorRetry id="rt-err" retryId="rt-retry" onRetry={retryRetros}>{`Couldn't load the boards: ${err}`}</ErrorRetry> : <Skeleton label="Loading the boards" />) : <div id="rt-boards" className="rt-secs">
         {all.length ? null : <Empty id="rt-none" icon="users">{needle ? 'No boards match the filter.' : 'No retros yet. Add a board and share the link; anyone who can see it can join.'}</Empty>}
         {secs.map(s => <section key={s.key} className="rt-sec" aria-labelledby={`rt-sh-${s.key}`} data-team={s.key}>
           <SectionHead className="rt-sh" headingId={`rt-sh-${s.key}`} title={s.name} count={s.boards.length} countLabel={pl(s.boards.length, 'board')}>

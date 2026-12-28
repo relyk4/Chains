@@ -10,7 +10,7 @@
 .pk-sp{flex:1}
 
 .pk-hero{display:flex;flex-direction:column;align-items:center;gap:var(--s3);text-align:center}
-.pk-hero h1{margin:0;font-size:var(--pk-hero-t);font-weight:var(--w-bold);text-wrap:balance}
+.pk-hero h2{margin:0;font-size:var(--pk-hero-t);font-weight:var(--w-bold);text-wrap:balance}
 .pk-hero p{max-width:52ch;margin:0;color:var(--mute);text-wrap:pretty}
 .pk-start{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s3);width:100%;max-width:var(--pk-start);margin-top:var(--s4)}
 /* In a module page's reading column the hero lines up with the sections under it. */
@@ -93,7 +93,7 @@
 .pk-empty{align-items:center;justify-content:center;gap:var(--s4);color:var(--mute);text-align:center}
 .pk-empty p{margin:0}
 .pk-acts2{display:flex;flex-wrap:wrap;gap:var(--s3)}
-.pk-cur{padding:var(--s4) var(--s5);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.pk-cur{padding:var(--s4) var(--s5);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg);overflow-wrap:anywhere}
 .pk-cur h3{margin:var(--s2) 0 0;font-size:var(--t-xl);font-weight:var(--w-bold);text-wrap:balance}
 .pk-curh{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4)}
 .pk-curh h3{flex:1;min-width:0}

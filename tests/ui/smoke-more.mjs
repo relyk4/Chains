@@ -121,6 +121,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!cell('1.1.3', 'name').textContent.includes('Changed') && !$('#gridv td.editing'), 'Esc leaves a cell editor without saving');
     {const st = cell('1.1.3', 'status'); st.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       ok(st.querySelector('.sel') && opts().join() === 'todo,doing,blocked,done', 'a Grid status cell opens its list of the plan\'s statuses at once');
+      ok($('.sel-m').getAttribute('aria-label').startsWith('Status, 1.1.3'), 'an open list is named after its field (#674): ' + $('.sel-m').getAttribute('aria-label'));
       $$('.sel-m [role=option]').find(o => o.dataset.v === 'blocked').click(); await settle();
       ok(cell('1.1.3', 'status').textContent.includes('Blocked') && !$('#gridv td.editing') && !$('.sel-m') && d.activeElement?.closest('#gridv'), 'clicking a status in the list saves it, closes the cell editor and keeps focus in the Grid');
       const s2 = cell('1.1.3', 'status'); s2.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();

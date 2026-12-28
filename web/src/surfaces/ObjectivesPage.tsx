@@ -8,7 +8,7 @@ import { LEVELS, type Level } from '../../../shared/objectives';
 import { pl } from '../model/core';
 import { currentPeriod, LEVEL_NAME, periodsFor, type Period } from '../model/periods';
 import { api } from '../state/api';
-import { getLevel, objPick, piSection, putLevel, showObjectives, watchObjectives, type TeamLevel } from '../state/objectives';
+import { getLevel, objPick, piErr, piSection, putLevel, retryObjectives, showObjectives, watchObjectives, type TeamLevel } from '../state/objectives';
 import { openSettings } from '../state/route';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
@@ -86,9 +86,10 @@ function PioEmpty({ title, text, children }: { title: string; text: string; chil
 
 /** One period's set: the stat cards, the objectives and the vote, kept live. */
 function SetPage({ team, period }: { team: number; period: Period }) {
-  const sec = piSection.use(), [open, setOpen] = useState<number | 'new' | null>(null);
+  const sec = piSection.use(), err = piErr.use(), [open, setOpen] = useState<number | 'new' | null>(null);
   useEffect(() => watchObjectives(team, period.key), [team, period.key]);
   const s = sec?.team_id === team && sec.period === period.key ? sec : null;
+  if (!s && err) return <ErrorRetry className="pio-empty" id="pio-err" retryId="pio-retry" onRetry={retryObjectives}>{`Couldn't load the objectives: ${err}`}</ErrorRetry>;
   if (!s) return <Skeleton label="Loading objectives" />;
   const obj = typeof open === 'number' ? s.objectives.find(o => o.id === open) : undefined, v = s.vote;
   const add = s.can_edit ? <button className="btn pri" id="pio-add" onClick={() => setOpen('new')}><Ico n="plus" />Add objective</button> : null;
@@ -106,7 +107,7 @@ function SetPage({ team, period }: { team: number; period: Period }) {
         </section>
         <VotePanel s={s} />
       </div>
-    </> : <PioEmpty title={`No objectives for ${s.name} yet`} text={s.can_edit ? 'Add the team\'s committed and stretch objectives for this period, then open the confidence vote.' : 'The team\'s PM adds the objectives for this period.'}>{add}</PioEmpty>}
+    </> : <PioEmpty title={`No objectives for ${s.name} yet`} text={s.can_edit ? 'Add the team\'s committed and stretch objectives for this period. The confidence vote opens with the first one.' : 'The team\'s PM adds the objectives for this period.'}>{add}</PioEmpty>}
     {open !== null && (open === 'new' || obj) ? <ObjectiveDialog key={open} s={s} o={obj ?? null} onClose={() => setOpen(null)} /> : null}
   </>;
 }
