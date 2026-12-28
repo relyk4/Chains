@@ -71,7 +71,7 @@ function Chart({ shown }: { shown: Shown }) {
 function VelTable({ shown }: { shown: Shown }) {
   return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="vel-table" aria-label="Planned, available and completed SP per sprint">
     <thead><tr><th scope="col" className="cap-who">Sprint</th>{SERIES.map(([k, l]) => <th key={k} scope="col">{l} SP</th>)}</tr></thead>
-    <tbody>{shown.map(s => <tr key={s.start}><th scope="row" className="cap-who">{s.name}</th>{SERIES.map(([k, l]) => <td key={k} data-l={l} title={`${l} SP`}>{k === 'completed_sp' && !entered(s) ? <span className="muted">Not entered yet</span> : s.totals[k]}</td>)}</tr>)}</tbody>
+    <tbody>{shown.map(s => <tr key={s.start}><th scope="row" className="cap-who">{s.name}</th>{SERIES.map(([k, l]) => <td key={k} data-l={l} data-tip={`${l} SP`}>{k === 'completed_sp' && !entered(s) ? <span className="muted">Not entered yet</span> : s.totals[k]}</td>)}</tr>)}</tbody>
   </table></div>;
 }
 
@@ -86,7 +86,7 @@ function PerPerson({ data }: { data: TeamVelocity }) {
         const done = p.sprints.reduce((n, x) => n + (x.completed_sp ?? 0), 0), plan = p.sprints.reduce((n, x) => n + (x.planned_sp ?? 0), 0);
         return <tr key={p.person_id} data-person={p.person_id}>
           <th scope="row" className="cap-who"><span className="cap-nm" data-tip={p.name} data-tipcut>{p.name}</span></th>
-          {p.sprints.map((x, i) => <td key={data.sprints[i]!.id} data-l={data.sprints[i]!.name} title={x.counted ? undefined : 'Not counted in the team\'s velocity'}
+          {p.sprints.map((x, i) => <td key={data.sprints[i]!.id} data-l={data.sprints[i]!.name} data-tip={x.counted ? undefined : 'Not counted in the team\'s velocity'}
             className={[x.completed_sp !== null && x.planned_sp !== null && x.completed_sp < x.planned_sp && 'vel-under', !x.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined}>{sp(x.completed_sp)} / {sp(x.planned_sp)}</td>)}
           <td data-l="Total">{round1(done)} / {round1(plan)}</td>
         </tr>;

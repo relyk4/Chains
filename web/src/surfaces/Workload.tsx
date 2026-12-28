@@ -49,7 +49,7 @@ export function Workload() {
     <p className="cal-note" id="wl-note"><Ico n="info" /><span>{`Assigned of available story points, from ${pl(w.plans, 'plan')} of the team you can open. `}
       <button type="button" className="lnk inl" id="wl-how" onClick={() => setHow(true)}>How it's counted</button></span></p>
     <div className="cap-scroll"><table className="cap-t wl-t cal-stack" id="wl-table" aria-label="Assigned and available SP per person and sprint">
-      <thead><tr><th scope="col" className="cap-who">Person</th>{w.sprints.map(s => <th key={s.id} scope="col" title={dayRange(s.start, s.end)}>{s.title}</th>)}</tr></thead>
+      <thead><tr><th scope="col" className="cap-who">Person</th>{w.sprints.map(s => <th key={s.id} scope="col" data-tip={dayRange(s.start, s.end)}>{s.title}</th>)}</tr></thead>
       <tbody>
         {w.people.map(p => <tr key={p.person_id} data-person={p.person_id}>
           <th scope="row" className="cap-who"><span className="cap-nm" data-tip={p.name} data-tipcut>{p.name}</span></th>
@@ -71,7 +71,7 @@ export function Workload() {
 function WlCell({ c, sprint }: { c: Cell; sprint: string }) {
   const over = c.available_sp !== null && c.assigned_sp > c.available_sp;
   const tip = `${round1(c.assigned_sp)} SP assigned in ${pl(c.tasks, 'task')}${c.done ? ` (${c.done} done)` : ''}; ${c.available_sp === null ? 'no SP planned on Capacity' : `${c.available_sp} SP available`}${c.counted ? '' : '; not counted in the team\'s capacity'}`;
-  return <td data-l={sprint} title={tip} className={[over && 'wl-over', !c.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined}>
+  return <td data-l={sprint} data-tip={tip} className={[over && 'wl-over', !c.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined}>
     <span className="wl-n">{`${round1(c.assigned_sp)} / ${c.available_sp ?? '–'}`}</span>
     {c.available_sp ? <Meter className="wl-bar" value={c.assigned_sp} max={c.available_sp} tone={over ? 'late' : undefined} label={`${round1(c.assigned_sp)} of ${c.available_sp} SP assigned`} /> : null}
   </td>;

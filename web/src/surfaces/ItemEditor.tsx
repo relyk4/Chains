@@ -1,13 +1,13 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
+import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okUrl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, heldUp, inTop, linkBase, linkState, planTeams, prioPut, rkTxt, ROOT, stateSay, tasksUnder, taskState } from '../model/compute';
+import { downOf, featsOf, held, heldBy, heldUp, inTop, linkBase, linkState, planTeams, prioPut, prioWhy, rkTxt, ROOT, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -20,7 +20,7 @@ import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
+import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, linkWarn, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
 import { afterPress, bkMove } from './bkMove';
@@ -43,7 +43,7 @@ import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
 import { openItem } from './QuickEdit';
-import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
+import { hrs, hrsWhy, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
 import { ownerChoices, readOwner, sameText, type OutPerson } from '../model/ownerout';
 
 // ------------------------------------------------------------------ sections (decision 40)
@@ -94,25 +94,25 @@ export const itm = (S: Plan, id: string) => S.items.find(i => i.id === id);
 /** Writes a task's story points (#157) from typed text; blank unsets them. false when the text isn't 0 to MAX_SP in halves. */
 export function setSp(id: string, text: string) {
   const t = text.trim(), n = Number(t);
-  if (t && !okSp(n)) { toast(`Story points are a number from 0 to ${MAX_SP}, in halves (such as 0.5 or 3), or blank for none.`); return false }
+  const why = spWhy(t); if (why) { toast(why); return false }
   if ((t ? n : undefined) === itm(store.get().plan.S, id)?.sp) return true;
   mutate(S => { const it = itm(S, id)!; if (t) it.sp = n; else delete it.sp });
   return true;
 }
 export function SpField({ it, id }: { it: Item; id: string }) {
-  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
+  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} check={spWhy} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
 }
 /** Writes one of a task's hours (#401) from typed text; blank unsets it. false when the text isn't hours in range. */
 export function setHrs(id: string, k: TimeKey, text: string) {
   const n = parseHrs(text);
-  if (n === null) { toast(`${TIME_LBL[k]} is a number of hours from 0 to ${MAX_HRS}, or blank for none.`); return false }
+  if (n === null) { toast(hrsWhy(k, text)); return false }
   if ((n === '' ? undefined : n) === itm(store.get().plan.S, id)?.[k]) return true;
   mutate(S => { const it = itm(S, id)!; if (n === '') delete it[k]; else it[k] = n });
   return true;
 }
 function TimeFields({ it }: { it: Item }) {
   const l = leftOf(it);
-  return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5}
+  return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5} check={v => hrsWhy(k, v)}
     value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => setHrs(it.id, k, v)} /></label>)}</div>;
 }
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
@@ -276,24 +276,29 @@ export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S
 export const relName = (S: Plan, id: string) => S.releases.find(r => r.id === id)?.name;
 export const relOpts = (S: Plan): Opt[] => S.releases.map(r => ({ v: r.id, l: r.name || 'Untitled release' }));
 
+/** The release of an objective, milestone or external (#565): its own only; the work under or before it keeps its own. */
+function RelF({ S, it }: { S: Plan; it: Item }) {
+  return <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, it.id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label>;
+}
+
 /** What every kind's body is drawn from: the item and the fields its editor shares across kinds. */
 type Parts = {
   S: Plan; C: Computed; it: Item; id: string; owner: ReactNode; key: ReactNode; kk: string; crit: ReactNode[];
   /** Docked beside the Backlog (#743): what grooming changes most comes first, unfolded. */
   dock: boolean;
-  status: (label: string, opts: [string, string][], val?: string) => ReactNode; due: (label: string) => ReactNode; date: (f: 'doneOn', label: string) => ReactNode;
+  status: (label: string, opts: [string, string][], val?: string) => ReactNode; due: (label: string) => ReactNode; date: (f: 'startBy' | 'doneOn', label: string) => ReactNode;
 };
 function taskParts({ S, C, it, id, owner, key, kk, status, crit, dock }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const s = C.step[id], ef = taskState(C, it), said = stateSay(C, it), xb = it.blocker.trim(), ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
     const sw = ls.filter(l => l.type[1] === 'S' && !C.sat(l)), fw = ls.filter(l => l.type[1] === 'F' && !C.sat(l)), bl = ls.filter(l => l.st === 'blocked');
     const frn = relName(S, C.map[it.parent!]?.rel || ''), orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '';
-    const w = C.warn[id] || [], rk = C.rank[id];
+    const w = linkWarn(C, id), rk = C.rank[id];
     const st = status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id);
     const feat = <label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>;
     const rel = <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label>;
-    const prio = <label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
-        onCommit={val => { const t = val.trim(), n = Math.floor(+t), r = C.rank[id] || null; if (t ? !(n > 0) || n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>;
+    const prio = <label className="field">Priority<NumberField id="f-prio" min={1} check={prioWhy} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
+        onCommit={val => { const t = val.trim(), n = +t, r = C.rank[id] || null; if (t ? n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>;
     const prioH = <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>;
     const sp = <SpField it={it} id="f-sp" />, blocker = <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label>;
     const repeats = <label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat; delete t.repeatDay; delete t.repeatStartDay })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label>;
@@ -310,7 +315,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit, dock }: Parts):
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,
         fw.length && it.status !== 'done' ? [<br />, "Can't finish until: " + fw.map(lt).join(', ')] : null,
         ef === 'done' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
-      {w.length ? <div className="info warn">{`Status breaks ${w.length === 1 ? 'a link' : w.length + ' links'}: ${w.map(l => `this is ${l.type[1] === 'S' ? 'started' : 'done'} but ${C.lbl[l.id]} has not ${l.type[0] === 'S' ? 'started' : 'finished'} (${l.type})`).join('; ')}.`}</div> : null}
+      {w ? <div className="info warn">{w}</div> : null}
       <DatesBox C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
@@ -330,7 +335,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit, dock }: Parts):
       <TimeFields it={it} /><p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p></EdBox>);
   return [body, side];
 }
-function msParts({ C, it, id, owner, status, due, crit }: Parts): [ReactNode, ReactNode[]] {
+function msParts({ S, C, it, id, owner, key, kk, status, due, crit }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const ls = C.links(it), dd = ls.filter(C.sat).length, ef = C.eff[id];
     const body = <>
@@ -340,10 +345,11 @@ function msParts({ C, it, id, owner, status, due, crit }: Parts): [ReactNode, Re
       {psRow(it)}
       <DepBlock C={C} it={it} title="Requires" />
     </>;
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>);
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
   return [body, side];
 }
-function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactNode, ReactNode[]] {
+function extParts({ S, C, it, id, owner, status, due, date, crit }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
     const body = <>
@@ -354,7 +360,8 @@ function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactN
       <div className="two"><TeamF it={it} placeholder="e.g. Platform team" />{owner}</div>
       <DepBlock C={C} it={it} title="Needs from us first" />
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, relName(S, it.rel), it.startBy && 'starts ' + fd(dn(it.startBy)!), it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label><RelF S={S} it={it} /></div>
+      <div className="two">{date('startBy', 'Target start')}{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
     side.push(<EdBox key="xref" k="xref" title="Another plan" say={it.xref ? 'following an item' : ''}><XrefPicker it={it} /></EdBox>);
     side.push(<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>);
   return [body, side];
@@ -378,7 +385,7 @@ function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNo
     side.push(<EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'Color set'].filter(Boolean).join(', ')}>{key}{psRow(it)}<div className="field">Color<SwatchPicker value={pc} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div></EdBox>);
   return [body, side];
 }
-function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {
+function objParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
     const fs = featsOf(C, it), fdn = fs.filter(f => featDone(C, f)).length, fl = fs.filter(f => featLate(C, f)).length, frk = fs.filter(f => featRisk(C, f)).length;
     const body = <>
@@ -387,7 +394,7 @@ function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]
       <h3>{'Features '}<span>{fs.length}</span></h3><div className="ilist">{fs.length ? fs.map(f => { const t = tasksUnder(C, f); return <ItemChip key={f.id} C={C} d={f.id} pre={<FeatDot C={C} f={f} />} meta={<span className="muted">{`${t.filter(x => x.status === 'done').length}/${t.length} tasks`}</span>} /> }) : <p className="muted">No features yet.</p>}</div>
       <div className="btns"><button className="btn sm" data-act="add-feat" onClick={() => addItem('feat', id)}><Ico n="plus" />Add feature</button></div>
     </>;
-    side.push(<EdBox key="det" k="det" title="Details" say={kk}>{key}</EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>);
   return [body, side];
 }
 
@@ -408,8 +415,8 @@ export function ItemEditor({ S, C, it, dock = false }: { S: Plan; C: Computed; i
   const owner = dock ? <div className="ownr">{ownerL}<AssignMe it={it} /></div> : ownerL;
   const key = <label className="field">Ticket key<F it={it} f="key" id="f-key" placeholder="e.g. UDM-1031" /></label>, kk = String(it.key || '').trim();
   const status = (label: string, opts: [string, string][], val = it.status) => <label className="field">{label}<Select id="f-status" data-f="status" value={val} onChange={v => setStatus(id, v)} options={opts.map(([v, l]) => ({ v, l }))} /></label>;
-  const due = (label: string) => <DateIn label={label} id="f-due" data-f="due" value={it.due} set={(S, v) => { itm(S, id)!.due = v }} />;
-  const date = (f: 'doneOn', label: string) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />;
+  const due = (label: string) => <DateIn label={label} id="f-due" data-f="due" value={it.due} set={(S, v) => { itm(S, id)!.due = v }} check={v => itemDateWhy(it, 'due', v, today())} />;
+  const date = (f: 'startBy' | 'doneOn', label: string) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />;
   const crit = C.crit.has(id) ? [<br />, 'On the critical path.'] : [];
   const [body, side] = (it.type === 'task' ? taskParts : it.type === 'ms' ? msParts : ext ? extParts : it.type === 'feat' ? featParts : objParts)({ S, C, it, id, owner, key, kk, status, due, date, crit, dock });
   const nt = linksText(String(it.notes || ''), S, C).trim(), decs = useDecOn() ? live(S.decisions).filter(d => d.items.includes(id)) : null;
