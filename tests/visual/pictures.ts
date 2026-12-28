@@ -121,6 +121,10 @@ const SCENES: Record<string, Scene> = {
     await s.glide(await s.mid('.bk-col >> text=Nothing planned yet'), 14); await s.keep(500); s.hold(); await s.p.mouse.up(); await s.p.waitForTimeout(500); await s.keep(1200);
   } },
   'meeting-chat': { w: 600, async run(s) { await s.p.click('#su-btn'); await s.p.click('#chat-btn'); await size(s.p, 600, 375); await s.p.locator('#chat-btn[aria-expanded=false]').click({ timeout: 2000 }).catch(() => {}); await s.p.waitForTimeout(500) } },
+  'search-actions': { w: 672, async run(s) {
+    await size(s.p, 1000, 700); await s.p.keyboard.press('Control+k'); await s.p.keyboard.type('take pay', { delay: 30 }); await s.p.waitForTimeout(500);
+    await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(400); await s.aim('#qf', 16, 0);
+  } },
   'roadmap-export': { w: 680, async run(s) {
     await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
     await size(s.p, 928, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); s.at = { x: 248, y: 0 };

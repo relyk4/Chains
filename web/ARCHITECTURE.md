@@ -227,6 +227,17 @@ uses the part there, and a Radix part without one gets one there first. The pop-
   (`resolve()`) and opens the menu through a zero-size anchor; an unresolved target or a text field keeps the browser's
   menu. A new right-click target is a case in `resolve()` and a body that calls actions the page already has.
 
+## Searchable lists
+
+A box with a list the arrow keys walk goes through `src/ui/cmd.tsx` on cmdk (decision 276), inside `DialogShell` or a
+popover, never cmdk's own dialog.
+
+- `Cmd` takes `groups` (each group's row keys, in the order drawn) and `reset` (what is typed: a change marks the first
+  row again). Inside go a `CmdInput`, a `CmdList` of `CmdGroup`s and `CmdItem`s (`k`, one of those keys), and a `CmdAside`
+  around any other control, so its Enter and arrows stay its own.
+- cmdk's filter is off: rank and cap the rows yourself (`model/search.ts`) and build only those you draw.
+- Ids: cmdk owns the box's and the list's, so find the box by its class; row ids come from `Cmd`.
+
 ## Drag and drop
 
 Every drag to reorder or move goes through `src/ui/dnd.tsx` on @dnd-kit (decision 166); the map and the Calendar keep
