@@ -76,6 +76,12 @@ export function head(s: string, n: number): string {
   return cps.length <= n ? s : cps.slice(0, n).join("");
 }
 
+/** Text from a body, trimmed and cut to n code points; "" for anything that isn't text. */
+export const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
+
+/** A new record's id: 12 hex digits. */
+export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+
 /** A string method on something that isn't a string fails with a TypeError, as it always has. */
 export function lower(v: unknown): string {
   if (typeof v !== "string") throw new TypeError("not a str");
