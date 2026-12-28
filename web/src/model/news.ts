@@ -133,7 +133,7 @@ export const ENTRIES: readonly Entry[] = [
     pictures: [{ name: 'backlog-sprints', alt: 'A task is dragged from Sprint 9 into Sprint 10', moves: 5 }],
     steps: [
       { go: 'backlog', at: '#bk-sp-new', title: 'Start with a sprint', pic: 0,
-        text: 'Create sprint adds one for the team. Then drag tasks into it from the Backlog below; the points add up as you go.' },
+        text: 'Create sprint adds one for the plan\'s team. Then drag tasks into it from the Backlog below; the points add up as you go.' },
     ] },
   { id: 'meeting-chat', kind: 'update', date: '2026-12-28', title: 'Chat in your meetings', need: { team: true },
     text: 'Scrum poker, Retrospectives, Standup and Objectives have a chat beside them, for everyone in the meeting. It goes when the meeting ends.',
