@@ -108,10 +108,10 @@ function JiraLine({ j, team }: { j: JiraSync; team: number }) {
   const failed = j.error !== null && (j.ts === null || (j.error_ts ?? 0) >= j.ts);
   return <div className="cap-jira" id="cap-jira">
     <div className="cap-jira-hd">
-      <p className="cap-jira-t" id="cap-jira-t" role="status">{j.ts === null ? `Not synced from ${from} yet` : <><Ico n="check" />{`Synced from ${from} · ${ago(j.ts)}`}</>}</p>
-      {j.can_sync ? <button className="btn sm" id="cap-jira-sync" disabled={busy || !j.enabled} onClick={() => run(() => syncJira(team, j.source))}><Ico n="reset" />Sync now</button> : null}
+      <p className="cap-jira-t" id="cap-jira-t" role="status">{j.ts === null ? `Not synced from ${from} yet` : failed ? `Last synced from ${from} ${ago(j.ts)}` : <><Ico n="check" />{`Synced from ${from} · ${ago(j.ts)}`}</>}</p>
+      {j.can_sync ? <button className="btn sm" id="cap-jira-sync" disabled={busy || !j.enabled} onClick={() => run(() => syncJira(team, j.source))}><Ico n="reset" />{busy ? 'Syncing…' : 'Sync now'}</button> : null}
     </div>
-    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{j.error}</p> : !j.enabled ? <p className="hint">{`${from} is turned off in Settings > Integrations.`}</p>
+    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{`Last try${j.error_ts ? ' ' + ago(j.error_ts) : ''} failed: ${j.error}`}</p> : !j.enabled ? <p className="hint">{`${from} is turned off in Settings > Integrations.`}</p>
       : j.note ? <p className="hint" id="cap-jira-note">{j.note}</p> : null}
     {j.pending.length ? <details className="cap-jira-list" id="cap-jira-pending">
       <summary className="cap-jira-h"><Ico n="chev-right" c="cv" />{`${pl(j.pending.length, 'value differs', 'values differ')} from ${from}. Hand-typed values stay until you use ${fromS}.`}</summary>

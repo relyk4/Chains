@@ -1,0 +1,76 @@
+/* ======================================================================= Meeting chat (#863)
+   A .panel docked under the meeting's bar on the right; the meeting's page ends at its edge. Under 900px it is a sheet
+   over the meeting. Messages (.chat-m) in a log that scrolls, several in a row from one person under one name
+   (.chat-by); a message's buttons (.chat-acts) show over its corner while it is pointed at or focused. */
+.chat-b .cnt{margin-left:0}
+/* The bar is full by a laptop's width: the icon, with the count when there is one, and the deck's name (it is in the
+   options too) and the search field's words give the meeting's name their room. On a phone the count sits on the button's corner, and how many are here
+   is left to the table. */
+@media(max-width:1280px){
+ .appbar>.btn.chat-b:has(.bl){width:auto;min-width:var(--ctl-sm);padding:0 var(--s3)}
+ .chat-b .bl,.pk-bar:has(.chat-b) .pk-deckpill{display:none}
+ .pk-bar:has(.chat-b) .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}
+ .pk-bar:has(.chat-b) .srch-box .vkb{display:none}
+ .pk-bar:has(.chat-b) .srch-ph{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(max-width:480px){
+ .appbar>.btn.chat-b:has(.bl){position:relative;width:var(--ctl-sm);padding:0}
+ .chat-b .cnt{position:absolute;top:calc(-1*var(--s2));right:calc(-1*var(--s2))}
+ .pk-bar:has(.chat-b) .pk-head{min-width:5em}
+ .pk-bar:has(.chat-b) .pk-pill.live{display:none}
+}
+.panel.chat{--pw:var(--chat-w);top:var(--ab,0px);display:flex;flex-direction:column;padding:0;box-shadow:none;overflow:hidden}
+.chat>.panel-hd{position:static;flex:none;margin:0}
+.chat-log{position:relative;flex:1;min-height:0;padding:0 0 var(--s3);overflow-y:auto;overscroll-behavior:contain}
+.chat-log>.empty-state{margin:var(--s4) var(--s5)}
+.chat-m{position:relative;padding:var(--s1) var(--s5)}
+.chat-m.first{margin-top:var(--s4)}
+.chat-m:first-child{margin-top:var(--s3)}
+@media(hover:hover){.chat-m:hover{background:var(--hover)}}
+.chat-m:focus-visible{outline-offset:calc(-1*var(--focus-w))}
+.chat-by{display:flex;align-items:baseline;gap:var(--s3);margin:0;font-size:var(--t-sm)}
+.chat-by b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--w-medium)}
+.chat-by .muted{font-size:inherit;font-weight:var(--w-regular)}
+.chat-m time{flex:none;color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.chat-t{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-t a{color:var(--accent)}
+.chat-t.big{font-size:var(--emoji-lg);line-height:1.2}
+/* Reactions under a message; .emo-c is one emoji drawn beside words. */
+.emo-c{font-family:var(--font-emoji)}
+.chat-rs{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
+.chat-r{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r-full);background:var(--bg);color:var(--ink);font:inherit;font-size:var(--t-sm);font-variant-numeric:tabular-nums;cursor:pointer}
+@media(hover:hover){.chat-r:hover{border-color:var(--rim)}}
+.chat-r[aria-pressed=true]{border-color:var(--pick-line);background:var(--pick);color:var(--accent)}
+.chat-t.gone{color:var(--mute);font-style:italic}
+.chat-acts{position:absolute;top:calc(-1*var(--s5));right:var(--s4);z-index:1;display:flex;border:1px solid var(--rim);border-radius:var(--r-2);background:var(--bg);box-shadow:var(--e1)}
+.chat-m:first-child .chat-acts{top:0}
+.chat-acts .chat-e{font-family:var(--font-emoji);font-size:var(--t-md)}
+.chat-new{align-self:center;flex:none;margin:var(--s2) 0}
+.chat-box{position:relative;flex:none;padding:var(--s3) var(--s4) var(--s4);border-top:1px solid var(--line)}
+.chat-box p{margin:0 0 var(--s2)}
+.chat-row{display:flex;align-items:flex-end;gap:var(--s2)}
+.chat-row textarea{flex:1;min-width:0;min-height:var(--ctl);height:auto;max-height:var(--chat-in-h);field-sizing:content;resize:none}
+.chat-row .btn{flex:none}
+/* The `:name` suggestions, over the messages above the box. */
+.menu.chat-sug{position:absolute;right:var(--s4);bottom:calc(100% + var(--s1));left:var(--s4)}
+.chat-sug>button{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:0 var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;font-size:var(--t-sm);text-align:left;cursor:pointer}
+.chat-sug>button[aria-selected=true]{background:var(--accent-soft)}
+/* The emoji picker: a search, eight columns of emoji under their groups' names, and the name of the one you're on. */
+.menu.emo{display:flex;flex-direction:column;gap:var(--s2);width:var(--emo-w);max-width:calc(100vw - var(--s5)*2);padding:var(--s3)}
+.emo-q{width:100%}
+.emo-l{flex:1;min-height:0;max-height:var(--emo-h);overflow-y:auto;overscroll-behavior:contain}
+.emo-h{position:sticky;top:0;z-index:1;margin:0;padding:var(--s1) 0;background:var(--bg);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.emo-g{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.menu .emo-g>button{display:grid;place-items:center;width:auto;min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:var(--r-1);background:none;font-family:var(--font-emoji);font-size:var(--t-xl);line-height:1;cursor:pointer}
+.menu .emo-g>button[aria-selected=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.emo-n{display:flex;align-items:center;gap:var(--s2);min-height:var(--s6);margin:0;color:var(--mute);font-size:var(--t-sm)}
+@media(min-width:901px){
+ .main:has(>.chat,>.content>.chat){padding-right:var(--chat-w)}
+ .main:has(>.chat,>.content>.chat)>.appbar{margin-right:calc(-1*var(--chat-w))}
+}
+/* Up to a laptop's width the poker round needs the room, so the story list steps aside, as for a task's panel (#809). */
+@media(min-width:901px) and (max-width:1280px){
+ .poker:has(>.chat) .pk-body{grid-template-columns:minmax(0,1fr)}
+ .poker:has(>.chat) .pk-stories{display:none}
+}
+@media(max-width:900px){.panel.chat{--pw:100%;top:0;border-left:0}}

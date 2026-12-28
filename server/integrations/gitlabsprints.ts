@@ -97,7 +97,7 @@ async function fetchIterations(cfg: IntCfg, scope: string): Promise<ExtSprint[] 
 
 const GITLAB: SprintSrc = {
   kind: "gitlab", label: "GitLab", table: "gitlab_iterations", col: "scope", key: "gitlab", fetch: fetchIterations,
-  none: "No GitLab group is set for this team's iterations. An admin sets one in Settings > Modules & Integrations > GitLab.",
+  none: "No GitLab group is set for this team's iterations. An admin sets one in Settings > Integrations > GitLab.",
 };
 
 /** Every team and its group, for the GitLab card in Settings. */
@@ -109,9 +109,9 @@ export function setGitlabIterations(con: Database, v: unknown): void {
   for (const [k, raw] of Object.entries(v)) {
     const team = Number(k), scope = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : null;
     if (!Number.isInteger(team) || !con.query("SELECT 1 FROM teams WHERE id=?").get(team)) throw new BadValue(`No team ${k}`);
-    if (scope === null || (scope && !parseScope(scope))) throw new BadValue("Enter a GitLab group path, like acme/web, optionally followed by cadence:12");
+    if (scope === null || (scope && !parseScope(scope))) throw new BadValue("Enter a GitLab group path, like acme/web, optionally followed by cadence:12", `iterations.${team}`);
     if (scope && con.query("SELECT 1 FROM jira_boards WHERE team_id=?").get(team)) {
-      throw new BadValue("This team's sprints come from a Jira board. Clear its board on the Jira card first.");
+      throw new BadValue("This team's sprints come from a Jira board. Clear its board on the Jira card first.", `iterations.${team}`);
     }
     setTeamLink(con, GITLAB, team, scope);
   }
