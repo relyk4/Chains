@@ -23,6 +23,20 @@ export interface PfRow extends PfFlags {
 export interface PfPlan extends PfFlags { id: string; name: string; done: number; total: number; pct: number; rows: PfRow[] }
 export interface Portfolio { plans: PfPlan[]; lo: number | null; hi: number | null }
 
+/** The axis labels between two day numbers: every month's first day, or fewer when more than `most` months would show
+ * (every 3rd or 6th, then whole years). `year` marks the first label and each January. */
+export function pfMonths(lo: number, hi: number, most = 120): { at: number; month: number; year: number | null }[] {
+  const d = new Date(lo * 864e5), y0 = d.getUTCFullYear(), n = (hi - lo) / 30.4, out: { at: number; month: number; year: number | null }[] = [];
+  const step = n <= most ? 1 : n <= most * 3 ? 3 : n <= most * 6 ? 6 : 12 * Math.ceil(n / 12 / most);
+  for (let i = 0; ; i += step) {
+    const at = Date.UTC(y0, i, 1) / 864e5;
+    if (at > hi) return out;
+    if (at < lo) continue;
+    const m = new Date(at * 864e5), month = m.getUTCMonth();
+    out.push({ at, month, year: !out.length || !month ? m.getUTCFullYear() : null });
+  }
+}
+
 const span = (ds: number[]): [number | null, number | null] => ds.length ? [Math.min(...ds), Math.max(...ds)] : [null, null];
 
 function flags(C: Computed, ts: readonly Item[]): PfFlags {
