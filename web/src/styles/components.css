@@ -109,7 +109,7 @@
 .panel.open+.drh{display:block}
 .panel.aux+.drh{z-index:var(--z-panel-aux)}
 /* A button drawn as a row of a list, like a menu's items; each has its own size and hover. */
-.om-p,.chat-sug>button,.bk-opt,.sm-card,.inbox-e,.aprow.aprow-go{border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.om-p,.chat-sug>button,.sm-card,.inbox-e,.aprow.aprow-go{border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 
 /* Resize edge (.sep, sepHandle() in core.js): a 12px grab strip, placed by its own class, whose middle 4px lights up on
    hover, keyboard focus or while it's dragged. .sep-v drags sideways. */
