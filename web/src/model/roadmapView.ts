@@ -258,7 +258,7 @@ export function showRoadmap(S: Plan, C: Computed, rm: Roadmap, T: number, o: { v
 /** Sizes: label column (narrower on a phone), header, a bar's height and the gap between rows, lane padding, a folded
  * lane, the width a character of small text takes on average (to keep labels from overlapping without measuring
  * them), a lane's least height, a label line's height and the text size labels are measured in. */
-export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 36, FOLD_NARROW: 64, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
+export const RMS = { LW: 208, LW_NARROW: 124, HEAD: 48, BAR: 24, GAP: 6, PAD: 10, FOLD: 46, FOLD_NARROW: 80, CH: 6.4, MIN_H: MIN_LANE, LH: 14, FS: 13 };
 /** Pixels per day at each zoom, the least: the chart stretches to fill a wider box. */
 export const RM_PPD: Record<RmZoom, number> = { day: 24, week: 6, month: 3.4, quarter: 1.3, year: 0.45 };
 /** A label's room after a bar or symbol it sits beside. */
@@ -319,12 +319,16 @@ function barBox(e: RmShown, c: Ctx): Box {
     at: top => ({ e, x: x0, w, y: top, h, lx: 0, cut, inside: lp === 'in', lp }) };
 }
 
+/** Does a label w wide and h tall fit in a symbol s wide? Its shape is narrower than its box. */
+export const markFits = (w: number, h: number, s: number) => w <= s * 0.7 && h <= s * 0.7;
+
 /** A marker's or symbol's room: its label (with a marker's second line and the dates) where it is set (under it in a
- * Status report saved before #571, which says nothing), moved to stay inside the chart and off the Time now line: one
+ * Status report saved before #571, which says nothing; beside it when set in a symbol too small to hold it, #603), moved to stay inside the chart and off the Time now line: one
  * above or below slides along, one beside goes to the left when the right has no room for it. */
 function markBox(e: RmShown, c: Ctx): Box {
-  const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, lp = e.lp ?? 'below', sub = subLine(e), n = 1 + (sub ? 1 : 0) + (e.dates ? 1 : 0);
+  const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, sub = subLine(e), n = 1 + (sub ? 1 : 0) + (e.dates ? 1 : 0);
   const t = Math.max(c.tw(chartName(e)), sub ? c.tw(sub) : 0, e.dates ? c.tw(rmWhen(e)) : 0), block = n * RMS.LH + 4;
+  const lp: RmLabelAt = e.lp === 'in' && !markFits(t, n * RMS.LH, s) ? 'right' : e.lp ?? 'below';
   let lx = 0, left = cx - s / 2, right = cx + s / 2, flip = false, tall = 0;
   if (lp === 'above' || lp === 'below') {
     const half = Math.max(s / 2, t / 2 + 4);
@@ -342,7 +346,7 @@ function markBox(e: RmShown, c: Ctx): Box {
     if (flip) left = back - t; else right = from + t;
     // Lines taller than the shape take their room from the rows above and below.
     tall = Math.max(0, (n * RMS.LH - s) / 2);
-  } else if (lp === 'in') { left = Math.min(left, cx - t / 2); right = Math.max(right, cx + t / 2) }
+  }
   return { left, right, above: lp === 'above' ? block : tall, h: s, below: lp === 'below' ? block : tall,
     at: top => ({ e, x: cx, w: 0, y: top, h: s, lx, cut: false, inside: false, lp, ...(flip ? { flip: true as const } : {}) }) };
 }
@@ -421,6 +425,55 @@ function arrowPath(p: RmPlaced, q: RmPlaced, route: NonNullable<RmArrow['route']
   d += ` V${r1(qcy)}`;
   return X < ql ? { d: d + ` H${r1(ql - 6)}`, head: arrowHead(ql, qcy, 0) } : { d: d + ` H${r1(qr + 6)}`, head: arrowHead(qr, qcy, Math.PI) };
 }
+
+/** Where a drop leaves an entry: its lane (absent: the one it is in), its place from that lane's top, the days its first
+ * and last day moved. */
+export interface RmDropAt { lane?: string; y?: number; y2?: number; da?: number; db?: number }
+/** What a drop from y1 to y2 (pixels from the chart's top: a shape's top and foot, a line's two ends) lands in: the open
+ * lane its middle is in, else the nearest open one, and both places from that lane's top. */
+export function dropIn(lanes: readonly RmLaneLaid[], y1: number, y2: number): { lane?: string; y: number; y2: number } {
+  const open = lanes.filter(l => !l.lane.folded), m = (y1 + y2) / 2;
+  const off = (x: RmLaneLaid) => Math.max(x.y - m, m - x.y - x.h, 0);
+  const l = open.length ? open.reduce((a, b) => off(b) < off(a) ? b : a) : undefined;
+  return { lane: l?.lane.id, y: y1 - (l?.y ?? 0), y2: y2 - (l?.y ?? 0) };
+}
+/** Where the arrow keys take an entry `by` pixels down (up when negative): as a drop there, into the lane its middle comes
+ * to. The lane's own height is taken without the entry's place by hand, since a lane grows to hold what is pushed past
+ * its foot and would never be left. */
+export function nudgeIn(v: RmShownAll, id: string, by: number, width: number, tw?: (s: string) => number): { lane?: string; y: number; y2: number } | undefined {
+  const lay = (x: RmShownAll) => rmLayout({ ...x, arrows: undefined }, width, tw).lanes;
+  const now = lay(v), i = now.findIndex(l => l.placed.some(p => p.e.id === id)), own = now[i], p = own?.placed.find(p => p.e.id === id);
+  if (!own || !p) return undefined;
+  const auto = (e: RmShown) => { const x = { ...e }; delete x.y; delete x.y2; return x };
+  const line = p.x2 !== undefined, y1 = p.y + by, y2 = line ? (p.y2 ?? p.y) + by : y1 + p.h;
+  const free = lay({ ...v, lanes: v.lanes.map((l, j) => j === i ? { ...l, entries: l.entries.map(e => e.id === id ? auto(e) : e) } : l) });
+  const to = dropIn(free, y1, y2), k = free.findIndex(l => l.lane.id === to.lane);
+  // Only the way it is going: one already past its lane's foot isn't sent on by a press of Up.
+  return (by < 0 ? k < i : k > i) ? to : { y: y1 - own.y, y2: y2 - own.y };
+}
+/** The layer an entry needs to be seen where it is dropped (#601): one above the highest entry it then lies on that would
+ * cover it. Only entries whose kind lies as low as its own or lower count, so a bar dropped on a marker stays behind it.
+ * Undefined when nothing covers it, when it was sent to the back and so means to lie under, or when it isn't placed by hand
+ * and so stacks clear of the others. */
+export function dropZ(v: RmShownAll, id: string, to: RmDropAt, width: number, tw?: (s: string) => number): number | undefined {
+  const from = v.lanes.find(l => l.entries.some(e => e.id === id)), e0 = from?.entries.find(e => e.id === id);
+  if (!from || !e0 || e0.a === null || zOf(e0) < zOf({ kind: e0.kind })) return undefined;
+  const e = { ...e0, a: e0.a + (to.da ?? 0), b: (e0.b ?? e0.a) + (to.db ?? 0), y: to.y ?? e0.y, y2: to.y2 ?? e0.y2 }, lane = to.lane ?? from.id;
+  if (e.y === undefined) return undefined;
+  // Laid out as it will be: the entries it left behind may close up.
+  const lanes = v.lanes.map(l => ({ ...l, entries: [...l.entries.filter(x => x !== e0), ...(l.id === lane ? [e] : [])] }));
+  const all = rmLayout({ ...v, lanes, arrows: undefined }, width, tw).lanes.flatMap(l => l.placed), me = all.find(p => p.e === e);
+  if (!me) return undefined;
+  const at = shapeOf(me), base = zOf({ kind: e.kind });
+  const zs = all.filter(p => p !== me && zOf({ kind: p.e.kind }) <= base && zOf(p.e) >= zOf(e) && meet(at, shapeOf(p))).map(p => zOf(p.e));
+  return zs.length ? Math.max(...zs) + 1 : undefined;
+}
+/** The room an entry's shape takes, without its label: left, top, right, bottom. */
+function shapeOf(p: RmPlaced): [number, number, number, number] {
+  if (p.x2 !== undefined) { const y2 = p.y2 ?? p.y; return [Math.min(p.x, p.x2), Math.min(p.y, y2), Math.max(p.x, p.x2), Math.max(p.y, y2) + p.h] }
+  return isMark(p.e.kind) ? [p.x - p.h / 2, p.y, p.x + p.h / 2, p.y + p.h] : [p.x, p.y, p.x + p.w, p.y + p.h];
+}
+const meet = (a: readonly number[], b: readonly number[]) => a[0]! < b[2]! && b[0]! < a[2]! && a[1]! < b[3]! && b[1]! < a[3]!;
 
 /** The arrows whose ends are both drawn (not folded, out of range or lines); a leg moved by hand stands mid-day on its
  * day. */

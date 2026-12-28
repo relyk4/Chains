@@ -819,6 +819,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // The autosave after the two Undos re-renders the map; let it land before reading focus.
     await saved(); press('Escape', $('#q-name')); await settle();
     ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and puts focus back on it (#610)');
+    {const r = rowOf('2.1.1'); r.focus(); press('Delete', r); await settle();
+      ok($('#del-h')?.textContent === 'Delete 2.1.1?', 'Delete on a focused row asks about that row, not the one left selected (#610)');
+      $('#del-no').click(); await settle(); rowOf('2.1.3').focus()}
     press('Escape', rowOf('2.1.3')); await settle();
     ok(!$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'a second Esc clears the selection');
     pc(barOf('2.1.3')); await settle(); pc(barOf('2.1.3')); await settle();

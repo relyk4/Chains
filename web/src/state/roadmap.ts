@@ -2,10 +2,10 @@
 // Undo, autosave, versions and the change log see it. Its module (server/modules.ts) has no paths of its own: while
 // it is off the page hides the roadmap and the plan keeps it as it is. Model: model/roadmap.ts, roadmapView.ts.
 import { isoDay } from '../../../shared/dates';
-import { dn, mk, nid, unspace } from '../model/core';
+import { dn, nid, unspace } from '../model/core';
 import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
 import { GRP_ORDER, setGrpDate } from '../model/grpDates';
-import { rmFromPlan, type RmBars } from '../model/roadmapPlan';
+import { rmFromPlan, rmItem, type RmBars } from '../model/roadmapPlan';
 import { barDrag, markDrag, showEntry, zOf } from '../model/roadmapView';
 import type { Rag } from '../model/report';
 import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
@@ -119,8 +119,8 @@ export function setEntry(id: string, f: (e: RmEntry, S: Plan) => void) { mutate(
 /** A change made while a control is held (a colour being picked): one Undo step per visit (beginEdit on focus). */
 export const softEntry = (id: string, f: (e: RmEntry) => void) => soft(S => { const e = entry(S, id); if (e) f(e) });
 /** Where an entry was dropped: days its start (da) and a bar's or line's end (db) moved, its lane, its place in the lane
- * (y, a line's end y2) and its size (h). */
-export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number }
+ * (y, a line's end y2), its size (h) and the layer it needs to lie on top there (z, dropZ). */
+export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number; z?: number }
 /** An entry dropped where it was dragged, in one Undo step: its dates moved (a linked entry's follow the plan: a linked
  * bar over objectives and features changes theirs, and a linked release, milestone or external its Due, after you
  * confirm, through askDates), its lane, its place in the lane and its size. A bar's end never goes before its start; a
@@ -138,6 +138,7 @@ function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   if (ch.y !== undefined) e.y = fit(ch.y);
   if (ch.y2 !== undefined) e.y2 = fit(ch.y2);
   if (ch.h !== undefined) { const [lo, hi] = sizeOf(e.kind); e.h = Math.max(lo, Math.min(hi, Math.round(ch.h))) }
+  if (ch.z !== undefined) e.z = ch.z;
   if (e.kind === 'line' && e.end < e.start) { [e.start, e.end] = [e.end, e.start]; [e.y, e.y2] = [e.y2, e.y] }
 }
 
@@ -285,12 +286,7 @@ export function addToPlan(id: string) {
     const name = e.label.trim() || 'Untitled', pid = nid();
     if (e.kind === 'rel') S.releases.push({ id: pid, name, target: '', status: 'planned', notes: '', due: e.start });
     else if (e.kind === 'dec') (S.decisions ??= []).unshift({ id: pid, title: name, date: e.start, by: '', decision: '', why: '', options: '', status: e.dec === 'decided' ? 'decided' : 'proposed', items: [] });
-    else {
-      const it = mk(pid, e.kind === 'bar' ? 'obj' : e.kind, null, name);
-      if (e.kind === 'ms') it.due = e.start;
-      if (e.kind === 'ext') { it.status = e.xs ?? 'pending'; it.team = e.team ?? ''; it.ref = e.ref ?? ''; it.due = e.start }
-      S.items.push(it);
-    }
+    else S.items.push(rmItem(e, pid, name));
     e.links = [pid]; e.was = name; e.label = '';
     delete e.team; delete e.ref; delete e.xs; delete e.dec;
   });

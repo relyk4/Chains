@@ -3,7 +3,7 @@
 // key already handled is skipped. Nothing fires while typing in a field. On Scrum poker the round owns the single keys
 // (votes, ?, C, R, V, Enter), so only Ctrl/Cmd+K, / and the G sequences apply there. Settings can turn the single keys off.
 import { useEffect, useRef } from 'react';
-import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings, goView, keysOpen, linkSel, moveSel, newTask, openSel, toggleLines, toggleTags } from './commands';
+import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings, goView, keysOpen, linkSel, moveSel, newTask, openSel, selItem, toggleLines, toggleTags } from './commands';
 import { del } from '../state/items';
 import { inSettings } from '../state/route';
 import { onItems, overlayOpen, singleKeys, typingIn } from '../state/shortcuts';
@@ -36,14 +36,14 @@ function esc() {
 }
 /** A single key on the plan's views. true: it was used. */
 function planKey(e: KeyboardEvent, k: string, single: boolean): boolean {
-  const v = store.get().v, items = onItems(e.target);
+  const v = store.get().v, items = onItems(e.target), it = selItem();
   if (!items && (e.key.startsWith('Arrow') || e.key === 'Enter' || e.key === 'Delete' || e.key === 'Backspace')) return false;
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') return !e.shiftKey && moveSel(e.key);
-  if (e.key === 'Enter') { if (!v.sel) return false; openSel(); return true }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (!v.sel) return false; delSel(); return true }
+  if (e.key === 'Enter') { if (!it) return false; openSel(); return true }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (!it) return false; delSel(); return true }
   if (!single) return false;
   if (k === 'n') { newTask(); return true }
-  if (k === 'e') { if (!v.sel) return false; editSel(); return true }
+  if (k === 'e') { if (!it) return false; editSel(); return true }
   // L links from the selection; with nothing selected it is the View menu's Dependency lines, as before.
   if (k === 'l') { if (v.sel) return linkSel(); if (v.view !== 'map') return false; toggleLines(); return true }
   if (k === 't' && v.view !== 'rel' && v.linesOn) { toggleTags(); return true }

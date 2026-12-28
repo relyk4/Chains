@@ -99,10 +99,10 @@ function JiraLine({ j, team }: { j: JiraSync; team: number }) {
   const failed = j.error !== null && (j.ts === null || (j.error_ts ?? 0) >= j.ts);
   return <div className="cap-jira" id="cap-jira">
     <div className="cap-jira-hd">
-      <p className="cap-jira-t" id="cap-jira-t" role="status">{j.ts === null ? `Not synced from ${from} yet` : <><Ico n="check" />{`Synced from ${from} · ${ago(j.ts)}`}</>}</p>
-      {j.can_sync ? <button className="btn sm" id="cap-jira-sync" disabled={busy || !j.enabled} onClick={() => run(() => syncJira(team, j.source))}><Ico n="reset" />Sync now</button> : null}
+      <p className="cap-jira-t" id="cap-jira-t" role="status">{j.ts === null ? `Not synced from ${from} yet` : failed ? `Last synced from ${from} ${ago(j.ts)}` : <><Ico n="check" />{`Synced from ${from} · ${ago(j.ts)}`}</>}</p>
+      {j.can_sync ? <button className="btn sm" id="cap-jira-sync" disabled={busy || !j.enabled} onClick={() => run(() => syncJira(team, j.source))}><Ico n="reset" />{busy ? 'Syncing…' : 'Sync now'}</button> : null}
     </div>
-    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{j.error}</p> : !j.enabled ? <p className="hint">{`${from} is turned off in Settings > Integrations.`}</p>
+    {failed ? <p className="ferr" id="cap-jira-err" role="alert"><Ico n="alert" />{`Last try${j.error_ts ? ' ' + ago(j.error_ts) : ''} failed: ${j.error}`}</p> : !j.enabled ? <p className="hint">{`${from} is turned off in Settings > Integrations.`}</p>
       : j.note ? <p className="hint" id="cap-jira-note">{j.note}</p> : null}
     {j.pending.length ? <details className="cap-jira-list" id="cap-jira-pending">
       <summary className="cap-jira-h"><Ico n="chev-right" c="cv" />{`${pl(j.pending.length, 'value differs', 'values differ')} from ${from}. Hand-typed values stay until you use ${fromS}.`}</summary>
@@ -140,7 +140,7 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
         <button className="btn sm quiet" id="cap-suggest" disabled={rate == null} aria-pressed={sug} onClick={() => setSug(!sug)}><Ico n="info" />Suggest</button>
       </Tip> : null}
       {edit ? <Tip tip={first ? 'No sprint before this one to copy from' : 'Copy planned SP from the previous sprint'} wrap={first}>
-        <button className="btn sm quiet" id="cap-copy" disabled={first} aria-label="Copy last sprint's plan: planned SP from the previous sprint" onClick={() => copyForward(s).catch((e: Error) => toast(e.message))}><Ico n="copy" />Copy last sprint</button>
+        <button className="btn sm quiet" id="cap-copy" disabled={first} aria-label="Copy last sprint's plan: planned SP from the previous sprint" onClick={() => void copyLast(s)}><Ico n="copy" />Copy last sprint</button>
       </Tip> : null}
     </div>
     {sug && rate != null ? <div className="cap-sug" id="cap-sug" role="status">
@@ -152,7 +152,7 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
     <div className="cap-scroll">
       <table className="cap-t cal-stack" id="cap-table" aria-labelledby="cap-ttl">
         <thead><tr>
-          <th scope="col" className="cap-who">Person</th><Tip tip="Story points each person plans to take on this sprint"><th scope="col">Planned SP</th></Tip><Tip tip="1 SP per working day, less days off"><th scope="col">Available SP</th></Tip><Tip tip="PTO and Holiday days in the sprint (1 day = 1 SP)"><th scope="col">OOO days</th></Tip><Tip tip="Story points finished in the sprint, feeding velocity"><th scope="col">Completed SP</th></Tip>
+          <th scope="col" className="cap-who">Person</th><Tip tip="Story points each person plans to take on this sprint"><th scope="col">Planned SP</th></Tip><Tip tip="1 SP per working day, less days off"><th scope="col">Available SP</th></Tip><Tip tip="PTO and Holiday days in the sprint (1 day = 1 SP)"><th scope="col">Days off</th></Tip><Tip tip="Story points finished in the sprint, feeding velocity"><th scope="col">Completed SP</th></Tip>
         </tr></thead>
         <tbody>{t.rows.map(r => <Row key={r.person_id} s={s} r={r} edit={edit} live={!t.ended} sug={sug ? suggestion(r, rate) : null} />)}</tbody>
         <tfoot><tr>
@@ -164,10 +164,19 @@ function Table({ t, first }: { t: CapTable; first: boolean }) {
   </div>;
 }
 
+/** Copy last sprint, saying what it changed, with Undo (#589). */
+async function copyLast(s: Sprint) {
+  try {
+    const { from, n, undo } = await copyForward(s);
+    if (n) toast(`Copied ${from}'s planned SP: ${pl(n, 'person', 'people')} changed.`, { label: 'Undo', run: () => void undo().catch(fail) });
+    else toast(`Nothing to copy: ${from} has no other planned SP set by hand.`);
+  } catch (e) { fail(e as Error) }
+}
+
 const fail = (e: Error) => toast(e.message);
 const SP_SAY = `Story points are whole or half numbers from 0 to ${MAX_SP}.`;
 /** A typed SP's problem (#584): blank, or whole or half numbers from 0 to MAX_SP; the message otherwise. */
-const spWhy = (v: string) => !v.trim() || numIn(v, 0, MAX_SP, 0.5) !== null ? '' : SP_SAY;
+export const spWhy = (v: string) => !v.trim() || numIn(v, 0, MAX_SP, 0.5) !== null ? '' : SP_SAY;
 
 /** Take a typed SP for one person (the Capacity tab and the Team tab's plan, #227): blank clears it (planned SP goes
  * back to auto); else whole or half numbers from 0 to MAX_SP, which pins planned SP (#493). */
@@ -254,7 +263,7 @@ function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; l
     </div>;
   const cls = [r.flag && 'cap-' + r.flag, !r.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined;
   return <tr data-person={r.person_id} data-flag={r.flag || undefined} data-counted={r.counted ? undefined : 'no'} className={cls}>
-    <th scope="row" className="cap-who"><span className="cap-whoi"><span>{r.name}{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}
+    <th scope="row" className="cap-who"><span className="cap-whoi"><span><span className="cap-nm" data-tip={r.name} data-tipcut>{r.name}</span>{r.in_team ? null : <span className="ooo-you"> (moved team)</span>}
       {r.flag === 'open' ? <Tip tip="Planned SP is more than this person has available after time off"><span className="cap-chip"><Ico n="flag" />Short</span></Tip> : null}
       {r.counted ? null : <Tip tip={NOT_COUNTED_TIP}><span className="chip cap-ncc">Not counted</span></Tip>}</span>
       {edit ? <CountMenu s={s} r={r} live={live} /> : null}</span></th>
@@ -262,7 +271,7 @@ function Row({ s, r, edit, live, sug }: { s: Sprint; r: CapRow; edit: boolean; l
       <button className="btn sm quiet cap-use" data-act="use" aria-label={`Use ${sug.sp} SP for ${r.name}: ${sug.why}`} onClick={() => setSp(s, r, 'planned_sp', sug.sp).catch(fail)}><Ico n="check" />Use {sug.sp}</button>
     </Tip> : <AutoMark s={s} r={r} edit={edit} live={live} />}</div></td>
     <td className="cap-av" data-l="Available SP">{av}</td>
-    <td className="cap-ooo" data-l="OOO days">{r.ooo_days || '–'}</td>
+    <td className="cap-ooo" data-l="Days off">{r.ooo_days || '–'}</td>
     <td data-l="Completed SP">{field('completed_sp', 'Completed SP')}</td>
   </tr>;
 }

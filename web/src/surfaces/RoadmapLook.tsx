@@ -81,7 +81,7 @@ export function EntryLook({ e }: { e: RmEntry }) {
         choices={Object.entries(RM_FILLS).map(([v, label]) => ({ v: v as keyof typeof RM_FILLS, label }))} onPick={f => set(x => { if (f === 'solid') delete x.fill; else x.fill = f })} /></div>
       <div className="field" id="rm-lp-l">Name<Segmented aria-labelledby="rm-lp-l" id="rm-lp" attr="data-rm-lp" value={e.lp ?? (k === 'bar' ? 'auto' : 'right')} choices={lps}
         onPick={v => set(x => { if (v === 'auto' || (v === 'right' && mark)) delete x.lp; else x.lp = v })} />
-        {k === 'bar' ? <span className="hint">Auto: in the bar when it fits, else above it.</span> : null}</div>
+        <span className="hint">{k === 'bar' ? 'Auto: in the bar when it fits, else above it.' : 'In: when the symbol is big enough to hold it, else beside it.'}</span></div>
       {/* A key date shows only its name on the chart (#571): its day and details are in the list under it, unless asked for here. */}
       <CheckRow cls="ckf" id="rm-dates" checked={!!e.dates} onChange={v => set(x => { if (v) x.dates = true; else delete x.dates })}
         inner={<span>{isKey(k) ? 'Show its date and details under the name' : 'Show its dates under the name'}</span>} />

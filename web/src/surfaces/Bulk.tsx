@@ -39,6 +39,13 @@ export function mselRange(order: string[], id: string) {
   const add = order.slice(Math.min(a, b), Math.max(a, b) + 1).filter(x => pickable(x) && isGrp(C.map[x]!) === g && !m.includes(x));
   setView({ msel: [...m, ...(a > b ? add.reverse() : add)] });
 }
+/** Shift+Up and Down in the Grid: `base` and every pickable row from `from` to `to`, of from's kind. Returns what it
+ * selected, so the next key can tell whether it carries on from here. */
+export function mselSpan(order: string[], from: string, to: string, base: readonly string[]): string[] {
+  const C = store.get().plan.C, g = isGrp(C.map[from]!), a = order.indexOf(from), b = order.indexOf(to), ids = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+  const msel = [...new Set([...base, ...(a > b ? ids.reverse() : ids).filter(x => pickable(x) && isGrp(C.map[x]!) === g)])];
+  rangeFrom = from; setView({ msel }); return msel;
+}
 export function mselClear() { rangeFrom = null; if (store.get().v.msel.length) setView({ msel: [] }) }
 /** Ctrl/Cmd+A: every task, milestone and external drawn in the open view, top to bottom. Objectives and features are
  * picked only one by one (#557), so select-all then Delete never takes whole branches. */

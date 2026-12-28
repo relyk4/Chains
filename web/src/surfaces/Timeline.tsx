@@ -169,13 +169,13 @@ function dateKey(e: KeyboardEvent, el: HTMLElement): boolean {
   const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1), end = e.altKey;
   if (isGrp(n)) {
     if (!g || !grpSet(g)) return false;
-    if (g.sb !== null && g.due !== null) { const a = Math.min(g.sb, g.due), b = Math.max(g.sb, g.due); grpCommit(id, 'both', end ? a : a + d, end ? Math.max(a, b + d) : b + d) }
+    if (g.sb !== null && g.due !== null) { const a = Math.min(g.sb, g.due), b = Math.max(g.sb, g.due), to = end ? Math.max(a, b + d) : b + d; if (to !== b) grpCommit(id, 'both', end ? a : a + d, to) }
     else if (!end) { const v = (g.due ?? g.sb)! + d; grpCommit(id, g.due !== null ? 'due' : 'startBy', v, v) }
     return true;
   }
   const r = barDates(n); if (!r) return false;
   if (n.type !== 'task') { if (!end) barCommit(id, 'd', r[0] + d, r[0] + d) }
-  else if (end) barCommit(id, 'e', r[0], Math.max(r[0], r[1] + d));
+  else if (end) { const to = Math.max(r[0], r[1] + d); if (to !== r[1]) barCommit(id, 'e', r[0], to) }
   else barCommit(id, 'm', r[0] + d, r[1] + d);
   return true;
 }

@@ -86,6 +86,25 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
       $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
     ok($('#gridv .gt').getAttribute('role') === 'grid' && $('#gridv .gt').tabIndex === 0 && $$('#gridv button[data-tog][aria-expanded]').length > 0 && $('#gridv [data-add] > button'), 'the Grid is one focusable grid whose collapse and Add controls are buttons (#610)');
+    {const g = $('#gridv .gt'), hit = async (k, o = {}) => {d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o})); await settle()}, n = () => $$('#gridv tr.msel').length, on = () => $('#gridv td.gsel')?.dataset.id;
+      const ids = $$('#gridv tr.task td.nmc').map(c => c.dataset.id), cell = id => $(`#gridv td.nmc[data-id="${id}"]`);
+      cell(ids[0]).click(); await settle();
+      for (const k of ['ArrowDown', 'ArrowDown']) await hit(k, {shiftKey: true});
+      const three = n(); await hit('ArrowUp', {shiftKey: true});
+      ok(three === 3 && n() === 2, 'Shift+Up after Shift+Down gives back the last row (#610)');
+      await hit('Escape'); const kept = n(), left = !on(); await hit('Escape');
+      ok(kept === 2 && left && n() === 0, 'one Esc leaves the cell and keeps the rows selected; the next clears them (#610)');
+      // Opened and shut again, the first task stays selected; the cell then moves on to the second.
+      cell(ids[0]).click(); await settle(); await hit('Enter', {shiftKey: true}); await until(() => d.activeElement?.id === 'f-name', 'the side panel'); await hit('Escape');
+      g.focus(); await hit('ArrowDown'); const at = on(), code = at && cell(at).querySelector('.gcd').textContent; await hit('Delete');
+      ok(at === ids[1] && $('#del-h')?.textContent === `Delete ${code}?`, 'Delete in the Grid asks about the selected cell\'s item, not the one left selected (#610): ' + $('#del-h')?.textContent);
+      $('#del-no')?.click(); await settle();
+      cell(at).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle(); await hit('Escape');
+      await until(() => d.activeElement === g, 'focus back on the Grid after a cell\'s menu (#610)');
+      const row = $$('#gridv tr.feat').find(r => r.nextElementSibling?.matches('.task')), fid = row.querySelector('.nmc').dataset.id, tog = () => cell(fid).querySelector('[data-tog]').click();
+      cell(row.nextElementSibling.querySelector('.nmc').dataset.id).click(); await settle(); const named = g.hasAttribute('aria-activedescendant'); tog(); await settle();
+      ok(named && !g.hasAttribute('aria-activedescendant'), 'collapsing the selected cell\'s feature leaves the Grid naming no cell (#610)');
+      tog(); await settle(); g.focus(); await hit('Escape'); await hit('Escape')}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
       for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
       const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -233,7 +252,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('[data-view=gantt]').click(); await settle();
     ok($('#ganttv').innerHTML.length > 1000 && $$('#ganttv .tll').length > 20 && $('#ganttv .tk[data-tdrag]') && $('#ganttv .tsum') && $('#ganttv .tmk'), 'gantt view renders rows, bars, summaries and markers');
     {const k = () => $('#ganttv .tk[data-tdrag]'), x0 = k().style.left; k().focus(); k().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
-      ok(k().style.left !== x0 && /target start/.test($('#toast').textContent), 'Right arrow on a focused task bar moves its target dates a day (#610)'); $('#undo').click(); await settle()}
+      ok(k().style.left !== x0 && /target start/.test($('#toast').textContent), 'Right arrow on a focused task bar moves its target dates a day (#610)'); $('#undo').click(); await settle();
+      const mk = $('#ganttv .tmk[data-tdrag]'), x1 = mk.style.left; mk.focus(); const say = $('#toast').textContent; mk.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true})); await settle();
+      ok($('#toast').textContent === say && $('#ganttv .tmk[data-tdrag]').style.left === x1, 'Alt + arrow on a milestone, which has no end of its own, changes and says nothing (#610)')}
     const t = codes('#ganttv .tll');
     ok(t.indexOf('X5') > t.indexOf('1.2.3') && t.indexOf('X5') < t.indexOf('1.3'), 'the Gantt shows it under the same feature');
     $('#ganttv [data-tl=z-months]').click(); await settle();
@@ -333,6 +354,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
     $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
     ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
+    {const days = () => $$('#met-cfd .met-day'), stops = () => days().filter(e => e.tabIndex === 0).length;
+      if (days().length) {const n0 = days().length; days()[0].focus(); await settle(); const one = stops() === 1 && days()[0].tabIndex === 0;
+        await pick($('#met-range'), '4'); await settle();
+        ok(one && days().length < n0 && stops() === 1, 'a chart keeps its one Tab stop when a shorter range drops the day it was on (#610)');
+        await pick($('#met-range'), '12'); await settle()}
+      else ok(false, 'the Metrics page has a cumulative flow chart to test')}
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
     $('#dr [data-act=close]').click(); await settle()}
@@ -443,7 +470,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const top = () => $('#bkv .bk-row .bk-name'), was = top().closest('.bk-row').dataset.id;
     top().focus(); top().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true})); await settle();
     ok($$('#bkv .bk-sec').length >= 1 && $$('#bkv .bk-row')[1]?.dataset.id === was, 'the Backlog lists the tasks ranked; Shift+Down moves one down')}
-  ok($$('#bkv .bk-cols span').map(e => e.textContent).filter(Boolean).join() === 'Task,Status,Points,Owner', 'the Backlog has a header row naming its columns (#518)');
+  // its Sprint field and Create task (#742): free text without a Calendar; a typed sprint makes a section, one Undo takes it back
+  {const id = $('#bkv .bk-row').dataset.id, sec = () => $(`#bkv .bk-row[data-id="${id}"]`).closest('.bk-sec').dataset.sprint, was = sec();
+    commit($(`[data-bk-sprint="${id}"]`), 'Sprint Z'); await settle();
+    ok(sec() === 'Sprint Z', 'a sprint typed in a Backlog row moves it to that sprint\'s section');
+    $('[data-bk-new="Sprint Z"]').click(); await settle();
+    typeTo($('[data-bk-newname="Sprint Z"]'), 'Made in Z'); $('[data-bk-newname="Sprint Z"]').form.requestSubmit(); await settle();
+    ok($$('#bkv .bk-sec[data-sprint="Sprint Z"] .bk-tt').at(-1).textContent === 'Made in Z', 'Create task adds the task last in its section');
+    $('#undo').click(); await settle(); $('#undo').click(); await settle();
+    ok(sec() === was && !$('[data-bk-new="Sprint Z"]'), 'each is one Undo step')}
   // its row pickers (#483): story points and owner, one Undo each; a section header folds it
   {const row = () => $('#bkv .bk-row'), id = row().dataset.id, r = () => $(`#bkv .bk-row[data-id="${id}"]`);
     r().querySelector('.bk-pts').click(); await settle();
@@ -458,6 +493,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const sec = $('#bkv .bk-sec'); sec.querySelector('.bk-tog').click(); await settle();
     ok(sec.querySelector('.bk-tog').getAttribute('aria-expanded') === 'false' && !sec.querySelector('.bk-row'), 'a Backlog section folds from its header');
     sec.querySelector('.bk-tog').click(); await settle()}
+  // its details panel (#743): a row opens beside the list, Down moves both, its Status and Sprint edit the task, Esc closes it back on the row
+  {const names = () => $$('#bkv .bk-name'), on = () => $('#bkv .bk-row.sel')?.dataset.id, rowOf = id => $(`#bkv .bk-row[data-id="${id}"]`);
+    names()[0].focus(); names()[0].click(); await settle();
+    const first = on();
+    ok($('.bk-dock #dr.open #f-sprint') && !$('#qe') && first === names()[0].closest('.bk-row').dataset.id, 'a Backlog row opens its details beside the list, no popover');
+    d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle();
+    const id = on();
+    ok(id !== first && $('#f-name').value === rowOf(id).querySelector('.bk-tt').textContent && d.activeElement.closest('.bk-row') === rowOf(id), 'Down moves the selection, and the panel follows');
+    const was = rowOf(id).closest('.bk-sec').dataset.sprint, st0 = $('#f-status').value, st = st0 === 'doing' ? 'todo' : 'doing';
+    await pick($('#f-status'), st); commit($('#f-sprint'), 'Sprint Y'); await settle();
+    ok(rowOf(id).closest('.bk-sec').dataset.sprint === 'Sprint Y' && $('#f-name'), 'the panel\'s Sprint moves the row, and the panel stays open');
+    $('.bk-sec .bk-tog').click(); await settle(); $('.bk-sec .bk-tog').click(); await settle();
+    ok($('.bk-dock #dr.open'), 'using the list leaves the panel open');
+    $('#f-name').focus(); d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(!$('#dr.open') && d.activeElement === rowOf(id).querySelector('.bk-name'), 'Esc closes it and focus goes back to the row');
+    rowOf(id).querySelector('.bk-name').click(); await settle(); $('#bk-full').click(); await settle();
+    ok($('#dr.open') && !$('.bk-dock #dr'), 'Full editor opens the drawer');
+    $('#dr [data-act=close]').click(); await settle();
+    $('[data-view=grid]').click(); await settle();
+    ok($(`#gridv td[data-id="${id}"][data-k=status]`).textContent.includes(st === 'doing' ? 'In progress' : 'Not started'), 'the Grid shows the status set in the panel');
+    $('#undo').click(); await settle(); $('#undo').click(); await settle(); $('[data-view=backlog]').click(); await settle();
+    ok(rowOf(id).closest('.bk-sec').dataset.sprint === was, 'each field is one Undo step')}
   // the Story map (#406): features across, releases down; Shift+Down moves a card to the next release, one Undo puts it back
   $('[data-view=story]').click(); await settle();
   {const c = $('#smv .sm-card'), id = c.dataset.id, rel = () => $(`#smv .sm-card[data-id="${id}"]`).closest('.sm-cell').dataset.rel, was = rel();
@@ -609,10 +666,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: sv.data, base_rev: sv.rev})}); await check(); return x.id};
       const xid = await follow({plan: 'gone-plan', item: 'gone-item'}), row = () => $(`#grid .lr[data-id="${xid}"]`);
       const mapSays = row()?.querySelector('.xbrk')?.textContent === 'Broken link' && !row().textContent.includes('Not delivered') && /: Broken link/.test($(`#grid .xk[data-id="${xid}"]`)?.dataset.tip);
+      // The view is saved with the plan, so on a slow machine the switch to the Grid is itself a save: it isn't counted.
+      const none = puts === 0;
       $('[data-view=grid]').click(); await settle();
       const gridSays = [...$$('#gridv tr')].find(r => r.textContent.includes('Schema registry access granted'))?.querySelector('td[data-k=status] .xbrk')?.textContent === 'Broken link';
-      $('[data-view=map]').click(); await settle(); await follow(null);
-      ok(mapSays && gridSays && !row()?.querySelector('.xbrk') && puts === 0, `an external whose followed item is gone shows Broken link on its map row, marker and Grid status, and the mark goes once it stops following (#621): map ${mapSays}, grid ${gridSays}`)}
+      $('[data-view=map]').click(); await saved(); puts = 0; await follow(null);
+      ok(mapSays && gridSays && !row()?.querySelector('.xbrk') && none && puts === 0, `an external whose followed item is gone shows Broken link on its map row, marker and Grid status, and the mark goes once it stops following (#621): map ${mapSays}, grid ${gridSays}`)}
     const np = await (await fetch(origin + 'api/plans', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({name: 'Alex plan'})})).json();
     await check(); const listed = () => $$('#plans [data-plan]').map(r => r.dataset.plan);
     ok(listed().includes(np.id), 'a plan someone else creates appears in the sidebar');
@@ -698,7 +757,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await submit('Smoke-admin-token');
     ok($('#ap-adm') && /isn't this server's admin token/.test($('#ap-admmsg').textContent) && /--integrations-admin-token/.test($('#ap-admmsg').textContent), 'a wrong token (here only its case) says so and where the real one is set');
     await submit('smoke-admin-token');
-    ok($('#ap-lock') && !$('#ap-adm'), 'the right token unlocks');
+    ok($('#ap-lock') && !$('#ap-adm') && d.activeElement === $('#ap-lock') && d.getElementById($('#ap-lock').getAttribute('aria-describedby')).textContent === 'Unlocked', 'the right token unlocks, with focus on Lock, which reads Unlocked');
     ok(card() && chip() === 'Off' && !card().querySelector('[data-ik]') && card().querySelector('[data-ion][role=switch]'), 'an off Jira card is only its head and switch');
     {const cal = () => $('#ap-intb [data-int=calendar]'), s = () => cal().querySelector('[data-ion]');
       ok(cal().classList.contains('off') && !$('#cal-hosts') && s(), 'the Calendar sync card is folded to its head and switch while off');
@@ -715,10 +774,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     card().querySelector('[data-idep=server]').click(); await settle();
     ok(pane('cloud').hidden && !pane('server').hidden && pane('server').querySelector('[data-ik=ca_file]') && !pane('server').querySelector('[data-ik=email]'), 'the Data Center/Server tab swaps in base URL, access token and certificate options');
     ok(!isOn(card().querySelector('[data-ik=can_write]')) && card().querySelector('[data-ik=can_create]').disabled, 'Jira starts read only');
+    pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9/?x=1'; card().querySelector('[data-ia=save]').click();
+    await until(() => pane('server').querySelector('[data-ik=base_url]').getAttribute('aria-invalid') === 'true', 'the refused address');
+    {const f = pane('server').querySelector('[data-ik=base_url]'); await settle();
+      ok(d.activeElement === f && /can't have a \? part/.test(d.getElementById(f.getAttribute('aria-describedby')).textContent) && /Check the marked field/.test(card().querySelector('[role=status]').textContent), 'a refused Save marks its field, says why beside it and moves there')}
     pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9'; pane('server').querySelector('[data-ik=token]').value = 'tok-123';
     card().querySelector('[data-ia=save]').click();
-    await until(() => chip() === 'Read only' && /token is saved/.test(card().textContent), 'the card to say Read only and that the token is saved');
-    ok(chip() === 'Read only' && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
+    await until(() => chip() === 'Nothing allowed yet' && /token is saved/.test(card().textContent), 'the card to say that no project is allowed and that the token is saved');
+    ok(!isOn(card().querySelector('[data-ik=can_write]')) && !card().querySelector('.chip.ok') && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
     ok(!card().querySelector('[data-ia=test]').disabled, 'unlocked, an on Jira offers Test connection');
     $('#ap-lock').click(); await settle();
     ok(card().querySelector('[data-ia=test]').disabled && card().querySelector('[data-ia=save]').disabled, 'locked, Test connection is off like Save (#668)');
@@ -726,7 +789,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await flip(false);
     ok(chip() === 'Off' && !card().querySelector('[data-ik]'), 'switching Jira off hides its settings');
     await flip(true);
-    ok(chip() === 'Read only' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
+    ok(chip() === 'Nothing allowed yet' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
     {const f = card().querySelector('[data-ik=allow]'); f.value = 'TYPED'; f.dispatchEvent(new w.Event('input', {bubbles: true}))}
     {const cw = card().querySelector('[data-ik=can_write]'); cw.click(); await settle();
       ok(!card().querySelector('[data-ik=can_create]').disabled, 'allowing writing enables creating issues');
@@ -735,6 +798,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const gh = () => $('#ap-intb [data-int=github]'), gp = k => gh().querySelector(`[data-pane=${k}]`), gl = $('#ap-intb [data-int=gitlab]');
       ok(gh() && gl && !gh().querySelector('[data-ik]') && !gl.querySelector('[data-ik]'), 'GitHub and GitLab get their own cards, folded while off');
       const s = gh().querySelector('[data-ion]'); s.focus(); s.click(); await settle();
+      ok(gh().querySelector('.chip').textContent === 'Not saved yet' && /Fill in the settings below/.test(gh().textContent), 'GitHub switched on for the first time is not on until Save, like Jira');
       ok(!gp('cloud').hidden && gp('cloud').querySelector('input[readonly]').value === 'https://api.github.com' && !gp('cloud').querySelector('[data-ik=base_url]') && !gp('cloud').querySelector('[data-ik=email]') && gp('cloud').querySelector('[data-ik=token]'), 'GitHub.com shows its fixed API address read only, and a token');
       ok(card().querySelector('[data-ik=allow]').value === 'TYPED', 'switching GitHub on redraws only its card: Jira keeps what was typed');
       w.location.hash = '#settings/gen'; await settle(); w.location.hash = '#settings/int'; await settle();
@@ -1541,6 +1605,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.app.fullmap #rm-exit') && !$('#rm-in .rm-tools') && $('#rm-in .rm-cap')?.textContent.includes('Overall:'), 'Present hides the sidebar, header and lane tools, and captions the roadmap with the plan, the day and the overall status');
     $('#rm-exit').click(); await settle();
     ok(!$('.app.fullmap') && $('#rm-in .rm-tools'), 'Exit brings them back');
+    // Undo on the toast works while the Lanes dialog is open (#599)
+    $('#rm-lanes-btn').click(); await settle(); await saved();
+    const r0 = (await mplan()).data.roadmap;
+    $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
+    const seen = !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
+    $('#toast-act').dispatchEvent(new w.MouseEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); $('#toast-act').click(); await settle(); await saved();
+    const r1 = (await mplan()).data.roadmap;
+    ok(seen && $('#rm-lanes') && $(`[data-rm-lr="${lane.id}"]`) && r1.lanes.length === r0.lanes.length && r1.entries.length === r0.entries.length,
+      'deleting a lane in the Lanes dialog offers an Undo that isn\'t hidden under the dialog; it puts the lane and its entries back and the dialog stays (#599)');
+    $('#rm-lanes-done').click(); await settle();
+    // The arrow keys take a bar into the next lane, as dragging does (#602)
+    {$('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle();
+      for (let i = 0; i < 30; i++) {$(`.rm-bar[data-rm="${bar.id}"]`).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true, cancelable: true})); await settle()}
+      await saved();
+      const r = (await mplan()).data.roadmap, to = r.entries.find(e => e.id === bar.id).lane;
+      ok(r.lanes.at(-1).id !== lane.id && to === r.lanes.at(-1).id, 'the down arrow takes a bar out of its lane into the next one, and it belongs there')}
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}
@@ -1588,7 +1668,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const x = (await mplan()).data.raid?.[0], to = opts[1].dataset.lto;
       ok(x.notes.endsWith(`[[item:${to}]] `) && x.items.length === 2 && x.items[1] === to && $(`[data-ltview=raid-notes] .lt-chip[data-link="${to}"]`),
         'Enter inserts the link, adds the item to Linked items and shows it as a chip');
-      ok(!$('[data-ltview=raid-notes]').closest('[aria-hidden]') && $('[data-ltview=raid-notes] .lt-chip').tabIndex === 0, 'the chip is a Tab stop and not hidden from a screen reader (#648)')}
+      ok(!$('[data-ltview=raid-notes]').closest('[aria-hidden]') && $('[data-ltview=raid-notes] .lt-chip').tabIndex === 0, 'the chip is a Tab stop and not hidden from a screen reader (#648)');
+      $('[data-ltview=raid-notes] .lt-chip').click(); await until(() => d.activeElement?.id === 'f-name', 'focus on the name of the item a chip opened by key (#648)');
+      $('#raid-btn').click(); await until(() => $('#raid-links [data-go]'), 'the entry again')}
     const linked = r.items[0];
     $('#raid-links [data-go]').click(); await settle();
     ok(!$('#raids') && $(`[data-id="${linked}"] [data-raid=late]`), 'a linked item opens in the plan with a red RAID flag');
