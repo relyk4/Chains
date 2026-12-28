@@ -460,6 +460,14 @@ function gridRow({ S, C, cols, flat, shut, msel, gwrap, ro }: RowArgs, r: GRow, 
   })}</tr>;
 }
 
+/** The rows. Only those with the selected cell or the open editor are drawn again as these move: the rest are the same
+ * elements as before, which React skips. */
+function Rows({ args, rows, hot }: { args: RowArgs; rows: GRow[]; hot: Hot }) {
+  const still = useMemo(() => { let n = 0; return rows.map(r => gridRow(args, r, isItem(r) ? ++n : 0)) }, [args, rows]);
+  const ids = [hot.gsel?.id, hot.ed?.id]; let n = 0;
+  return <>{still.map((el, i) => { const r = rows[i]!; if (!isItem(r)) return el; n++; return ids.includes(r.id) ? gridRow(args, r, n, hot) : el })}</>;
+}
+
 export function Grid() {
   const P = usePlan(), { S, C } = P, on = useStore(s => s.v.view) === 'grid', msel = useStore(s => s.v.msel), ro = !useCanEdit();
   const [picked, setGsel] = useState<Sel | null>(null), [ed, setEd] = useState<Ed | null>(null), [shut, setShut] = useState<ReadonlySet<string>>(() => new Set());
@@ -481,7 +489,7 @@ export function Grid() {
   if (on !== wasOn) { setWasOn(on); if (!on) { setGsel(null); setEd(null) } }
   // P, not S: S changes in place, and P is new after every edit (typing included).
   const cal = calNames.use(), vr = useMemo(() => on ? viewRows(P.S, P.C, V, base, shut, cal) : null, [on, P, V, base, shut, cal]);
-  const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = useMemo(() => rows.filter(isItem), [rows]), flat = vr?.mode !== 'tree';
+  const rows = useMemo(() => vr ? gridRows(P.C, vr) : [], [P, vr]), items = rows.filter(isItem), flat = vr?.mode !== 'tree';
   // A cell whose row or column is hidden (collapsed, filtered) isn't selected while it is.
   const gsel = picked && items.some(i => i.id === picked.id) && cols.some(c => c.k === picked.k) ? picked : null;
   // Rows Shift+Up and Down selected: where they started, what was selected before, and where the last key left it.
@@ -544,16 +552,11 @@ export function Grid() {
     else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { const col = cols.find(c => c.k === gsel.k); if (col && !col.d && !['status', 'rel'].includes(gsel.k) && cfOfKey(S, gsel.k)?.type !== 'select' && cellEditable(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k) } }
   };
 
-  // Only the rows with the selected cell or the open editor are drawn again as they move: React skips the rest, unchanged.
   const args = useMemo(() => ({ S: P.S, C: P.C, cols, flat, shut, msel, gwrap, ro }), [P, cols, flat, shut, msel, gwrap, ro]);
-  const still = useMemo(() => { let n = 0; return rows.map(r => gridRow(args, r, isItem(r) ? ++n : 0)) }, [args, rows]);
-  const body = [...still];
-  for (const id of new Set([gsel?.id, ed?.id])) { const it = items.find(i => i.id === id); if (it) body[rows.indexOf(it)] = gridRow(args, it, items.indexOf(it) + 1, { gsel, ed, done }) }
-
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onPointerDown={gtDown} onDragStart={e => e.preventDefault()}>
     {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}
-      <tbody>{body}</tbody></table> : null}
+      <tbody><Rows args={args} rows={rows} hot={{ gsel, ed, done }} /></tbody></table> : null}
     <Hsb />
   </div>;
 }
