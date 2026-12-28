@@ -17,6 +17,15 @@ document.addEventListener('focusin', e => {
   if (b) came.set(d, b);
 }, true);
 
+/** Where focus goes when what had it is gone or off: the heading of the dialog still open, or of the page. */
+function toHeading() {
+  const box = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ?? document.querySelector('main');
+  for (const el of box ? [...box.querySelectorAll<HTMLElement>('h1, h2, h3'), box] : []) {
+    el.tabIndex = -1; el.focus();
+    if (document.activeElement === el) return;
+  }
+}
+
 /** A button drawn anew meanwhile (the page's first objective moves Add) is found again by its id.
  * first: what to focus on open; without it Radix focuses the dialog's first control. */
 export function useBack(first?: () => HTMLElement | null | undefined) {
@@ -25,6 +34,12 @@ export function useBack(first?: () => HTMLElement | null | undefined) {
     /** A close that moves focus elsewhere itself (Quick find's pick) calls this first. */
     stay: () => { skip.current = true },
     onOpenAutoFocus(e: Event) { opener.current = openerOf(document.activeElement as HTMLElement | null); skip.current = false; if (first) { e.preventDefault(); first()?.focus() } },
-    onCloseAutoFocus(e: Event) { e.preventDefault(); const b = opener.current ?? (e.target ? came.get(e.target) : undefined); opener.current = null; if (skip.current || !b) return; if (b.isConnected) b.focus(); else if (b.id) document.getElementById(b.id)?.focus() },
+    onCloseAutoFocus(e: Event) {
+      e.preventDefault();
+      const b = opener.current ?? (e.target ? came.get(e.target) : undefined); opener.current = null;
+      if (skip.current || !b) return;
+      const to = b.isConnected ? b : b.id ? document.getElementById(b.id) : null; to?.focus();
+      if (!to || document.activeElement !== to) toHeading();
+    },
   };
 }

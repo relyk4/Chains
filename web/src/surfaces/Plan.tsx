@@ -299,9 +299,9 @@ function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: S
     {sure ? <p className="hint" id="pi-move" role="alert">{taken.map(({ p, ss }) => `${ss.map(s => s.name).join(', ')} ${ss.length === 1 ? 'is' : 'are'} in ${p.name}, which keeps ${pl(p.sprint_ids.length - ss.length, 'sprint')}.`).join(' ') + ' Saving moves them here.'}</p> : null}
     {err ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
     <div className="btns">
-      {pi ? <button type="button" className="btn danger" id="pi-del" disabled={busy} onClick={() => void ask(pi)}><Ico n="trash" />Delete PI</button> : null}
+      {pi ? <button type="button" className="btn danger" id="pi-del" onClick={() => { if (!busy) void ask(pi) }}><Ico n="trash" />Delete PI</button> : null}
       <span className="grow"></span>
-      <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Close</button>
+      <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Cancel</button>
       <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{sure ? 'Move and save' : pi ? 'Save' : 'Add PI'}</button>
     </div>
     {asking ? <Confirm id="pi-del" title={`Delete ${asking.name}?`} icon="trash" ok="Delete PI" danger run={() => del(asking)} onClose={() => setAsking(null)}><p>{piGoes(asking)}</p></Confirm> : null}
