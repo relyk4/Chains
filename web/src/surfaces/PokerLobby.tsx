@@ -43,7 +43,7 @@ export function Lobby() {
 function Hero() {
   const [open, setOpen] = useState(false);
   return <section className="pk-hero" aria-labelledby="pk-hero-h">
-    <h1 id="pk-hero-h">Estimate together</h1>
+    <h2 id="pk-hero-h">Estimate together</h2>
     <p>Everyone picks a card in secret, you reveal together, and the agreed points go straight onto the plan's tasks.</p>
     <div className="pk-start"><button className="btn pri lg" id="pk-new" onClick={() => setOpen(true)}><Ico n="plus" />Start session</button></div>
     <DialogShell open={open} onClose={() => setOpen(false)} className="ooo-dlg" id="pk-start" labelledBy="pk-start-h" describedBy="pk-start-p" dismiss="backdrop">

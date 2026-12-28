@@ -152,7 +152,10 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .panel .acts .btn{padding:0 var(--s3)}
 /* A panel's footer stays in view while its sections scroll above it (#515). */
 .panel .acts{position:sticky;bottom:0;z-index:3;margin-inline:calc(-1*var(--s5));padding:var(--s3) var(--s5);background:var(--bg)}
-.panel:has(.acts){padding-bottom:0}
+/* A field with the focus stops clear of the header and of the buttons at the foot (#674); those themselves never move. */
+.panel{scroll-padding-top:calc(var(--ctl) + var(--s3) + var(--s2))}
+.panel:has(.acts){padding-bottom:0;scroll-padding-bottom:calc(var(--ctl) + 2*var(--s3) + var(--s2))}
+.panel:has(:is(.panel-hd,.acts) :focus){scroll-padding:0}
 .btns .muted{margin:0;font-size:var(--t-sm)}
 
 /* Chip: a small rounded label. Modifiers: .rel (a release or team on a map row), .dir (Upstream/Downstream/Needed on the

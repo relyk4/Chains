@@ -50,8 +50,15 @@ import { BaselineBar } from './Baseline';
 /** The app bar's start, shared with the Calendar's: the demo sign-in warning and, on phones, the sidebar button. */
 export function AppBarStart() {
   const demo = useStore(s => s.demo) !== null, open = useStore(s => s.v.railOpen);
+  // The sticky app bar's height (--ab), on every page: what sticks under it, and how far from the top the page keeps
+  // what gets the focus (scroll-padding). It is 0 in full screen, and the demo warning in it can wrap.
+  useLayoutEffect(() => {
+    const bar = document.querySelector<HTMLElement>('.appbar'), set = () => document.documentElement.style.setProperty('--ab', (bar?.offsetHeight ?? 0) + 'px');
+    set(); if (!bar) return;
+    const ro = new ResizeObserver(set); ro.observe(bar); return () => ro.disconnect();
+  }, []);
   return <>
-    {/* In the sticky header so it stays in view; stickTops counts it in --ab. */}
+    {/* In the sticky header so it stays in view; it counts in --ab. */}
     {demo ? <p className="demo-bar" id="demo-bar" role="note"><Ico n="alert" />Demo sign-in: anyone can act as anyone. Don't use with real data.</p> : null}
     <IconButton icon="menu" id="rail-tg" label="Show plans" aria-expanded={open} aria-controls="rail" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
   </>;

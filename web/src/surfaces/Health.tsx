@@ -53,7 +53,7 @@ export function Health() {
 function Start({ d }: { d: Pulse }) {
   const [open, setOpen] = useState(false);
   return <section className="pk-hero" aria-labelledby="hc-hero-h">
-    <h1 id="hc-hero-h">How is the team doing?</h1>
+    <h2 id="hc-hero-h">How is the team doing?</h2>
     {/* Says what others see, no more (#682): the page shows no one's scores, but an admin's backup holds them by person. */}
     <p>{`Everyone scores ${d.questions.length} ${d.questions.length === 1 ? 'statement' : 'statements'} from 1 to 5. The page shows no one's scores: the team sees how many answered and, once the round is closed with at least ${MIN_ANSWERS} answers, only the averages. An admin's backup of the team data does hold each person's answers.`}</p>
     <div className="pk-start"><button className="btn pri lg" id="hc-new" onClick={() => setOpen(true)}><Ico n="plus" />Start round</button></div>
