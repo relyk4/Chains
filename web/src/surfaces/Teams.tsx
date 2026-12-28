@@ -72,7 +72,7 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
 
 /** What deleting a team deletes and what it leaves with no team (#581): the sprints (their capacity, so the velocity
  * built from it), PIs and objectives go, with the cadence, retro templates and dashboard; people and plans stay. What
- * the team wrote elsewhere stays stored, but only its team could see it. */
+ * the team wrote elsewhere stays stored: an admin still opens its retros and decks, everyone their own standup notes. */
 function teamGoes(t: Team) {
   const h = t.holds ?? { sprints: 0, pis: 0, objectives: 0, plans: 0 }, and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '');
   // "is" for one thing alone ("Its 1 PI is deleted"), "are" for more.
@@ -82,7 +82,7 @@ function teamGoes(t: Team) {
   const left = [t.size && pl(t.size, 'person', 'people'), h.plans && pl(h.plans, 'plan')].filter(x => typeof x === 'string');
   return (gone.length ? `Its ${and(gone)} ${verb([h.sprints, h.pis, h.objectives])} deleted, along with any sprint cadence, retro templates and dashboard it has.`
     : 'Any sprint cadence, retro templates and dashboard it has are deleted.')
-    + ' Nobody can open its health checks, retrospectives, standup notes and poker decks afterwards.'
+    + ' Afterwards only admins can open its retrospectives and poker decks, nobody can open its health checks, and people see only their own standup notes.'
     + (left.length ? ` Its ${and(left)} ${verb([t.size, h.plans])} left with no team.` : '') + ' This can\'t be undone.';
 }
 

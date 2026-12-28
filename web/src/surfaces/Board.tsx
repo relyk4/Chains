@@ -7,7 +7,7 @@
 import { LabelChips } from './Labels';
 import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { ALL, boardLanes, boardPlace, colOf, boardTasks, colCounts, NO_SPRINT, shownCols, sprintNames, stepCol, type BCol, type BLane, type BLanes } from '../model/board';
-import { held } from '../model/compute';
+import { held, taskState } from '../model/compute';
 import { checkTxt, days, fd } from '../model/core';
 import { GRP_ORDER, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, setGrpDate } from '../model/grpDates';
 import type { Computed } from '../model/types';
@@ -91,7 +91,7 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
   const onMove = (id: string, to: string, at: number) => placeCard(id, to, (l.cells[to] ?? []).map(t => t.id).filter(x => x !== id), shut.includes(to) ? null : at);
   const card = (id: string, h?: Handle) => { const t = C.map[id]!, f = C.df[id] || {};
     return <Card id={id} col={colOf(L, t)} lbl={C.lbl[id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} labels={t.labels} ck={checkTxt(t)} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
-      wait={C.eff[id] === 'waiting'} hold={!!held(C, id)} blocker={t.status === 'blocked' ? t.blocker : ''} on={sel === id} ro={!edit} h={h} /> };
+      wait={taskState(C, t) === 'waiting'} hold={!!held(C, id)} blocker={t.status === 'blocked' ? t.blocker : ''} on={sel === id} ro={!edit} h={h} /> };
   return <section className="kn-lane" aria-label={by === 'none' ? 'Tasks' : l.name}>
     {by === 'none' ? null : <h3 className="kn-lh">{l.name}<Count n={l.n} label={`${l.n} ${l.n === 1 ? 'task' : 'tasks'}`} />{l.item ? <LaneDates C={C} id={l.item} edit={edit} /> : null}</h3>}
     <SortableGroups groups={groups} onMove={onMove} name={id => `${C.lbl[id] ?? ''} ${C.map[id]?.name || 'Untitled'}`} groupName={c => (cols.find(s => s.id === c)?.name ?? 'a column') + lane}
