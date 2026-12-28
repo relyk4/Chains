@@ -15,6 +15,7 @@ import { routeTokens } from "./tokens";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
 import { routePoker } from "./poker";
+import { routeChat } from "./chatRoutes";
 import { routeRetros } from "./retro";
 import { routeStandups } from "./standup";
 import { routePulse } from "./pulse";
@@ -42,6 +43,9 @@ import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, tex
 import { dumps, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
 export type Reply = [body: unknown, status: number];
+
+/** Replies to log although their path isn't (meeting chat, #863): the request changed something else. */
+export const notable = new WeakSet<Reply>();
 
 export const err = (code: number, msg: string, extra: Dict = {}): Reply => [{ error: msg, ...extra }, code];
 
@@ -81,7 +85,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (refused) return refused;
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routeWorkload(method, p, q, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me)
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeChat(method, p, q, b, con, me) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me)
     ?? routeTokens(method, p, q, b, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
@@ -307,7 +311,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       if (!v) return err(404, "Version not found");
       const lk = needFields(me, r, loads(r.data), loads(v.data));
       if (lk) return lk;
-      const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
+      // The page says when in its own time zone and style; without it, the server's.
+      const when = get(b, "when");
+      const note = `Restored version from ${typeof when === "string" && strip(when) ? head(strip(when), 40) : strftime("%b %e %I:%M %p", v.ts)}`;
       const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];
     }

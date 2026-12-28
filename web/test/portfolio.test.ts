@@ -1,7 +1,7 @@
 // The Portfolio (#379): portfolio() over two small plans: rows, rollups, late flags and the shared span.
 import { describe, expect, test } from 'bun:test';
 import { dn, mk, norm } from '../src/model/core';
-import { portfolio } from '../src/model/portfolio';
+import { pfMonths, portfolio } from '../src/model/portfolio';
 
 const A = norm({ title: 'A', cal: { asof: '2030-03-10' }, releases: [{ id: 'r', name: 'R1', due: '2030-03-05', status: 'planned' }], items: [
   mk('o', 'obj', null, 'Objective'), mk('f', 'feat', 'o', 'Feature', { rel: 'r' }),
@@ -35,5 +35,14 @@ describe('portfolio (#379)', () => {
     expect(f!.own).toEqual({ sb: dn('2030-01-15'), due: dn('2030-02-20'), late: true, risk: false, flag: 'Overdue 18 days' });
     expect(o!.own).toMatchObject({ sb: null, due: dn('2030-06-30'), late: false });
     expect([P.lo, P.hi]).toEqual([dn('2030-01-15'), dn('2030-06-30')]);
+  });
+
+  test('the axis names the year first and at each January, and fewer months on a very long timeline (#638)', () => {
+    const ax = (a: string, b: string) => pfMonths(dn(a)!, dn(b)!);
+    expect(ax('2030-11-20', '2031-02-10').map(m => [m.month, m.year])).toEqual([[11, 2030], [0, 2031], [1, null]]);
+    expect(ax('2030-01-01', '2036-01-01')).toHaveLength(73);
+    const far = ax('2030-01-01', '2206-01-01');
+    expect(far.length).toBeLessThanOrEqual(121);
+    expect(far.every(m => m.month === 0 && m.year !== null)).toBe(true);
   });
 });
