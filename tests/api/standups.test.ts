@@ -38,7 +38,9 @@ describe("StandupsTest", () => {
       await as(NIA, "PUT", `/api/standups/${day}`, { today: "Onboarding" });
       expect((await as(NIA, "GET", "/api/standups")).entries.map((x: Json) => x.today)).toEqual(["Onboarding"]);
       expect((await as(ADA, "GET", "/api/standups?team=none")).entries.length).toBe(1);
-      expect(await call(MO, "GET", "/api/standups?team=none")).toEqual([404, { error: "Team not found" }]);
+      // On a team, its PM included, "none" is not found, for the day and for its history (#672).
+      for (const who of [MO, PAT]) for (const path of ["", "/history"]) expect([who, path, await call(who, "GET", `/api/standups${path}?team=none`)]).toEqual([who, path, [404, { error: "Team not found" }]]);
+      for (const who of [ADA, NIA]) expect([who, (await call(who, "GET", "/api/standups/history?team=none"))[0]]).toEqual([who, 200]);
       const nia = (await as(NIA, "GET", "/api/me")).person.id;
       expect(await call(MO, "GET", `/api/standups/history?person=${nia}`)).toEqual([404, { error: "Person not found" }]);
     },
