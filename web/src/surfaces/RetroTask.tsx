@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { makeTask, type Card } from '../state/retro';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { LoadState } from '../ui/parts';
 import { PlanField, useEditPlan, usePickedPlan } from './planPick';
@@ -35,9 +36,6 @@ function TaskForm({ card, onClose }: { card: Card; onClose: () => void }) {
     <label className="field">Owner
       <input id="rt-tk-owner" maxLength={80} value={owner} placeholder="Optional" onChange={e => setOwner(e.target.value)} />
     </label>
-    <div className="btns">
-      <button className="btn pri" id="rt-tk-ok" type="submit" disabled={busy || !pick}><Ico n="plus" />Add task</button>
-      <button className="btn" type="button" onClick={onClose}>Cancel</button>
-    </div>
+    <FormFoot id="rt-tk" okId="rt-tk-ok" ok={<><Ico n="plus" />Add task</>} off={busy || !pick} onCancel={onClose} />
   </form>;
 }
