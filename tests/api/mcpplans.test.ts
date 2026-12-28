@@ -7,39 +7,25 @@ import { planCalc } from "../../web/src/model/compute";
 import { norm } from "../../web/src/model/core";
 import { queryKeep } from "../../web/src/model/query";
 import { planSummary } from "../../web/src/model/summary";
-import { ADA, demoServer, http, inOrder, MO, PAT, SAM, today, type Json } from "./helpers";
+import { demoServer, inOrder, mcpClient, MO, PAT, SAM, today, type Json } from "./helpers";
 
 describe("McpPlansTest", () => {
   const d = demoServer();
-  const { as } = d;
-  const tok: Record<string, string> = {};
+  const { as } = d, { signIn, tools, tool } = mcpClient(d);
   // The sample, as of today, so the server and this test work out the same flags.
   const sample = appSample(), data = { ...sample, cal: { ...sample.cal, asof: today() } }; sample.items.find((i: Json) => i.type === "ext")!.rel = sample.releases[0]!.id;
   const S = norm(structuredClone(data))!, C = planCalc(S);
   let q1 = "", other = "";
 
-  /** A tool's answer (a 2025-11-25 client, the simplest): its structured content, with isError. */
-  async function tool(who: string, name: string, args: Json = {}): Promise<Json> {
-    const r = await http(d.port, "POST", "/ext/mcp", {
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[who]}` },
-    });
-    expect([r.status, r.body.error]).toEqual([200, undefined]);
-    return { ...r.body.result.structuredContent, isError: r.body.result.isError };
-  }
-
   inOrder({
     async test_1_plan_tools_are_listed_and_read_only() {
-      await as(ADA, "PATCH", "/api/modules/tokens", { on: true });
-      for (const who of [PAT, MO, SAM]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
+      await signIn(PAT, MO, SAM);
       q1 = (await as(PAT, "POST", "/api/plans", { name: "Q1 plan", data })).id;
       other = (await as(PAT, "POST", "/api/plans", { name: "Private plan", data })).id;
       await as(PAT, "PUT", `/api/plans/${other}/access`, { restricted: true, grants: [] });
-      const r = await http(d.port, "POST", "/ext/mcp", { body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-        headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[SAM]}` } });
       const read = ["plan_list", "plan_search", "plan_history", "plan_versions", "plan_portfolio", "plan_outline", "plan_item", "plan_find", "plan_problems",
         "plan_critical_path", "plan_releases", "plan_progress"];
-      const plans = r.body.result.tools.filter((t: Json) => read.includes(t.name));
+      const plans = (await tools(SAM)).filter(t => read.includes(t.name));
       expect(plans.map((t: Json) => t.name)).toEqual(read);
       expect(plans.every((t: Json) => t.annotations.readOnlyHint === true && t.annotations.destructiveHint === undefined)).toBe(true);
     },

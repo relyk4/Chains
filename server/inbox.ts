@@ -4,6 +4,7 @@
 // An entry holds ids, not plan text: item names and the plan's name are read when the inbox is, and entries of a plan
 // the person can no longer view are left out (and of a deleted plan, gone with it).
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import type { Person } from "./access";
 import { isDict, loads, lower, now, type Dict } from "./compat";
 import { listedFilter } from "./groups";
@@ -31,7 +32,6 @@ export const INBOX_MAX = 200, INBOX_DAYS = 90, WATCH_MAX = 1000;
 const MERGE_S = 600;
 /** Item ids an entry keeps. */
 const ITEMS_MAX = 20;
-const ITEM_RE = /^[\w-]{1,64}$/;
 
 type Kind = "change" | "comment" | "mention" | "assign";
 interface Row { id: number; person_id: number; at: number; kind: Kind; plan_id: string; items: string; n: number; by_name: string; comment_id: number | null; read: number | null }
@@ -158,7 +158,7 @@ export function routeWatch(method: string, rest: string[], plan: PlanAcc, b: Dic
   if (method !== "PUT") return err(404, "Unknown endpoint");
   if (typeof b.on !== "boolean") return err(400, "on must be true or false");
   const item = b.item ?? "";
-  if (typeof item !== "string" || (item && !ITEM_RE.test(item))) return err(400, "Item id must be 1 to 64 letters, digits, - or _");
+  if (typeof item !== "string" || (item && !ID.test(item))) return err(400, "Item id must be 1 to 64 letters, digits, - or _");
   if (b.on && item) {
     const d = loads(plan.data) as Dict;
     if (!(Array.isArray(d.items) ? d.items : []).some(i => isDict(i) && i.id === item)) return err(404, "Item not found");

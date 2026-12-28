@@ -3,7 +3,7 @@
 // gets the list only when something changed. Nothing polls while it isn't shown or the tab is hidden.
 import { api } from './api';
 import { cell } from './cell';
-import { setView, store, toast } from './store';
+import { orToast, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
 /** A round: scores are the averages per question, only once closed; mine your own answer. */
@@ -46,20 +46,21 @@ export function showHealth() {
 export function pickPulseTeam(team: string) { pulseTeam.set(team); pulse.set(null); retryPulse() }
 export function retryPulse() { pulseErr.set(''); void poll(true) }
 
-/** Every change answers with the whole list; true when it went through. */
-async function act(method: string, url: string, body: unknown, what: string): Promise<boolean> {
+/** Every change answers with the whole list. Throws why it failed, as the page says it. */
+async function send(method: string, url: string, body: unknown, what: string) {
   try {
     const r = await api<Pulse>(method, url, body);
     if (pulseTeam.get() === '' || String(r.team_id) === pulseTeam.get()) { asked++; pulse.set(r); void poll() }
-    return true;
-  } catch (e) { toast(`Couldn't ${what}: ${(e as Error).message}`); return false }
+  } catch (e) { throw new Error(`Couldn't ${what}: ${(e as Error).message}`, { cause: e }) }
 }
+/** send, with a failure in a toast; true when it went through. */
+const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 const round = (id: string) => '/api/pulse/' + encodeURIComponent(id);
 export const startRound = (b: { name: string; team_id: number } | { sprint_id: number }) => act('POST', '/api/pulse', b, 'start the round');
 export const answerRound = (id: string, scores: number[]) => act('PUT', round(id) + '/answer', { scores }, 'save your answer');
-export const closeRound = (id: string) => act('POST', round(id) + '/close', {}, 'close the round');
+export const closeRound = (id: string) => send('POST', round(id) + '/close', {}, 'close the round');
 export const reopenRound = (id: string) => act('POST', round(id) + '/reopen', {}, 'reopen the round');
-export const deleteRound = (id: string) => act('DELETE', round(id), {}, 'delete the round');
+export const deleteRound = (id: string) => send('DELETE', round(id), {}, 'delete the round');
 export const saveQuestions = (team: number, questions: string[]) => act('PUT', '/api/pulse/questions', { team_id: team, questions }, 'save the questions');
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });

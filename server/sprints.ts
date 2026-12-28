@@ -21,6 +21,7 @@ import { CADENCE_WEEKS, MAX_AHEAD, slotsFor, type Cadence } from "../shared/cade
 import { mayPriv, seesSprints } from "./privs";
 import { dateArg, err, type Reply } from "./routes";
 import { teamPis } from "./pis";
+import { teamArg, teamForChange } from "./teamscope";
 import { renameSprints, sprintNames } from "./sprintrename";
 import { sameName } from "../web/src/model/core";
 import { byHand, ended, sprintState, stated, tracker } from "./sprintstate";
@@ -243,13 +244,6 @@ export function availableIn(con: Database, person: Person, from: string, to: str
   return out;
 }
 
-/** The team a request names (?team= or team_id), else the asker's own. */
-export function teamArg(v: unknown, me: Person): number | null | Reply {
-  if (v === undefined || v === "") return me.team_id;
-  const t = Number(v);
-  return Number.isInteger(t) ? t : err(400, "team must be a team id");
-}
-
 /** Set one person's SP in a sprint and log it. `f` holds only the fields being changed. True when a change someone
  * made was recorded (a new revision), false when nothing moved or only the value Jira last sent did. */
 export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person, f: Partial<Pick<CapRow, "planned_sp" | "base_sp" | "completed_sp" | "synced_sp" | "ext_id" | "counted">>, ts: number): boolean {
@@ -313,10 +307,8 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     }
     if (p.length === 2 && p[1] === "cadence") return cadenceRoute(method, b, con, me);
     if (p.length === 1 && method === "POST") {
-      const team = teamArg(b.team_id, me);
-      if (Array.isArray(team)) return team;
-      if (team === null) return err(400, "You are not on a team, so there is nowhere to add a sprint");
-      if (!con.query("SELECT 1 FROM teams WHERE id=?").get(team)) return err(404, "Team not found");
+      const team = teamForChange(con, me, b.team_id, "there is nowhere to add a sprint");
+      if (typeof team !== "number") return team;
       if (!mayPriv(con, me, "sprints", team)) return err(403, NOT_SPRINTS);
       const f = sprintFields(b, null);
       if (Array.isArray(f)) return f;
@@ -488,10 +480,8 @@ function intArg(v: unknown, what: string, lo: number, hi: number): number | Repl
  * ones it wants. Stopping keeps every sprint as it is. */
 function cadenceRoute(method: string, b: Dict, con: Database, me: Person): Reply {
   if (method !== "PUT" && method !== "DELETE") return err(404, "Unknown endpoint");
-  const team = teamArg(b.team_id, me);
-  if (Array.isArray(team)) return team;
-  if (team === null) return err(400, "You are not on a team, so there is nowhere to repeat sprints");
-  if (!con.query("SELECT 1 FROM teams WHERE id=?").get(team)) return err(404, "Team not found");
+  const team = teamForChange(con, me, b.team_id, "there is nowhere to repeat sprints");
+  if (typeof team !== "number") return team;
   if (!can(me, "team", { team_id: team })) return err(403, NOT_ALLOWED);
   const was = cadenceRow(con, team);
   const conflict = stale(con, b, "cadence", was?.rev ?? 0, team, () => (was ? cadenceRec(was) : {}));
