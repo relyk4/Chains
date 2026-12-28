@@ -980,7 +980,10 @@ dialog's notes say so.
 *Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
 each plan's objectives, their features and its releases, with how many of
 their tasks are done and any late or at-risk flag. A plan's own row shows
-the share of its tasks done. *Plans* picks which plans to show; the pick is
+the share of its tasks done. A month is never narrower than its label: a
+long timeline scrolls sideways under the names, and starts at today when
+today would be out of sight. Past ten years or so, the axis names fewer
+months. *Plans* picks which plans to show; the pick is
 kept in this browser, and *Show every plan* goes back to all of them. With
 no plan ticked, or when the plans you picked have since been archived,
 deleted or stopped being shared with you, the page says *No plans picked*

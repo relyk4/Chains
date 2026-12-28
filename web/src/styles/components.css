@@ -226,6 +226,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 @media(hover:hover){.lt-view:hover{border-color:var(--mute)}}
 .lt-chip{max-width:var(--lt-chip-w);cursor:pointer;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
 @media(hover:hover){button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}}
+/* A saved report's link: its name as text, since it opens nothing. */
+.lt-was{font-weight:var(--w-medium)}
 .lt-chip.gone{border-color:var(--line);background:var(--pane);color:var(--mute);cursor:default}
 .lt-pop{min-width:var(--lt-pop-min);max-width:min(var(--lt-pop-w),calc(100vw - var(--s4)*2));padding:var(--s1) 0}
 .lt-o{display:flex;align-items:baseline;gap:var(--s3);padding:var(--s2) var(--s3);cursor:pointer;font-size:var(--t-sm)}
