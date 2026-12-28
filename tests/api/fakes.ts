@@ -318,6 +318,7 @@ export class FakeGit {
   /** The token can't see group acme (404), or lacks read_api (403 insufficient_scope on everything). */
   glNoGroup = false;
   glNoScope = false;
+  glMany = 0; // this many more merge requests close issue 7
   srv: Bun.Server<undefined>;
   url: string;
 
@@ -345,6 +346,7 @@ export class FakeGit {
     this.subs = new Map([[1, [2, 3]]]);
     this.badUsers = false;
     this.epicsGone = 0;
+    this.glMany = 0;
     this.glEpic = { iid: 2, title: "Discovery", state: "opened", web_url: "https://gl.example/groups/acme/-/epics/2", start_date: "2027-03-02", due_date: "2027-04-20" };
     this.gh = new Map<number, GhIssue>([
       [1, { number: 1, title: "Checkout epic", state: "open", labels: [], milestone: ms, sub_issues_summary: { total: 2 } }],
@@ -465,7 +467,7 @@ export class FakeGit {
       const mr = (iid: number, state: string, host = this.url) => ({ iid, title: `MR ${iid}`, state, references: { full: `acme/shop!${iid}` },
         web_url: `${host}/acme/shop/-/merge_requests/${iid}`, merged_at: state === "merged" ? "2027-03-04T10:00:00Z" : null });
       if (n !== 7) return [200, []];
-      return [200, rest[1] === "closed_by" ? [mr(12, "merged")] : [mr(11, "opened"), mr(12, "merged"), mr(13, "opened", "https://evil.example")]];
+      return [200, rest[1] === "closed_by" ? [mr(12, "merged"), ...Array.from({ length: this.glMany }, (_, k) => mr(100 + k, "opened"))].slice((Number(q.page ?? 1) - 1) * 100, Number(q.page ?? 1) * 100) : [mr(11, "opened"), mr(12, "merged"), mr(13, "opened", "https://evil.example")]];
     }
     if (rest.length === 2 && rest[1] === "links" && method === "POST") {
       if (!this.glLinks.has(n)) this.glLinks.set(n, []);
