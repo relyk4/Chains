@@ -2,32 +2,20 @@
 // endpoint (#717) and show in the plan and its History under the token; refusals are the page's; plan-level tools call
 // the plan's own routes; deleting, archiving and restoring are marked destructive, and a restore undoes a mistake.
 import { describe, expect, test } from "bun:test";
-import { ADA, demoServer, http, inOrder, MO, PAT, SAM, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, mcpClient, MO, PAT, SAM, type Json } from "./helpers";
 
 describe("McpEditTest", () => {
   const d = demoServer();
-  const { as } = d;
-  const tok: Record<string, string> = {};
+  const { as } = d, { signIn, tools, tool } = mcpClient(d);
   let pid = "";
-
-  async function rpc(who: string, method: string, params: Json = {}): Promise<Json> {
-    const r = await http(d.port, "POST", "/ext/mcp", {
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[who]}` },
-    });
-    expect([r.status, r.body.error]).toEqual([200, undefined]);
-    return r.body.result;
-  }
-  const tool = async (who: string, name: string, args: Json = {}) => { const r = await rpc(who, "tools/call", { name, arguments: args }); return { ...r.structuredContent, isError: r.isError } };
   const plan = async () => (await as(PAT, "GET", `/api/plans/${pid}`)).data;
   const byName = async (n: string) => (await plan()).items.find((i: Json) => i.name === n);
 
   inOrder({
     async test_1_change_tools_and_their_hints() {
-      await as(ADA, "PATCH", "/api/modules/tokens", { on: true });
-      for (const who of [PAT, MO, SAM]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
-      const tools = (await rpc(SAM, "tools/list")).tools as Json[], hint = (n: string) => tools.find(t => t.name === n).annotations;
-      const destructive = tools.filter(t => t.name.startsWith("plan_") && t.annotations.destructiveHint).map(t => t.name);
+      await signIn(PAT, MO, SAM);
+      const offered = await tools(SAM), hint = (n: string) => offered.find(t => t.name === n).annotations;
+      const destructive = offered.filter(t => t.name.startsWith("plan_") && t.annotations.destructiveHint).map(t => t.name);
       expect(destructive).toEqual(expect.arrayContaining(["plan_delete_items", "plan_unlink", "plan_delete_release", "plan_archive", "plan_delete", "plan_restore_version", "plan_apply_scenario", "plan_discard_scenario"]));
       expect(destructive.filter(n => /^plan_(change|add|move|link|create|update|save|set|make|get)/.test(n) && n !== "plan_change_comment")).toEqual([]);
       expect([hint("plan_change_items").readOnlyHint, hint("plan_change_items").destructiveHint, hint("plan_get_access").readOnlyHint]).toEqual([false, false, true]);

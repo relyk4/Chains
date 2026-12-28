@@ -10,6 +10,7 @@ import { useCanEdit, usePlan } from '../state/hooks';
 import { calNames, reloadCal } from '../state/planCal';
 import { closeSprint, CHANGED_SAY, reopenSprint, sprintNow, sprintTitle, startSprint, type Sprint } from '../state/sprints';
 import { toast } from '../state/store';
+import { Confirm } from '../ui/Confirm';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
@@ -88,30 +89,23 @@ export function SprintAsk() {
 
 /** Refused because someone else changed the sprint first, the dialog stays open with what was typed, on the sprint as it is
  * now, so pressing again works. */
-function useSend(done: string) {
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const send = async (f: () => Promise<boolean>) => {
-    setBusy(true); setErr('');
-    try {
-      const saved = await f();
-      reloadCal();
-      if (saved) { asking.set(null); toast(done); return }
-      const a = asking.get();
-      if (a && a.kind !== 'complete') asking.set({ ...a, s: await sprintNow(a.s.id) });
-      setErr(CHANGED_SAY);
-    } catch (e) { setErr((e as Error).message) }
-    setBusy(false);
-  };
-  return { err, setErr, busy, send };
+async function change(work: Promise<boolean>, done: string) {
+  const saved = await work;
+  reloadCal();
+  if (saved) { asking.set(null); toast(done); return }
+  const a = asking.get();
+  if (a && a.kind !== 'complete') asking.set({ ...a, s: await sprintNow(a.s.id) });
+  throw new Error(CHANGED_SAY);
 }
 const close = () => asking.set(null);
 
 function StartDlg({ s }: { s: Sprint }) {
   const [name, setName] = useState(s.name), [goal, setGoal] = useState(s.goal ?? ''), [start, setStart] = useState(s.start), [end, setEnd] = useState(s.end);
-  const { err, setErr, busy, send } = useSend(`${name.trim() || s.name} started.`), dirty = name !== s.name || goal !== (s.goal ?? '') || start !== s.start || end !== s.end;
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), dirty = name !== s.name || goal !== (s.goal ?? '') || start !== s.start || end !== s.end;
   const go = () => {
     if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
-    void send(() => startSprint(s, { name: name.trim(), goal: goal.trim() || null, start, end }));
+    setBusy(true); setErr('');
+    change(startSprint(s, { name: name.trim(), goal: goal.trim() || null, start, end }), `${name.trim()} started.`).catch((e: Error) => { setErr(e.message); setBusy(false) });
   };
   return <DialogShell open onClose={close} className="ooo-dlg" id="sps-dlg" labelledBy="sps-h" dismiss="form" dirty={dirty}>
     <h2 id="sps-h">{`Start ${sprintTitle(s)}`}</h2>
@@ -131,13 +125,9 @@ function StartDlg({ s }: { s: Sprint }) {
 }
 
 function CloseDlg({ s, all }: { s: Sprint; all: readonly Sprint[] }) {
-  const { err, busy, send } = useSend(`${s.name} closed.`), day = today(), next = all.find(x => x.start > s.end && stateOf(x, day) === 'planned');
-  return <DialogShell open onClose={close} className="sm" id="spc-dlg" labelledBy="spc-h" dismiss="backdrop">
-    <h2 id="spc-h">{`Close ${sprintTitle(s)}?`}</h2>
+  const day = today(), next = all.find(x => x.start > s.end && stateOf(x, day) === 'planned');
+  return <Confirm id="spc" okId="spc-go" title={`Close ${sprintTitle(s)}?`} ok="Close sprint" run={() => change(closeSprint(s), `${s.name} closed.`)} onClose={close}>
     <p>{day < s.end ? `It ends today instead of ${monDay(s.end)}, and its available points follow.${next ? ` ${next.name} still starts ${monDay(next.start)}.` : ''}` : `It ended ${monDay(s.end)}; that date stays.`} Its tasks stay in it. You can reopen it from its menu.</p>
     {s.tracker ? <p className="hint">{from(s)}</p> : null}
-    {err ? <p className="ferr" id="spc-err" role="alert">{err}</p> : null}
-    <div className="btns"><button type="button" className="btn pri" id="spc-go" disabled={busy} onClick={() => void send(() => closeSprint(s))}>Close sprint</button>
-      <button type="button" className="btn" onClick={close}>Cancel</button></div>
-  </DialogShell>;
+  </Confirm>;
 }

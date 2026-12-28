@@ -6,9 +6,9 @@
 // and kept when they save while the plan exists. Edits are last write wins: a save replaces the whole list.
 import type { Database } from "bun:sqlite";
 import { can, canSee, type Person } from "./access";
-import { isDict, loads, now, type Dict } from "./compat";
+import { isDict, loads, newId, now, type Dict } from "./compat";
 import { needPlan } from "./planaccess";
-import { layoutOf, MAX_WIDGETS, widgetOf, type Widget } from "../shared/dashboard";
+import { ID, layoutOf, MAX_WIDGETS, widgetOf, type Widget } from "../shared/dashboard";
 import { err, type Reply } from "./routes";
 
 export const DASHBOARD_SCHEMA = `
@@ -22,9 +22,6 @@ export const MAX_PREF_BYTES = 16384;
 export const KINDS = ["velocity", "burndown", "flow", "progress"] as const;
 type Kind = (typeof KINDS)[number];
 export const MAX_PINS = 12;
-
-const ID = /^[\w-]{1,64}$/;
-const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
 function pinsOf(con: Database, team: number): Widget[] {
   const r = con.query("SELECT pins FROM dashboards WHERE team_id=?").get(team) as { pins: string } | null;
