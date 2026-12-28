@@ -22,7 +22,9 @@ async function count() {
   later();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(t); else if (people.get()) void count() });
-people.subscribe(() => { if (people.get()) { if (inboxN.get() === null) void count() } else { clearTimeout(t); inboxN.set(null) } });
+// Someone else signed in (a demo switch): the count starts over, theirs (#831).
+let whose: number | undefined;
+people.subscribe(() => { const me = people.get()?.me.id; if (me !== whose) { whose = me; inboxN.set(null) } if (people.get()) { if (inboxN.get() === null) void count() } else { clearTimeout(t); inboxN.set(null) } });
 
 export const loadInbox = () => api<{ entries: InboxEntry[]; unread: number }>('GET', '/api/inbox?limit=50');
 /** Marks entries read (all of them without ids) and takes the new count. */

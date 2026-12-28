@@ -19,7 +19,7 @@ import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
-import { FST, fltN, liveFlt, initials } from '../model/compute';
+import { FST, fltN, liveFlt, initials, taskState } from '../model/compute';
 import { planSummary } from '../model/summary';
 import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
@@ -33,7 +33,7 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
 import { planDelAsk } from './DeletePlan';
 import { ScenarioBar, ScenariosDialog } from './Scenarios';
-import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, restorePlan, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
+import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, setHide, restorePlan, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
 import { PLAN_NAME_MAX } from '../../../shared/plan';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -187,7 +187,7 @@ function Tabs({ view }: { view: View }) {
     return () => ro.disconnect();
   }, [view]);
   // A click on the Grid tab hands focus to the grid; arrow keys keep it on the tabs.
-  const go = (v: View, kb?: boolean) => { tl.reset = true; setView({ view: v, relPage: v === 'rel' ? null : store.get().v.relPage }); if (v === 'grid' && !kb) setTimeout(() => document.getElementById('gridv')?.focus({ preventScroll: true })) };
+  const go = (v: View, kb?: boolean) => { tl.reset = true; setView({ view: v, relPage: v === 'rel' ? null : store.get().v.relPage }); if (v === 'grid' && !kb) setTimeout(() => document.querySelector<HTMLElement>('#gridv .gt')?.focus({ preventScroll: true })) };
   // APG tabs, automatic activation: Left and Right, Home and End move to a tab and show its view.
   const key = (e: KeyboardEvent) => {
     const ts = [...ref.current!.querySelectorAll<HTMLButtonElement>('[role=tab]')], i = ts.indexOf(e.target as HTMLButtonElement), k = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ts.length - 1 } as Record<string, number>)[e.key];
@@ -211,9 +211,8 @@ function Tabs({ view }: { view: View }) {
 function Filter({ C }: { C: Computed }) {
   const { S } = usePlan();
   const flt = liveFlt(S, useStore(s => s.v.flt)), view = useStore(s => s.v.view);
-  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0, c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
-  const hideSet = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
-  const pick = (p: string) => { if (p === 'all') clearFlt(); else setFlt({ ...flt, hide: p === 'done' ? ['done'] : ['ready', 'doing', 'done'] }) };
+  const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0, c: Record<string, number> = {}; C.order.forEach(t => { const k = taskState(C, t); c[k] = (c[k] || 0) + 1 });
+  const pick = (p: string) => { if (p === 'all') { clearFlt(); return } const f = { ...flt }; delete f.stuck; setFlt(p === 'done' ? { ...f, hide: ['done'] } : { ...f, hide: ['ready', 'doing', 'done'], stuck: true }) };
   const oo = useStore(s => s.plan.oo);
   // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
   // The Grid has its own Filter menu (decision 101), so this one is left out there rather than shown off beside it
@@ -223,7 +222,7 @@ function Filter({ C }: { C: Computed }) {
   return <Pop id="flt" className="menu fl" label="Filter"
     trigger={<Tip tip={tip} wrap={rv}><button className="btn quiet" id="flt-btn" aria-haspopup="true" aria-pressed={on} hidden={own} disabled={rv || own}><Ico n="filter" /><span className="tbl">Filter</span>{on ? <Count n={n} /> : null}<Ico n="chev-down" c="cv" /></button></Tip>}>
     <p className="fh">Show tasks that are</p>
-    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hideSet(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
+    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => setHide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<><span className="fl1">Owner out</span><span className="fc">{oo.size}</span></>} /> : null}
     <WhoFilter C={C} flt={flt} />
     <div className="fq" role="group" aria-label="Quick picks"><button className="btn sm" data-fp="done" onClick={() => pick('done')}>Hide done</button><button className="btn sm" data-fp="stuck" onClick={() => pick('stuck')}>Blocked and waiting</button><button className="btn sm" data-fp="all" disabled={!on} onClick={() => pick('all')}>Show all</button></div>
