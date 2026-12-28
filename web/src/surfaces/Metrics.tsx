@@ -4,6 +4,7 @@
 // SVG (no chart library, AGENTS.md rule 1).
 import { useMemo, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { dayNum, isoDay, monDay, today } from '../../../shared/dates';
+import { stateOf } from '../../../shared/sprintstate';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
 import { ownKey, planTeams } from '../model/compute';
@@ -40,7 +41,7 @@ function rangeOf(r: number | [{ start: string } | undefined, { end: string } | u
 function Body() {
   const { S } = usePlan(), log = usePlanHistory(0, 'Metrics'), cal = calNames.use(), day = today();
   const [range, setRange] = useState<string>('12'), [team, setTeam] = useState(ALL), [time, setTime] = useState<Time>('cycle');
-  const names = (cal?.sprints ?? []).filter(n => (cal?.spans[n]?.start ?? '\uffff') <= day);
+  const names = (cal?.list ?? []).filter(s => stateOf(s, day) !== 'planned').map(s => s.name);
   const [from, setFrom] = useState(''), [to, setTo] = useState('');
   const sf = names.includes(from) ? from : names[Math.max(0, names.length - 3)] ?? '', st = names.indexOf(to) >= Math.max(0, names.indexOf(sf)) ? to : names[names.length - 1] ?? '';
   const [start, end] = rangeOf(range === 'sprints' ? [cal?.spans[sf], cal?.spans[st]] : +range, day);

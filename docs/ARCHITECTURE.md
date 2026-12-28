@@ -122,7 +122,7 @@ those semantics.
 | `people.ts`, `access.ts`, `groups.ts` | people and teams, who may see and change what (`can()`), teams from sign-in groups (#212) |
 | `changes.ts`, `teamdata.ts`, `demo.ts` | the team change log and counter, team data in export and restore, demo sign-in and its seed |
 | `ooo.ts`, `holidays.ts`, `bank.ts`, `timeoff.ts`, `feed.ts` | OOO entries, team holidays, the Holiday bank, PTO balances, the calendar feed |
-| `sprints.ts`, `pis.ts` | sprints, capacity, cadence and flags; PIs |
+| `sprints.ts`, `sprintstate.ts`, `sprintstart.ts`, `pis.ts` | sprints, capacity, cadence and flags; whether a sprint is planned, active or closed (the one answer, #745), and starting and closing one by hand; PIs |
 | `objectives.ts` | Objectives at a team's time level and the confidence vote (#331, #370) |
 | `comments.ts` | comments on plan items (#376): the `item_comments` table and `/api/plans/<id>/comments`, `/api/plans/<id>/items/<item>/comments` |
 | `reports.ts` | saved status reports (#332): the `reports` table and `/api/plans/<id>/reports` (list, save; read, PATCH `{archived}`, DELETE one, #356) |
@@ -526,6 +526,17 @@ those semantics.
   everyone People & teams lists into the store's `who`, which
   `computeAll()` passes as `ViewCtx.who`; `fltSet()` finds a task's team
   through its owner (`ownerOf()`) and My work's set with `mineSet()`.
+- **Renaming a sprint** (#746, decision 236): `renameSprint()`
+  (`server/sprintrename.ts`) saves every plan of the team that names it, through
+  the pure `renameInPlan()` (`web/src/model/sprintNames.ts`); `statesAt()` and
+  the sprint report follow the `Sprint renamed` lines back, and
+  `state/sprintNames.ts` renames what only the browser keeps.
+- **A sprint's state** (#745, decision 235): the server's `sprintState()`
+  (`server/sprintstate.ts`) says planned, active or closed: the tracker's word
+  for a synced sprint, `started`/`closed` for a team by hand
+  (`teams.sprint_mode`), else its dates. It goes out as `state` on every sprint,
+  and the page asks only `shared/sprintstate.ts` (`activeSprint()`,
+  `currentSprint()`, `hasEnded()`, `pastEnd()`), never the dates.
 - **Sprints and capacity** (#105, decision 67; `server/sprints.ts`,
   `web/src/state/sprints.ts`, `surfaces/Capacity.tsx`): `sprints(id,
   team_id, name, start, end, ext_id, board_id, created, updated, rev,
@@ -1265,8 +1276,12 @@ shape the golden tests pin against the classic model, which has no such dates.
   fits. An imported item's parent may therefore be a plan id; `impTree()` puts
   such items at the top. `impMatch()` also matches an objective or feature by
   name anywhere in the plan when exactly one has it (live sync too), and
-  reports a name on several as `amb`; the dialog keeps the rows under such a
-  group unticked (`Pick a feature`) until a parent is picked for them.
+  reports an item that could be several as `amb` (decision 216). Those and what
+  would be added under them are `skip`: the import does nothing with them, except
+  for a live pull (`Built.live`), which adds them. With rows picked, `Built.all`
+  holds the whole file's items, and those decide the matches. The dialog keeps the
+  rows under such a group the import makes up unticked (`Pick a feature`) until a
+  parent is picked for them.
 - Per-viewer `LS` keys, never in plan data (prefix kept by decision 24):
   `planner.user`, `planner.last`, `planner.demo` (demo person picked),
   `planner.flt.<planId>`, `planner.rows.<planId>`

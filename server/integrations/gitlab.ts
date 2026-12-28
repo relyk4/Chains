@@ -145,7 +145,7 @@ export const GitLab: Provider = {
         done: day(get(i, "closed_at")), parent_key: ek, blocks, labels,
         release: truthy(get(i, "milestone")) ? og(get(i, "milestone"), "title", "") : "",
         sp: spOf(get(i, "weight")), // Premium; Free sends none
-        sprint: linked && isDict(get(i, "iteration")) ? iterName(get(i, "iteration") as Dict) : "",
+        ...(linked && isDict(get(i, "iteration")) ? { sprint: iterName(get(i, "iteration") as Dict), sprint_id: "gl:" + String(get(get(i, "iteration") as Dict, "id")) } : {}),
       }));
     }
     for (const [ek, ep] of epics) {
