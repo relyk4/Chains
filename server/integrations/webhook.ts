@@ -1,6 +1,7 @@
 // Chat and webhook posts (#415): plan changes, posted to one address the server's admin typed (a Slack or Teams
 // incoming webhook, or any URL that takes JSON). Only with --integrations, only while the admin has it on, and only for
-// plans open to everyone: a restricted plan's names never leave the server. The address is a secret (anyone holding a
+// plans open to everyone: a restricted plan's names never leave the server, not even once it
+// is open again (#935). The address is a secret (anyone holding a
 // Slack webhook can post to the channel): it lives in the secrets file, the page sees only its host, and errors name
 // only the host. A plan posts its first change at once, then at most once a minute with what changed since.
 import type { Database } from "bun:sqlite";
@@ -78,6 +79,15 @@ export function hookChanged(pid: string): void {
   if (!waiting.has(pid)) setTimeout(() => void hookPost(pid), 0);
 }
 
+/** The changes of an open plan to post: those after `last`, the last one posted; with none posted since the server
+ * started, this save's on. Never what changed while the plan was restricted (#935): it is open now, so its last access
+ * change is the one that opened it, and nothing before that is posted. */
+export function unposted(con: Database, pid: string, last: number | undefined): Change[] {
+  const max = (where: string, ...args: string[]) => (con.query(`SELECT max(id) AS m FROM changes WHERE plan_id=? AND ${where}`).get(pid, ...args) as { m: number | null }).m ?? 0;
+  const from = last ?? max("rev<(SELECT rev FROM plans WHERE id=?)", pid), opened = max("item_type='plan' AND field='Access'");
+  return con.query("SELECT id, user, item_name, field, old, new FROM changes WHERE plan_id=? AND id>? AND id>=? ORDER BY id").all(pid, from, opened) as Change[];
+}
+
 async function hookPost(pid: string): Promise<void> {
   const got = tx(con => {
     const cfg = adminCfg(con);
@@ -85,9 +95,7 @@ async function hookPost(pid: string): Promise<void> {
     const p = con.query("SELECT name, access FROM plans WHERE id=?").get(pid) as { name: string; access: string | null } | null;
     // A restricted plan (#375) is never posted: whoever reads the channel may not be allowed to see it.
     if (!p || p.access !== null) return null;
-    // Not posted since the server started: from this save's changes on.
-    const from = seen.get(pid) ?? (con.query("SELECT max(id) AS m FROM changes WHERE plan_id=? AND rev<(SELECT rev FROM plans WHERE id=?)").get(pid, pid) as { m: number | null }).m ?? 0;
-    const rows = con.query("SELECT id, user, item_name, field, old, new FROM changes WHERE plan_id=? AND id>? ORDER BY id").all(pid, from) as Change[];
+    const rows = unposted(con, pid, seen.get(pid));
     return rows.length ? { cfg, name: p.name, rows } : null;
   });
   if (!got) return;
