@@ -42,7 +42,8 @@ function useBoard(tid: number | null) {
     api<Board>('GET', '/api/dashboard?team=' + tid).then(b => { if (live) setGot({ team: tid, b }) }, (e: Error) => { if (live) toast('Couldn\'t load the dashboard: ' + e.message) });
     return () => { live = false };
   }, [tid]);
-  return [got?.team === tid ? got.b : null, (b: Board) => setGot({ team: b.team_id, b })] as const;
+  // A reply for a team no longer shown is dropped: the one shown wouldn't be asked for again.
+  return [got?.team === tid ? got.b : null, (b: Board) => setGot(g => g && g.team !== b.team_id ? g : { team: b.team_id, b })] as const;
 }
 
 type Dlg = { add: true } | { set: string } | null;

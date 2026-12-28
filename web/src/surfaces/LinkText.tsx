@@ -25,15 +25,15 @@ function openLink(kind: LinkKind, id: string, byKey: boolean) {
   if (byKey) requestAnimationFrame(() => document.getElementById(TITLE[kind])?.focus());
 }
 
-/** What a click on a frozen chip does (LinkText's `open`). */
-type OpenLink = (kind: LinkKind, id: string) => void;
+/** What a click on a frozen chip of a kind does (LinkText's `open`); none, and it is drawn as plain text. */
+type OpenLink = (kind: LinkKind) => ((id: string) => void) | undefined;
 /** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and opening only through `open`, since
  * the record keeps what was true then and its plan may not be the one open. */
 function Chip({ kind, id, fixed, open }: { kind: LinkKind; id: string; fixed?: string; open?: OpenLink | undefined }) {
-  const live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
+  const live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live, to = open?.(kind);
   if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted"><Ico n="unlink" />{GONE[kind]}</span>;
-  if (fixed !== undefined && !open) return <span className="lt-was" data-link={id} data-kind={kind}>{l}</span>;
-  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={e => (open ? open(kind, id) : openLink(kind, id, e.detail === 0))}>{l}</button>;
+  if (fixed !== undefined && !to) return <span className="lt-was" data-link={id} data-kind={kind}>{l}</span>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={e => (to ? to(id) : openLink(kind, id, e.detail === 0))}>{l}</button>;
 }
 
 /** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report

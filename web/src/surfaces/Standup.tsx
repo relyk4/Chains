@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { dayNum, monDay, weekday } from '../../../shared/dates';
 import { BACK_DAYS } from '../../../shared/standup';
 import { freezeLinks, hasLinks, type LinkKind } from '../model/textLinks';
-import { showDecisions } from '../state/decisions';
+import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
 import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, retryStandup, saveCheckIn, showStandup, standupAt, standupDay, standupErr, standupHistory, standupTeams, type Blocker, type Entry, type RaidRef } from '../state/standup';
@@ -90,7 +90,7 @@ function MyCheckIn({ day, entry, old }: { day: string; entry: Entry | null; old:
   };
   return <Card as="form" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
     <SectionHead headingId="su-mine-h" title={`${entry ? 'Your check-in' : 'Check in'} · ${monDay(day)}`} />
-    {old ? <p className="hint" id="su-old">{`Check-ins can be written up to ${BACK_DAYS} days back.`}</p> : <>
+    {old ? <p className="hint" id="su-old">{`Check-ins can be written or deleted up to ${BACK_DAYS} days back.`}</p> : <>
     <label className="field">Yesterday<textarea id="su-y" rows={2} maxLength={2000} value={y} onChange={e => setY(e.target.value)} /></label>
     <label className="field">Today<textarea id="su-t" rows={2} maxLength={2000} value={t} onChange={e => setT(e.target.value)} /></label>
     <FieldGroup label="Blockers" hint={cur ? ` · # links items of ${cur.name}` : undefined}>
@@ -102,8 +102,8 @@ function MyCheckIn({ day, entry, old }: { day: string; entry: Entry | null; old:
     </FieldGroup>
     <FieldGroup label="Mood" labelId="su-mood-l">{l => <Segmented aria-labelledby={l} id="su-mood" attr="data-mood" value={mood} onPick={setMood}
       choices={[{ v: '0', label: 'Skip' }, ...MOODS.map((l, i) => ({ v: String(i + 1), label: l }))]} />}</FieldGroup></>}
-    {old && !entry ? null : <div className="btns">
-      {old ? null : <button className="btn pri" id="su-save" type="submit" disabled={busy}><Ico n="check" />{entry ? 'Save' : 'Check in'}</button>}
+    {old ? null : <div className="btns">
+      <button className="btn pri" id="su-save" type="submit" disabled={busy}><Ico n="check" />{entry ? 'Save' : 'Check in'}</button>
       {entry ? <><span className="grow"></span><RowMenu id="su-mine-menu" label="Check-in actions" triggerId="su-more">
         <Item id="su-del" className="danger" onSelect={() => setDel(true)}><Ico n="trash" />Delete check-in…</Item>
       </RowMenu></> : null}
@@ -127,13 +127,15 @@ async function openIn(plan: string, kind: LinkKind, id: string) {
 }
 /** The issue a blocker became, opening it when you can view its plan. */
 function Raised({ r }: { r: RaidRef }) {
-  const { plan, plan_name } = r;
-  return plan && plan_name ? <button type="button" className="chip lt-chip" data-raised={r.id} onClick={() => void openIn(plan, 'raid', r.id)}>{`Issue in ${plan_name}`}</button>
-    : <span className="chip" data-raised={r.id}>Raised as an issue</span>;
+  const { plan, plan_name } = r, on = useRaidOn();
+  return on && plan && plan_name ? <button type="button" className="chip lt-chip" data-raised={r.id} onClick={() => void openIn(plan, 'raid', r.id)}>{`Issue in ${plan_name}`}</button>
+    : <span className="chip" data-raised={r.id}>{plan_name ? `Issue in ${plan_name}` : 'Raised as an issue'}</span>;
 }
 
 function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
-  const [raise, setRaise] = useState<Blocker | null>(null), raidOn = useRaidOn();
+  const [raise, setRaise] = useState<Blocker | null>(null), raidOn = useRaidOn(), decOn = useDecOn();
+  // A log that is turned off has nowhere to open a link of its kind.
+  const opener = (plan: string | null) => (k: LinkKind) => plan && (k === 'item' || (k === 'dec' ? decOn : raidOn)) ? (id: string) => void openIn(plan, k, id) : undefined;
   return <Card data-entry={e.id}>
     <CardHead>
       {onName ? <button className="card-t" data-person={e.person_id} onClick={onName}>{e.name}</button> : <span className="card-t">{e.name}</span>}
@@ -142,7 +144,7 @@ function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
     {e.yesterday ? <CardText label="Yesterday">{e.yesterday}</CardText> : null}
     {e.today ? <CardText label="Today">{e.today}</CardText> : null}
     {e.blockers.length ? <ul className="su-blockers">{e.blockers.map(b => <li key={b.id} data-blocker={b.id}>
-      <Ico n="alert" /><span className="grow"><LinkText text={b.text} frozen={b.links} open={b.plan ? (k, id) => void openIn(b.plan!, k, id) : undefined} /></span>
+      <Ico n="alert" /><span className="grow"><LinkText text={b.text} frozen={b.links} open={opener(b.plan)} /></span>
       {b.raid && !b.raid.gone ? <Raised r={b.raid} />
         : raidOn ? <RowMenu id={`su-bm-${b.id}`} label={`Actions for ${e.name}'s blocker`} data-blocker-more={b.id}>
           <Item data-raise={b.id} onSelect={() => setRaise(b)}><Ico n="flag" />Raise as issue…</Item>

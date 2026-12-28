@@ -19,9 +19,12 @@ export const drag = { take: () => { const id = dragging; dragging = null; return
 export const taskSay = (t: TaskRef) => t.gone ? `Task gone from ${t.plan_name}` : `Task in ${t.plan_name} · ${t.status === 'done' ? 'Done' : t.status === 'doing' ? 'In progress' : 'To do'}`;
 const stamp = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean; onTask: (c: Card) => void }) {
+/** Cards' words being changed, by card id: kept by the board, so a card someone moves meanwhile keeps its draft. */
+export interface Drafts { of: Record<string, string>; set: (id: string, text: string | null) => void }
+
+export function CardView({ b, c, ro, onTask, drafts }: { b: Board; c: Card; ro: boolean; onTask: (c: Card) => void; drafts: Drafts }) {
   const [menu, setMenu] = useState(false), [over, setOver] = useState(false), [thread, setThread] = useState(false);
-  const [edit, setEdit] = useState(false), [grouping, setGrouping] = useState(false);
+  const [grouping, setGrouping] = useState(false);
   const hidden = c.text === null, canGroup = !ro && !hidden, n = c.comments?.length ?? 0;
   const by = (c.by_name ?? 'Someone') + (c.owner ? ` · Owner ${c.owner}` : '');
   const drop = (e: DragEvent) => {
@@ -29,13 +32,13 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
     const id = drag.take();
     if (id && id !== c.id) void groupCard(id, c.id);
   };
-  const vote = !ro && !hidden, write = !ro && c.mine && !hidden;
+  const vote = !ro && !hidden, write = !ro && c.mine && !hidden, draft = write ? drafts.of[c.id] : undefined, start = () => drafts.set(c.id, c.text ?? '');
   // What it can be grouped with: any card shown, a group by its first card, less its own group.
   const mates = canGroup ? b.cards.filter(x => x.text !== null && x.group === null && x.id !== c.id && x.id !== c.group) : [];
-  return <div className={'rt-card' + (hidden ? ' hid' : '') + (c.mine ? ' mine' : '') + (over ? ' over' : '')} data-card={c.id} draggable={canGroup && !edit}
+  return <div className={'rt-card' + (hidden ? ' hid' : '') + (c.mine ? ' mine' : '') + (over ? ' over' : '')} data-card={c.id} draggable={canGroup && draft === undefined}
     onDragStart={e => { dragging = c.id; e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { dragging = null }}
     onDragOver={canGroup ? e => { e.preventDefault(); e.stopPropagation(); setOver(true) } : undefined} onDragLeave={() => setOver(false)} onDrop={canGroup ? drop : undefined}>
-    {edit ? <Words c={c} onClose={() => setEdit(false)} /> : <p className="rt-ct" onDoubleClick={write ? () => setEdit(true) : undefined}>{hidden ? 'Hidden until the reveal' : c.text}</p>}
+    {draft !== undefined ? <Words c={c} text={draft} onText={t => drafts.set(c.id, t)} onClose={() => drafts.set(c.id, null)} /> : <p className="rt-ct" onDoubleClick={write ? start : undefined}>{hidden ? 'Hidden until the reveal' : c.text}</p>}
     {c.task ? <span className={'chip rt-task' + (c.task.gone ? ' gone' : '')} data-task={c.task.item}>{taskSay(c.task)}</span> : null}
     <div className="rt-cf">
       <Meta as="span" className="rt-by" data-tip={by} data-tipcut="">{by}</Meta>
@@ -46,7 +49,7 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
       </button> : null}
       {ro || hidden && !c.mine ? null : <RowMenu id={`rt-cm-${c.id}`} label="Card actions" className="rt-cmb" open={menu} onOpenChange={setMenu}>
         {c.col === 'actions' && !c.task && !hidden ? <Item data-mktask={c.id} onSelect={() => onTask(c)}><Ico n="map" />Make a plan task…</Item> : null}
-        {write ? <Item data-editcard={c.id} onSelect={() => setEdit(true)}><Ico n="pencil" />Edit words</Item> : null}
+        {write ? <Item data-editcard={c.id} onSelect={start}><Ico n="pencil" />Edit words</Item> : null}
         {mates.length ? <Item data-groupwith={c.id} onSelect={() => setGrouping(true)}><Ico n="link" />Group with…</Item> : null}
         {c.group ? <Item data-ungroup={c.id} onSelect={() => void groupCard(c.id, null)}><Ico n="unlink" />Take out of the group</Item> : null}
         {b.columns.filter(x => x.id !== c.col).map(x => <Item key={x.id} onSelect={() => void editCard(c.id, { col: x.id })}><Ico n="swap" />{`Move to ${x.name}`}</Item>)}
@@ -61,8 +64,8 @@ export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean;
 }
 
 /** The writer changes a card's words in place: Enter saves, Escape leaves them. */
-function Words({ c, onClose }: { c: Card; onClose: () => void }) {
-  const [text, setText] = useState(c.text ?? ''), busy = useRef(false), box = useRef<HTMLTextAreaElement>(null);
+function Words({ c, text, onText, onClose }: { c: Card; text: string; onText: (t: string) => void; onClose: () => void }) {
+  const busy = useRef(false), box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     // Once the menu that opened it has given the focus back to its button; closed, the focus goes there again.
     let t = 0;
@@ -81,7 +84,7 @@ function Words({ c, onClose }: { c: Card; onClose: () => void }) {
     else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save() }
   };
   return <form className="rt-words" onSubmit={e => { e.preventDefault(); save() }}>
-    <textarea ref={box} aria-label="The card's words" rows={3} maxLength={500} value={text} data-words={c.id} onChange={e => setText(e.target.value)} onKeyDown={key} />
+    <textarea ref={box} aria-label="The card's words" rows={3} maxLength={500} value={text} data-words={c.id} onChange={e => onText(e.target.value)} onKeyDown={key} />
     <div className="btns"><button className="btn sm pri" type="submit" disabled={!text.trim()}>Save</button><button className="btn sm" type="button" onClick={onClose}>Cancel</button></div>
   </form>;
 }
