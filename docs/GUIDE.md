@@ -916,7 +916,8 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   list's *Type* shows the file's own word (an Azure DevOps Epic is "Objective ·
   Epic"), and "Not imported" names only the columns the import doesn't read.
 - A long file opens in about a second: 20,000 rows is fine. The list draws the rows in view and the rest as you scroll;
-  the counts, *Find*, the filters and *Select all* always cover every row. A plan itself gets slow to open from about
+  the counts, *Find*, the filters and *Select all* always cover every row. *Page Down* and *Page Up* move through the
+  list a screen at a time with the focus on a row in view, and a screen reader hears each row's place in the whole list. A plan itself gets slow to open from about
   10,000 items, and the notes say so before you import; one that would have more than 40,000 items can't open, so
   *Import* stays off until fewer rows are ticked (*Hide done*, a type, or *Find* and *Unselect shown*).
 - A CSV is read by what its bytes are, in every browser the same: UTF-8 (with or without a byte-order mark), UTF-16

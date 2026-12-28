@@ -1473,6 +1473,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await paste(long);
       const drawn = $$('#imprev tbody tr[data-imk]').length;
       ok(drawn < 100 && $('#imcount').textContent === '602 of 602 rows selected.' && /^Found 1 objective, 2 features, 600 tasks/.test($('#impsum').textContent), `a 602-row file draws only the rows in view (${drawn}) and counts them all: ` + $('#impsum').textContent);
+      ok($('#imprev').getAttribute('aria-rowcount') === '604' && $('#imprev tr[data-imk="r2"]').getAttribute('aria-rowindex') === '4', 'and the table gives its whole length, head included, and each row its place in it');
       const under = () => $('#imprev [aria-label="BG-3 Story 0 goes under"]');
       ok(under().textContent === 'BG-1 Big epic' && !$('.sel-m'), 'a row shows where it goes without its list of parents being made');
       await pick(under(), 'r:1');
