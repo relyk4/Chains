@@ -1338,7 +1338,38 @@ try {
       G.$('#flt [data-fsq=next]').click(); await settle();
       ok(picked() === names.slice(i, i + 2).join(), 'Current + next adds the one after it');
       G.$('#flt [data-fsq=clear]').click(); await settle();
-      ok(picked() === undefined && G.$('#fltsum').hidden, 'Clear picks none again')}
+      ok(picked() === undefined && G.$('#fltsum').hidden, 'Clear picks none again');
+      // The Backlog (#742): the row's Sprint field and its Move menu change the task's sprint; a done task stays in the
+      // current sprint, struck through, and asks before it leaves.
+      const sec = () => G.$('#bkv .bk-row[data-id=t1]')?.closest('.bk-sec').dataset.sprint, stored = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(x => x.id === 't1').sprint;
+      const spr = async v => {G.$('[data-bk-sprint=t1]').click(); await settle(); G.$(`#bk-sp-t1 [data-sp="${v}"]`).click(); await settle()};
+      G.$('[data-view=backlog]').click(); await settle();
+      await spr(names[i]);
+      ok(sec() === names[i] && G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-now`), 'the Backlog row\'s Sprint field moves it into the current sprint');
+      await saved(); ok(await stored() === names[i], 'and the task\'s sprint is saved');
+      G.$('[data-view=grid]').click(); await settle();
+      G.$('#undo').click(); await settle(); G.$('[data-view=backlog]').click(); await settle();
+      ok(sec() !== names[i], 'one Undo takes the move back');
+      G.$('.bk-row[data-id=t1] .bk-mv').click(); await settle(); G.$(`#bk-mv-t1 [data-mv-to="${names[i]}"]`).click(); await settle();
+      ok(sec() === names[i], 'the row\'s Move menu moves it too');
+      G.$('.bk-row[data-id=t1] .bk-stb').click(); await settle(); G.$('#bk-st-t1 [data-st=done]').click(); await settle();
+      ok(G.$('.bk-row[data-id=t1].done') && sec() === names[i], 'done, it stays in the current sprint, struck through');
+      G.$('.bk-row[data-id=t1] .bk-name').click(); await settle(); G.$('.bk-dock [data-act=assign-me]').click(); await settle();
+      ok(G.$('.bk-dock #f-owner').value && !G.$('[data-act=assign-me]') && G.$('.bk-row[data-id=t1] .bk-own-n').textContent === G.$('#f-owner').value, 'Assign to me in the panel makes the task mine (#743)');
+      G.$('.bk-dock [data-act=close]').click(); await settle();
+      // Quick filters (#744): a person's chip narrows the rows and the counts, not the sprint's points or its warning.
+      G.$('.bk-row[data-id=t1] .bk-pts').click(); await settle(); G.commit(G.$('#bk-pt-t1 input'), '900'); await settle();
+      const cap = () => {const e = G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cap`); return e.dataset.cap + e.textContent}, c0 = cap(), cnt = () => G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cnt`).textContent;
+      ok(c0.startsWith('over900 of '), 'a sprint over its capacity says so');
+      G.$('[data-qf-own=""]').click(); await settle();
+      ok(!sec() && cnt() === '0 of 1 task' && cap() === c0 && G.$('#flt-btn .count, #flt-btn .cnt')?.textContent === '1', 'Unassigned hides the owned task; the header still reads the whole sprint, over capacity');
+      ok(/^No tasks match the filter\. Drag/.test(G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-empty`).textContent) && G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-sum`).textContent === '0 of 1 task · 0 of 900 SP shown', 'an emptied section says why, and how much is shown');
+      G.$(`[data-qf-own="${G.$$('[data-qf-own]').map(e => e.dataset.qfOwn).find(o => o)}"]`).click(); await settle();
+      ok(sec() === names[i], 'a second person adds theirs');
+      G.$('[data-qf=active]').click(); await settle(); ok(!sec(), 'Active work hides the done task');
+      G.$('#qf-clear').click(); await settle(); ok(sec() === names[i] && !G.$('#qf-clear') && cnt() === '1 task', 'Clear filters shows everything again');
+      await spr(''); ok(G.$('#bk-done-dlg') && sec() === names[i], 'moving a done task out asks first');
+      G.$('#bk-done-go').click(); await settle(); ok(!sec(), 'out of the current sprint a done task isn\'t listed')}
     G.close()}
 
   // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows
@@ -1733,6 +1764,10 @@ try {
     const V = await page(SAM, html), N = await page(NIA, html);
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge'), 'the View only badge');
     ok(V.$('#ro-badge') && !V.$('#add-btn') && !V.$('#undo') && V.$('#ttl').readOnly, 'a viewer sees View only, with no Add or Undo and a read-only plan name');
+    // The Backlog's panel (#743) shows a viewer the task, with nothing to press that would do nothing.
+    V.$('[data-view=backlog]').click(); await settle(); V.$('#bkv .bk-name').click(); await settle();
+    ok(V.$('.bk-dock #f-name') && V.$('.bk-dock #f-name').matches(':disabled') && !V.$('[data-act=assign-me]') && !V.$('#bkv .drag-handle'), 'a viewer reads a task in the Backlog\'s panel, its fields off');
+    V.$('.bk-dock [data-act=close]').click(); await settle();
     ok(!N.$(`#plans [data-plan="${pl.id}"]`), 'a restricted plan is left out of the sidebar of someone not granted it');
     // #692: taken off the list, the viewer's page leaves the plan at its next check and says why
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: []});
