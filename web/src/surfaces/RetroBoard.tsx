@@ -7,7 +7,8 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { timerText } from '../model/poker';
 import { addCard, addColumn, archiveRetro, clearMyVotes, colourColumn, copyRetroLink, deleteRetro, editCard, finishRetro, leaveRetro, moveColumn, removeColumn, renameColumn, reveal, saveTemplate, setRetroOptions, type Board, type Card } from '../state/retro';
-import { toast } from '../state/store';
+import { orToast, toast } from '../state/store';
+import { Confirm } from '../ui/Confirm';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
@@ -99,16 +100,12 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
     </div>
     <ChatPanel note={waiting ? 'Chat shows your name.' : undefined} />
     <TaskDialog card={task} onClose={() => setTask(null)} />
-    <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="rt-clr-h" className="sm">
-      <h2 id="rt-clr-h">Clear your votes?</h2>
+    {clearing ? <Confirm id="rt-clr" title="Clear your votes?" icon="x" ok="Clear my votes" run={() => clearMyVotes().then(() => toast('Your votes are cleared.'))} onClose={() => setClearing(false)}>
       <p>{`Your ${pl(b.dots - b.dots_left, 'dot')} and ${pl(b.downs - b.downs_left, 'hole')} on this board come off the cards, so you can give them again. Everyone else's stay.`}</p>
-      <div className="btns"><button className="btn pri" id="rt-clr-ok" onClick={() => { void clearMyVotes().then(ok => { if (ok) { setClearing(false); toast('Your votes are cleared.') } }) }}><Ico n="x" />Clear my votes</button><button className="btn" onClick={() => setClearing(false)}>Cancel</button></div>
-    </DialogShell>
-    <DialogShell open={ending} onClose={() => setEnding(false)} dismiss="backdrop" labelledBy="rt-end-h" className="sm">
-      <h2 id="rt-end-h">Finish {b.name}?</h2>
+    </Confirm> : null}
+    {ending ? <Confirm id="rt-end" title={`Finish ${b.name}?`} icon="check" ok="Finish retro" run={finishRetro} onClose={() => setEnding(false)}>
       <p>The board is kept, read-only, under Finished. Its actions show at the top of the team's next retro.</p>
-      <div className="btns"><button className="btn pri" id="rt-end-ok" onClick={() => { void finishRetro().then(() => setEnding(false)) }}><Ico n="check" />Finish retro</button><button className="btn" onClick={() => setEnding(false)}>Cancel</button></div>
-    </DialogShell>
+    </Confirm> : null}
     <DialogShell open={tpl !== null} onClose={() => setTpl(null)} dismiss="backdrop" labelledBy="rt-tpl-h" className="sm">
       <h2 id="rt-tpl-h">Save columns as a template</h2>
       <p>{`${b.team ?? 'Anyone signed in'} can start a retro with these columns, their colours and prompts. The same name replaces that template.`}</p>
@@ -117,11 +114,9 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         <div className="btns"><button className="btn pri" id="rt-tpl-ok" type="submit" disabled={!tpl?.trim()}><Ico n="check" />Save template</button><button className="btn" type="button" onClick={() => setTpl(null)}>Cancel</button></div>
       </form>
     </DialogShell>
-    <DialogShell open={del} onClose={() => setDel(false)} dismiss="backdrop" labelledBy="rt-del-h" className="sm">
-      <h2 id="rt-del-h">Delete {b.name}?</h2>
+    {del ? <Confirm id="rt-del" title={`Delete ${b.name}?`} icon="trash" ok="Delete retro" danger run={() => deleteRetro(b.id)} onClose={() => setDel(false)}>
       <p>{`Its ${pl(b.cards.length, 'card')} and their comments go for good. Tasks it made stay on their plans.`}</p>
-      <div className="btns"><button className="btn danger" id="rt-del-ok" onClick={() => { void deleteRetro(b.id).then(ok => { if (ok) setDel(false) }) }}><Ico n="trash" />Delete retro</button><button className="btn" onClick={() => setDel(false)}>Cancel</button></div>
-    </DialogShell>
+    </Confirm> : null}
   </>;
 }
 
@@ -195,7 +190,7 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted, drafts }: { draft
     void addCard(col.id, t).then(ok => { sending.current = false; if (ok) setText('') });
   };
   const name = () => { const v = naming?.trim(); setNaming(null); if (v && v !== col.name) void renameColumn(col.id, v) };
-  const remove = () => { if (n) setRm(true); else void removeColumn(col.id) };
+  const remove = () => { if (n) setRm(true); else void orToast(removeColumn(col.id)) };
   const drop = (e: DragEvent) => {
     e.preventDefault(); setOver(false);
     const id = drag.take(), c = b.cards.find(x => x.id === id);
@@ -230,10 +225,8 @@ function Column({ b, col, i, ro, onTask, onGrip, mark, lifted, drafts }: { draft
       <input data-add={col.id} aria-label={`Add a card to ${col.name}`} maxLength={500} placeholder="Add a card…" value={text} onChange={e => setText(e.target.value)} />
       <IconButton icon="plus" type="submit" label={`Add to ${col.name}`} disabled={!text.trim()} />
     </form>}
-    <DialogShell open={rm} onClose={() => setRm(false)} dismiss="backdrop" labelledBy={`rt-rmc-h-${col.id}`} className="sm">
-      <h2 id={`rt-rmc-h-${col.id}`}>Remove {col.name}?</h2>
+    {rm ? <Confirm id="rt-rmcol" title={`Remove ${col.name}?`} icon="trash" ok="Remove column" danger run={() => removeColumn(col.id)} onClose={() => setRm(false)}>
       <p>{`Its ${pl(n, 'card')}, with their votes and comments, go too.`}</p>
-      <div className="btns"><button className="btn danger" id="rt-rmcol-ok" onClick={() => { void removeColumn(col.id).then(ok => { if (ok) setRm(false) }) }}><Ico n="trash" />Remove column</button><button className="btn" onClick={() => setRm(false)}>Cancel</button></div>
-    </DialogShell>
+    </Confirm> : null}
   </section>;
 }

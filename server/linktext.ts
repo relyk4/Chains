@@ -1,9 +1,7 @@
 // Links in text (`[[item:…]]`, #353) written out as words, where a reader has no plan to look them up in: a poker
 // story's description (#809) and an inbox entry's comment (#693). The words are the ones the page shows.
 import { GONE, LINK_RE } from "../shared/links";
-import { get, head, isDict, strip, type Dict } from "./compat";
-
-const txt = (v: unknown, n: number) => (typeof v === "string" ? head(strip(v), n) : "");
+import { get, isDict, txt, type Dict } from "./compat";
 
 /** text with each link as what it points at in `data`: an item's key and name, a decision's or RAID entry's type and
  * title. itemOf finds an item by id. */

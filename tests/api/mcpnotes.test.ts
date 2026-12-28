@@ -2,34 +2,18 @@
 // Decision log, Risks & issues, the High-level roadmap, status reports and files. Each follows plan access and its
 // module; a comment or report written through a token shows the token's name (#708).
 import { describe, expect, test } from "bun:test";
-import { ADA, demoServer, http, inOrder, MO, PAT, plan, SAM, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, mcpClient, MO, PAT, plan, SAM, type Json } from "./helpers";
 
 describe("McpNotesTest", () => {
   const d = demoServer();
-  const { as } = d;
-  const tok: Record<string, string> = {};
+  const { as } = d, { signIn, tools, tool } = mcpClient(d);
   let pid = "";
-
-  async function rpc(who: string, method: string, params: Json = {}): Promise<Json> {
-    const r = await http(d.port, "POST", "/ext/mcp", {
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok[who]}` },
-    });
-    expect(r.status).toBe(200);
-    return r.body;
-  }
-  const names = async (who: string) => ((await rpc(who, "tools/list")).result.tools as Json[]).map(t => t.name as string);
-  const tool = async (who: string, name: string, args: Json = {}) => {
-    const r = await rpc(who, "tools/call", { name, arguments: args });
-    expect(r.error).toBeUndefined();
-    return { ...r.result.structuredContent, isError: r.result.isError };
-  };
+  const names = async (who: string) => (await tools(who)).map(t => t.name as string);
   const data = async () => (await as(PAT, "GET", `/api/plans/${pid}`)).data;
 
   inOrder({
     async test_1_comments_under_the_token_s_name() {
-      await as(ADA, "PATCH", "/api/modules/tokens", { on: true });
-      for (const who of [ADA, PAT, MO, SAM]) tok[who] = (await as(who, "POST", "/api/tokens", { name: "AI", expires: null })).token;
+      await signIn(ADA, PAT, MO, SAM);
       pid = (await as(PAT, "POST", "/api/plans", { name: "Q1", data: plan() })).id;
       const c = await tool(MO, "plan_add_comment", { plan: "Q1", item: "t1", body: "Blocked on schema access" });
       expect([c.isError, c.comment.by]).toEqual([false, 'Mo Member (via token "AI")']);
