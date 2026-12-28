@@ -11,7 +11,7 @@ import { scoreOf } from './score';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
-import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible } from './compute';
+import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible, taskState } from './compute';
 import { rollup, timeOf } from './time';
 import { grpLate, grpRisk, grpSet, isGrp, isLate } from './grpDates';
 
@@ -23,9 +23,9 @@ const numColl = new Intl.Collator(undefined, { numeric: true }), coll = new Intl
 
 // ------------------------------------------------------------------ what an item is, for filters, sorting and groups
 const isDated = (it: Item) => it.type === 'task' || it.type === 'ms' || it.type === 'ext';
-const stKey = (C: Computed, it: Item) => it.type === 'task' ? C.eff[it.id] || '' : it.type === 'ms' ? (C.done(it.id) ? 'reached' : 'open') : it.type === 'ext' ? it.status : '';
+const stKey = (C: Computed, it: Item) => it.type === 'task' ? taskState(C, it) : it.type === 'ms' ? (C.done(it.id) ? 'reached' : 'open') : it.type === 'ext' ? it.status : '';
 /** The release an item is in: its own, or for a task its feature's; '' for none. */
-const relKey = (C: Computed, it: Item) => it.type === 'feat' ? it.rel || '' : it.type === 'task' ? (it.rel === '-' ? '' : it.rel || C.relOf[it.id] || '') : '';
+const relKey = (C: Computed, it: Item) => it.type === 'task' ? (it.rel === '-' ? '' : it.rel || C.relOf[it.id] || '') : it.rel || '';
 function flagKeys(C: Computed, it: Item): string[] {
   // An objective's or feature's flags come from its own Due (#557); without one it has none, as before.
   if (isGrp(it)) { const g = C.gd[it.id], o: string[] = []; if (grpLate(g)) o.push('late'); if (grpRisk(g)) o.push('risk'); return o }
@@ -81,7 +81,7 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'kind': return TYPES_F.findIndex(t => t[0] === it.type);
     case 'owner': return it.owner.trim().toLowerCase();
     case 'status': { const s = stKey(C, it); return s ? STATUSES.findIndex(x => x[0] === s) : null }
-    case 'startBy': return it.type === 'task' || isGrp(it) ? dn(it.startBy) : null;
+    case 'startBy': return it.type === 'ms' ? null : dn(it.startBy);
     case 'startedOn': return it.type === 'task' ? dn(it.startedOn) : null;
     case 'due': return isDated(it) || isGrp(it) ? dn(it.due) : null;
     case 'doneOn': return it.type === 'task' || it.type === 'ext' ? dn(it.doneOn) : null;

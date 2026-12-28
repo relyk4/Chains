@@ -40,10 +40,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,scn,json,csv,jira,png,pngl,pdf,arch', 'More holds only this plan: settings, duplicate, scenarios, downloads, map export, archive');
   key('Escape'); await settle();
   ok(!$('#more') && d.activeElement === $('#more-btn'), 'Esc closes More and returns focus to its button');
+  ok(d.title === $('#ttl').value + ' · Relyk Chains', 'the browser tab names the plan: ' + d.title);
   $('#app-set').click(); await settle();
+  ok(d.title === 'Settings · Relyk Chains', 'and Settings');
   ok($('#apd #ap-sample') && $('#apd #ap-backup') && w.location.hash === '#settings', 'Settings is a page at #settings, with New sample plan and the backup');
   $('#ap-sample').click(); await saved();
-  ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan', 'New sample plan closes Settings and opens a second sample');
+  ok(!$('#apd') && $$('#plans [data-plan]').length === 2 && $('#plans .rli.on .rln').textContent === 'Sample plan 2', 'New sample plan closes Settings and opens a second sample, numbered');
   {const sid = $('#plans .rli.on').closest('[data-plan]').dataset.plan;
     $('[data-view=grid]').click(); await saved(); $('[data-view=map]').click(); await saved();
     ok(sid && (await api('plans/' + sid)).rev === 1, 'switching views on a new sample plan saves no new version (#300)');}
@@ -60,7 +62,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#smd .chip.alert[data-focus=warn]') && $('#smd .chip.alert[data-focus=bklink]') && /held up/.test($('#smd [data-focus=blocked]').textContent) && /milestones/.test($('#smd').textContent), 'Details lists every problem at full count, and milestones and externals');
     $('#smd [data-focus=warn]').click(); await settle();
     ok($('#smd [data-focus=warn]').getAttribute('aria-pressed') === 'true', 'a problem in Details highlights like a chip');
-    $('#smd [data-focus=warn]').click(); key('Escape'); await settle();
+    key('Escape'); await settle();
+    ok(!$('#smd') && $('#lit[data-focus=warn][aria-pressed=true]') && /link conflict/.test($('#lit').textContent), 'with Details shut the line still shows what is highlighted (#642)');
+    key('Escape'); await settle();
+    ok(!$('#lit') && pressed() === '', 'and Esc clears it');
+    $('[data-view=grid]').click(); await settle(); chip('late').click(); await settle();
+    ok($('[data-view=map]').getAttribute('aria-selected') === 'true' && chip('late').getAttribute('aria-pressed') === 'true', 'a chip clicked on the Grid goes to the map and highlights there');
+    chip('late').click(); await settle();
     ok(!$('#smd'), 'Esc closes Details');
     // #595: blocked, milestones and externals read the same in the summary, the map's section rows, the Board and the
     // Status report.
@@ -541,6 +549,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($('#app').classList.contains('fullmap') && $('#fs-btn').getAttribute('aria-pressed') === 'true', 'Full screen hides the sidebar and header');
   $('#fs-btn').click(); await settle();
   ok(!$('#app').classList.contains('fullmap'), 'and the button brings them back');
+  $('#fs-btn').click(); await settle(); $('#app-set').click(); await settle();
+  ok($('#apd') && !$('#app').classList.contains('fullmap'), 'going to Settings ends full screen, so its title and Back show (#687)');
+  $('#ap-x').click(); await until(() => $('#fs-btn'), 'the plan to show again');
   $('#lgd-btn').click(); await settle();
   ok($('#lgd') && $('#lgd').dataset.view === 'map' && $('#lgd-on').textContent === 'Dependency map' && $$('#lgd section').length > 5, 'Legend opens for the map view');
   $('#lgd-x').click(); await settle();
@@ -584,7 +595,30 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await undo();
     ok(end() === left && (await deps('1.3.2')).find(l => l.id === row('X3')).type === 'FS', 'and Undo puts both back');
     $('#tlpk-x').click(); await settle();
-    ok(!$('#tlpk'), 'the picker closes')}
+    ok(!$('#tlpk'), 'the picker closes');
+    // A bar with only actual dates connects by dragging, both ways. jsdom lays nothing out, so its box is stubbed.
+    const tll = $$('#ganttv .tll').find(r => r.dataset.id === row('1.2.2')), shut = async () => {$('#dr [data-act=close]').click(); await settle()};
+    tll.click(); await settle();
+    for (const f of ['due', 'startBy']) {$('#f-' + f).closest('.datef').querySelector('[aria-label="Clear date"]').click(); await settle()}
+    await shut();
+    const only = () => $(`#ganttv .tko[data-id="${row('1.2.2')}"]`), over = el => {d.elementFromPoint = () => el}, grip = el => el.querySelector('.tlgrip');
+    ok(only() && parseFloat(only().style.left) > 0 && parseFloat(only().style.width) >= 4 && only().querySelector('.sg').style.left === '0px' && grip(only()), 'a task with only actual dates has a bar of its real place and length, with a handle');
+    const types = async () => (await deps('1.2.2')).filter(l => l.id === row('X3')).map(l => l.type).join();
+    for (const [x, type] of [[120, 'FS'], [180, 'FF']]) {
+      const el = only(); el.getBoundingClientRect = () => ({left: 100, right: 200, x: 100, y: 0, top: 0, bottom: 18, width: 100, height: 18}); over(el);
+      fire(grip(mark('X3')), 'pointerdown', 10, 10); fire(w, 'pointermove', x, 9); fire(w, 'pointerup', x, 9); await settle();
+      ok(await types() === type, `an external dropped on its ${type === 'FS' ? 'start' : 'end'} half adds a ${type} link`)}
+    over(mark('M3')); fire(grip(only()), 'pointerdown', 10, 10); fire(w, 'pointermove', 60, 60); fire(w, 'pointerup', 60, 60); await settle();
+    ok(line('M3', '1.2.2') && (await deps('M3')).some(l => l.id === row('1.2.2')), 'and its own handle, dropped on a milestone, adds that link');
+    // Esc ends a drag with the button still down: the click its release sends opens nothing; the next click does.
+    for (const [what, from] of [['connecting', () => grip(only())], ['date', () => $(`#ganttv .tk[data-id="${row('1.3.2')}"]`)]]) {
+      const was = JSON.stringify(await deps('M4')), bar2 = from().closest('[data-id]'); over(mark('X3'));
+      fire(from(), 'pointerdown', 10, 10); fire(w, 'pointermove', 90, 10); press('Escape', d.body); await settle();
+      fire(bar2, 'pointerup', 90, 10); bar2.click(); await settle();
+      ok(!isOpen() && JSON.stringify(await deps('M4')) === was && !$('.tldrag, .tdrag'), `Esc cancels a ${what} drag, and letting go over its bar opens nothing`);
+      pclick(bar2); await settle(); ok(isOpen(), 'the next click opens it'); await shut()}
+    delete d.elementFromPoint; for (let i = 0; i < 5; i++) await undo();
+    ok(!only() && !line('M3', '1.2.2') && await types() === '', 'Undo takes the drags and the cleared dates back')}
   // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
   {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
     const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
@@ -839,7 +873,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#qe #q-name') && $('#qe-min').getAttribute('aria-expanded') === 'true', 'expanding quick edit brings its fields back');
     // The autosave after the two Undos re-renders the map; let it land before reading focus.
     await saved(); press('Escape', $('#q-name')); await settle();
-    ok(!qe() && !$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit and focus goes back to the item');
+    ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and puts focus back on it (#610)');
+    {const r = rowOf('2.1.1'); r.focus(); press('Delete', r); await settle();
+      ok($('#del-h')?.textContent === 'Delete 2.1.1?', 'Delete on a focused row asks about that row, not the one left selected (#610)');
+      $('#del-no').click(); await settle(); rowOf('2.1.3').focus()}
+    press('Escape', rowOf('2.1.3')); await settle();
+    ok(!$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'a second Esc clears the selection');
+    press('ArrowUp', rowOf('2.1.3')); await settle();
+    ok(!isOpen() && d.activeElement === rowOf('2.1.2') && $('#grid .b.on')?.dataset.id === rowOf('2.1.2').dataset.id, 'an arrow on a focused row moves from that row with nothing selected, and the panel stays shut (#687)');
+    press('Escape', rowOf('2.1.2')); await settle(); press('Escape', rowOf('2.1.2')); await settle();
     pc(barOf('2.1.3')); await settle(); pc(barOf('2.1.3')); await settle();
     ok(!qe() && !isOpen(), 'clicking the open item again closes quick edit');
     pc(barOf('2.1.3')); await settle(); pc($('#tal')); await settle();
@@ -1110,5 +1152,5 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   row('Mark me done').click(); await settle();
   ok($('#dr').classList.contains('open') && $('#dr [data-sec=notes]').open && $('#f-notes').value.startsWith('Click me and set Status to Done.'), 'a lesson\'s how-to is in its Notes, which the starter plan shows open');
   $('#app-set').click(); await settle(); $('#ap-starter').click(); await until(() => $$('#plans [data-plan]').length === 2, 'a second starter plan'); await saved();
-  ok($('#ttl').value === 'Starter plan' && (await api('plans')).length === 2, 'Settings > Plans and storage > New starter plan makes another');
+  ok($('#ttl').value === 'Starter plan 2' && (await api('plans')).length === 2, 'Settings > Plans and storage > New starter plan makes another');
 });

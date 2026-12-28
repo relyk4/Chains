@@ -8,23 +8,24 @@ import { hsGet, hsSet } from '../state/hscroll';
 import { mutate, store, toast, toastClear } from '../state/store';
 
 interface Drop { m: Item; t: Item; type: 'FS' | 'FF'; no: string }
-interface Drag { from: Item; pane: HTMLElement; x0: number; y0: number; sx: number; sy: number; cx: number; cy: number; pid: number; line: SVGSVGElement | null; at: Element | null; drop: Drop | null; raf: number; off: AbortController; done: () => void }
+interface Drag { from: Item; pane: HTMLElement; x0: number; y0: number; sx: number; sy: number; cx: number; cy: number; pid: number; line: SVGSVGElement | null; at: Element | null; drop: Drop | null; raf: number; off: AbortController; done: (held: boolean) => void }
 let cd: Drag | null = null;
 export const connecting = () => cd !== null;
 
 const SVG = 'http://www.w3.org/2000/svg', EDGE = 40, STEP = 14;
 
-/** Starts from handle h of item `from`; done runs once a drag that moved has ended. */
-export function connectStart(e: RPointerEvent, h: HTMLElement, from: Item, done: () => void) {
+/** Starts from handle h of item `from`; done runs once a drag that moved has ended, held when
+ * Esc ended it with the button still down. */
+export function connectStart(e: RPointerEvent, h: HTMLElement, from: Item, done: (held: boolean) => void) {
   const pane = h.closest<HTMLElement>('.tlp'), own = h.parentElement; if (!pane || !own) return;
   const p = pane.getBoundingClientRect(), r = own.getBoundingClientRect(), off = new AbortController(), o = { signal: off.signal };
   const task = from.type === 'task';
-  cd = { from, pane, x0: e.clientX, y0: e.clientY, sx: (task ? r.right : r.left + r.width / 2) - p.left, sy: (task ? r.top + r.height / 2 : r.bottom) - p.top, cx: e.clientX, cy: e.clientY, pid: e.pointerId, line: null, at: null, drop: null, raf: 0, off, done };
+  cd = { from, pane, x0: e.clientX, y0: e.clientY, sx: (task ? r.right : r.left + r.width / 2) - p.left, sy: (task ? r.top + r.height / 2 : h.classList.contains('up') ? r.top : r.bottom) - p.top, cx: e.clientX, cy: e.clientY, pid: e.pointerId, line: null, at: null, drop: null, raf: 0, off, done };
   window.addEventListener('pointermove', move, { ...o, passive: false });
   window.addEventListener('pointerup', ev => { if (ev.pointerId === cd?.pid) end(false) }, o);
   window.addEventListener('pointercancel', ev => { if (ev.pointerId === cd?.pid) end(true) }, o);
   // Capture, like the date drag: Esc cancels the drag before the page's Esc closes a panel.
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); end(true) } }, { ...o, capture: true });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); end(true, true) } }, { ...o, capture: true });
 }
 function move(e: PointerEvent) {
   const d = cd; if (!d || e.pointerId !== d.pid) return;
@@ -64,11 +65,11 @@ function nudge(d: Drag): boolean {
   if (full) { if (dy) scrollBy(0, dy); if (dx) hsSet('gantt', x + dx) } else box.scrollBy(dx, dy);
   const [y1, x1] = at() as [number, number]; return y1 !== y || x1 !== x;
 }
-function end(cancel: boolean) {
+function end(cancel: boolean, held = false) {
   const d = cd; if (!d) return; cd = null;
   cancelAnimationFrame(d.raf); d.off.abort(); d.line?.remove(); d.at?.classList.remove('tlto', 'tlno'); document.documentElement.classList.remove('tlcn');
   if (!d.line) return;
-  d.done();
+  d.done(held);
   const k = d.drop;
   if (cancel || !k) { toastClear(); return }
   if (k.no) { toast(k.no + '.'); return }

@@ -58,7 +58,7 @@ function Body({ C, m }: { C: Computed; m: Item }) {
   const why = edit ? markLocked(m) : VIEW_ONLY;
   return <>
     <div className="panel-hd"><h2 id="tlpk-h">{ms ? 'Achieved when these tasks are done' : 'Tasks held up until it\'s delivered'}</h2>
-      <IconButton icon="panel" id="tlpk-open" label={`Open ${name}`} tip="Open in the side panel" onClick={() => { picking.set(null); openItem(m.id, { full: true }) }} />
+      <IconButton icon="panel" id="tlpk-open" label={`Open ${name}`} tip="Open in the side panel" onClick={() => { picking.set(null); openItem(m.id, { full: true, key: true }) }} />
       <IconButton icon="x" id="tlpk-x" label="Close" onClick={() => picking.set(null)} /></div>
     <p className="tlpk-s"><span className="nm">{name}</span><span id="tlpk-n" aria-live="polite">{ms ? `${done} of ${on.length} done` : pl(on.length, 'task')}</span></p>
     {why ? <p className="hint" id="tlpk-why">{why}</p> : null}

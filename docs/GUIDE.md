@@ -6,6 +6,10 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+  The button beside *Plans* lists the archived ones, each with *Restore* and
+  a bin that deletes the plan for good, after asking. Behind a sign-in, only
+  the plan's owner, its team's PM and admins see the bin. An archived plan can
+  still be opened and edited; it is marked *Archived* at the top.
   The name at the top of the page is trimmed of spaces when you leave it and
   takes up to 200 characters; typing past that is refused with a message.
   The first time you open the app with no plans, you get a small *starter
@@ -141,7 +145,10 @@ Jira. The [README](../README.md) has the short tour.
   row's name.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
-  its bar, or its ends), the roadmap (dragging a linked bar asks first) or for
+  its bar, or its ends; before it has its own, the bar shows its tasks' span and
+  dragging it sets them; with the bar focused, ← → move it a day, with Shift a
+  week, and with Alt only its end; tasks, milestones and externals too), the
+  roadmap (dragging a linked bar asks first) or for
   several at once from the selection bar or right-click. Its *Actual* dates are
   worked out from its tasks and can't be typed: it started when its first task
   started, and ended when its last task finished (until then it reads *In
@@ -161,7 +168,9 @@ Jira. The [README](../README.md) has the short tour.
   dates, not from the day it was done, so a task finished late can give a copy
   that is already due; a monthly one keeps its days (a 31st goes to the 28th in
   February and back to the 31st in March; a task from the 29th to the 31st is
-  on the 28th in February and back to the 29th to the 31st in March). The copy
+  on the 28th in February and back to the 29th to the 31st in March). Moving one
+  monthly copy to other days by hand doesn't move the series: the copy after it
+  is back on the series' days. The copy
   depends on the same items as the original; items that depended on the
   original still do. Only marking
   it done in this page makes a copy: one already done in a loaded, imported or
@@ -193,7 +202,8 @@ Jira. The [README](../README.md) has the short tour.
   http:// or https://; anything else stays text. The Grid and downloads keep the
   text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
-  a thread with the newest at the end. Type `#` to link an item, as in Notes.
+  a thread with the newest at the end. Type `#` to link an item, as in Notes, or
+  `@` to mention someone: a list offers the people who can open the plan, by name.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
   copied plan starts with no comments. A
   comment holds up to 2000 characters, an item up to 500 comments. The Grid
@@ -202,7 +212,8 @@ Jira. The [README](../README.md) has the short tour.
   download, and never cause a conflict. The server's daily backups keep them.
   Comments on a deleted item stay hidden, and come back if you undo the delete.
 - **Names**: set *Your name* in the account menu (the round button at the foot
-  of the sidebar) or in *Settings*. It is sent with each save and shown in history.
+  of the sidebar) or in *Settings*. It is sent with each save and shown in history
+  (up to 80 characters).
 - **Decision log**: under the releases in the sidebar, each plan's decisions:
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
@@ -336,7 +347,7 @@ Jira. The [README](../README.md) has the short tour.
   issue). A list opens at the cursor; keep typing to narrow it by ticket key,
   outline number or name, use ↑/↓ and Enter or Tab to insert, Esc to close.
   The text keeps the link as `[[item:…]]`; away from the field it shows as a
-  chip with the item's key or name that opens it, still right after a rename,
+  chip with the item's key or name that opens it (Tab from the field reaches it, Enter opens it), still right after a rename,
   or as *item gone* once the item is deleted. A saved report keeps its links as they read when it was saved. A link typed in a decision or a risk
   also adds the item to its *Linked items*; deleting the text doesn't unlink it.
   Where a chip can't show (the Grid's Notes column, CSV and Jira CSV exports),
@@ -347,8 +358,8 @@ Jira. The [README](../README.md) has the short tour.
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
   slipped (a later step, target start or target end), what was added or removed,
-  milestones and externals that are late or at risk (the map's Late and At
-  risk flags), and, while those modules are on, open risks and issues (new and
+  milestones and externals that are late, at risk (the map's Late and At
+  risk flags) or held up by late work, and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
   write a summary and *Save report*; the preview on the right follows as you
   type. A report not saved yet stays as you left it while the browser tab is open, so you can leave the page (to
@@ -410,7 +421,9 @@ to work you follow, with a count of what you haven't read:
   *Watch* above its comments. When someone saves a change to it, you get an
   entry; a run of saves by one person is one entry until you read it.
 - **Comments** on what you watch, and any comment that **@mentions** you by
-  name or sign-in id, wherever it is.
+  name or sign-in id, wherever it is. A mention added when a comment is edited
+  counts too. In the comment, people it reached are highlighted; if an `@name`
+  reached nobody, the page says so when you post.
 - **Assignments**: a task whose owner is set to you (your name picked from the
   people list or typed, in the item's Owner box or the Grid's Owner cell).
 
@@ -455,6 +468,20 @@ can type in.
   An issue with none leaves the task's own story points; they are never sent
   back.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
+
+## Grid
+
+The Grid shows the plan as a spreadsheet, and every cell does one of three
+things:
+
+- **A field the item keeps** is changed in the cell: press Enter, double-click
+  or start typing. Objectives, milestones and external dependencies can have a
+  *Release* of their own, a milestone a *Ticket*, and an external a *Target
+  start*; their editors show the same fields. A release on an objective is for
+  the objective only: a task takes its release from itself or its feature.
+- **A value worked out from other items**, such as a feature's hours, is muted.
+- **A field that kind of item doesn't have** shows a dash. Point at it to see
+  why ("Milestones have one date: Target end").
 
 ## Story map
 
@@ -868,7 +895,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors"). A field is guessed from a column
   whose heading is the field's name or holds it as a whole word ("Planned
-  start"), never from letters inside another word; a date field also needs a
+  start"; `StartDate`, `start_date` and `duedate` count as two words), never from letters inside another word; a date field also needs a
   column that holds dates. A field with no such column says *Not in file*.
 - Dates are read one way round per column: if any date in a column starts with
   a number over 12 (`25/03/2027`), the whole column is day first; dates with

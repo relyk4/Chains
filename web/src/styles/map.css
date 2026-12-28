@@ -229,7 +229,8 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tlsp{flex:1}
 .tk{position:absolute;height:18px;border-radius:var(--r-1);background:var(--plan);border:1px solid var(--planb);cursor:grab;touch-action:none}
 .tk.blk{border:2px solid var(--red)}
-.tko{position:absolute;height:18px;pointer-events:auto}
+.tk.chain{border-color:var(--red)}
+.tko{position:absolute;height:18px;cursor:pointer}
 .sg{position:absolute;top:3px;height:10px;border-radius:var(--r-1);pointer-events:none}
 .tk .sg{top:3px}
 .tko .sg{top:4px}
@@ -298,7 +299,11 @@ html.tlcn .tlno{cursor:not-allowed!important}
 .tlgrip::before{content:'';position:absolute;inset:-8px -8px -8px -4px}
 .tmk .tlgrip{left:3px;top:calc(100% + 3px)}
 .tmk .tlgrip::before{inset:-5px -8px -8px}
-@media(hover:hover){html:not(.tlcn) :is(.tk,.tmk):not(.tdrag):hover>.tlgrip{display:block}}
+/* On the last row, over it: under it the timeline ends. */
+.tmk .tlgrip.up{top:auto;bottom:calc(100% + 3px)}
+.tmk .tlgrip.up::before{inset:-8px -8px -5px}
+.tko .tlgrip::before{left:-9px}
+@media(hover:hover){html:not(.tlcn) :is(.tk,.tko,.tmk):not(.tdrag):hover>.tlgrip{display:block}}
 /* The task picker (TimelinePick.tsx). */
 .tlpk .panel-hd{cursor:default}
 .tlpk .panel-hd h2{padding:var(--s2) 0;white-space:normal;text-wrap:balance}

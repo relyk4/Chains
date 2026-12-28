@@ -32,8 +32,10 @@ export function tlGeometry(S: Plan, C: Computed, rows: Row[], W: number, LW: num
   // ±10 years around the status date: one stray date (year 0002, 9999) would otherwise build millions of cells.
   const lo0 = Math.max(T - 3653, Math.min(...all)), hi0 = Math.min(T + 3653, Math.max(...all));
   const open = full || t.open;
-  const ppd = z.ppd, lo = uStart(lo0 - 2, z.bot); let hi = uNext(uStart(hi0 + 3, z.bot), z.bot);
-  while ((hi - lo) * ppd < W - LW - 6) hi = uNext(hi, z.bot);
+  let ppd = z.ppd; const lo = uStart(lo0 - 2, z.bot); let hi = uNext(uStart(hi0 + 3, z.bot), z.bot);
+  // Quarters stretch to fill the box (#594): at their own scale a plan of some months is a strip of slivers.
+  if (z.bot === 'quarter') ppd = Math.max(ppd, (W - LW - 6) / (hi - lo));
+  while ((hi - lo) * ppd < W - LW - 6 - 1e-6) hi = uNext(hi, z.bot);
   const span = Math.round((hi - lo) * ppd), RH2 = 30, H2 = Math.max(list.length, 1) * RH2;
   const tx = (T - lo) * ppd + ppd / 2;
   // The Gantt's is as tall as its rows (the page scrolls). The map's is as tall as its rows up to the box height
