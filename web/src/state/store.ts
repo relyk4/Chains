@@ -238,7 +238,7 @@ export function rehearse<T>(fn: (S: Plan, C: Computed) => T): { r: T; no: string
 }
 export function undo() {
   const h = hist.at(-1); if (!h || stepLocked(h)) return;
-  hist.pop(); histSaved = Math.min(histSaved, hist.length); histSending = Math.min(histSending, hist.length); fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan);
+  hist.pop(); histSaved = Math.min(histSaved, hist.length); histSending = Math.min(histSending, hist.length); fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan); pend &&= h;
 }
 /** Whether going to this step of Undo or Redo would change a field locked since (#829); says so. */
 function stepLocked(snap: string): boolean {
@@ -248,12 +248,13 @@ function stepLocked(snap: string): boolean {
 }
 export const canUndo = () => hist.length > 0;
 /** Puts back the edit Undo last took away; a new edit ends what can be redone. */
-export function redo() { const f = fut.at(-1); if (!f || stepLocked(f)) return; fut.pop(); hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan) }
+export function redo() { const f = fut.at(-1); if (!f || stepLocked(f)) return; fut.pop(); hist.push(JSON.stringify(state.plan.S)); commit(JSON.parse(f) as Plan); pend &&= f }
 export const canRedo = () => fut.length > 0;
 
 // Typing: beginEdit() on a field's focus remembers the plan; the first soft() edit pushes it to Undo, so one visit to a
 // field is one Undo step. soft() publishes S at once (the field shows what was typed, with the last C, which is safe
 // because typing changes values, never structure) and recomputes after a pause, as editor.js soft() did.
+// Undo and Redo with the field still focused move the remembered plan too.
 let pend: string | null = null, softT: Timer;
 export function beginEdit() { pend = JSON.stringify(state.plan.S) }
 export function soft(fn: (S: Plan) => void) {

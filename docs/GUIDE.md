@@ -331,8 +331,8 @@ Jira. The [README](../README.md) has the short tour.
     the chart's top left corner (Ctrl+Z, ⌘Z on a Mac) takes back the last
     one, a date changed in the plan included, and *Redo* beside it
     (Ctrl+Shift+Z or Ctrl+Y) puts it back until you change something else.
-    Both keys work in an entry's editor too, outside its text fields, and on
-    every other view of the plan.
+    Both keys work in an entry's editor too, and on every other view of the
+    plan. In a text field you have typed in, they undo and redo the typing.
   - **Lane heights.** A lane grows by itself to hold its entries. Drag the
     bottom edge of its name, as you would a spreadsheet row, to make it
     taller (or use the up and down arrow keys there); it still grows past that
