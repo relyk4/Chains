@@ -126,14 +126,11 @@ const SCENES: Record<string, Scene> = {
     await size(s.p, 1600, 700); await s.p.keyboard.press('Control+k'); await s.p.keyboard.type('take pay', { delay: 30 }); await s.p.waitForTimeout(500);
     await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(400); await s.aim('#qf', 16, 0);
   } },
-  'undo-stays': { w: 600, async run(s) {
-    await tab(s.p, 'grid', 1100, 760); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
-    const say = async (t: string, enter = true) => { await s.p.keyboard.type(t, { delay: 30 }); await s.p.waitForTimeout(400); if (enter) await s.p.keyboard.press('Enter'); await s.p.waitForTimeout(400) };
-    for (const [what, act, to] of [['take pay', 'Change owner', 'Tom'], ['test on', 'Move to sprint', 'Sprint 10']] as const) {
-      await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(300); await say(what, false);
-      await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(300); await say(act); await say(to);
-    }
-    await s.p.screenshot({ path: '/tmp/dt/u.png' }); const b = await s.box('.toasts'); s.at = { x: Math.round(b.x + b.width / 2 - s.w / 2), y: Math.round(b.y + b.height - s.h) };
+  'undo-stays': { w: 704, async run(s) {
+    await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
+    await size(s.p, 704, 440); await s.p.waitForTimeout(4500); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
+    for (const what of ['Launch day', 'Payment contract']) { await s.p.locator(`[data-rm][role=button][aria-label*="${what}"]`).focus(); await s.p.keyboard.press('Delete'); await s.p.waitForTimeout(400) }
+    s.at = { x: 0, y: 0 };
   } },
   'roadmap-export': { w: 680, async run(s) {
     await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();

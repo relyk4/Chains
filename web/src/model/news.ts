@@ -161,11 +161,11 @@ export const ENTRIES: readonly Entry[] = [
         text: 'Open search and type part of a task\'s name. With it marked, press Ctrl+K (Cmd+K on a Mac) or choose Actions, and pick what to do.' },
     ] },
   { id: 'undo-stays', kind: 'update', date: '2026-12-28', title: 'Undo stays until its time is up', need: { edit: true, items: true },
-    text: 'After a change, the message with Undo no longer goes when the next one comes. Its time stands still while you point at it, and each Undo takes back its own change.',
-    pictures: [{ name: 'undo-stays', alt: 'Two messages at the foot of the Grid, one for each change, and each with its own Undo' }],
+    text: 'Delete something, and the message with Undo no longer goes when the next one comes. Its time stands still while you point at it.',
+    pictures: [{ name: 'undo-stays', alt: 'Two messages at the foot of the roadmap, one for each thing deleted, and each with its own Undo' }],
     steps: [
       { id: 'undo', go: 'map', at: '#undo', title: 'Two ways back', pic: 0,
-        text: 'The message at the bottom takes back that one change; F8 goes to the newest. This button goes back through your edits one at a time.' },
+        text: 'Undo in a message at the bottom takes back what it says; F8 goes to the newest one. When it has gone, this button goes back one edit at a time.' },
     ] },
 ];
 
