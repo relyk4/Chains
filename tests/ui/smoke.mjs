@@ -35,6 +35,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok($$('#plans [data-plan]').length === 1 && $('#ttl').value === 'Sample plan', 'the sample plan, the server\'s only plan, opens');
   ok(/^6 of 22 done · \d+%$/.test($('#tal .ptx').textContent) && $$('#tal .pbs').length >= 4 && $$('#tal .pbs').every(b => /^[1-9]\d* /.test(b.getAttribute('aria-label'))), 'the summary shows task progress and a bar split by status, labelled with counts');
   ok(!$('#note').hidden, 'the sample note shows on the sample plan');
+  // No sign-in, so no team features: coming back to the tab asks for the plans and for nothing of a team's.
+  {const real = w.fetch, asked = [];
+    w.fetch = (u, o) => {asked.push(new URL(String(u), base).pathname.replace(/^.*\/api\//, '')); return real(u, o)};
+    d.dispatchEvent(new w.Event('visibilitychange')); await until(() => asked.includes('plans'), 'the plans asked for'); await settle(); await settle(); w.fetch = real;
+    const other = asked.filter(p => !/^plans(\/|$)/.test(p) || /\/comments$/.test(p));
+    ok(!other.length, 'without a sign-in, coming back to the tab asks for no team data' + (other.length ? ': ' + other.join(', ') : ''))}
 
   // More holds only this plan; app-scoped actions sit in Settings > Plans (decision 36)
   $('#more-btn').click(); await settle();
