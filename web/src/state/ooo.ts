@@ -35,8 +35,9 @@ export interface CalPerson { id: number; name: string; role: string; can_edit: b
 /** Who's out (#206) in your team over the next ten working days, `from` to `to`: whole days off as stretches, today's
  * absentees first, and the team's holidays in the window. */
 export interface OutSoon { from: string; to: string; people: { person_id: number; name: string; spans: Span[] }[]; holidays: { date: string; name: string }[] }
-/** half_days: an admin allows half-day PTO (#202). */
-export interface CalData { team_id: number | null; today: string; tz: string; from: string; to: string; out_today: number; out_soon: OutSoon; people: CalPerson[]; ooo: OooEntry[]; worked: { person_id: number; day: string }[]; bank: Banks; half_days: boolean }
+/** half_days: an admin allows half-day PTO (#202). before_start: federal holidays from before a person's start date (#828),
+ * which aren't booked as Holiday for them. */
+export interface CalData { team_id: number | null; today: string; tz: string; from: string; to: string; out_today: number; out_soon: OutSoon; people: CalPerson[]; ooo: OooEntry[]; worked: { person_id: number; day: string }[]; before_start: { person_id: number; day: string }[]; bank: Banks; half_days: boolean }
 
 /** The Calendar's tabs (#209): Team, a person-by-day grid; Week, hours down the side; Month, weeks as rows like Google
  * Calendar's (#191); Year, twelve small months (#223); Time off, PTO hours and Holiday banks (#210); Capacity (#105); and Workload (#411), each person's assigned SP
@@ -48,6 +49,17 @@ const CAL_VIEWS: readonly CalView[] = ['team', 'week', 'month', 'year', 'timeoff
  * undefined: their own. span: the PI or sprint the Team tab plans (#227), loaded instead of the month. */
 export const calPick = cell<{ month: string; week: string; view: CalView; team?: number | null; span?: { from: string; to: string } }>({ month: '', week: '', view: 'team' });
 export const calendar = cell<CalData | null>(null);
+/** The federal holidays among `fed` that are `person`'s: those from before their start date aren't (#828). */
+export function fedOf(data: CalData, person: number, fed: ReadonlySet<string>): ReadonlySet<string> {
+  const not = data.before_start.filter(b => b.person_id === person).map(b => b.day);
+  return not.length ? new Set([...fed].filter(d => !not.includes(d))) : fed;
+}
+/** Federal holiday `d` for `ps`: how many have it as Holiday, and who worked it. Someone who hadn't started has neither (#828). */
+export function fedCount(data: CalData, ps: readonly CalPerson[], d: string): { off: number; worked: CalPerson[] } {
+  const on = (l: readonly { person_id: number; day: string }[], p: CalPerson) => l.some(x => x.day === d && x.person_id === p.id);
+  const mine = ps.filter(p => !on(data.before_start, p)), worked = mine.filter(p => on(data.worked, p));
+  return { off: mine.length - worked.length, worked };
+}
 
 const monthEnd = (m: string) => `${m}-${String(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate()).padStart(2, '0')}`;
 /** Do the Week, Month and Year views start weeks on Monday? An admin's Calendar option (#530); Sunday by default. The
@@ -155,6 +167,10 @@ export const deleteOoo = (o: OooEntry) => change<unknown>('DELETE', '/api/ooo/' 
 export async function setFloatDefault(allowance: number) { await api('PUT', '/api/floating/default', { allowance }); await loadOoo() }
 export async function setFloatOwn(person: number, allowance: number | null) { await api('PUT', '/api/floating/people/' + person, { allowance }); await loadOoo() }
 export async function setBanking(mode: Banking) { await api('PUT', '/api/floating/banking', { mode }); await loadOoo() }
+
+/** The federal holidays `person` worked, as far as `data` holds them (#208): working days for them. */
+export const workedBy = (data: CalData, person: number): Set<string> => new Set([...data.worked.filter(w => w.person_id === person).map(w => w.day),
+  ...(data.bank.people.find(b => b.person_id === person)?.federal.filter(h => h.worked).map(h => h.date) ?? [])]);
 
 /** Mark a federal holiday worked for `person` (#208), or take that back (it's booked as Holiday again). Errors reach
  * the caller; the calendar and capacity reload. */
