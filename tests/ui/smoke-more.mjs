@@ -1156,6 +1156,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const n = $('#f-notes'), pclick2 = (el, x = 5, y = 5, x2 = x) => {fire(el, 'pointerdown', x, y); fire(el, 'pointerup', x2, y); el.dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, clientX: x2, clientY: y}))};
       pclick2($('#dr .info')); pclick2($('#tal'), 5, 5, 60); $('#tal').click(); await settle();
       ok(open(), 'clicks inside the editor, a press that moved and keyboard clicks leave it open');
+      // The suggestions are drawn outside the panel: a press on one is still the panel's (#995).
+      {const t = $('#f-labels'); t.focus(); t.click(); await settle(); const row = $('.sug-m [role=option]'), l = row?.textContent; if (row) pclick2(row); await settle();
+        ok(l && open() && $('#dr').textContent.includes(l), `a press on a suggested label takes it and leaves the editor open (${l})`)}
       n.focus(); setta(n, 'Typed before clicking away');
       pclick2($('#rail .brand')); await settle();
       ok(!open() && !$('#dr').contains(d.activeElement), 'clicking the sidebar closes the editor');
