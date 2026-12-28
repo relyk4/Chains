@@ -167,9 +167,9 @@ const server = Bun.spawn(['bun', 'run', 'server/main.ts', '--port', String(PORT)
 let b: Browser | undefined;
 /** Its own word that it runs: an answer on the port could come from another server, whose people this would rename. */
 async function started() {
-  let said = '';
-  for await (const x of server.stdout) { said += Buffer.from(x).toString(); if (said.includes('running at')) return }
-  throw new Error('the server for the pictures did not start');
+  const out = server.stdout.getReader();
+  for (let said = ''; !said.includes('running at');) { const { done, value } = await out.read(); if (done) throw new Error('the server for the pictures did not start'); said += Buffer.from(value).toString() }
+  out.releaseLock();
 }
 try {
   await started();
