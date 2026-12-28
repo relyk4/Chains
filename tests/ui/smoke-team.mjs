@@ -965,7 +965,12 @@ try {
   $('#feed-new').click(); await until(() => $('#feed-url'), 'the feed address');
   const feedUrl = $('#feed-url').value, feedRes = await fetch(feedUrl);
   ok(/\/feed\/[\w-]{32}\.ics$/.test(feedUrl) && feedRes.status === 200 && (await feedRes.text()).startsWith('BEGIN:VCALENDAR'), 'Make my address gives a feed that loads without a sign-in: ' + feedUrl);
+  // #1004: a copy the browser refuses says how to do it by hand, until one works; a new address isn't "Copied"
+  {const copy = async () => {$('#feed-copy').click(); await settle(); return [$('#feed-copy').textContent, /^Copy didn't work here: select the address/.test($('#feed-dlg [role=alert]')?.textContent)].join()}, none = await copy();
+    let got = ''; Object.defineProperty(A.w.navigator, 'clipboard', {configurable: true, value: {writeText: async t => {got = t}}}); const done = await copy(); delete A.w.navigator.clipboard;
+    ok(none === 'Copy,true' && done === 'Copied,false' && got === feedUrl, `Copy puts the feed address on the clipboard, or says how to copy it by hand: ${none} then ${done}`)}
   $('#feed-new').click(); await until(() => $('#feed-url')?.value !== feedUrl, 'a new feed address');
+  ok($('#feed-copy').textContent === 'Copy', 'a new address starts out not copied');
   // That the old address then 404s is pinned by tests/api/feed.test.ts.
   $('#feed-off').click(); await until(() => $('#feed-none'), 'the feed turned off');
   $('#feed-close').click(); await settle();
