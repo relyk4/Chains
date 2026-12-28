@@ -187,6 +187,8 @@ const STATES: State[] = [
   // #564: the connection lines on the map's timeline, and on the Gantt with two features collapsed (their tasks' ends as labels).
   { name: 'map-timeline', run: async p => { await press('#grid .tlh [data-tl=toggle]')(p); await p.waitForSelector('#grid .tlb') } },
   { name: 'gantt-hidden-ends', run: async p => { await view('gantt')(p); for (const c of ['1.1', '2.2']) await p.evaluate(x => [...document.querySelectorAll('#ganttv .tll')].find(r => r.querySelector('.cd')?.textContent === x)!.querySelector<HTMLElement>('.car')!.click(), c); await p.waitForTimeout(150) } },
+  // The task pickers (#564): a milestone's, and an external's with its Start and Finish.
+  ...[['ms', 'M3'], ['ext', 'X3']].map(([k, c]) => ({ name: 'gantt-pick-' + k, run: async (p: Page) => { await view('gantt')(p); await p.evaluate(s => document.querySelector<HTMLElement>(`#ganttv .tmk[aria-label^="${s} "]`)!.click(), c!); await p.waitForTimeout(250) } })),
   { name: 'rel-list', run: view('rel') },
   // The Backlog (#742): the current sprint, the ones after it (one empty) and the Backlog section.
   { name: 'backlog', run: view('backlog') },
