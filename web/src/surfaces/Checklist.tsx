@@ -22,7 +22,9 @@ export function Checklist({ it, add: addId = 'f-ckadd' }: { it: Item; add?: stri
   return <div className="ckl">
     {cs.length ? <ul>{cs.map((c, i) => <li key={c.id} className={c.done ? 'done' : undefined}>
       <Checkbox checked={!!c.done} aria-label={`Done: ${c.t || 'untitled step'}`} data-ck={c.id} onChange={v => edit(it.id, l => { const x = l.find(y => y.id === c.id); if (!x) return; if (v) x.done = true; else delete x.done })} />
-      <input value={c.t} maxLength={CHECK_LEN} aria-label={`Checklist step ${i + 1}`} onFocus={beginEdit} onChange={e => { const v = e.target.value; edit(it.id, l => { const x = l.find(y => y.id === c.id); if (x) x.t = v }, true) }} />
+      <input value={c.t} maxLength={CHECK_LEN} aria-label={`Checklist step ${i + 1}`} onFocus={beginEdit} onChange={e => { const v = e.target.value; edit(it.id, l => { const x = l.find(y => y.id === c.id); if (x) x.t = v }, true) }}
+        // A step left with no words goes, as adding one without words does nothing (#616). Undo sees one change with the typing.
+        onBlur={e => { if (!e.target.value.trim()) edit(it.id, l => { const x = l.findIndex(y => y.id === c.id); if (x >= 0) l.splice(x, 1) }, true) }} />
       {cs.length > 1 ? <><IconButton icon="chev-up" label="Move step up" className="sm" disabled={!i} onClick={() => shift(it.id, i, -1)} /><IconButton icon="chev-down" label="Move step down" className="sm" disabled={i === cs.length - 1} onClick={() => shift(it.id, i, 1)} /></> : null}
       <IconButton icon="trash" label="Remove step" className="sm" onClick={() => edit(it.id, l => { const x = l.findIndex(y => y.id === c.id); if (x >= 0) l.splice(x, 1) })} />
     </li>)}</ul> : null}

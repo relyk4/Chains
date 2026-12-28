@@ -35,6 +35,7 @@ export const SHEET: [Group, [string, string][]][] = [
     ['Esc', 'Close a dialog, menu or the editor (the item stays selected); press again to clear the selection; cancel a drag; leave full screen'],
     ['← →', 'On the view tabs: switch between Map, Grid, Gantt, Releases, Board, Backlog and Metrics'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
+    ['Alt + ← →', 'On a step\'s edge on the map: resize every step without its own width'],
   ]],
   ['Go to', [
     ['G then M', 'Dependency map'], ['G then G', 'Grid'], ['G then T', 'Gantt'], ['G then R', 'Releases'], ['G then B', 'Board'], ['G then K', 'Backlog'], ['G then I', 'Metrics'],

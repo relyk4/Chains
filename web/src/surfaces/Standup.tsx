@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { monDay } from '../../../shared/dates';
 import { freezeLinks, hasLinks } from '../model/textLinks';
 import { useStore } from '../state/hooks';
-import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, saveCheckIn, showStandup, standupAt, standupDay, standupHistory, type Blocker, type Entry } from '../state/standup';
+import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, retryStandup, saveCheckIn, showStandup, standupAt, standupDay, standupErr, standupHistory, standupTeams, type Blocker, type Entry } from '../state/standup';
 import { people } from '../state/team';
 import { toast } from '../state/store';
 import { useRaidOn } from '../state/raid';
@@ -16,9 +16,10 @@ import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
-import { Card, CardHead, CardList, CardText, Empty, FieldGroup, Meta, RowMenu, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, Section, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { LinkText, LinkTextArea } from './LinkText';
+import { ChatButton, ChatPanel } from './Chat';
 import { ToolPage } from './ToolPage';
 import { when } from './Retro';
 
@@ -30,17 +31,17 @@ export function StandupButton({ on }: { on: boolean }) {
 }
 
 export function Standup() {
-  const d = standupDay.use(), at = standupAt.use(), p = people.use(), [hist, setHist] = useState<{ person: number | null; name: string } | null>(null);
+  const d = standupDay.use(), at = standupAt.use(), err = standupErr.use(), p = people.use(), [hist, setHist] = useState<{ person: number | null; name: string } | null>(null);
   const day = d?.day ?? at.day, isToday = !!d && d.day === d.today;
-  const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
+  const teams = standupTeams(p);
   const shift = (n: number) => { if (!d) return; const t = new Date(d.day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); const s = t.toISOString().slice(0, 10); pickStandup(at.team, s >= d.today ? null : s) };
   // Keyed on your saved check-in, so a save (which gives new blockers their ids) refreshes the drafts.
   const mine = d?.entries.find(e => e.mine);
   const mineHere = !!d && (d.team_id ?? null) === (p?.me.team_id ?? null);
-  return <ToolPage id="standup" className="su" icon="coffee" title="Standup" narrow>
+  return <ToolPage id="standup" className="su" icon="coffee" title="Standup" narrow end={<ChatButton module="standup" room={isToday ? `standup:${d.team_id ?? 'none'}` : null} />}>
       <Toolbar>
-        <Select id="su-team" aria-label="Team" value={at.team || String(p?.me.team_id ?? 'none')} onChange={v => pickStandup(v === String(p?.me.team_id ?? 'none') ? '' : v, at.day)}
-          options={[...teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'No team' }]} />
+        {teams.length > 1 ? <Select id="su-team" aria-label="Team" value={at.team || String(p?.me.team_id ?? 'none')} onChange={v => pickStandup(v === String(p?.me.team_id ?? 'none') ? '' : v, at.day)} options={teams} />
+          : <b className="su-team" id="su-team-name">{teams[0]?.l ?? ''}</b>}
         <button className="btn sm" id="su-prev" aria-label="Day before" onClick={() => shift(-1)}><Ico n="chev-left" /></button>
         <DateField id="su-day" aria-label="Day" value={day ?? ''} max={d?.today} clearable={false} onChange={v => { if (v) pickStandup(at.team, d && v >= d.today ? null : v) }} />
         <button className="btn sm" id="su-next" aria-label="Day after" disabled={isToday} onClick={() => shift(1)}><Ico n="chev-right" /></button>
@@ -48,12 +49,13 @@ export function Standup() {
         <span className="grow"></span>
         <button className="btn sm" id="su-team-hist" onClick={() => setHist({ person: null, name: d?.team ?? 'No team' })}><Ico n="history" />Team history</button>
       </Toolbar>
-      {!d ? <Skeleton label="Loading the day's check-ins" /> : <>
+      {!d ? (err ? <ErrorRetry id="su-err" retryId="su-retry" onRetry={retryStandup}>{`Couldn't load the standup: ${err}`}</ErrorRetry> : <Skeleton label="Loading the day's check-ins" />) : <>
         {mineHere ? <MyCheckIn key={`${d.day}:${mine?.id ?? ''}:${mine?.updated ?? ''}`} day={d.day} entry={mine ?? null} /> : null}
         {d.waiting.length ? <Meta id="su-waiting" icon="clock">{`Not checked in yet: ${d.waiting.map(w => w.name).join(', ')}`}</Meta> : null}
         {d.entries.length ? <CardList id="su-entries">{d.entries.map(e => <li key={e.id}><EntryCard e={e} onName={() => setHist({ person: e.person_id, name: e.name })} /></li>)}</CardList>
           : <Empty id="su-none" icon="users">No check-ins for this day yet.</Empty>}
       </>}
+    <ChatPanel />
     <History who={hist} onClose={() => setHist(null)} />
   </ToolPage>;
 }

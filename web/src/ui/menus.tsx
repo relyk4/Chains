@@ -45,8 +45,8 @@ export function Menu(p: Common) {
     </DM.Portal>
   </DM.Root>;
 }
-/** A menu item: a <button role=menuitem>. onSelect runs after the menu closes. */
-export function Item({ onSelect, disabled, tip, children, ...rest }: { onSelect?: () => void; disabled?: boolean; tip?: string; children: ReactNode } & Partial<Record<`data-${string}` | 'id' | 'className' | 'aria-label', string>>) {
+/** A menu item: a <button role=menuitem>. onSelect runs as the menu closes; its event's preventDefault keeps it open. */
+export function Item({ onSelect, disabled, tip, children, ...rest }: { onSelect?: (e: Event) => void; disabled?: boolean; tip?: string; children: ReactNode } & Partial<Record<`data-${string}` | 'id' | 'className' | 'aria-label', string>>) {
   return <Tip tip={tip} side="right"><DM.Item asChild disabled={disabled} onSelect={onSelect}><button {...rest} aria-disabled={disabled ? 'true' : undefined}>{children}</button></DM.Item></Tip>;
 }
 export function Check({ id, checked, onSelect, disabled, tip, children }: { id: string; checked: boolean; onSelect: () => void; disabled?: boolean; tip?: string; children: ReactNode }) {
@@ -55,14 +55,16 @@ export function Check({ id, checked, onSelect, disabled, tip, children }: { id: 
 export const Sep = () => <DM.Separator asChild><hr /></DM.Separator>;
 
 /** A popover; labelledBy names its heading instead of label, data its data-* attributes (the Legend's data-view). */
+/** back: takes the focus as it closes, in place of its button, unless a click put it elsewhere (the emoji picker, #863). */
 /** side 'right' opens beside its trigger (the sidebar's Inbox, so it covers the page rather than the sidebar's buttons). */
-export function Pop(p: Common & { role?: string; labelledBy?: string; side?: 'right'; data?: Partial<Record<`data-${string}`, string>> }) {
+export function Pop(p: Common & { role?: string; labelledBy?: string; side?: 'right'; back?: () => void; data?: Partial<Record<`data-${string}`, string>> }) {
   const [open, setOpen] = useOpen(p), cls = usePopClass(p.className ?? 'menu');
   return <PO.Root open={open} onOpenChange={setOpen}>
     <PO.Trigger asChild aria-controls={p.id}>{p.trigger}</PO.Trigger>
     <PO.Portal>
       <PO.Content {...p.data} id={p.id} className={cls} aria-label={p.label} aria-labelledby={p.labelledBy} role={p.role ?? 'dialog'} tabIndex={-1} {...place} {...(p.side ? { side: p.side, sideOffset: 12 } : {})}
         style={inFlow('popover')}
+        onCloseAutoFocus={p.back && (e => { e.preventDefault(); if (!document.activeElement || document.activeElement === document.body) p.back!() })}
         // Popovers focus themselves, not their first field.
         onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}>
         {p.children}
