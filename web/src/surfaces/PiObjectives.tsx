@@ -140,10 +140,11 @@ export function VotePanel({ s }: { s: PiSection }) {
       <span className="grow"></span>
       {s.can_edit ? <button className="btn sm" id="pio-close" onClick={() => setVoteOpen(s, !v.open).catch((e: Error) => toast('Couldn\'t change the vote: ' + e.message))}>{v.open ? 'Close vote' : 'Reopen vote'}</button> : null}
     </div>
-    {s.can_vote && v.open ? <div className="seg pio-fist" id="pio-fist" role="group" aria-label="Your confidence, 1 to 5">
+    {s.can_vote && v.open ? <div className="seg pio-fist" id="pio-fist" role="group" aria-label="Your confidence, 1 to 5" aria-describedby="pio-who">
       {FIST.map(n => <button key={n} type="button" data-fist={n} aria-pressed={v.mine?.value === n} aria-label={`${n}, ${FIST_SAY[n - 1]}`}
         onClick={() => castVote(s, v.mine?.value === n ? null : n, n <= 2 ? reason : undefined).catch(fail)}>{n}</button>)}
     </div> : null}
+    {s.can_vote && v.open ? <p className="hint" id="pio-who">Everyone on the team sees your vote with your name.</p> : null}
     {/* The team reads the answer with the voter's name and vote (decision 105, #773), so the question says so (#645). */}
     {s.can_vote && v.open && v.mine && v.mine.value <= 2 ? <><form className="pio-why" onSubmit={e => { e.preventDefault(); castVote(s, v.mine!.value, reason).then(() => toast('Thanks. The team sees why, with your name and vote.'), fail) }}>
       <label className="field">What would raise your confidence?<input id="pio-reason" maxLength={500} aria-describedby="pio-why-who" value={reason} onChange={e => setReason(e.target.value)} /></label>

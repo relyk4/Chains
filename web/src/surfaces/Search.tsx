@@ -3,7 +3,7 @@
 // and Page Up go between groups, Ctrl/Cmd+Enter shows every match in this plan on the map, Grid or Gantt.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { isEmpty, parseQuery, tooLong } from '../../../shared/search';
-import { drawable, planPool } from '../model/search';
+import { drawable, freshPicks, planPool, type Recent } from '../model/search';
 import { clearHits, hits, recent, searchRemote, showHits, stepHit, type Remote } from '../state/search';
 import { useGridView } from '../state/gridViews';
 import { usePlan, useStore, useView } from '../state/hooks';
@@ -11,6 +11,7 @@ import { sprints } from '../state/sprints';
 import { people } from '../state/team';
 import { useDecOn } from '../state/decisions';
 import { useRaidOn } from '../state/raid';
+import type { Computed, Plan } from '../model/types';
 import { today } from '../../../shared/dates';
 import { isMac } from '../state/platform';
 import { KEY } from '../state/shortcuts';
@@ -50,6 +51,14 @@ function Chips({ q, setQ }: { q: string; setQ: (s: string) => void }) {
   })}</div>;
 }
 
+/** What a recent pick of the open plan is called now; null once it is gone. */
+function nameIn(S: Plan, C: Computed, p: Recent): string | null {
+  const x = p.kind === 'rel' ? S.releases.find(r => r.id === p.id) : p.kind === 'item' ? C.map[p.id] : undefined;
+  if (x) return x.name || 'Untitled';
+  const e = p.kind === 'dec' ? S.decisions?.find(d => d.id === p.id) : p.kind === 'raid' ? S.raid?.find(r => r.id === p.id) : undefined;
+  return e ? e.title || 'Untitled' : null;
+}
+
 /** The server's answer for the query, debounced; dropped when a newer query replaced it. */
 function useRemote(open: boolean, q: string, cur: string | null): [Remote | null, string] {
   const [st, setSt] = useState<{ q: string; r: Remote | null; err: string }>({ q: '', r: null, err: '' });
@@ -80,7 +89,7 @@ export function QuickFind() {
   const close = () => { back.stay(); setView({ findOpen: false }) };
   const runCmd = (run: () => void) => { const from = findFrom; close(); setTimeout(() => { if (from?.isConnected) from.focus(); run() }) };
   const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, q, query, S, cur, remote, remoteErr, more, close, setQ, setMore: k => setMoreS(new Set(more).add(k)), runCmd };
-  const { groups, planHits } = open ? buildGroups(ctx, rec) : { groups: [], planHits: [] };
+  const { groups, planHits } = open ? buildGroups(ctx, { ...rec, picks: freshPicks(rec.picks, plans, cur, p => nameIn(S, C, p)) }) : { groups: [], planHits: [] };
   const flat: { o: Opt; g: Group }[] = groups.flatMap(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => ({ o, g })));
   const sel = Math.min(at, Math.max(0, flat.length - 1));
   useEffect(() => { document.getElementById('qf-o' + sel)?.scrollIntoView?.({ block: 'nearest' }) }, [sel, flat.length]);

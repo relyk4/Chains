@@ -5,7 +5,7 @@ import * as Form from '@radix-ui/react-form';
 import { useState, type FormEvent } from 'react';
 import { auth } from '../state/api';
 import { useStore } from '../state/hooks';
-import { Field, FormError, NEW_MIN, NewPasswordMessages, Password, SameMessage, SetupCode, Text, useSend, val } from '../ui/authForm';
+import { CODE_LEN, Field, FormError, NEW_MIN, NewPasswordMessages, Password, SameMessage, SetupCode, Text, useSend, val } from '../ui/authForm';
 import { Logo } from '../ui/Logo';
 
 const reload = () => location.reload();
@@ -19,8 +19,8 @@ function SignInForm() {
   };
   return <Form.Root id="au-signin" onSubmit={submit} onChange={clear}>
     <h2>Sign in</h2>
-    <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="username" /></Field>
-    <Field name="password" label="Password" err={errs.password}><Password current /></Field>
+    <Field name="login" label="Username" empty="Enter your username" err={errs.login}><Text autoFocus autoComplete="username" /></Field>
+    <Field name="password" label="Password" empty="Enter your password" err={errs.password}><Password current /></Field>
     <FormError err={errs.form} />
     <Form.Submit className="btn pri au-go" id="au-go" disabled={busy}>Sign in</Form.Submit>
     <p className="hint">Forgot your password? Ask an admin or your team's PM to set a temporary one.</p>
@@ -28,10 +28,13 @@ function SignInForm() {
 }
 
 function SetupForm() {
-  const { busy, errs, setErrs, send, clear } = useSend(), [code, setCode] = useState('');
+  const { busy, errs, setErrs, send, clear } = useSend(), [code, setCode] = useState(''), short = code.length < CODE_LEN;
+  // On the button, not in submit: the browser's own check of the empty fields stops a submit first, and the code is to
+  // be marked along with them.
+  const check = () => { if (short) setErrs({ code: code ? `Enter all ${CODE_LEN} characters of the setup code` : 'Enter the setup code' }) };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (code.length < 8) { setErrs({ code: 'Enter all 8 characters of the setup code' }); return }
+    if (short) return;
     const fd = new FormData(e.currentTarget);
     send(() => auth.setup({ code, login: val(fd, 'login').trim(), name: val(fd, 'name').trim(), password: val(fd, 'password') }), reload);
   };
@@ -44,21 +47,21 @@ function SetupForm() {
       <span className="fmsg hint">The server printed it in its console when it started, and saved it as setup-code.txt in its data folder.</span>
       {errs.code ? <Form.Message forceMatch className="fmsg ferr">{errs.code}</Form.Message> : null}
     </Form.Field>
-    <Field name="name" label="Your name" err={errs.name} hint="Shown next to your changes"><Text autoComplete="name" /></Field>
-    <Field name="login" label="Username" err={errs.login}><Text autoComplete="username" /></Field>
-    <Field name="password" label="Password" err={errs.password} hint={`At least ${NEW_MIN} characters`}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
-    <Field name="confirm" label="Confirm password"><Password /><SameMessage /></Field>
+    <Field name="name" label="Your name" empty="Enter your name" err={errs.name} hint="Shown next to your changes"><Text autoComplete="name" /></Field>
+    <Field name="login" label="Username" empty="Enter a username" err={errs.login}><Text autoComplete="username" /></Field>
+    <Field name="password" label="Password" empty="Enter a password" err={errs.password} hint={`At least ${NEW_MIN} characters`}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
+    <Field name="confirm" label="Confirm password" empty="Type the password again"><Password /><SameMessage /></Field>
     <FormError err={errs.form} />
-    <Form.Submit className="btn pri au-go" id="au-go" disabled={busy}>Create admin account</Form.Submit>
+    <Form.Submit className="btn pri au-go" id="au-go" disabled={busy} onClick={check}>Create admin account</Form.Submit>
   </Form.Root>;
 }
 
 /** After signing in with a temporary password: choose your own before anything else. */
 export function ChangeFields({ current, autoFocus, errs }: { current: boolean; autoFocus?: boolean; errs: Partial<Record<string, string>> }) {
   return <>
-    {current ? <Field name="current" label="Current password" err={errs.current}><Password current autoFocus={autoFocus} /></Field> : null}
-    <Field name="password" label="New password" err={errs.password} hint={`At least ${NEW_MIN} characters`}><Password minLength={NEW_MIN} autoFocus={autoFocus && !current} /><NewPasswordMessages /></Field>
-    <Field name="confirm" label="Confirm new password"><Password /><SameMessage /></Field>
+    {current ? <Field name="current" label="Current password" empty="Enter your current password" err={errs.current}><Password current autoFocus={autoFocus} /></Field> : null}
+    <Field name="password" label="New password" empty="Enter a new password" err={errs.password} hint={`At least ${NEW_MIN} characters`}><Password minLength={NEW_MIN} autoFocus={autoFocus && !current} /><NewPasswordMessages /></Field>
+    <Field name="confirm" label="Confirm new password" empty="Type the new password again"><Password /><SameMessage /></Field>
   </>;
 }
 
