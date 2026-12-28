@@ -28,6 +28,8 @@ export const K = {
   syncseen: (id: string) => 'planner.syncseen.' + id,
   /** Per plan (#187): my private Grid views (JSON) and the id of the Grid view I last used. */
   gviews: (id: string) => 'planner.gviews.' + id, gview: (id: string) => 'planner.gview.' + id,
+  /** Per plan (#746): the team's sprint names by id (JSON), as this browser last saw them. */
+  spn: (id: string) => 'planner.spn.' + id,
   /** Per plan (#335): the version compared with, JSON {vid, note, ts}; absent with comparing off. */
   base: (id: string) => 'planner.base.' + id,
   /** Session only: the integrations admin token. */

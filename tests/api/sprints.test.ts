@@ -1,9 +1,11 @@
 // SprintsTest: sprints and story point capacity (#105) with demo sign-in's sample people: sprints that can't overlap,
 // their working days, planned SP per person with the OOO days beside it, copying forward, who may change what, the
 // change log and revisions (#135), and the tracker ids kept for a later Jira sync.
-import { describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import { dayNum, isoDay } from "../../shared/dates";
-import { ADA, demoServer, inOrder, MO, NIA, PAT, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, MO, NIA, PAT, removeDir, request, startServer, stopServer, tempDir, type Json, type Server } from "./helpers";
 
 describe("SprintsTest", () => {
   const id: Record<string, number> = {};
@@ -249,4 +251,76 @@ describe("SprintsByHandTest", () => {
     expect([r.state, r.end]).toEqual(["active", day]);
     expect(r.note).toContain("no longer fits. That overlaps B");
   });
+});
+
+// A renamed sprint goes by its new name in every plan of its team (#746), or in none.
+describe("SprintRenameTest", () => {
+  let tmp = "", srv: Server;
+  beforeAll(async () => { tmp = tempDir(); srv = await startServer(tmp, ["--demo-users"]) });
+  afterAll(async () => { await stopServer(srv); removeDir(tmp) });
+  const call = (who: string, method: string, path: string, body?: Json) => request(srv.port, method, path, body, { "X-Demo-User": who });
+  const as = async (who: string, method: string, path: string, body?: Json): Promise<Json> => { const [c, r] = await call(who, method, path, body); expect([c < 300, r]).toEqual([true, r]); return r };
+  const sprint = async (name: string): Promise<Json> => (await as(PAT, "GET", "/api/sprints")).sprints.find((s: Json) => s.name === name);
+  const items = (n: string) => [{ id: "o", type: "obj", name: "O" }, { id: "f", type: "feat", parent: "o", name: "F", sprint: n }, { id: "t", type: "task", parent: "f", name: "T", sprint: n }, { id: "m", type: "ms", name: "M", sprint: n }, { id: "x", type: "task", parent: "f", name: "X", sprint: "Sprint 1" }];
+  const make = async (name: string, team: number | null) => {
+    const p = await as(ADA, "POST", "/api/plans", { name, data: { title: name, items: items("Sprint 9"),
+      filters: [{ id: "q1", name: "Mine", q: 'sprint:"Sprint 9" OR sprint:"Sprint 1"' }], gridViews: [{ id: "v1", name: "Now", cols: [{ k: "name" }], sort: [], filt: { sprint: ["Sprint 9", "Sprint 1"] }, group: "none" }],
+      roadmap: { lanes: [{ id: "l", name: "L" }], entries: [{ id: "e", lane: "l", kind: "bar", label: "Sprint 9", start: "2027-01-01", end: "2027-01-10" }] } } });
+    await as(ADA, "PATCH", `/api/plans/${p.id}`, { team });
+    return p.id as string;
+  };
+  const get = (id: string) => as(ADA, "GET", `/api/plans/${id}`);
+  const names = (p: Json) => p.data.items.map((i: Json) => i.sprint);
+  let a = "", b = "", other = "", none = "", team = 0;
+
+  inOrder({
+    async test_1_every_plan_of_the_team_follows_and_no_other() {
+      team = (await as(PAT, "GET", "/api/sprints")).team_id;
+      const t2 = (await as(ADA, "POST", "/api/teams", { name: "Others" })).id;
+      [a, b, other, none] = [await make("A", team), await make("B", team), await make("C", t2), await make("D", null)];
+      const was = Object.fromEntries(await Promise.all([a, b, other, none].map(async i => [i, await get(i)]))) as Record<string, Json>;
+      const s = await sprint("Sprint 9");
+      await as(PAT, "PATCH", `/api/sprints/${s.id}`, { name: "27.3.1", rev: s.rev });
+      for (const id of [a, b]) {
+        const p = await get(id), log = await as(ADA, "GET", `/api/plans/${id}/changes?limit=2`), vs = await as(ADA, "GET", `/api/plans/${id}/versions?limit=2`);
+        expect([p.rev, p.updated_by, names(p)]).toEqual([was[id]!.rev + 1, "Pat Manager", [undefined, "27.3.1", "27.3.1", "27.3.1", "Sprint 1"]]);
+        expect([p.data.filters[0].q, p.data.gridViews[0].filt.sprint, p.data.roadmap.entries[0].label]).toEqual(['sprint:"27.3.1" OR sprint:"Sprint 1"', ["27.3.1", "Sprint 1"], "27.3.1"]);
+        // One History line for the plan, not one per item, and a version that says so.
+        expect([log[0].field, log[0].old, log[0].new, log[0].user, log[1].rev < p.rev]).toEqual(["Sprint renamed", "Sprint 9", "27.3.1", "Pat Manager", true]);
+        expect([vs[0].rev, vs[0].note, vs[0].nchanges]).toEqual([p.rev, "Renamed sprint Sprint 9 to 27.3.1", 1]);
+        // What was saved before keeps the old name.
+        expect(names(await as(ADA, "GET", `/api/plans/${id}/versions/${vs[1].id}`))[2]).toBe("Sprint 9");
+      }
+      for (const id of [other, none]) expect(await get(id)).toEqual(was[id]);
+    },
+
+    async test_2_a_name_another_sprint_has_is_refused_and_nothing_moves() {
+      const s = await sprint("27.3.1"), was = await get(a);
+      expect((await call(PAT, "PATCH", `/api/sprints/${s.id}`, { name: "sprint 1", rev: s.rev }))).toMatchObject([400, { error: expect.stringMatching(/^sprint 1 is already a sprint's name/) }]);
+      expect((await call(MO, "PATCH", `/api/sprints/${s.id}`, { name: "Mine", rev: s.rev }))[0]).toBe(403);
+      expect(await get(a)).toEqual(was);
+      // Dates and goal alone save no plan.
+      await as(PAT, "PATCH", `/api/sprints/${s.id}`, { goal: "Ship" });
+      expect((await get(a)).rev).toBe(was.rev);
+    },
+
+    async test_3_one_plan_that_cant_be_saved_rolls_everything_back() {
+      const s = await sprint("27.3.1"), was = [await get(a), await get(b)];
+      const con = new Database(join(tmp, "planner.db"));
+      con.run(`CREATE TRIGGER no_b BEFORE UPDATE ON plans WHEN NEW.id='${b}' BEGIN SELECT RAISE(ABORT, 'no'); END`);
+      expect((await call(PAT, "PATCH", `/api/sprints/${s.id}`, { name: "Later", rev: s.rev }))[0]).toBe(500);
+      con.run("DROP TRIGGER no_b");
+      con.close();
+      expect([await get(a), await get(b)]).toEqual(was);
+      expect((await sprint("27.3.1")).rev).toBe(s.rev);
+      expect(await sprint("Later")).toBeUndefined();
+    },
+
+    async test_4_a_save_from_a_page_open_since_before_conflicts_rather_than_undoing_it() {
+      const p = await get(a), s = await sprint("27.3.1");
+      await as(PAT, "PATCH", `/api/sprints/${s.id}`, { name: "27.3.2", rev: s.rev });
+      expect((await call(ADA, "PUT", `/api/plans/${a}`, { base_rev: p.rev, data: { ...p.data, title: "A2" } }))[0]).toBe(409);
+      expect(names(await get(a))[2]).toBe("27.3.2");
+    },
+  }, test);
 });

@@ -8,6 +8,7 @@
 // (synced, synced_sp). A sync changes a value only while it is still what the tracker sent before (or empty);
 // otherwise the difference is listed as pending and the PM accepts it, or not.
 import type { Database } from "bun:sqlite";
+import { renameSprint } from "../sprintrename";
 import { can, canSee, type Person } from "../access";
 import { logTeamChange } from "../changes";
 import { CFG } from "../config";
@@ -83,7 +84,7 @@ function setState(con: Database, id: number, j: Pick<ExtSprint, "start" | "end" 
 const sent = (j: ExtSprint) => dumps({ name: j.name, start: j.start, end: j.end, ...(j.state ? { state: j.state } : {}) }, { compact: true });
 
 /** Write a sync into the team's sprints and capacity, in one transaction; `by` is who asked (null: the background poll). */
-function apply(con: Database, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
+function apply(con: Database, src: SprintSrc, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
   const ts = now(), out: Result = { created: 0, updated: 0, filled: 0, unmatched: [], skipped: [], trimmed: [], jira: [] };
   // Back-to-back sprints may share a day (one ends Wednesday, the next starts that Wednesday); Chains sprints can't
   // overlap, so the earlier one ends the day before.
@@ -130,6 +131,7 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
     if (follow) setState(con, s.id, j);
     if (FIELDS.some(f => next[f] !== s[f]) || s.board_id !== board || follow) {
       con.query('UPDATE sprints SET name=?, start=?, "end"=?, board_id=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, board, ts, s.id);
+      renameSprint(con, by, team, s.name, next.name, src.label);
       if (FIELDS.some(f => next[f] !== s[f]) || follow) out.updated++;
       logTeamChange(con, by, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
     }
@@ -192,7 +194,7 @@ async function syncTeam(src: SprintSrc, team: number, by: Person | null, manual 
       if (linkRow(con, src, team)?.link !== b.link) return;
       const at = now();
       if (list) {
-        const res = typeof list === "string" ? { ...apply(con, team, b.link, [], null), note: list } : apply(con, team, b.link, list, by && personById(con, by.id));
+        const res = typeof list === "string" ? { ...apply(con, src, team, b.link, [], null), note: list } : apply(con, src, team, b.link, list, by && personById(con, by.id));
         con.query(`UPDATE ${src.table} SET ts=?, result=?, error=NULL, error_ts=NULL WHERE team_id=?`).run(at, dumps(res, { compact: true }), team);
       } else con.query(`UPDATE ${src.table} SET error=?, error_ts=? WHERE team_id=?`).run(error, at, team);
     });
@@ -265,6 +267,7 @@ function accept(con: Database, src: SprintSrc, team: number, me: Person, b: Dict
   if (clash) return clash;
   if (next[f] === s[f]) return null;
   con.query('UPDATE sprints SET name=?, start=?, "end"=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, ts, s.id);
+  renameSprint(con, me, team, s.name, next.name);
   logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
   return null;
 }

@@ -36,12 +36,12 @@ function openHere(kind: 'item' | 'rel' | 'dec' | 'raid', id: string) {
 /** Close, leave Settings if it allows, then go. */
 function leave(close: () => void, f: () => void) { close(); if (leaveSettings()) f() }
 /** Bring a Calendar row or the plan into view once it has drawn (it loads after the switch). */
-function whenShown(sel: string, tries = 60) {
+export function whenShown(sel: string, tries = 60) {
   const el = document.querySelector(sel);
   if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); return }
   if (tries) requestAnimationFrame(() => whenShown(sel, tries - 1));
 }
-function openCal(f: () => void) { if (!store.get().v.calendar) goCalendar(); f() }
+export function openCal(f: () => void) { if (!store.get().v.calendar) goCalendar(); f() }
 
 /** The last token is a filter being typed (owner:jo): its key and what's typed so far. */
 function typingFilter(q: string): { key: string; val: string; at: number } | null {

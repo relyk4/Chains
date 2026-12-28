@@ -365,10 +365,12 @@ can type in.
   settings*), you pick from that team's PIs and sprints. Otherwise you type
   them, for example `PI 26.1` or `Sprint 4`.
 - The plan keeps the name, not a link to the Calendar, so it reads the same
-  in a download or on another server. Renaming a sprint on the Calendar
-  doesn't rename it on items; the picker shows such a value as *not on the
-  Calendar* until you pick again. So on the Calendar two PIs, or two sprints, of
-  a team can't share a name (Add sprint, Edit sprints and Repeat sprints say so),
+  in a download or on another server. Renaming a sprint, on the Calendar or in
+  the Backlog, renames it on every item in every plan of the team, and in saved
+  filters and Grid views; older versions keep the old name. Renaming a PI
+  doesn't: the picker shows the old name as *not on the Calendar* until you pick
+  again. On the Calendar two PIs, or two sprints, of a team can't share a name
+  (Add sprint, Edit sprints and Repeat sprints say so),
   a sprint needs at least one working day, and ticking a sprint another PI has
   says which PI it leaves before Save moves it.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
@@ -542,6 +544,12 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   task* at the foot of a section, which puts it in that sprint, ranked last. It
   goes into the feature of the item you have selected (else the plan's last
   feature).
+- **Create sprint** (PMs), in the toolbar and the *Backlog* section's header,
+  suggests the next name and dates after the team's last sprint. It is the same
+  sprint the Calendar shows.
+- **A sprint's ⋯**: *Edit sprint*, *Move all tasks to* another sprint or back to
+  the backlog, *Open the sprint report*, *Open in Capacity* and *Delete sprint*,
+  which puts its tasks back in the backlog. One Undo takes the tasks back.
 - **Start and close**: when the team starts its sprints by hand (*Calendar* >
   *Capacity* > ⋯), a PM has *Start sprint* or *Close sprint* in the header, and
   *Reopen sprint* in the ⋯ of a closed one that still has tasks.

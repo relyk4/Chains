@@ -20,6 +20,7 @@ import { addTask } from './bkAdd';
 import { secName } from './bkMove';
 import { Avatars } from './bkPickers';
 import { Row } from './bkRow';
+import { CreateSprint, SprintItems } from './bkSprint';
 import { ReopenItem, StateButton, StateChips } from './SprintActs';
 import { goCalendar } from './commands';
 
@@ -73,12 +74,12 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
       </div>
     </div>
     <div className="bk-shr">
-      {plain ? null : <Pills s={s} />}
+      {plain ? <CreateSprint cal={cal} id="bk-sp-new2" /> : <Pills s={s} />}
       {s.cap !== null
         ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
         : <span className="bk-cap">{`${s.sp} SP`}</span>}
       {sprint ? <StateButton s={sprint} x={ctx} /> : null}
-      <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <ReopenItem s={sprint} x={ctx} /> : null}</SectionMenu>
+      <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <><ReopenItem s={sprint} x={ctx} /><SprintItems s={sprint} canEdit={ctx.canEdit} /></> : null}</SectionMenu>
     </div>
   </header>;
 }

@@ -19,6 +19,8 @@ import { perDay } from "../shared/capacity";
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor, type Cadence } from "../shared/cadence";
 import { dateArg, err, type Reply } from "./routes";
 import { teamPis } from "./pis";
+import { renameSprint } from "./sprintrename";
+import { sameName } from "../web/src/model/core";
 import { byHand, ended, sprintState, stated, tracker } from "./sprintstate";
 
 // "end" is an SQL keyword, so it is quoted wherever it is named.
@@ -264,14 +266,19 @@ export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person
 }
 
 /** Write a sprint's edited fields, with a new revision when any changed; the caller logs it. A Reply is why not. */
-export function saveSprint(con: Database, s: SprintRow, f: SprintFields, ts: number): Reply | null {
+export function saveSprint(con: Database, me: Person, s: SprintRow, f: SprintFields, ts: number): Reply | null {
   if (f.name !== s.name || f.start !== s.start || f.end !== s.end || f.ext_id !== s.ext_id || f.board_id !== s.board_id) {
     const clash = overlap(con, s.team_id, f.start, f.end, s.id);
     if (clash) return clash;
+    // Items name their sprint, so two of one name couldn't be told apart (#746).
+    if (f.name !== s.name && (con.query("SELECT name FROM sprints WHERE team_id=? AND id!=?").all(s.team_id, s.id) as { name: string }[]).some(x => sameName(x.name, f.name))) {
+      return err(400, `${f.name} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`);
+    }
     // An edited repeating sprint is the PM's now: the cadence neither changes it nor makes its slot again.
     skipSlot(con, s);
     con.query('UPDATE sprints SET name=?, label=?, goal=?, start=?, "end"=?, ext_id=?, board_id=?, planned_end=?, cadence_start=NULL, updated=?, rev=rev+1 WHERE id=?')
       .run(f.name, f.label, f.goal, f.start, f.end, f.ext_id, f.board_id, f.end === s.end ? s.planned_end : null, ts, s.id);
+    renameSprint(con, me, s.team_id, s.name, f.name);
   } else if (f.label !== (s.label ?? null) || f.goal !== (s.goal ?? null)) {
     // Only the label or goal: a repeating sprint stays the cadence's, so a cadence change keeps the label on its slot.
     con.query("UPDATE sprints SET label=?, goal=?, updated=?, rev=rev+1 WHERE id=?").run(f.label, f.goal, ts, s.id);
@@ -333,7 +340,7 @@ export function routeSprints(method: string, p: string[], q: Map<string, string>
     }
     const f = sprintFields(b, s);
     if (Array.isArray(f)) return f;
-    const bad = saveSprint(con, s, f, ts);
+    const bad = saveSprint(con, me, s, f, ts);
     if (bad) return bad;
     const next = sprintById(con, s.id)!;
     if (next.rev !== s.rev) logTeamChange(con, me, "sprint", s.id, s.team_id, sprintRec(s), sprintRec(next), ts);

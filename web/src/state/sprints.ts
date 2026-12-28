@@ -102,15 +102,18 @@ calPick.subscribe(reload);
 calendar.subscribe(reload);
 capPick.subscribe(reload);
 
-/** Make a change, then load again. A 409 means someone saved first: say who, and show theirs. Other errors reach the
- * caller, which shows them by the form. */
-async function change(method: string, url: string, body: unknown, what: string) {
+/** Make a change, then load again. A 409 means someone saved first: say who, and show theirs; false then. Other errors
+ * reach the caller, which shows them by the form. */
+async function change(method: string, url: string, body: unknown, what: string): Promise<boolean> {
+  let ok = true;
   try { await api(method, url, body) } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 409 || e.body.error !== 'conflict') throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
     toast(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
+    ok = false;
   }
   await loadSprints();
+  return ok;
 }
 interface SprintFields { name: string; label: string | null; goal: string | null; start: string; end: string }
 export async function addSprint(team: number, f: SprintFields) {
@@ -119,8 +122,9 @@ export async function addSprint(team: number, f: SprintFields) {
 }
 export const editSprint = (s: Sprint, f: SprintFields) => change('PATCH', '/api/sprints/' + s.id, { ...f, rev: s.rev }, s.name);
 export async function deleteSprint(s: Sprint) {
-  await change('DELETE', '/api/sprints/' + s.id, { rev: s.rev }, s.name);
+  const gone = await change('DELETE', '/api/sprints/' + s.id, { rev: s.rev }, s.name);
   if (capPick.get() === s.id) capPick.set(null);
+  return gone;
 }
 /** Start a planned sprint with the dialog's edits, close the active one, or open a closed one again (#745). Errors reach
  * the caller; reopenSprint gives the server's note when the planned end no longer fits. */

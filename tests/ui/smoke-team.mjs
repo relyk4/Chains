@@ -1285,6 +1285,42 @@ try {
     ok((await list()).map(s => [s.name, s.start, s.end, s.state].join()).join() === was.map(s => [s.name, s.start, s.end, s.state].join()).join(), 'reopened and by dates again, the sprints are as they were');
     await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
     G.w.close?.(); M.w.close?.()}
+  // Sprints managed from the Backlog (#746): create, put a task in, rename, delete. The Calendar's own sprints throughout.
+  {const team = (await api(PAT, 'GET', 'people')).find(p => p.login === PAT).team_id, list = async () => (await api(PAT, 'GET', 'sprints')).sprints, n0 = (await list()).length;
+    const pl = await api(PAT, 'POST', 'plans', {name: 'Manage sprints', data: {title: 'Manage sprints', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Planned work'}]}});
+    const back = async (g, id) => {g.$(`#plans [data-plan="${id}"]`).click(); await settle(); await until(() => g.$('#ttl')?.value === 'Manage sprints', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-row[data-id=t1]'), 'its Backlog')};
+    const G = await page(PAT, html), sec = () => G.$('.bk-row[data-id=t1]').closest('.bk-sec').dataset.sprint;
+    await back(G, pl.id);
+    await until(() => G.$('#bk-sp-new')?.disabled, 'Create sprint with no team'); ok(true, 'with no team on the plan, Create sprint is off');
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team}); await G.refresh(); await until(() => G.$('#bk-sp-new') && !G.$('#bk-sp-new').disabled, 'Create sprint with a team');
+    const last = (await list()).at(-1);
+    G.$('#bk-sp-new').click(); await until(() => G.$('#sp-dlg'), 'the dialog');
+    const name = G.$('#sp-name').value; ok(name === last.name.replace(/\d+$/, d => +d + 1), 'Create sprint suggests the next name: ' + name);
+    G.$('#sp-save').click(); await until(() => !G.$('#sp-dlg') && G.$(`.bk-sec[data-sprint="${name}"]`), 'its section');
+    const made = (await list()).at(-1); ok((await list()).length === n0 + 1 && made.name === name && made.start > last.end, 'the new sprint is on the Calendar and a section at once');
+    G.$('.bk-row[data-id=t1] .bk-mv').click(); await settle(); G.$(`#bk-mv-t1 [data-mv-to="${name}"]`).click(); await saved();
+    // This browser's own filter names the sprint; it follows the rename.
+    G.$('#flt-btn').click(); await settle(); G.$(`#flt [data-fsp="${name}"]`).click(); await settle(); G.$('#flt-btn').click(); await settle();
+    const act = async a => {G.$(`.bk-sec[data-sprint="${sec()}"] .bk-shr .pt-mo, .bk-sec[data-sprint="${sec()}"] .bk-shr [aria-haspopup=menu]`).click(); await settle(); G.$(`[data-sprint-act=${a}]`).click(); await settle()};
+    await act('edit'); await until(() => G.$('#sp-dlg'), 'Edit sprint');
+    G.typeTo(G.$('#sp-name'), last.name); await settle(); G.$('#sp-save').click(); await settle();
+    ok(G.$('#sp-name').getAttribute('aria-invalid') === 'true', 'a name another sprint has is refused');
+    G.typeTo(G.$('#sp-name'), 'Hardening'); await settle(); G.$('#sp-save').click(); await until(() => !G.$('#sp-dlg'), 'the rename saved');
+    await G.refresh(); await until(() => sec() === 'Hardening', 'the task under the new name');
+    ok(!G.$(`.bk-sec[data-sprint="${name}"]`) && (await api(PAT, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sprint === 'Hardening', 'renaming it keeps the task in it, here and on the server');
+    ok(JSON.parse(G.w.localStorage.getItem('planner.flt.' + pl.id)).sprints.join() === 'Hardening', 'this browser\'s Sprint filter follows the rename');
+    const G2 = await page(PAT, html); await back(G2, pl.id);
+    G.w.close?.();
+    const act2 = async a => {G2.$('.bk-sec[data-sprint="Hardening"] .bk-shr [aria-haspopup=menu]').click(); await settle(); G2.$(`[data-sprint-act=${a}]`).click(); await settle()};
+    await act2('delete'); await until(() => G2.$('#sp-del-dlg'), 'the question');
+    ok(G2.$('#sp-del-dlg p').textContent.startsWith('1 task in Manage sprints goes back to the backlog.'), 'Delete sprint says how many tasks go back: ' + G2.$('#sp-del-dlg p').textContent);
+    G2.$('#sp-del-ok').click(); await until(() => !G2.$('#sp-del-dlg') && !G2.$('.bk-sec[data-sprint="Hardening"]'), 'the sprint gone'); await saved();
+    ok(G2.$('.bk-row[data-id=t1]').closest('.bk-sec').dataset.sprint === '' && (await list()).length === n0 && !(await api(PAT, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1').sprint, 'deleting it puts the task back in the Backlog');
+    const M = await page(MO, html); await back(M, pl.id); await until(() => M.$('.bk-now'), 'the sprints');
+    M.$('.bk-now').closest('.bk-sec').querySelector('.bk-shr [aria-haspopup=menu]').click(); await settle();
+    ok(!M.$('#bk-sp-new') && !M.$('[data-sprint-act=edit]') && !M.$('[data-sprint-act=delete]'), 'a member has no Create, Edit or Delete sprint');
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
+    G2.w.close?.(); M.w.close?.()}
   // PI and sprint (#336): in a team's plan, Sprint is a list of the team's Calendar sprints, and a pick saves.
   {const team = (await api(MO, 'GET', 'people')).find(p => p.login === MO).team_id, names = (await api(MO, 'GET', 'sprints?team=' + team)).sprints.map(s => s.name);
     const pl = await api(MO, 'POST', 'plans', {name: 'Sprint plan', data: {title: 'Sprint plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Pick a sprint'}]}});

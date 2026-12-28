@@ -8,20 +8,18 @@
 // sprint as a name on each task, and two teams' sprints share names, so they show only for a plan of this team or of
 // none (#849).
 import { useState } from 'react';
-import { dayNum, holidayDates, isoDay, monDay, weekday, workdays } from '../../../shared/dates';
-import { api } from '../state/api';
+import { dayNum, isoDay, weekday } from '../../../shared/dates';
 import { useStore } from '../state/hooks';
-import { holidayYears, overridesOf } from '../state/holidays';
 import { calendar } from '../state/ooo';
 import { suggestSp, suggestWhy } from '../../../shared/capacity';
 import { CADENCE_WEEKS, MAX_AHEAD, slotsFor } from '../../../shared/cadence';
-import { acceptJira, addSprint, capPick, capTable, copyForward, deleteSprint, editSprint, jiraSync, keepAnyway, setCadence, setByHand, setCounted, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Pi, type Sprint, type SprintCadence } from '../state/sprints';
+import { acceptJira, capPick, capTable, copyForward, jiraSync, keepAnyway, setCadence, setByHand, setCounted, setSp, sprints, sprintTitle, stopCadence, syncJira, type CapRow, type CapTable, type JiraPending, type JiraSync, type Sprint, type SprintCadence } from '../state/sprints';
 import { ago, toast } from '../state/store';
 import { setCapCounted } from '../state/team';
 import { IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
-import { FieldErr, NumberField, Select } from '../ui/fields';
+import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Empty, RowMenu } from '../ui/parts';
@@ -29,6 +27,7 @@ import { Tip } from '../ui/Tip';
 import { CalMore, dayRange } from './Ooo';
 import { Velocity } from './Velocity';
 import { SprintBurn } from './Burndown';
+import { SprintForm } from './SprintForm';
 import { ReopenItem, SprintAsk, StateButton, StateChips } from './SprintActs';
 import { SprintReportView } from './SprintReport';
 import { WhosOut } from './WhosOut';
@@ -82,7 +81,7 @@ export function Capacity() {
         <Velocity list={list} today={cal.today} /></> : null}
     {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
-    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} pis={list.pis} ours={ours} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setForm(null)} /> : null}
+    {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} pis={list.pis} ours={ours} cadence={!!list.cadence} today={cal.today} onClose={() => setForm(null)} /> : null}
     <SprintAsk />
   </section>;
 }
@@ -281,115 +280,6 @@ const addDays = (d: string, k: number) => isoDay(dayNum(d)! + k);
 /** The Monday on or after `d`. */
 const monday = (d: string) => { const n = dayNum(d)!; return isoDay(n + (7 - weekday(n)) % 7) };
 
-function SprintForm({ sprint, team, all, pis, ours, last, today, onClose }: { sprint: Sprint | null; team: number; all: readonly Sprint[]; pis: readonly Pi[]; ours: boolean; last: Sprint | undefined; today: string; onClose: () => void }) {
-  // A new sprint follows the last one: the next number, from the Monday after it, two weeks long.
-  const n = last && /(\d+)\s*$/.exec(last.name), start0 = last ? monday(addDays(last.end, 1)) : monday(today);
-  const [name, setName] = useState(sprint?.name ?? (n ? last.name.replace(/\d+\s*$/, String(+n[1]! + 1)) : 'Sprint 1'));
-  const [label, setLabel] = useState(sprint?.label ?? '');
-  const [goal, setGoal] = useState(sprint?.goal ?? '');
-  const [start, setStart] = useState(sprint?.start ?? start0), [end, setEnd] = useState(sprint?.end ?? addDays(start0, 11));
-  // nameErr and daysErr: the name's and the dates' refusals, under them (#588).
-  const [err, setErr] = useState(''), [nameErr, setNameErr] = useState(''), [daysErr, setDaysErr] = useState(''), [busy, setBusy] = useState(false), ov = overridesOf(holidayYears.use());
-  const [first] = useState({ name, label, goal, start, end }), dirty = name !== first.name || label !== first.label || goal !== first.goal || start !== first.start || end !== first.end;
-  const wd = start && end && end >= start ? workdays(start, end, holidayDates(start, end, ov)) : null;
-  const run = async (f: () => Promise<void>) => {
-    setBusy(true); setErr('');
-    try { await f(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
-  // asking: the sprint's capacity table as just read, while Delete's question is open (#582); it closes once the sprint
-  // is gone, and a failure shows in it. Only a sprint in no PI that hasn't started, with no SP entered, no objectives
-  // and no task of the open plan in it, goes without a question (#814).
-  const [asking, setAsking] = useState<CapTable | null>(null);
-  // Plans keep a sprint as a name on each task, so the server can't count them: the page counts the plan it has open,
-  // unless that is another team's plan (ours, #849).
-  const plan = useStore(s => (ours && s.cur ? s.plan.S : null));
-  const ties = (s: Sprint): SprintTies => {
-    const pi = pis.find(p => p.id === s.pi_id), rest = all.filter(x => x.pi_id === s.pi_id && x.id !== s.id);
-    const left = rest.length ? { start: rest.reduce((m, x) => (x.start < m ? x.start : m), rest[0]!.start), end: rest.reduce((m, x) => (x.end > m ? x.end : m), rest[0]!.end) } : null;
-    return { today, pi: pi ? { name: pi.name, left } : null, tasks: plan?.items.filter(i => i.type === 'task' && i.sprint === s.name).length ?? 0, plan: plan?.title ?? '' };
-  };
-  const del = (s: Sprint) => run(async () => { await deleteSprint(s); setAsking(null) });
-  const ask = async (s: Sprint) => {
-    setBusy(true); setErr('');
-    try { const t = await api<CapTable>('GET', '/api/capacity?sprint=' + s.id); if (sprintGoes(t, ties(t.sprint))) setAsking(t); else await del(t.sprint) }
-    catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
-  const save = () => {
-    if (!name.trim() || !start || !end) { setErr('Give the sprint a name, a first and a last day.'); return }
-    // Tasks keep their sprint by name, so two of one name would be one sprint to them; a sprint is for working in.
-    if (all.some(s => s.id !== sprint?.id && sameName(s.name, name))) { setNameErr(`${name.trim()} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`); return }
-    if (wd === 0) { setDaysErr('A sprint needs at least one working day; these dates have none.'); return }
-    const f = { name: name.trim(), label: label.trim() || null, goal: goal.trim() || null, start, end };
-    void run(() => (sprint ? editSprint(sprint, f) : addSprint(team, f)));
-  };
-  return <DialogShell open onClose={onClose} className="ooo-dlg" id="sp-dlg" labelledBy="sp-h" dismiss="form" dirty={dirty}>
-    <h2 id="sp-h">{sprint ? `Change ${sprint.name}` : 'Add sprint'}</h2>
-    <form onSubmit={e => { e.preventDefault(); save() }}>
-      <div className="ooo-dates">
-        <label className="field">Name<input id="sp-name" maxLength={80} value={name} onChange={e => { setName(e.target.value); setNameErr('') }}
-          aria-invalid={nameErr ? true : undefined} aria-describedby={nameErr ? 'sp-name-err' : undefined} /><FieldErr id="sp-name-err" msg={nameErr} /></label>
-        {/* A label leaves a repeating sprint the cadence's: only a name or date change makes it the PM's. */}
-        <label className="field">Label<input id="sp-label" maxLength={60} placeholder="Optional, e.g. Payments" value={label} onChange={e => setLabel(e.target.value)} /></label>
-      </div>
-      <label className="field">Goal<input id="sp-goal" maxLength={200} placeholder="Optional: what the sprint should achieve, in one sentence" value={goal} onChange={e => setGoal(e.target.value)} /></label>
-      <div className="ooo-dates">
-        <DateField id="sp-start" label="First day" value={start} clearable={false} aria-invalid={daysErr ? true : undefined} aria-describedby={daysErr ? 'sp-days-err' : undefined} onChange={v => { setStart(v); setDaysErr(''); if (v && end && end < v) setEnd(v) }} />
-        <DateField id="sp-end" label="Last day" value={end} min={start || undefined} clearable={false} aria-invalid={daysErr ? true : undefined} aria-describedby={daysErr ? 'sp-days-err' : undefined} onChange={v => { setEnd(v); setDaysErr('') }} />
-      </div>
-      <p className="hint" id="sp-days" aria-live="polite">{wd !== null ? `${pl(wd, 'working day')}: Monday to Friday, without holidays.` : 'Monday to Friday, without holidays.'} Sprints can't overlap.</p>
-      <FieldErr id="sp-days-err" msg={daysErr} />
-      {err && !asking ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
-      <div className="btns">
-        {sprint ? <button type="button" className="btn danger" id="sp-del" disabled={busy} onClick={() => void ask(sprint)}><Ico n="trash" />Delete</button> : null}
-        <span className="grow"></span>
-        <button type="button" className="btn" id="sp-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="sp-save" disabled={busy}>{sprint ? 'Save' : 'Add'}</button>
-      </div>
-    </form>
-    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="sp-del-h" id="sp-del-dlg" className="sm">
-      {asking ? <><h2 id="sp-del-h">{`Delete ${asking.sprint.name}?`}</h2>
-        <p>{sprintGoes(asking, ties(asking.sprint))}</p>
-        {err ? <p className="ferr" id="sp-del-err" role="alert">{err}</p> : null}
-        <div className="btns"><button className="btn danger" type="button" id="sp-del-ok" disabled={busy} onClick={() => void del(asking.sprint)}><Ico n="trash" />Delete sprint</button>
-          <button className="btn" type="button" onClick={() => { setAsking(null); setErr('') }}>Cancel</button></div></> : null}
-    </DialogShell>
-  </DialogShell>;
-}
-
-/** What the page knows around a sprint, for Delete's question (#814): today; its PI's name and the first and last day
- * of the sprints that stay in it (left null: none stays; pi null: a PI the page hasn't loaded); and how many tasks of
- * the open plan, by its title, are planned into the sprint (0 with no plan open). */
-interface SprintTies { today: string; pi: { name: string; left: { start: string; end: string } | null } | null; tasks: number; plan: string }
-
-/** "It leaves PI 1, which then ends Jan 1 instead of Jan 15.": a PI's days span its sprints, so losing its first or last
- * one moves them. */
-function leavesPi(s: Sprint, pi: NonNullable<SprintTies['pi']>) {
-  const l = pi.left;
-  if (!l) return `It leaves ${pi.name}, which then has no sprints and no dates.`;
-  const moved = [s.start < l.start && `starts ${monDay(l.start)} instead of ${monDay(s.start)}`, s.end > l.end && `ends ${monDay(l.end)} instead of ${monDay(s.end)}`].filter(x => typeof x === 'string');
-  return `It leaves ${pi.name}, which ${moved.length ? `then ${moved.join(' and ')}` : `keeps its dates, ${dayRange(l.start, l.end)}`}.`;
-}
-
-/** What deleting a sprint does (#582, #814): it deletes the planned SP someone entered, the completed SP, from which an
- * ended sprint's velocity is worked out, and its objectives; the suggested planned SP the page counts (they follow the
- * working days and aren't stored) go too; it leaves its PI, whose dates may move; and the open plan's tasks planned into
- * it keep its name. '' for a sprint that hasn't started, is in no PI and holds none of this bar suggested SP (every
- * sprint of a team with people shows those), so it goes without a question. */
-function sprintGoes(t: CapTable, x: SprintTies) {
-  const s = t.sprint, sum = (k: 'planned_sp' | 'completed_sp') => t.rows.reduce((a, r) => a + (k === 'planned_sp' && r.planned_auto ? 0 : r[k] ?? 0), 0);
-  const typed = t.rows.some(r => !r.planned_auto && r.planned_sp !== null), done = t.rows.some(r => r.completed_sp !== null), n = s.objectives;
-  if (!typed && !done && !n && s.pi_id === null && s.state === 'planned' && !x.tasks) return '';
-  const gone = [typed && `${sum('planned_sp')} planned SP`, done && `${sum('completed_sp')} completed SP`, n && pl(n, 'objective')].filter(x => typeof x === 'string');
-  const one = gone.length === 1 && !typed && !done && n === 1, many = x.tasks !== 1, auto = t.rows.reduce((a, r) => a + (r.planned_auto && r.counted ? r.planned_sp ?? 0 : 0), 0);
-  const say = [gone.length ? `Its ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]} ${one ? 'is' : 'are'} deleted with it.` : '',
-    auto ? `${typed ? 'The other' : 'Its'} ${auto} planned SP, suggested from its working days, go with it.` : '',
-    t.ended && done ? 'The team\'s velocity is worked out from completed SP, so it changes.' : '',
-    s.pi_id === null ? '' : x.pi ? leavesPi(s, x.pi) : 'It leaves its PI.',
-    x.tasks ? `${pl(x.tasks, 'task')} in ${x.plan} ${many ? 'are' : 'is'} planned into it; ${many ? 'they keep' : 'it keeps'} the sprint's name.` : ''].filter(Boolean);
-  // Started with nothing to name (nobody on the team, say): the question still has to say why it asks.
-  return [...(say.length ? say : [t.ended ? 'This sprint has ended.' : 'This sprint has started.']), 'This can\'t be undone.'].join(' ');
-}
-
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 /** Repeat sprints' first number: the server's range (#584). */
 const MAX_FIRST_N = 99999, FIRST_N_SAY = `The first number is a whole number from 0 to ${MAX_FIRST_N}.`;
@@ -411,7 +301,7 @@ function CadenceForm({ cadence, team, all, last, today, onClose }: { cadence: Sp
   const wd = f.first ? weekday(dayNum(f.first)!) : 0;
   const firstN = numIn(num, 0, MAX_FIRST_N), valid = f.first && f.pattern.includes('{n}') && firstN !== null;
   const next = valid ? slotsFor({ ...f, first_n: firstN }, today).slice(0, 3) : [];
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setErr('');
     try { await fn(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };

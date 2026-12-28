@@ -7,7 +7,7 @@ import { canChangeAccess, planLevel } from "./planaccess";
 import { xrefStrip } from "./xref";
 import { PLAN_NAME_MAX, VIEW_KEYS } from "../shared/plan";
 import { normLocks } from "../shared/locks";
-import { clip, diff } from "./diff";
+import { clip, diff, type Change } from "./diff";
 import { notifySave } from "./inbox";
 import { dumps, get, head, isDict, loads, now, or, BadValue, type Dict } from "./compat";
 
@@ -142,13 +142,14 @@ export function createPlan(con: Database, name: string | null, dataIn: unknown, 
 
 interface VersionRow { id: number; user: string; note: string | null; created: number | null; ts: number }
 
+/** log: the History lines for this save, instead of one per field that changed (a sprint renamed in every item, #746). */
 export function savePlan(con: Database, pid: string, data: Dict, user: string, note: string | null = null,
-  forceVersion = false, by: Person | null = null): [number, number, number] {
+  forceVersion = false, by: Person | null = null, log?: Change[]): [number, number, number] {
   const r = planById(con, pid)!;
   const old = loads(r.data) as Dict;
   const nrev = r.rev + 1;
   const ts = now();
-  const changes = diff(old, data);
+  const changes = log ?? diff(old, data);
   const blob = dumps(data, { compact: true });
   const name = head(or(get(data, "title"), or(r.name, "Untitled plan")), PLAN_NAME_MAX);
   con.query("UPDATE plans SET name=?,updated=?,updated_by=?,rev=?,data=? WHERE id=?").run(name, ts, user, nrev, blob, pid);

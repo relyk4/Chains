@@ -43,7 +43,7 @@ function start(con: Database, me: Person, s: SprintRow, b: Dict): Reply {
   if (other) return err(409, `Close ${other.name} first`);
   const f = sprintFields(b, s);
   if (Array.isArray(f)) return f;
-  const ts = now(), bad = saveSprint(con, s, f, ts);
+  const ts = now(), bad = saveSprint(con, me, s, f, ts);
   if (bad) return bad;
   con.query("UPDATE sprints SET started=?, started_by=?, updated=?, rev=rev+1 WHERE id=?").run(ts, me.id, ts, s.id);
   return done(con, me, s, ts);
