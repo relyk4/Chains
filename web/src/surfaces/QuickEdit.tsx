@@ -138,7 +138,7 @@ function QuickFields({ S, C, it }: { S: Plan; C: Computed; it: Item }) {
       <div className="two"><label className="field">Release<Select id="q-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label><SpField it={it} id="q-sp" /></div>
       <p className="hint">{`Step ${C.step[id]} of ${C.N}`}</p>
     </> : it.type === 'ms' ? <>
-      <div className="two">{status('Reached', [['todo', 'When links are met'], ['done', 'Yes, marked by hand']], it.status === 'done' ? 'done' : 'todo')}{owner}</div>
+      <div className="two">{status('Reached', [['todo', 'When links are met'], ['done', 'Marked by hand']], it.status === 'done' ? 'done' : 'todo')}{owner}</div>
       {date('due', 'Due date')}
       <p className="hint">{`Gate after step ${C.step[id]}`}</p>
     </> : <>

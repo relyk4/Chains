@@ -281,7 +281,7 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
   const p = { ref, 'aria-label': `${col.l}, ${C.lbl[it.id]} ${it.name || 'Untitled'}`, onKeyDown: key, onBlur: () => commit(null) };
   if (sel) {
     const opts: [string, string][] = k === 'kind' ? TYPE_KEYS.map(t => [t, KIND[t]]) : k === 'parent' ? parentsOf(C, it.type).map(p => [p.id, '\u00a0'.repeat(3 * p.lvl) + p.name]) : cf ? [['', 'None'], ...(cf.options ?? []).map(o => [o, o] as [string, string])] : ps ? psOpts(names!, fld(it)[k] || '', k === 'sprint' ? cal?.titles : undefined).map(o => [o.v, o.l]) : k === 'rel' ? [...(it.type === 'task' ? [['', 'Same as feature'], ['-', 'No release']] as [string, string][] : [['', 'No release']] as [string, string][]), ...S.releases.map(r => [r.id, r.name] as [string, string])]
-      : it.type === 'task' ? statuses(S).map(s => [s.id, s.name] as [string, string]) : it.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Yes, marked by hand']] : XS;
+      : it.type === 'task' ? statuses(S).map(s => [s.id, s.name] as [string, string]) : it.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Marked by hand']] : XS;
     // The list opens with the editor, and focus moving into it isn't leaving the cell. Closing it ends the edit: a pick
     // has already committed (Radix reports the change first), Esc or a click away leave the value as it was. Enter picks
     // and moves down a row, Tab moves across, as in the other cells. Focus goes back to the Grid once the list has closed: while it's open, its

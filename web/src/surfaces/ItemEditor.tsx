@@ -294,7 +294,7 @@ export function partsOf(S: Plan, C: Computed, it: Item, dock = false): Parts {
 /** The statuses an item can be set to and the one it has; none for a kind whose status is worked out. */
 export function statusOpts(S: Plan, it: Item): { opts: [string, string][]; val: string } {
   return it.type === 'task' ? { opts: statuses(S).map(s => [s.id, s.name]), val: stOf(statuses(S), it).id }
-    : it.type === 'ms' ? { opts: [['todo', 'When links are met'], ['done', 'Yes, marked by hand']], val: it.status === 'done' ? 'done' : 'todo' }
+    : it.type === 'ms' ? { opts: [['todo', 'When links are met'], ['done', 'Marked by hand']], val: it.status === 'done' ? 'done' : 'todo' }
     : { opts: it.type === 'ext' && !it.xref ? XS : [], val: it.status };
 }
 const statusF = (p: Parts) => { const { opts, val } = statusOpts(p.S, p.it); return p.status(p.it.type === 'ms' ? 'Reached' : 'Status', opts, val) };

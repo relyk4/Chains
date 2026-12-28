@@ -57,7 +57,7 @@ export function RoadmapFoot({ v, width }: { v: RmShownAll; width: number }) {
     {k.decs.length || k.rels.length || k.rest.length ? <div className="rm-keys" id="rm-keys">
       <KeyCol id="rm-k-dec" title="Decisions needed" rows={k.decs} />
       <KeyCol id="rm-k-rel" title="Releases" rows={k.rels} />
-      <KeyCol id="rm-k-rest" title="Milestones and dependencies" rows={k.rest} />
+      <KeyCol id="rm-k-rest" title="Milestones and external items" rows={k.rest} />
     </div> : null}
   </div>;
 }

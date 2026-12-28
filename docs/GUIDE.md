@@ -255,7 +255,7 @@ Jira. The [README](../README.md) has the short tour.
   time-based picture of the plan for stakeholders. Name, colour, background,
   order and fold *Lanes* (stakeholder categories, separate from objectives),
   then *Add* phase bars and markers: a release, a milestone, an external
-  dependency or a decision (★) with who it's needed from. Each one either links
+  item or a decision (★) with who it's needed from. Each one either links
   to the plan, and follows it (a bar can span several features; its status
   turns red when the work is late or blocked, amber when at risk, unless you
   set it), or is *roadmap only*: typed in, and shown nowhere else in the plan.
@@ -283,7 +283,7 @@ Jira. The [README](../README.md) has the short tour.
     the name* in its *Look*, where *Name position* also puts it above, below or
     in the symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
-    *Milestones and dependencies*, each with its date, who it's needed from
+    *Milestones and external items*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
     its *Needed by* date turns red and is listed as overdue, even when the
     time frame no longer shows it. A linked decision that is still open keeps
