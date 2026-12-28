@@ -21,6 +21,7 @@ Jira. The [README](../README.md) has the short tour.
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
   *Cannot reach the server*; the page keeps your edits and saves them once the server is back.
+  A team page that can't load (Standup, Health check, Objectives and the others) says why, with *Try again*.
 - **Access** (behind a sign-in): *More > Access…* restricts a plan to the
   people and teams you list, each able to view, edit or manage it. Someone who
   can only view it sees a *View only* badge: nothing can be added, edited or
@@ -1153,7 +1154,7 @@ draw, worked out fresh each time you open the page.
   burndown's story points or task count), moves it earlier or later
   without dragging, and **removes** it (with Undo).
 - Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
-  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
+  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. While your layout can't be loaded, the page says so with *Try again*, and nothing can be changed. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
   and the team's PM or an admin can **Make this the team's default**.
 - Velocity and the burndown need the Calendar's sprints; the burndown shows
