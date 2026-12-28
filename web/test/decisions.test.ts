@@ -60,9 +60,11 @@ describe('Replaced by never closes a loop (#633)', () => {
     expect(replacedVia(all, 'd').size).toBe(0);
   });
 
-  test('a loop already stored ends the walk', () => {
-    const all = ds(sup('a', 'b'), sup('b', 'a'));
-    expect([...replacedVia(all, 'a')]).toEqual(['b']);
+  test('a stored loop loses only the link that closes it, and stays as it is on the next load (#881)', () => {
+    const links = (xs: Record<string, unknown>[]) => { const S = norm({ items, decisions: xs })!; expect(norm(structuredClone(S))!.decisions).toEqual(S.decisions!); return S.decisions!.map(d => [d.id, d.status, d.supersededBy]) };
+    expect(links([sup('a', 'b'), sup('b', 'c'), sup('c', 'a')])).toEqual([['a', 'superseded', 'b'], ['b', 'superseded', 'c'], ['c', 'superseded', undefined]]);
+    // x leads into the loop a>b>a and keeps its link; the chain d>e has no loop.
+    expect(links([sup('x', 'b'), sup('a', 'b'), sup('b', 'a'), sup('d', 'e'), sup('e')]).map(l => l[2])).toEqual(['b', undefined, 'a', 'e', undefined]);
   });
 });
 
