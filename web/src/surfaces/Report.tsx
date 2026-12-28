@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { norm } from '../model/core';
 import { planCalc } from '../model/compute';
-import { buildReport, defaultSince, ragChip, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
+import { buildReport, decHeads, defaultSince, ragChip, RAGS, type Rag, type ReportData, type ReportRow } from '../model/report';
 import type { Computed, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
@@ -223,9 +223,9 @@ function SavedView({ plan, id, back, saves, onChange, onGone }: { plan: string; 
   </>;
 }
 
-function Rows({ rows, note }: { rows: ReportRow[]; note: string }) {
+function Rows({ rows, heads }: { rows: ReportRow[]; heads: string[] }) {
   const { C } = usePlan();
-  return <table className="rpt-tbl"><thead><tr><th scope="col">Id</th><th scope="col">Name</th><th scope="col">Owner</th><th scope="col">{note}</th></tr></thead>
+  return <table className="rpt-tbl"><thead><tr>{heads.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{rows.map(x => <tr key={x.type + x.id}>
       <td className="rpt-lbl">{(x.type === 'obj' || x.type === 'feat') && C.map[x.id] ? <button type="button" className="lnk inl" data-go={x.id} onClick={() => go(x.id)}>{x.label}</button> : x.label}</td><td className="rpt-nm">{x.name}</td><td className="rpt-own">{x.owner}</td><td className="rpt-note">{x.note}</td></tr>)}</tbody></table>;
 }
@@ -240,7 +240,7 @@ function Sec({ id, title, n, none, children }: { id: string; title: string; n?: 
 function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag; summary: string; since: Frozen['since']; links?: Frozen['links'] }) {
   const p = d.progress, sum = summary.trim();
   const S = (id: string, title: string, rows: ReportRow[], note: string, none: string) =>
-    <Sec id={id} title={title} n={rows.length} none={none}><Rows rows={rows} note={note} /></Sec>;
+    <Sec id={id} title={title} n={rows.length} none={none}><Rows rows={rows} heads={['Id', 'Name', 'Owner', note]} /></Sec>;
   return <article className="rpt-doc" id="rpt-doc" aria-label="Report">
     <header className="rpt-dh">
       <h3>{d.title}</h3><p className="muted">{`Status report as of ${longDate(d.asof)} · since ${since ? vName(since) : 'no earlier version'}`}</p>
@@ -264,7 +264,7 @@ function ReportDoc({ d, rag, summary, since, links }: { d: ReportData; rag: Rag;
     {d.roadmap ? <Sec id="roadmap" title="High-level roadmap"><RoadmapChart v={d.roadmap} /></Sec> : null}
     {d.burn ? <Sec id="burn" title={`Sprint burndown: ${d.burn.sprint}`}><BurnView b={d.burn} mode="down" plan={d.title} /></Sec> : null}
     {d.raid ? <Sec id="raid" title="Risks & issues" n={d.raid.open} none="No open entries.">
-      <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} note="Note" /></Sec> : null}
-    {d.decisions ? S('dec', 'Decisions made', d.decisions, 'Decision', 'No decisions made since.') : null}
+      <p className="muted">{`${d.raid.open} open, ${d.raid.added} new since, ${d.raid.overdue} overdue.`}</p><Rows rows={d.raid.rows} heads={['Type', 'Risk or issue', 'Owner', 'Due']} /></Sec> : null}
+    {d.decisions ? <Sec id="dec" title="Decisions made" n={d.decisions.length} none="No decisions made since."><Rows rows={d.decisions} heads={decHeads(d.decisions)} /></Sec> : null}
   </article>;
 }

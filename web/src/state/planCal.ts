@@ -54,10 +54,14 @@ people.subscribe(() => { if (sprints.get()?.team_id !== last) reloadCal() });
 // A sprint or PI added, renamed or removed on the Calendar.
 sprints.subscribe(() => { if (typeof last === 'number' && sprints.get()?.team_id === last) void load(last) });
 
+const OFF = ' (not on the Calendar)';
+/** A sprint as a view names it: with its label, or marked when the plan team's Calendar doesn't have it (deleted or
+ * renamed there, #848). Without a team, or before it has sprints, names are free text and nothing is marked. */
+export const sprintLbl = (c: Pick<CalNames, 'sprints' | 'titles'> | null, s: string) => c?.titles[s] ?? (c?.sprints.length && !c.sprints.includes(s) ? s + OFF : s);
 /** A PI or sprint picker's choices: none, the team's, and the item's own value when it isn't one of them (renamed or
  * typed before the plan had a team), so picking never loses it silently. */
 export function psOpts(names: readonly string[], cur: string, titles: Record<string, string> = {}): { v: string; l: string }[] {
-  return [{ v: '', l: 'None' }, ...names.map(n => ({ v: n, l: titles[n] ?? n })), ...(cur && !names.includes(cur) ? [{ v: cur, l: `${cur} (not on the Calendar)` }] : [])];
+  return [{ v: '', l: 'None' }, ...names.map(n => ({ v: n, l: titles[n] ?? n })), ...(cur && !names.includes(cur) ? [{ v: cur, l: cur + OFF }] : [])];
 }
 /** The names a field picks from: the team's PIs or sprints; null when it is free text (no team, or none made yet). */
 export const psNames = (c: CalNames | null, f: 'pi' | 'sprint') => { const l = c && (f === 'pi' ? c.pis : c.sprints); return l?.length ? l : null };
