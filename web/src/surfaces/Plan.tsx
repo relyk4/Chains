@@ -16,8 +16,9 @@ import { planCap, showPlan } from '../state/plan';
 import { toast } from '../state/store';
 import { addPi, deletePi, editPi, sprintTitle, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
 import { moduleOn, people } from '../state/team';
+import { Confirm } from '../ui/Confirm';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
-import { DialogShell, focusCancel } from '../ui/Dialog';
+import { DialogShell } from '../ui/Dialog';
 import { FieldErr, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
@@ -232,21 +233,23 @@ function CapCell({ s, r, ended, who, ip, edit, cols }: { s: Sprint; r: CapRow | 
 /** Edit sprints… (#227): the team's PIs, each a name, an optional tracker id, its sprints (they must follow each
  * other; one taken from another PI moves) and its IP sprint. Sprint dates and cadence stay on the Capacity tab. */
 export function PiDialog({ list, onClose }: { list: Sprints; onClose: () => void }) {
-  const [pick, setPick] = useState<number | 'new'>(list.pis[0]?.id ?? 'new');
+  const [pick, setPick] = useState<number | 'new'>(list.pis[0]?.id ?? 'new'), [dirty, setDirty] = useState(false);
   const pi = pick === 'new' ? null : list.pis.find(p => p.id === pick) ?? null;
-  return <DialogShell open onClose={onClose} className="ooo-dlg pi-dlg" id="pi-dlg" labelledBy="pi-h" dismiss="form">
+  return <DialogShell open onClose={onClose} className="ooo-dlg pi-dlg" id="pi-dlg" labelledBy="pi-h" dismiss="form" dirty={dirty}>
     <h2 id="pi-h">PIs and sprints</h2>
     <label className="field">PI<Select id="pi-pick" value={String(pick)} onChange={v => setPick(v === 'new' ? 'new' : +v)}
       options={[...list.pis.map(p => ({ v: String(p.id), l: p.name + (p.start ? ` · ${span(p.start, p.end!)}` : ' · no sprints') })), { v: 'new', l: 'New PI…' }]} /></label>
-    <PiForm key={pick} pi={pi} list={list} onDone={id => (id === null ? onClose() : setPick(id))} onClose={onClose} />
+    <PiForm key={pick} pi={pi} list={list} onDone={id => (id === null ? onClose() : setPick(id))} onClose={onClose} onDirty={setDirty} />
   </DialogShell>;
 }
 
-function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; onDone: (id: number | null) => void; onClose: () => void }) {
+function PiForm({ pi, list, onDone, onClose, onDirty }: { pi: Pi | null; list: Sprints; onDone: (id: number | null) => void; onClose: () => void; onDirty: (dirty: boolean) => void }) {
   // A new PI starts with the sprints after the last PI's that have none.
   const free = list.sprints.filter(s => s.pi_id === null && s.end >= (list.pis.reduce((m, p) => (p.end && p.end > m ? p.end : m), '')));
   const [name, setName] = useState(pi?.name ?? ''), [ext, setExt] = useState(pi?.ext_id ?? '');
   const [ids, setIds] = useState<number[]>(pi?.sprint_ids ?? free.slice(0, 6).map(s => s.id)), [ip, setIp] = useState<number | null>(pi?.ip_sprint_id ?? null);
+  const now = JSON.stringify([name, ext, ids.toSorted(), ip]), [first] = useState(now), dirty = now !== first;
+  useEffect(() => { onDirty(dirty) }, [dirty, onDirty]);
   // nameErr: the name's refusal, under it; sure: the move of sprints from other PIs was said, so Save makes it (#588).
   const [err, setErr] = useState(''), [nameErr, setNameErr] = useState(''), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
   const toggle = (id: number) => { const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]; setIds(next); setSure(false); if (ip !== null && !next.includes(ip)) setIp(null) };
@@ -256,10 +259,13 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
     setBusy(true); setErr('');
     try { await f(); onDone(after) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
-  // asking: the PI as just read, while Delete PI's question is open; it closes once the PI is gone, and a failure shows
-  // in it. The PI is read again first, so objectives added since the list loaded are counted.
+  // asking: the PI as just read, while Delete PI's question is open. The PI is read again first, so objectives added
+  // since the list loaded are counted.
   const [asking, setAsking] = useState<Pi | null>(null);
-  const del = (p: Pi) => run(async () => { await deletePi(p); setAsking(null); toast(`PI "${p.name}" deleted.`) }, list.pis.find(x => x.id !== p.id)?.id ?? null);
+  const del = async (p: Pi) => {
+    if (!await deletePi(p)) return; // someone changed it first, which has been said
+    onDone(list.pis.find(x => x.id !== p.id)?.id ?? null); toast(`PI "${p.name}" deleted.`);
+  };
   const ask = async (p: Pi) => {
     setBusy(true); setErr('');
     try { const now = await api<Pi>('GET', '/api/pis/' + p.id); if (bare(now)) await del(now); else setAsking(now) }
@@ -291,20 +297,14 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
       options={[{ v: '', l: 'None' }, ...list.sprints.filter(s => ids.includes(s.id)).map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label>
     <p className="hint">Sprint dates and the cadence are on the <button type="button" className="lnk" id="pi-cap" onClick={() => { onClose(); showView('cap') }}>Capacity tab</button>.</p>
     {sure ? <p className="hint" id="pi-move" role="alert">{taken.map(({ p, ss }) => `${ss.map(s => s.name).join(', ')} ${ss.length === 1 ? 'is' : 'are'} in ${p.name}, which keeps ${pl(p.sprint_ids.length - ss.length, 'sprint')}.`).join(' ') + ' Saving moves them here.'}</p> : null}
-    {err && !asking ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
+    {err ? <p className="ferr" id="pi-err" role="alert">{err}</p> : null}
     <div className="btns">
       {pi ? <button type="button" className="btn danger" id="pi-del" disabled={busy} onClick={() => void ask(pi)}><Ico n="trash" />Delete PI</button> : null}
       <span className="grow"></span>
       <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Close</button>
       <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{sure ? 'Move and save' : pi ? 'Save' : 'Add PI'}</button>
     </div>
-    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="pi-del-h" onOpenAutoFocus={focusCancel} id="pi-del-dlg" className="sm">
-      {asking ? <><h2 id="pi-del-h">{`Delete ${asking.name}?`}</h2>
-        <p>{piGoes(asking)}</p>
-        {err ? <p className="ferr" id="pi-del-err" role="alert">{err}</p> : null}
-        <div className="btns"><button className="btn danger" type="button" id="pi-del-ok" disabled={busy} onClick={() => void del(asking)}><Ico n="trash" />Delete PI</button>
-          <button className="btn" type="button" onClick={() => { setAsking(null); setErr('') }}>Cancel</button></div></> : null}
-    </DialogShell>
+    {asking ? <Confirm id="pi-del" title={`Delete ${asking.name}?`} icon="trash" ok="Delete PI" danger run={() => del(asking)} onClose={() => setAsking(null)}><p>{piGoes(asking)}</p></Confirm> : null}
   </form>;
 }
 

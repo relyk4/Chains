@@ -10,8 +10,9 @@ import { useStore } from '../state/hooks';
 import { reloadCal } from '../state/planCal';
 import { addSprint, deleteSprint, editSprint, type CapTable, type Pi, type Sprint } from '../state/sprints';
 import { toast } from '../state/store';
+import { Confirm } from '../ui/Confirm';
 import { DateField } from '../ui/DateField';
-import { DialogShell, focusCancel } from '../ui/Dialog';
+import { DialogShell } from '../ui/Dialog';
 import { FieldErr } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { dayRange } from './Ooo';
@@ -38,14 +39,8 @@ export function useTies({ all, pis, ours, today }: Team): (s: Sprint) => SprintT
 }
 
 /** The question before a sprint is deleted. */
-export function DelAsk({ s, text, err, busy, onDel, onClose }: { s: Sprint; text: string; err: string; busy: boolean; onDel: () => void; onClose: () => void }) {
-  return <DialogShell open onClose={onClose} dismiss="backdrop" labelledBy="sp-del-h" onOpenAutoFocus={focusCancel} id="sp-del-dlg" className="sm">
-    <h2 id="sp-del-h">{`Delete ${s.name}?`}</h2>
-    <p>{text}</p>
-    {err ? <p className="ferr" id="sp-del-err" role="alert">{err}</p> : null}
-    <div className="btns"><button className="btn danger" type="button" id="sp-del-ok" disabled={busy} onClick={onDel}><Ico n="trash" />Delete sprint</button>
-      <button className="btn" type="button" onClick={onClose}>Cancel</button></div>
-  </DialogShell>;
+export function DelAsk({ s, text, run, onClose }: { s: Sprint; text: string; run: () => Promise<void>; onClose: () => void }) {
+  return <Confirm id="sp-del" title={`Delete ${s.name}?`} icon="trash" ok="Delete sprint" danger run={run} onClose={onClose}><p>{text}</p></Confirm>;
 }
 
 /** sprint: the one to change; null: a new one, suggested from the last (#746). all: the team's sprints in date order.
@@ -65,12 +60,11 @@ export function SprintForm({ sprint, team, all, pis, ours, cadence, today, onClo
     setBusy(true); setErr('');
     try { await f(); reloadCal(); onClose() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   };
-  // asking: the sprint's capacity table as just read, while Delete's question is open (#582); it closes once the sprint
-  // is gone, and a failure shows in it. Only a sprint in no PI that hasn't started, with no SP entered, no objectives
-  // and no task of the open plan in it, goes without a question (#814).
+  // asking: the sprint's capacity table as just read, while Delete's question is open (#582). Only a sprint in no PI that
+  // hasn't started, with no SP entered, no objectives and no task of the open plan in it, goes without a question (#814).
   const [asking, setAsking] = useState<CapTable | null>(null);
   const ties = useTies({ all, pis, ours, today });
-  const del = (s: Sprint) => run(async () => { const gone = await deleteSprint(s); setAsking(null); if (gone) toast(`Sprint "${s.name}" deleted.`) });
+  const del = async (s: Sprint) => { const gone = await deleteSprint(s); reloadCal(); onClose(); if (gone) toast(`Sprint "${s.name}" deleted.`) };
   const ask = async (s: Sprint) => {
     setBusy(true); setErr('');
     try { const t = await capOf(s); if (sprintGoes(t, ties(t.sprint))) setAsking(t); else await del(t.sprint) }
@@ -101,7 +95,7 @@ export function SprintForm({ sprint, team, all, pis, ours, cadence, today, onClo
       <p className="hint" id="sp-days" aria-live="polite">{wd !== null ? `${pl(wd, 'working day')}: Monday to Friday, without holidays.` : 'Monday to Friday, without holidays.'} Sprints can't overlap.{sprint || !cadence ? '' : ' This team\'s sprints repeat, so one made here has to go where none of them is.'}</p>
       {sprint ? <p className="hint" id="sp-ren">A new name goes to every task in the team's plans, and to saved filters.</p> : null}
       <FieldErr id="sp-days-err" msg={daysErr} />
-      {err && !asking ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
+      {err ? <p className="ferr" id="sp-err" role="alert">{err}</p> : null}
       <div className="btns">
         {sprint ? <button type="button" className="btn danger" id="sp-del" disabled={busy} onClick={() => void ask(sprint)}><Ico n="trash" />Delete</button> : null}
         <span className="grow"></span>
@@ -109,7 +103,7 @@ export function SprintForm({ sprint, team, all, pis, ours, cadence, today, onClo
         <button type="submit" className="btn pri" id="sp-save" disabled={busy}>{sprint ? 'Save' : 'Add'}</button>
       </div>
     </form>
-    {asking ? <DelAsk s={asking.sprint} text={sprintGoes(asking, ties(asking.sprint))} err={err} busy={busy} onDel={() => void del(asking.sprint)} onClose={() => { setAsking(null); setErr('') }} /> : null}
+    {asking ? <DelAsk s={asking.sprint} text={sprintGoes(asking, ties(asking.sprint))} run={() => del(asking.sprint)} onClose={() => setAsking(null)} /> : null}
   </DialogShell>;
 }
 

@@ -720,7 +720,10 @@ try {
       await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), ' ' + p1.toLowerCase() + ' '); B.$('#pi-save').click(); await settle();
       ok(B.$('#pi-name').getAttribute('aria-invalid') === 'true' && B.$('#pi-name-err')?.textContent === `${p1.toLowerCase()} is already a PI's name. Give this one its own: plan items keep their PI by name.` && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
         'a new PI named like one the team has is refused under its name, and none is added');
-      B.typeTo(B.$('#pi-name'), 'PI X'); const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
+      B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
+      {const ov = B.$('#pi-dlg').parentElement; B.ptr(ov, 'pointerdown'); B.ptr(ov, 'click'); await settle()}
+      ok(B.$('#pi-name')?.value === 'PI X' && /unsaved changes/.test(B.$('#pi-dlg .dlg-nudge').textContent), 'a click outside the PI form keeps what was typed and says there are unsaved changes (#992)');
+      const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
       theirs.click(); await settle(); B.$('#pi-save').click(); await settle();
       ok(B.$('#pi-dlg') && B.$('#pi-move')?.textContent.includes(`in ${p1}, which keeps`) && B.$('#pi-save').textContent === 'Move and save' && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
         'ticking a sprint another PI has asks first: Save says which PI it leaves and becomes Move and save')}
@@ -737,6 +740,9 @@ try {
       [...B.$$('#pi-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
       ok(!B.$('#pi-del-dlg') && B.$('#pi-name').value === 'PI temp' && await has(tmp.id) && (await api(PAT, 'GET', 'objectives?pi=' + tmp.id)).objectives.length === 1,
         'Cancel keeps the PI and its objective');
+      B.$('#pi-del').click(); await settle(); await asks(B, 'pi-del', 'Delete PI');
+      await api(PAT, 'PATCH', 'pis/' + tmp.id, {ext_id: 'T-1'}); B.$('#pi-del-ok').click(); await settle();
+      ok(await has(tmp.id) && !B.$('#pi-del-dlg') && /changed PI temp just now/.test(B.$('#toast')?.textContent ?? ''), 'a PI someone else just changed stays, and the page says so instead of "deleted" (#992)');
       B.$('#pi-del').click(); await settle(); B.$('#pi-del-ok').click(); await until(() => !B.$('#pi-del-dlg'), 'the PI deleted');
       ok(!(await has(tmp.id)) && (await api(PAT, 'GET', 'objectives?pi=' + tmp.id)).error === 'PI not found' && B.$('#pi-dlg') && B.$('#pi-name').value !== 'PI temp',
         'Delete PI in the question deletes it with its objective, then closes the question')}
@@ -1003,8 +1009,11 @@ try {
       ok(C.$('#pt-del-dlg p').textContent === 'Its 1 sprint with its capacity and velocity history is deleted, along with any sprint cadence, retro templates and dashboard it has. Afterwards only admins can open its retrospectives and poker decks, nobody can open its health checks, and people see only their own standup notes. This can\'t be undone.',
         'a team with one sprint and nobody on it says just that');
       ok(C.d.activeElement?.textContent === 'Cancel', 'the question opens with Cancel focused, so Enter doesn\'t delete (#816)');
-      C.$('#pt-del-dlg [data-del]').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
-      ok(C.$('#toast').textContent === 'Team "QA tmp" deleted.' && !C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
+      await asks(C, 'pt-del', 'Delete team');
+      await api(ADA, 'PATCH', 'teams/' + tmp.id, {name: 'QA tmp 2'}); C.$('#pt-del-ok').click(); await settle();
+      ok((await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && !C.$('#pt-del-dlg') && C.$('#pt-team-dlg') && /changed QA tmp just now/.test(C.$('#toast')?.textContent ?? ''), 'a team someone else just changed stays, and the page says so instead of "deleted" (#992)');
+      C.$('#pt-del-ask').click(); await until(() => C.$('#pt-del-ok'), 'the question again'); C.$('#pt-del-ok').click(); await until(() => !C.$('#pt-team-dlg'), 'the team deleted');
+      ok(C.$('#toast').textContent === 'Team "QA tmp 2" deleted.' && !C.$('#pt-del-dlg') && !(await api(ADA, 'GET', 'teams')).some(t => t.id === tmp.id) && (await api(ADA, 'GET', 'sprints/' + sp.id)).error === 'Sprint not found',
         'Delete team in the question deletes the team with its sprint, then both dialogs close');
       [...C.$$('#pt-teams [data-team]')].find(r => r.dataset.team === String(t0.id)).querySelector('.pt-mo').click(); await settle()}
     // #489: an admin takes Sam off the team from its Members, adds him back with Add people, then does both in bulk.
@@ -1229,7 +1238,7 @@ try {
   [...D.$$('#sp-del-dlg button')].find(b => b.textContent === 'Cancel').click(); await settle();
   ok(!D.$('#sp-del-dlg') && D.$('#sp-dlg') && (await api(PAT, 'GET', 'capacity?sprint=' + (await api(PAT, 'GET', 'sprints')).sprints.at(-1).id)).rows.find(r => r.person_id === ids[SAM]).planned_sp === samSaved,
     'Cancel keeps the sprint and its SP');
-  D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the question again'); D.$('#sp-del-ok').click(); await until(() => !D.$('#sp-dlg'), 'the sprint deleted');
+  D.$('#sp-del').click(); await until(() => D.$('#sp-del-dlg'), 'the question again'); await asks(D, 'sp-del', 'Delete sprint'); D.$('#sp-del-ok').click(); await until(() => !D.$('#sp-dlg'), 'the sprint deleted');
   ok(!D.$('#sp-del-dlg') && (await api(PAT, 'GET', 'sprints')).sprints.length === nSprints, 'the PM deletes the sprint from the question, which closes with the sprint dialog');
   // A sprint with nothing typed for it goes on one click.
   D.$('#cap-add').click(); await settle(); D.$('#sp-save').click(); await until(() => !D.$('#sp-dlg'), 'a new empty sprint');
@@ -1388,7 +1397,7 @@ try {
     const mo = T.$$('#tok-all [data-tok]').find(r => r.textContent.includes('Mo script'));
     mo.querySelector('[data-tok-revoke]').click(); await settle();
     ok(T.$('#tok-rev-dlg')?.textContent.includes('programs using this token stop working') && T.$$('#tok-all [data-tok]').length === 2, 'revoking asks first');
-    T.$('#tok-rev-yes').click(); await settle();
+    await asks(T, 'tok-rev', 'Revoke', 'tok-rev-yes'); T.$('#tok-rev-yes').click(); await settle();
     await until(() => T.$$('#tok-all [data-tok]').length === 1, 'the revoked token to go');
     ok(!T.$('#tok-rev-dlg'), 'an admin revokes someone else\'s token');
     await T.pick(T.$('[data-macc=tokens]'), 'pm');
@@ -1822,11 +1831,11 @@ try {
       ok(P.$('#pk-deck-del-h')?.textContent === 'Delete QA deck?' && P.$('#pk-deck-del-dlg p').textContent.startsWith('Its cards (1, 2, 3') && await has(), 'deleting a team deck asks first, naming its cards');
       P.$$('#pk-deck-del-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
       ok(!P.$('#pk-deck-del-dlg') && P.$(`[data-deckdel="${deck.id}"]`) && await has(), 'Cancel keeps the deck');
-      P.$(`[data-deckdel="${deck.id}"]`).click(); await settle(); P.$('#pk-deck-del-ok').click();
+      P.$(`[data-deckdel="${deck.id}"]`).click(); await settle(); await asks(P, 'pk-deck-del', 'Delete deck'); P.$('#pk-deck-del-ok').click();
       await live(() => !P.$('#pk-deck-del-dlg') && !P.$(`[data-deckdel="${deck.id}"]`), 'the deck deleted');
       ok(!(await has()) && P.$('#pk-decks-h'), 'Delete deck in the question deletes it and leaves Team decks open');
       P.$$('.dlg button').find(b => b.textContent === 'Close').click(); await settle()}
-    P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); P.$('#pk-end-ok').click();
+    P.$('#pk-session').click(); await settle(); P.$('#pk-end').click(); await settle(); await asks(P, 'pk-end', 'End session'); P.$('#pk-end-ok').click();
     await live(() => !Q.$('#pk-table') && Q.$('#pk-new'), 'the session closing for Nia');
     const after = await api(MO, 'GET', 'poker');
     ok(after.live === 0 && after.archived[0]?.name === 'Sprint 15 refinement', 'End session closes it for everyone and archives it');
