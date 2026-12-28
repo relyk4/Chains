@@ -52,22 +52,27 @@ export function bands<S extends SprintLike>(days: readonly number[], sprints: re
 }
 
 interface Row { person_id: number; planned_sp: number | null; available_sp: number | null; flag: '' | 'open' | 'ack' }
-interface Table { sprint: { id: number }; rows: readonly Row[]; totals: { planned_sp: number; available_sp: number; flagged: number } }
+interface Table { sprint: { id: number }; ended?: boolean; rows: readonly Row[]; totals: { planned_sp: number; available_sp: number; flagged: number } }
+
+interface Sp { planned: number; available: number }
+/** The sums over the sprints, and `live`: over those that haven't ended, null when all have. Only a sprint still open can
+ * be over capacity (#589, decision 214): an ended one's available SP is its plan less days off, so it always would be. */
+export interface Sum extends Sp { live: Sp | null }
+function sum(tables: readonly Table[], of: (t: Table) => Sp): Sum {
+  const add = (ts: readonly Table[]) => ts.map(of).reduce<Sp>((a, b) => ({ planned: a.planned + b.planned, available: a.available + b.available }), { planned: 0, available: 0 });
+  const open = tables.filter(t => !t.ended);
+  return { ...add(tables), live: tables.length && !open.length ? null : add(open) };
+}
 
 /** One person's PI tally: planned and available SP summed over the sprints. */
-export function tally(tables: readonly Table[], person: number): { planned: number; available: number } {
-  let planned = 0, available = 0;
-  for (const t of tables) {
-    const r = t.rows.find(x => x.person_id === person);
-    planned += r?.planned_sp ?? 0; available += r?.available_sp ?? 0;
-  }
-  return { planned, available };
-}
+export const tally = (tables: readonly Table[], person: number): Sum => sum(tables, t => {
+  const r = t.rows.find(x => x.person_id === person);
+  return { planned: r?.planned_sp ?? 0, available: r?.available_sp ?? 0 };
+});
 
 /** The team's PI total: each sprint's totals summed, and the open flags. */
-export function piTotal(tables: readonly Table[]): { planned: number; available: number; flagged: number } {
-  return tables.reduce((a, t) => ({ planned: a.planned + t.totals.planned_sp, available: a.available + t.totals.available_sp, flagged: a.flagged + t.totals.flagged }), { planned: 0, available: 0, flagged: 0 });
-}
+export const piTotal = (tables: readonly Table[]): Sum & { flagged: number } =>
+  ({ ...sum(tables, t => ({ planned: t.totals.planned_sp, available: t.totals.available_sp })), flagged: tables.reduce((n, t) => n + t.totals.flagged, 0) });
 
 /** A tally's SP left (#553): "7 free", or "2 over" when more is planned than available; pct: planned as a share of
  * available for the load bar, null when something is planned with nothing available; fill: the bar, 0 to 100. */

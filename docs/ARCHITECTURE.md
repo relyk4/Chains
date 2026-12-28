@@ -435,8 +435,10 @@ those semantics.
   184), and the arrows between entries (`roadmap.arrows`). The chart is one SVG
   beside a sticky lane column, `RoadmapChart.tsx` placing and dragging what
   `RoadmapShapes.tsx` draws, each entry in its layer (`zOf()`); an entry's look
-  is edited in `RoadmapLook.tsx`. Export reuses the map's `snapSvg()`
-  (`state/mapExport.ts`) on the white `--paper`; the Status report can freeze
+  is edited in `RoadmapLook.tsx`. The PNG reuses the map's `snapSvg()`
+  (`state/mapExport.ts`) on the white `--paper`; the SVG is written by
+  `plainSvg()` (`state/plainSvg.ts`, `model/svgOut.ts`, decision 223) with plain
+  attributes, for programs that aren't browsers; the Status report can freeze
   the resolved roadmap into a saved report, whose look fields are all optional.
   Roadmap-only entries are never read outside these files, and deleting an
   item leaves the links in place so the entry can say it's gone. What

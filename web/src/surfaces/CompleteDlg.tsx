@@ -7,7 +7,7 @@ import { pl } from '../model/core';
 import { completeSprint, completeText, sprintReport } from '../model/sprintReport';
 import { usePlan, useStore } from '../state/hooks';
 import { reloadCal } from '../state/planCal';
-import { closeSprint, sprintTitle, type Sprint } from '../state/sprints';
+import { CHANGED_SAY, closeSprint, sprintNow, sprintTitle, type Sprint } from '../state/sprints';
 import { mutate, onThisPlan, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
@@ -16,7 +16,9 @@ import { Ico } from '../ui/Icon';
 export interface Completing { s: Sprint; all: readonly Sprint[]; closes: boolean; note: string }
 interface P extends Completing { onClose: () => void; onReport?: () => void; onStart: (s: Sprint) => void }
 
-export function CompleteDlg({ s, all, closes, note, onClose, onReport, onStart }: P) {
+export function CompleteDlg({ s: asked, all, closes, note, onClose, onReport, onStart }: P) {
+  // Someone else's change refuses the close: the dialog then goes on with the sprint as it is now.
+  const [s, setS] = useState(asked);
   const { S, C } = usePlan(), day = today(), open = all.filter(x => x.id !== s.id && !hasEnded(x, day)), next = open.find(x => x.start > s.start);
   const [to, setTo] = useState(next?.name ?? ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const { done, notDone } = sprintReport(s.name, null, S, undefined, C), n = notDone.length;
@@ -25,7 +27,9 @@ export function CompleteDlg({ s, all, closes, note, onClose, onReport, onStart }
   const go = async () => {
     const move = onThisPlan(() => { if (n) mutate((P, D) => completeSprint(P, D, s.name, to || null)) });
     setBusy(true); setErr('');
-    try { if (closes && !await closeSprint(s)) { reloadCal(); onClose(); return } } catch (e) { setErr((e as Error).message); setBusy(false); return }
+    try {
+      if (closes && !await closeSprint(s)) { reloadCal(); setS(await sprintNow(s.id)); setErr(CHANGED_SAY); setBusy(false); return }
+    } catch (e) { setErr((e as Error).message); setBusy(false); return }
     move();
     if (closes) reloadCal();
     const start = closes && next?.state === 'planned' && !next.tracker ? next : null;
