@@ -5,8 +5,8 @@ import { dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
-import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
-import { ARROW_Z, barDrag, clipName, itemSpan, markDrag, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
+import { DEC_AHEAD, rmFromPlan, rmItem } from '../src/model/roadmapPlan';
+import { ARROW_Z, barDrag, chartScroll, clipName, dropIn, dropZ, fitName, frameSay, itemSpan, lineSpot, markDrag, nudgeIn, nameRoom, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
 const items = [{ id: 'o1', type: 'obj', name: 'Ingest' }, { id: 'f1', type: 'feat', parent: 'o1', name: 'Connectors' },
@@ -274,6 +274,13 @@ describe('rmLayout packs entries clear of each other', () => {
     expect(P.far!.y).toBe(top + 300);
     expect(L.lanes[0]!.h).toBe(300 + RMS.BAR + RMS.PAD);
   });
+  test('a marker\'s name set in its symbol goes beside it when the symbol can\'t hold it (#603)', () => {
+    const P = lay(ent('m', 'ms', 'Go/no-go', 10, 10, { lp: 'in' }), ent('big', 'sym', 'Go', 30, 30, { lp: 'in', h: 60 }), ent('n', 'ms', 'Next', 13, 13, { lp: 'right' }));
+    expect(P.m!.lp).toBe('right');
+    // Its room is the room beside it, so the next marker's symbol doesn't lie on the name.
+    expect(P.n!.y).not.toBe(P.m!.y);
+    expect(P.big!.lp).toBe('in');
+  });
   test('a line runs between its days and heights; a note starts at its day', () => {
     const P = lay(ent('ln', 'line', '', 10, 30, { y: 5, y2: 60, h: 3 }), ent('t', 'text', 'Note', 40, 40, { h: 26 }));
     expect([P.ln!.x, P.ln!.y, P.ln!.x2, P.ln!.y2, P.ln!.h]).toEqual([105, top + 5, 305, top + 60, 3]);
@@ -304,8 +311,97 @@ describe('rmLayout packs entries clear of each other', () => {
     const M = layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg: '1970-01-06' }] });
     expect(M.arrows[0]!.d).toBe(`M55,${P.a!.y + RMS.BAR} V${bcy} H392`);
   });
+  test('an arrow\'s leg outside the time frame stands on the last day shown, so it can still be dragged (#605)', () => {
+    const at = (leg: string) => layAll([ent('a', 'bar', 'abc', 0, 19), ent('b', 'bar', 'abc', 40, 60, { y: 100 })], { arrows: [{ id: 'r', from: 'a', to: 'b', leg }] }).arrows[0]!.d;
+    expect(at('1971-06-01')).toBe(at('1970-04-10'));
+    expect(at('1969-01-01')).toBe(at('1970-01-01'));
+  });
+  test('a new line lies under everything in its lane (#605)', () => {
+    const l = layAll([ent('a', 'bar', 'abc', 0, 30), ent('m', 'ms', 'Go', 20)]).lanes[0]!, foot = Math.max(...l.placed.map(p => p.y + p.h)) - l.y;
+    expect(lineSpot(l)).toBeGreaterThan(foot);
+    expect(lineSpot(layAll([]).lanes[0]!)).toBe(12);
+  });
+  test('a name longer than its bar, or than the chart\'s end, is cut with an ellipsis (#605)', () => {
+    expect(fitName('Validation layer', 160, 160)).toBe('Validation layer');
+    expect(fitName('Validation layer', 160, 80)).toBe('Validat…');
+    expect(fitName('Validation layer', 160, 12)).toBe('');
+    // Cut by whole characters: an emoji, or a family of them joined into one, stays or goes.
+    expect(fitName('Go 👩‍👩‍👧 live now', 110, 50)).toBe('Go 👩‍👩‍👧…');
+    expect(fitName('🚀🚀🚀🚀🚀🚀', 60, 40)).toBe('🚀🚀🚀…');
+    const b = { x: 900, w: 60, h: 24, shape: 'rect' as const };
+    // In the bar: after the RAG dot, before its end. Beside and above it: up to the chart's right end.
+    expect([nameRoom('in', b, 1000), nameRoom('right', b, 1000), nameRoom('above', b, 1000)]).toEqual([30, 34, 98]);
+  });
+  test('a chart wider than its box opens at Time now, and keeps the days in view when only its first day moves (#605)', () => {
+    const at = (lo: number, ppd = 3) => ({ lo, ppd });
+    expect(chartScroll(null, at(0), 0, 900, 12000)).toBe(11700);
+    expect(chartScroll(null, at(0), 0, 900, 600)).toBe(0);
+    expect(chartScroll(at(0), at(0, 24), 500, 900, null)).toBe(0);
+    expect(chartScroll(at(100), at(60), 500, 900, 700)).toBe(620);
+    expect(chartScroll(at(100), at(100), 500, 900, 5000)).toBeNull();
+  });
+  test('a time frame always says its year, both when it crosses one (#605)', () => {
+    expect(frameSay(dn('2026-12-17')!, dn('2027-12-17')!)).toBe('Dec 17, 2026 – Dec 17, 2027');
+    expect(frameSay(dn('2027-01-01')!, dn('2027-06-30')!)).toBe('Jan 1 – Jun 30, 2027');
+  });
   test('arrows lie under every entry', () => {
     expect(ARROW_Z).toBeLessThan(Math.min(...(['bar', 'line', 'ms', 'sym', 'text'] as const).map(kind => zOf({ kind }))));
+  });
+  test('an entry dropped on others lies on top of them, a bar never over a marker (#601)', () => {
+    const one = (...entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', folded: false, entries }, { id: 'l2', name: 'M', color: 'blue', folded: false, entries: [ent('far', 'bar', 'abc', 0, 60, { y: 10, z: 17 })] }],
+      rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
+    const z = (v: RmShownAll, id: string, to: Parameters<typeof dropZ>[2]) => dropZ(v, id, to, RMS.LW + 1000, s => s.length * 10);
+    const v = one(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 25), ent('m', 'ms', 'Go', 70, 70, { y: 200 }));
+    expect(z(v, 'b', { y: RMS.PAD })).toBe(zOf({ kind: 'bar' }) + 1);
+    expect(z(v, 'b', { lane: 'l2', y: 12 })).toBe(18);
+    // Clear of the others, or over a marker only, it keeps its layer; so does one that stays stacked.
+    expect(z(v, 'b', { y: 100 })).toBeUndefined();
+    expect(z(v, 'b', { y: 200, da: 50, db: 50 })).toBeUndefined();
+    expect(z(v, 'b', { da: 3, db: 3 })).toBeUndefined();
+    // A marker already draws over bars, unless one was brought to the front.
+    expect(z(v, 'm', { y: RMS.PAD, da: -55, db: -55 })).toBeUndefined();
+    expect(z(one(ent('a', 'bar', 'abc', 0, 30, { z: 25 }), ent('m', 'ms', 'Go', 70)), 'm', { y: RMS.PAD, da: -55, db: -55 })).toBe(26);
+    // One sent to the back stays there wherever it is moved: a backdrop under the bars on it.
+    expect(z(one(ent('a', 'bar', 'abc', 0, 30), ent('b', 'bar', 'abc', 10, 25, { z: 9, y: 40 })), 'b', { y: RMS.PAD })).toBeUndefined();
+  });
+  test('a drop belongs to the open lane its middle is in, a line by both its ends (#602)', () => {
+    const L = layAll([], { lanes: ['a', 'b', 'c'].map(id => ({ id, name: id, color: 'blue', h: 100, folded: id === 'b', entries: [] })) }).lanes, [a, b, c] = L.map(l => l.y);
+    // A line of the last lane dragged up into the first, one end above its top.
+    expect(dropIn(L, a! - 10, a! + 50)).toEqual({ lane: 'a', y: -10, y2: 50 });
+    expect(dropIn(L, a! + 40, c! + 90)).toEqual({ lane: 'c', y: a! + 40 - c!, y2: 90 });
+    // Above the first lane, below the last or on a folded one: the nearest open lane.
+    expect(dropIn(L, 0, 4).lane).toBe('a');
+    expect(dropIn(L, 9000, 9010).lane).toBe('c');
+    expect(dropIn(L, b!, b! + 2).lane).toBe('a');
+    expect(dropIn(L, c! - 4, c! - 2).lane).toBe('c');
+    // With more open lanes after it too: never the last one for being last.
+    const M = layAll([], { lanes: ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, name: id, color: 'blue', h: 100, folded: id === 'b', entries: [] })) }).lanes;
+    expect(dropIn(M, M[2]!.y - 4, M[2]!.y - 2).lane).toBe('c');
+  });
+  test('the arrow keys take an entry into the next lane, though its own lane grows with it (#602)', () => {
+    const tw = (s: string) => s.length * 10, W = RMS.LW + 1000;
+    const start = (e: RmShown): RmShownAll => ({ lanes: ['a', 'b', 'c'].map(id => ({ id, name: id, color: 'blue', folded: false, entries: id === 'b' ? [ent('x', 'bar', 'abc', 0, 30), e] : [] })), rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
+    // As the chart does it, press after press: the entry moves to the lane and place each one gives.
+    const presses = (e: RmShown, by: number, n: number) => {
+      let v = start(e);
+      for (let i = 0; i < n; i++) {
+        const to = nudgeIn(v, e.id, by, W, tw)!, was = v.lanes.flatMap(l => l.entries).find(k => k.id === e.id)!, at = to.lane ?? v.lanes.find(l => l.entries.includes(was))!.id;
+        v = { ...v, lanes: v.lanes.map(l => ({ ...l, entries: [...l.entries.filter(k => k !== was), ...(l.id === at ? [{ ...was, y: to.y, ...(e.kind === 'line' ? { y2: to.y2 } : {}) }] : [])] })) };
+      }
+      return v.lanes.find(l => l.entries.some(k => k.id === e.id))!.id;
+    };
+    for (const e of [ent('n', 'line', '', 40, 60, { y: 12, y2: 12 }), ent('n', 'bar', 'abc', 5, 20)]) {
+      expect([presses(e, -8, 12), presses(e, 8, 12)]).toEqual(['a', 'c']);
+      // A nudge stays in the lane, one on its last row too.
+      expect([presses(e, -1, 1), presses(e, 1, 1)]).toEqual(['b', 'b']);
+    }
+  });
+  test('where b was, the row closes up, so what it lands on is worked out from the lane as it will be (#601)', () => {
+    // b sits under a; c is under b and moves up once b leaves its row, so b dropped a row lower lies on nothing.
+    const v: RmShownAll = { lanes: [{ id: 'l', name: 'L', color: 'blue', folded: false, entries: [ent('b', 'bar', 'abc', 0, 30), ent('c', 'bar', 'abc', 5, 30)] }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' };
+    const low = RMS.PAD + RMS.BAR + RMS.GAP;
+    expect(dropZ(v, 'b', { y: low }, RMS.LW + 1000, s => s.length * 10)).toBeUndefined();
+    expect(dropZ(v, 'b', { y: RMS.PAD + 4 }, RMS.LW + 1000, s => s.length * 10)).toBe(zOf({ kind: 'bar' }) + 1);
   });
   test('a lane set taller by hand is that tall, and still grows past it to hold its entries', () => {
     const v = (h: number | undefined, entries: RmShown[]): RmShownAll => ({ lanes: [{ id: 'l', name: 'L', color: 'blue', h, folded: false, entries }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' });
@@ -485,5 +581,22 @@ describe('Build from the plan (#571)', () => {
     expect(b.entries.filter(e => e.kind === 'bar').map(e => e.links)).toEqual([['o1']]);
     expect(b.entries.some(e => e.kind === 'dec')).toBe(false);
     expect(rmFromPlan(S, C, { keys: true, bars: null, dec: false }, ids()).entries.some(e => e.kind === 'bar')).toBe(false);
+  });
+});
+
+describe('Add to plan keeps the entry\'s dates (#604)', () => {
+  const S = plan({ lanes: [lane], entries: [{ id: 'b', lane: 'l1', kind: 'bar', label: 'Beta programme', start: '2030-01-10', end: '2030-02-22' },
+    { id: 'm', lane: 'l1', kind: 'ms', label: 'Go', start: '2030-03-01' }, { id: 'x', lane: 'l1', kind: 'ext', label: 'Vendor', start: '2030-04-01', team: 'Acme', ref: 'A-1', xs: 'committed' }] });
+  const [b, m, x] = S.roadmap!.entries;
+  test('a bar becomes an objective with its Start and End as target dates, so linked to it the bar stays where it was', () => {
+    const it = rmItem(b!, 'o9', 'Beta programme');
+    expect([it.type, it.startBy, it.due]).toEqual(['obj', '2030-01-10', '2030-02-22']);
+    const P = norm({ ...S, items: [...S.items, it] })!, e = showEntry(P, planCalc(P), { ...b!, links: ['o9'], start: '', end: '' }, lane.color, true);
+    expect([e.a, e.b]).toEqual([dn('2030-01-10'), dn('2030-02-22')]);
+  });
+  test('a milestone and an external keep their date, the external its team, ref and status too', () => {
+    const ms = rmItem(m!, 'm9', 'Go'), ext = rmItem(x!, 'x9', 'Vendor');
+    expect([ms.type, ms.due]).toEqual(['ms', '2030-03-01']);
+    expect([ext.type, ext.due, ext.team, ext.ref, ext.status]).toEqual(['ext', '2030-04-01', 'Acme', 'A-1', 'committed']);
   });
 });
