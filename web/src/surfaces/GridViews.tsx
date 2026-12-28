@@ -10,7 +10,7 @@ import { STATUSES, TYPES_F } from '../model/gridView';
 import { planLabels } from '../model/labels';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
-import { setFlt } from '../state/store';
+import { setFlt, setHide } from '../state/store';
 import { FST, fltN, taskState } from '../model/compute';
 import { WhoFilter } from './WhoFilter';
 import { deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
@@ -81,10 +81,9 @@ const F_NAMES: Record<ArrK, string> = { status: 'Status', st: 'Task status', typ
 function StatusFilter() {
   const { C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), c: Record<string, number> = {};
   C.order.forEach(t => { const k = taskState(C, t); c[k] = (c[k] || 0) + 1 });
-  const hide = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(x => x[0]).filter(x => h.has(x)) }) };
   return <>
     <p className="fh">Show tasks that are</p>
-    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => hide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
+    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => setHide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
     {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<span className="fl1">Owner out</span>} /> : null}
     <WhoFilter C={C} flt={flt} />
     <p className="fn">In Default this is the filter the map, Gantt and Releases use too.</p>

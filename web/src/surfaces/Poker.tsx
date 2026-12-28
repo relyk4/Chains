@@ -47,8 +47,8 @@ async function remove(ids: string[]) {
 /** Removing the story loses work: a description typed into the session (#646) or an estimate (#816), neither of them
  * kept on a plan task. */
 const loses = (x: Story) => x.plan === null && (!!x.desc.trim() || x.sp !== null);
-const losesSay = (x: Story) => !x.desc.trim() ? `Its estimate, ${x.sp} SP, was made in this session and goes with it.`
-  : x.sp === null ? 'Its description was typed in this session and goes with it.' : `Its description and its estimate, ${x.sp} SP, are only in this session and go with it.`;
+const losesSay = (x: Story) => !x.desc.trim() ? `Its estimate, ${spText(x.sp!)} SP, was made in this session and goes with it.`
+  : x.sp === null ? 'Its description was typed in this session and goes with it.' : `Its description and its estimate, ${spText(x.sp)} SP, are only in this session and go with it.`;
 
 function SessionView({ s, at }: { s: Session; at: number }) {
   const [add, setAdd] = useState<AddTab | null>(null), [ending, setEnding] = useState(false), [menu, setMenu] = useState(false), [picking, setPicking] = useState(false), [clearing, setClearing] = useState(false), [decks, setDecks] = useState(false);

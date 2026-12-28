@@ -1,7 +1,7 @@
 // compute(), relStats(), calc(), recalc(), the status filter, rowsVisible(), selChain() and focusSet().
 // Ported from the classic core.js (kept in web/test/classic/). The classic page read globals (S, C, map, kids, sel, …); here each function takes the
 // plan, the computed results and the view state it needs. test/golden.test.ts checks them against core.js.
-import { dn, fd, days } from './core';
+import { dn, fd, days, LBL } from './core';
 import { today } from '../../../shared/dates';
 import { ownerOf } from '../../../shared/ownerout';
 import { hasLabel, labKey } from './labels';
@@ -122,9 +122,15 @@ export const isBlocked = (it: Item) => it.type === 'task' && it.status === 'bloc
 /** Held up: not done and not blocked itself, but behind blocked work: a link marked blocked, a blocked or held-up item
  * it waits on, or (a task) a reason typed while its status is another. */
 export const heldUp = (C: Computed, it: Item) => !isBlocked(it) && !C.done(it.id) && (!!held(C, it.id) || (it.type === 'task' && C.eff[it.id] === 'blocked'));
-/** A task's state as the counts take it: its computed state (C.eff, which colours the map), except that only isBlocked()
- * is blocked; one held back by a blocked link is in progress once started, else waiting. */
+/** A task's state, as every view, count, filter, download and AI tool gives it: its computed state (C.eff), except that
+ * only isBlocked() is blocked; one held back by a blocked link or an external blocker is in progress once started, else
+ * waiting. */
 export const taskState = (C: Computed, t: Item) => { const e = C.eff[t.id]!; return e === 'blocked' && !isBlocked(t) ? (t.status === 'doing' ? 'doing' : 'waiting') : e };
+/** Any item's state: a task's taskState(), else its computed one. */
+export const itemState = (C: Computed, n: Item) => n.type === 'task' ? taskState(C, n) : C.eff[n.id]!;
+/** An item's state in words. A task only its external blocker holds back waits on no link, so it isn't said to. */
+export const stateSay = (C: Computed, n: Item) => { const s = itemState(C, n);
+ return s === 'waiting' && !held(C, n.id) && !C.links(n).some(l => l.type[1] === 'S' && !C.sat(l)) ? 'To do, held up' : LBL[s] ?? '' };
 export type TaskCounts = Record<'done' | 'doing' | 'ready' | 'waiting' | 'blocked' | 'held', number>;
 /** The plan's tasks by taskState(), and how many are held up (heldUp()): the plan summary, the Dashboard's Progress
  * and the Status report count these, and the Board's Blocked column holds the same tasks. */
@@ -208,7 +214,7 @@ export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
 export const fltOn = (flt: Flt, ooOn = false, who: Who | null = null) => fltN(flt, ooOn, who) > 0;
 const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof flt.mine === 'string';
 /** Is this item the viewer's for My work: owned by the signed-in person, or by the owner text picked without one? */
-/** Owner text as the Owner filter and My work compare it: trimmed, in any case. */
+/** Owner text, and a task's Team, as they are compared: trimmed, in any case. */
 export const ownKey = (o: string) => o.trim().toLowerCase();
 /** A name's initials for an avatar: the first letter of its first two words (a login splits at @ . _ -). */
 /** Every owner the plan's tasks name, then `extra` (people, saved filter picks), once each in any case as first
@@ -217,6 +223,12 @@ export function planOwners(C: Pick<Computed, 'order'>, extra: readonly string[] 
   const m = new Map<string, string>();
   for (const n of [...C.order.map(t => t.owner), ...extra]) { const k = ownKey(n); if (k && !m.has(k)) m.set(k, n.trim()) }
   return [...m.values()].sort((a, b) => a.localeCompare(b));
+}
+/** Every team the items name, once each in any case as first written (as the Gantt's By team), by name. */
+export function planTeams(items: readonly Pick<Item, 'team'>[]): { key: string; name: string }[] {
+  const m = new Map<string, string>();
+  for (const n of items) { const k = ownKey(n.team); if (k && !m.has(k)) m.set(k, n.team.trim()) }
+  return [...m].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 export const initials = (s: string) => s.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
@@ -247,7 +259,7 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  // Sprints (#552): a task's own sprint only, as the Grid's Sprint filter, not its feature's.
  const sp = f.sprints?.length ? new Set(f.sprints) : null;
  const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb)) && (!sl || sl.has(stOf(SL, t).id)) && (!qk || qk(t)) && (!sp || sp.has(t.sprint || ''));
- for (const t of C.order) if (!h.has(taskState(C, t)) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
+ for (const t of C.order) if ((!h.has(taskState(C, t)) || f.stuck && heldUp(C, t)) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
  for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) && (!qk || qk(n)) || n.id === sel) s.add(n.id);
  // A group stays visible while any task or placed milestone/external under it is.
  const anyIn = (it: Item) => placedIn(C, it).some(n => s.has(n.id));
@@ -312,6 +324,6 @@ export function focusSet(C: Computed, v: Pick<ViewCtx, 'sel' | 'selRel' | 'focus
  if (focus === 'ext') { const xs = C.exts.filter(x => !C.done(x.id)).map(x => x.id); return new Set([...xs, ...downOf(C, xs)]) }
  if (focus === 'late') return new Set([...C.mss, ...C.exts, ...C.order].filter(n => C.df[n.id]?.ls || C.df[n.id]?.od || lateHeld(C, n.id)).map(n => n.id));
  if (focus === 'risk') return new Set([...C.mss, ...C.exts, ...C.order].filter(n => C.df[n.id]?.rk).map(n => n.id));
- if (focus) return new Set(C.order.filter(t => focus === 'blocked' ? C.eff[t.id] === 'blocked' || held(C, t.id) : C.eff[t.id] === focus).map(t => t.id));
+ if (focus) return new Set(C.order.filter(t => focus === 'blocked' ? isBlocked(t) || heldUp(C, t) : taskState(C, t) === focus).map(t => t.id));
  return null;
 }

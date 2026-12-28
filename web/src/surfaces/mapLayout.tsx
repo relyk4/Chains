@@ -4,7 +4,7 @@
 // given; the component measures.
 import type { CSSProperties, ReactNode } from 'react';
 import { checkTxt, days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, type RaidFlagInfo } from '../model/core';
-import { extProgress, featsOf, focusSet, held, heldUp, idk, inTop, lateHeld, linkState, lvlOf, msProgress, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder, taskState } from '../model/compute';
+import { extProgress, featsOf, focusSet, held, heldUp, idk, inTop, itemState, lateHeld, linkState, lvlOf, msProgress, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder, stateSay } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import { PtGrid } from '../model/ptgrid';
 import type { Computed, Item, Link, Nudge, Plan, RelStat } from '../model/types';
@@ -206,7 +206,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
     const it = row as Item;
     const lvl = PM ? 0 : lvlOf(C, it), cd = C.lbl[it.id]!, pad = rowPad(lvl, W, zf), leaf = it.type === 'task' || it.type === 'ms' || it.type === 'ext';
     const dim = (leaf ? F && !F.has(it.id) : !grpIn(it)) ? ' dim' : '', on = (sel === it.id ? ' on' : '') + (v.msel.includes(it.id) ? ' msel' : '');
-    const ef = C.eff[it.id]!, chn = leaf && held(C, it.id) ? ' chain' : '';
+    const ef = itemState(C, it), chn = leaf && (held(C, it.id) || heldUp(C, it)) ? ' chain' : '';
     const relN = it.type === 'task' ? S.releases.find(r => r.id === C.relOf[it.id])?.name : it.type === 'feat' ? S.releases.find(r => r.id === it.rel)?.name : '';
     const icon = leaf ? <KindGlyph C={C} n={it} rich broken={brokenOf(it.id)} /> : <button className="car" data-tog={it.id} aria-expanded={!it.collapsed} aria-label={`${it.collapsed ? 'Expand' : 'Collapse'} ${cd}`} data-tip={it.collapsed ? 'Expand' : 'Collapse'}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></button>;
     const add = it.type === 'obj' || it.type === 'feat' ? <button data-tip={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`} className="lra" data-addto={it.id} aria-label={`Add ${it.type === 'obj' ? 'feature' : 'task'} to ${cd} ${it.name || 'Untitled'}`}><Ico n="plus" /></button> : null;
@@ -225,7 +225,7 @@ function mapRows(K: Ctx, hid: HidLinks) {
       const s = step(it.id), h = Math.round(RH - 14 * zf); pt[it.id] = { l: bL(s), r: bR(s), y: cy(i), h, row: i };
       const df = C.df[it.id] || {}, cls = [ef, lateHeld(C, it.id) ? 'lchain' : '', chn, C.warn[it.id] ? 'warn' : '', df.ls ? 'lstart' : '', df.od ? 'over' : df.rk ? 'risk' : '', v.critOn && C.crit.has(it.id) ? 'crit' : '', rxP.has(it.id) ? 'rpre' : '', rdn(it.id), cdir(it.id), on, dim].join(' ');
       const st: CSSProperties = { left: bL(s), top: y + 7 * zf, width: TW || bx(s) - bx(s - 1) - 2 * P, height: h, lineHeight: `${h - 3}px` }; if (fc) (st as Record<string, string | number>)['--fc'] = `inset 0 4px 0 ${fc}`;
-      const say = LBL[taskState(C, it)]! + (heldUp(C, it) ? ', held up by blocked work' : '');
+      const said = stateSay(C, it), say = said + (!heldUp(C, it) ? '' : held(C, it.id) ? ', held up by blocked work' : said.endsWith('held up') ? '' : ', held up');
       const spT = (it.sp === undefined ? '' : `, ${it.sp} story points`) + (it.check?.length ? `, checklist ${checkTxt(it)}` : '') + (it.repeat ? ', repeats' : '');
       B.push(<div key={it.id} data-tip={`${cd} ${it.name}: ${say}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} role="img" aria-label={`${cd} ${it.name}: ${say}${spT}${relN ? ', ' + relN : ''}${C.warn[it.id] ? '. Status breaks a link' : ''}${dateTip(C, it.id)}${oo.has(it.id) ? '. Owner out: ' + oo.get(it.id)! : ''}${dirTip(it.id)}${preTip(it.id)}`} className={`b ${cls}`} data-id={it.id} style={st}>
         {it.sp !== undefined ? <span className="bsp">{it.sp}</span> : null}
@@ -439,7 +439,7 @@ function mapHeader({ C, zf, W, N, FV, LW0, LW, X0, NC, vs, ex, cws, w0, SM, stOw
   const last = vs[vs.length - 1]!, gw = LW + X0 + ex[NC]! + Math.max([...C.mss, ...C.exts].some(n => step(n.id) >= last) ? 120 : 28, RL.some(x => x.at >= last) ? 160 : 28) * zf;
   let RR: ReactNode = null;
   if (RL.length) {
-    const x0 = LW + X0, TW2 = 18 * zf, TG = 3 * zf, gs = [...rgs].sort((a, b) => a[0] - b[0]).map(([k, xs]) => { const w = xs.length * TW2 + (xs.length - 1) * TG; return { xs, gx: x0 + k, l: x0 + k - w / 2, w } });
+    const x0 = LW + X0, TW2 = 18 * zf, TG = Math.max(6 * zf, 24 - TW2), gs = [...rgs].sort((a, b) => a[0] - b[0]).map(([k, xs]) => { const w = xs.length * TW2 + (xs.length - 1) * TG; return { xs, gx: x0 + k, l: x0 + k - w / 2, w } });
     const nm = (x: RelStat) => x.r.name || 'Untitled release', st = (x: RelStat) => x.r.status === 'released' ? 'Released' : x.od ? `Overdue ${x.od}d` : x.rk ? 'At risk' : x.due != null ? 'Due ' + fd(x.due) : RST[x.r.status]!;
     const why = (x: RelStat) => [x.after!.length ? `${x.after!.map(t => C.lbl[t.id]).join(', ')} due after the release date` : '', x.xlate!.length ? `waits on ${x.xlate!.map(d => C.lbl[d]).join(', ')}, expected after it` : ''].filter(Boolean).join('; ');
     const tip = (x: RelStat) => `${nm(x)}: ${RST[x.r.status]}${x.due != null ? `, due ${fd(x.due)}` : ''}${x.od ? `. Overdue by ${days(x.od)}` : ''}${x.rk ? `. At risk: ${why(x)}` : ''}. ${x.done} of ${x.ts.length} tasks done. ${relLeft(x).map(p => p.t).join(', ') || 'Nothing left to do'}. Last task lands in step ${x.land}${x.at > x.land ? `; pinned to ${gateTxt(x.at)}` : ''}. Click to show what it still needs on the map, drag to move it`;

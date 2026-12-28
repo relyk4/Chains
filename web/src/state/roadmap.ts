@@ -15,6 +15,7 @@ import { pngScale, PW, slice, snapSvg, svgImage } from './mapExport';
 import { plainSvg } from './plainSvg';
 import { usePlanModOn } from './planModules';
 import { editView, mutate, onThisPlan, setView, soft, store, toast } from './store';
+import { textMeter } from './textMeter';
 
 /** Is the High-level roadmap on? */
 export const useRmOn = () => usePlanModOn('roadmap');
@@ -115,9 +116,10 @@ export function addEntry(kind: RmKind, laneId?: string, on?: string) {
   if (ok === false) { toast(`A roadmap holds at most ${MAX_ENTRIES} entries.`); return }
   if (ok) rmEdit.set(id);
 }
-/** A new line's height in a lane, clear of what is there, as the chart lays it out at its present width. */
+/** A new line's height in a lane, clear of what is there, as the chart lays it out: at its width, with its text measured. */
 function lineAt(S: Plan, C: Computed, id: string) {
-  const v = shownRoadmap(S, C, rm(S), C.T, { view: { ...rmv(S), folded: [] }, dec: true }), l = rmLayout(v, document.getElementById('rm-in')?.parentElement?.clientWidth || 960).lanes.find(x => x.lane.id === id);
+  const v = shownRoadmap(S, C, rm(S), C.T, { view: { ...rmv(S), folded: [] }, dec: true }), box = document.getElementById('rm-in')?.parentElement;
+  const l = rmLayout(v, box?.clientWidth || 960, textMeter(box?.querySelector('.rm-svg')) ?? undefined).lanes.find(x => x.lane.id === id);
   return l ? lineSpot(l) : RM_LINE_Y;
 }
 /** A text field typed straight into the entry: one Undo step per visit. */

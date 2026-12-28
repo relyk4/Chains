@@ -6,7 +6,7 @@ import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, heldBy, heldUp, inTop, linkBase, linkState, planTeams, prioPut, rkTxt, ROOT, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -110,9 +110,17 @@ type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
 export function F({ it, f, id, ...rest }: { it: Item; f: Exclude<Str<Item>, 'type' | 'id'>; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <input id={id} data-f={f} value={it[f]} onFocus={beginEdit} onChange={e => { const v = unspace(e.target.value); soft(S => { const o = itm(S, it.id); if (o) o[f] = v }) }} {...rest} />;
 }
-/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
-export function putOwner(o: Item, v: string, ps: readonly OutPerson[] | undefined) {
-  const r = readOwner(v, ps ?? [], o.ownerId);
+/** The Team field: text, offering the teams other items name; spaces around it go once the field is left (#833). */
+function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
+  const teams = planTeams(useStore(s => s.plan.S).items.filter(n => n.id !== it.id));
+  const trim = () => { const t = it.team.trim(); if (t !== it.team) soft(S => { const o = itm(S, it.id); if (o) o.team = t }) };
+  return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
+    {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
+}
+/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see);
+ * `was` is the one linked before the typing, who keeps the link when several share the name. */
+export function putOwner(o: Item, v: string, ps: readonly OutPerson[] | undefined, was = o.ownerId) {
+  const r = readOwner(v, ps ?? [], was);
   o.owner = r.owner;
   if (r.id !== undefined) o.ownerId = r.id; else delete o.ownerId;
 }
@@ -126,11 +134,11 @@ export function usePeopleList(id: string) {
  * Typing or picking a person's name links the item to them (ownerId); other text unlinks it. The box keeps the text as
  * typed while you are in it, the plan the name it means. */
 export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null);
+  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
   const shown = typed !== null && sameText(typed, it.owner) ? typed : it.owner;
-  const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps) }) };
+  const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps, was.current) }) };
   return <>
-    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={beginEdit} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
+    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
     {el}
   </>;
 }
@@ -192,12 +200,15 @@ function DepBlock({ C, it, title, say }: { C: Computed; it: Item; title: string;
   const [, bump] = useReducer((n: number) => n + 1, 0), [q, setQ] = useState(''), pickRef = useRef<HTMLButtonElement>(null), qRef = useRef<HTMLInputElement>(null), focusQ = useRef<boolean | null>(null);
   const ls = C.own(it), inh = it.type === 'task' ? C.links(it).filter(l => !it.deps.includes(l)) : [], out = C.succL[it.id] || [], on = edPick === it.id;
   useLayoutEffect(() => { if (focusQ.current === null) return; (focusQ.current ? qRef.current : pickRef.current)?.focus(); focusQ.current = null });
+  const toggle = () => { edPick = on ? null : it.id; setQ(''); focusQ.current = !on; bump() };
+  // Esc closes the search and goes back to its button; the next one closes the editor (#677).
+  const esc = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); toggle() } };
   return <>
     <h3>{title + ' '}<span>{ls.length}</span></h3>{say && ls.length ? <p className="hint">{say}</p> : null}
     <div className="ilist">{ls.map(l => <DepCard key={l.id} C={C} n={it} l={l} bump={bump} />)}{!ls.length && !inh.length ? <p className="muted">None yet.</p> : null}</div>
     {inh.length ? <><p className="hint">{`Set on feature ${C.lbl[it.parent!]}. Change them there:`}</p><div className="ilist">{inh.map(l => <ItemChip key={l.id} C={C} d={l.id} all l={l} />)}</div></> : null}
-    <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={() => { edPick = on ? null : it.id; setQ(''); focusQ.current = !on; bump() }}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
-    {on ? <div id="pickw" className="pickw"><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
+    <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={toggle}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
+    {on ? <div id="pickw" className="pickw" onKeyDown={esc}><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" aria-controls="pick" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
     {it.type === 'feat' ? null : <><h3>{'Waiting on this '}<span>{out.length}</span></h3><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
   </>;
 }
@@ -260,13 +271,13 @@ type Parts = {
 };
 function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [ReactNode, ReactNode[]] {
   const side: ReactNode[] = [];
-    const s = C.step[id], ef = C.eff[id]!, ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
+    const s = C.step[id], ef = taskState(C, it), said = stateSay(C, it), xb = it.blocker.trim(), ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
     const sw = ls.filter(l => l.type[1] === 'S' && !C.sat(l)), fw = ls.filter(l => l.type[1] === 'F' && !C.sat(l)), bl = ls.filter(l => l.st === 'blocked');
     const frn = relName(S, C.map[it.parent!]?.rel || ''), orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '';
     const w = C.warn[id] || [], rk = C.rank[id];
     const body = <>
       <div className="two">{status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id)}{owner}</div>
-      <div className={'info ' + ef}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + LBL[ef], ef === 'blocked' && it.blocker.trim() ? ': ' + it.blocker : '',
+      <div className={'info ' + (heldUp(C, it) ? 'blocked' : ef)}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + said, !xb || ef === 'done' ? '' : (ef === 'blocked' || said.endsWith('held up') ? ': ' : '. External blocker: ') + xb,
         bl.length ? [<br />, `Blocked link${bl.length > 1 ? 's' : ''}: ` + bl.map(l => C.lbl[l.id] + (l.note ? ` (${l.note})` : '')).join(', ')] : null,
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,
         fw.length && it.status !== 'done' ? [<br />, "Can't finish until: " + fw.map(lt).join(', ')] : null,
@@ -276,7 +287,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit }: Parts): [Reac
       <DepBlock C={C} it={it} title="Depends on" />
     </>;
     side.push(<EdBox key="det" k="det" title="Details" say={[kk, it.team && 'team ' + it.team, orn, it.rel === '-' && 'no release', rk && 'priority ' + rk, it.sp !== undefined && it.sp + ' SP', psSay(it), it.repeat && 'repeats ' + repeatTxt(it.repeat), it.blocker.trim() && 'blocker'].filter(Boolean).join(', ')}>
-      <div className="two">{key}<label className="field">Team<F it={it} f="team" id="f-team" placeholder="e.g. Data platform" /></label></div>
+      <div className="two">{key}<TeamF it={it} placeholder="e.g. Data platform" /></div>
       <div className="two"><label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>
         <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label></div>
       <div className="two"><label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
@@ -314,7 +325,7 @@ function extParts({ C, it, id, owner, status, due, date, crit }: Parts): [ReactN
       <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
         f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
         ef === 'delivered' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
-      <div className="two"><label className="field">Team<F it={it} f="team" id="f-team" placeholder="e.g. Platform team" /></label>{owner}</div>
+      <div className="two"><TeamF it={it} placeholder="e.g. Platform team" />{owner}</div>
       <DepBlock C={C} it={it} title="Needs from us first" />
     </>;
     side.push(<EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two"><label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>{it.xref ? null : date('doneOn', 'Delivered on')}</div></EdBox>);
@@ -338,7 +349,7 @@ function featParts({ S, C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNo
     side.push(<EdBox key="flow" k="flow" title="Waits on and waiting on this" say={`waits on ${waits.length}, ${feeds.length} waiting on this`}>
       <h3>{'Its tasks wait on '}<span>{waits.length}</span></h3><div className="ilist">{waits.length ? waits.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">No outside dependencies.</p>}</div>
       <h3>{'Waiting on this '}<span>{feeds.length}</span></h3><div className="ilist">{feeds.length ? feeds.map(d => <ItemChip key={d} C={C} d={d} />) : <p className="muted">Nothing outside this feature waits on it.</p>}</div></EdBox>);
-    side.push(<EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'color'].filter(Boolean).join(', ')}>{key}{psRow(it)}<div className="field">Color<SwatchPicker value={pc} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div></EdBox>);
+    side.push(<EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'Color set'].filter(Boolean).join(', ')}>{key}{psRow(it)}<div className="field">Color<SwatchPicker value={pc} onFocus={beginEdit} onPick={c => mutate(S => { itm(S, id)!.color = c })} onHex={c => soft(S => { itm(S, id)!.color = c })} /></div></EdBox>);
   return [body, side];
 }
 function objParts({ C, it, id, owner, key, kk }: Parts): [ReactNode, ReactNode[]] {

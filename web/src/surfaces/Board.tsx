@@ -7,13 +7,13 @@
 import { LabelChips } from './Labels';
 import { memo, useMemo, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { ALL, boardLanes, boardPlace, colOf, boardTasks, colCounts, NO_SPRINT, shownCols, sprintNames, stepCol, type BCol, type BLane, type BLanes } from '../model/board';
-import { held } from '../model/compute';
+import { held, taskState } from '../model/compute';
 import { checkTxt, days, fd } from '../model/core';
 import { GRP_ORDER, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, setGrpDate } from '../model/grpDates';
 import type { Computed } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { statuses, type PStatus } from '../model/statuses';
-import { calNames } from '../state/planCal';
+import { calNames, sprintLbl } from '../state/planCal';
 import { canEdit, mutate, setView, store, toast } from '../state/store';
 import { SortableGroup, SortableGroups, SortableList, useSortableItem } from '../ui/dnd';
 import { Count } from '../ui/controls';
@@ -62,7 +62,7 @@ function Body() {
   const names = useMemo(() => sprintNames(C, cal?.sprints ?? null), [C, cal]);
   const lanes = useMemo(() => boardLanes(C, boardTasks(C, sprint), by, L), [C, sprint, by, L]);
   const counts = useMemo(() => colCounts(lanes, L), [lanes, L]);
-  const opts = [{ v: ALL, l: 'All sprints' }, ...names.map(n => ({ v: n, l: cal?.titles[n] ?? n })), ...(sprint !== ALL && sprint !== NO_SPRINT && !names.includes(sprint) ? [{ v: sprint, l: sprint }] : []), { v: NO_SPRINT, l: 'No sprint' }];
+  const opts = [{ v: ALL, l: 'All sprints' }, ...names.map(n => ({ v: n, l: sprintLbl(cal, n) })), ...(sprint !== ALL && sprint !== NO_SPRINT && !names.includes(sprint) ? [{ v: sprint, l: sprintLbl(cal, sprint) }] : []), { v: NO_SPRINT, l: 'No sprint' }];
   const total = lanes.reduce((n, l) => n + l.n, 0), shut = b?.collapsed ?? [];
   // Collapsed columns keep a narrow strip that still takes a drop.
   const grid = { gridTemplateColumns: cols.map(s => shut.includes(s.id) ? 'var(--kn-col-shut)' : 'minmax(var(--kn-col-w),1fr)').join(' ') } as CSSProperties;
@@ -91,7 +91,7 @@ function Lane({ C, L, cols, shut, l, by, grid, sel, edit }: { C: Computed; cols:
   const onMove = (id: string, to: string, at: number) => placeCard(id, to, (l.cells[to] ?? []).map(t => t.id).filter(x => x !== id), shut.includes(to) ? null : at);
   const card = (id: string, h?: Handle) => { const t = C.map[id]!, f = C.df[id] || {};
     return <Card id={id} col={colOf(L, t)} lbl={C.lbl[id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} labels={t.labels} ck={checkTxt(t)} od={f.od} ls={f.ls} rk={f.rk} fc={fcol(C, t)}
-      wait={C.eff[id] === 'waiting'} hold={!!held(C, id)} blocker={t.status === 'blocked' ? t.blocker : ''} on={sel === id} ro={!edit} h={h} /> };
+      wait={taskState(C, t) === 'waiting'} hold={!!held(C, id)} blocker={t.status === 'blocked' ? t.blocker : ''} on={sel === id} ro={!edit} h={h} /> };
   return <section className="kn-lane" aria-label={by === 'none' ? 'Tasks' : l.name}>
     {by === 'none' ? null : <h3 className="kn-lh">{l.name}<Count n={l.n} label={`${l.n} ${l.n === 1 ? 'task' : 'tasks'}`} />{l.item ? <LaneDates C={C} id={l.item} edit={edit} /> : null}</h3>}
     <SortableGroups groups={groups} onMove={onMove} name={id => `${C.lbl[id] ?? ''} ${C.map[id]?.name || 'Untitled'}`} groupName={c => (cols.find(s => s.id === c)?.name ?? 'a column') + lane}

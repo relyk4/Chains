@@ -15,7 +15,7 @@ import { Select } from '../ui/fields';
 
 const tog = (a: readonly number[] | undefined, x: number, on: boolean) => { const s = new Set(a); if (on) s.add(x); else s.delete(x); return [...s] };
 /** The filter without the parts that are off, so a saved filter stays small. */
-const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {}, ...f.sts?.length ? { sts: f.sts } : {}, ...f.q?.trim() ? { q: f.q } : {}, ...f.sprints?.length ? { sprints: f.sprints } : {} });
+const put = (f: Flt) => setFlt({ hide: f.hide, compact: f.compact, ...f.stuck ? { stuck: true } : {}, ...f.owner ? { owner: true } : {}, ...f.owners?.length ? { owners: f.owners } : {}, ...f.teams?.length ? { teams: f.teams } : {}, ...f.mine !== undefined ? { mine: f.mine } : {}, ...f.labels?.length ? { labels: f.labels } : {}, ...f.sts?.length ? { sts: f.sts } : {}, ...f.q?.trim() ? { q: f.q } : {}, ...f.sprints?.length ? { sprints: f.sprints } : {} });
 /** The plan's status ids still in it (#389): a status removed since drops out of the filter. */
 const liveSts = (S: Plan, ids: readonly string[] | undefined) => (ids ?? []).filter(id => S.statuses?.some(s => s.id === id));
 

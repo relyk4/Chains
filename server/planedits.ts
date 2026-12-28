@@ -3,7 +3,7 @@
 // normalisation, automation rules and repeating tasks. All or nothing: the first edit refused stops the request, which
 // names it. History, versions, watchers and live updates come from savePlan(), as for any save.
 import type { Database } from "bun:sqlite";
-import { clampLag, link, mk, nid, okd, okSp, okUrl, psName, REPEAT_KEYS, stampStatus, XS } from "../web/src/model/core";
+import { clampLag, link, mk, nid, okd, okSp, okUrl, psName, REPEAT_KEYS, replacedVia, stampStatus, XS } from "../web/src/model/core";
 import { compute, downOf, linkBase } from "../web/src/model/compute";
 import { delApply, delPlan, placeItem } from "../web/src/model/items";
 import { normLabels } from "../web/src/model/labels";
@@ -204,14 +204,31 @@ function setEntry(S: Plan, kind: "decision" | "raid", entry: Dict, f: Dict): voi
     if (!allowed.includes(k)) throw new Error(`A ${kind === "decision" ? "decision" : "risks & issues entry"} has no field ${k} that edits can set`);
     if (k === "items") { if (!Array.isArray(v)) throw new Error("items must be a list of item ids"); for (const id of v) itemOf(S, id) }
     if (k === "archived") { if (typeof v !== "boolean") throw new Error("archived must be true or false"); if (v) entry.archived = true; else delete entry.archived; continue }
+    if (k === "supersededBy") continue;
     entry[k] = v;
   }
   const one = loadPlan({ items: S.items, [LOGS[kind]]: [entry] })?.[LOGS[kind]]?.[0] as Dict | undefined;
   for (const k of Object.keys(f)) {
-    if (k !== "archived" && JSON.stringify(one?.[k] ?? null) !== JSON.stringify(k === "items" ? [...new Set(entry[k] as string[])] : entry[k] ?? null)) {
+    if (k !== "archived" && k !== "supersededBy" && JSON.stringify(one?.[k] ?? null) !== JSON.stringify(k === "items" ? [...new Set(entry[k] as string[])] : entry[k] ?? null)) {
       throw new Error(`${k} can't be ${JSON.stringify(f[k])}`);
     }
   }
+  if (kind === "decision") setReplacement(S, entry, f);
+}
+
+/** What replaced a decision (#827), as the page's *Replaced by* sets it: naming one marks this one superseded, and any
+ * other status takes the name away. Checked here, since the model's norm drops a name it can't keep without saying why. */
+function setReplacement(S: Plan, entry: Dict, f: Dict): void {
+  const by = f.supersededBy;
+  if (by === "" || by === null) delete entry.supersededBy;
+  else if (by !== undefined) {
+    if (typeof by !== "string" || !S.decisions?.some(d => d.id === by)) throw new Error(`There's no decision ${JSON.stringify(by)} in this plan`);
+    if (by === entry.id) throw new Error("A decision can't be replaced by itself");
+    if (replacedVia(S.decisions, entry.id as string).has(by)) throw new Error(`supersededBy can't be ${JSON.stringify(by)}: this decision already replaces it, directly or through others, so that would make a loop`);
+    if (f.status !== undefined && f.status !== "superseded") throw new Error("supersededBy goes only with the status superseded");
+    entry.status = "superseded"; entry.supersededBy = by;
+  }
+  if (entry.status !== "superseded") delete entry.supersededBy;
 }
 
 const LANE_FIELDS = ["name", "color"], ENTRY_FIELDS = ["lane", "kind", "label", "start", "end", "links", "color", "rag", "dec", "from", "done", "short", "team", "ref", "xs"];

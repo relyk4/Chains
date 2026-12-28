@@ -77,7 +77,7 @@ export function Report({ plan }: { plan: string }) {
       {archOpen ? <ul className="log-ul" id="rpt-arch-ul">{arch.map(row)}</ul> : null}</> : null}
   </section>;
   return <main className={'main rpts' + (open !== null ? ' has-sel' : '')} id="rpt">
-    <PageHeader icon="list-checks" title="Status report" titleId="rpt-h" search={false} bar={<span className="log-pn muted">{title}</span>}
+    <PageHeader icon="list-checks" title="Status report" titleId="rpt-h" search={false} bar={<span className="log-pn muted" data-tip={title} data-tipcut="">{title}</span>}
       end={<button className="btn" id="rpt-print" onClick={() => window.print()}><Ico n="printer" /><span className="bl">Print or save as PDF</span></button>} />
     <div className="rpt-body">
       {open !== null ? <SavedView key={open} plan={plan} id={open} back={() => setOpen(null)} saves={saves} onChange={changed} onGone={gone} />
