@@ -20,6 +20,8 @@ import { outRuns } from "../shared/ownerout";
 import { badDays, cleanDays, entryDays, shiftDays, workingDays, type DaySpec, type DayType } from "../shared/timeoff";
 import { head, now, strip, type Dict } from "./compat";
 import { dateArg, err, type Reply } from "./routes";
+import type { SprintRow } from "./sprints";
+import { sprintState } from "./sprintstate";
 import { applyCal } from "./calimport";
 
 // "end" is an SQL keyword, so it is quoted wherever it is named.
@@ -298,8 +300,9 @@ function ownersOut(con: Database, me: Person): Reply {
   const ps = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(x => canSee(me, { team_id: x.team_id, person_id: x.id }));
   const ids = ps.map(x => x.id), to = isoDay(dayNum(day)! + MAX_DAYS - 1);
   const list = ids.length ? con.query(`SELECT * FROM ooo WHERE person_id IN (${ids.map(() => "?").join(",")}) AND start<=? AND "end">=? ORDER BY start, id`).all(...ids, to, day) as OooRow[] : [];
-  const sprint = me.team_id === null ? null
-    : con.query('SELECT name, start, "end" FROM sprints WHERE team_id=? AND start<=? AND "end">=? ORDER BY start LIMIT 1').get(me.team_id, day, day) as { name: string; start: string; end: string } | null;
+  const cur = me.team_id === null ? undefined : (con.query("SELECT * FROM sprints WHERE team_id=? ORDER BY start").all(me.team_id) as SprintRow[]).find(s => sprintState(con, s) === "active");
+  // Active past its end (#745), it runs until today at least: its undated tasks are still being worked on.
+  const sprint = cur ? { name: cur.name, start: cur.start, end: cur.end < day ? day : cur.end } : null;
   return [{
     on, today: day, sprint,
     people: ps.map(x => ({ id: x.id, name: display(x), login: x.login })),

@@ -3,6 +3,7 @@
 // are the routes'. Sprints and PIs are named as people say them (name, "Sprint 4 · Payments", or id); a sprint left out
 // is the one in progress, else the next. Changing tools are a PM's (an admin's too) and need the Calendar module.
 import { today } from "../../shared/dates";
+import { currentSprint, hasEnded } from "../../shared/sprintstate";
 import { velocity } from "../../web/src/model/velocity";
 import type { Dict, JsonVal } from "../compat";
 import { CFG } from "../config";
@@ -22,8 +23,8 @@ async function sprintOf(ctx: Ctx, a: Dict, ref: unknown = a.sprint): Promise<{ l
   const list = await call(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(list)) return list;
   const ss = list.sprints as JsonVal[], day = today(CFG.timezone);
   if (ref === undefined) {
-    const s = ss.find(x => x.start <= day && x.end >= day) ?? ss.find(x => x.start > day);
-    return s ? { list, s } : { summary: "Your team has no sprint in progress or to come; calendar_sprints lists them.", error: true };
+    const s = currentSprint(ss, day);
+    return s && !hasEnded(s, day) ? { list, s } : { summary: "Your team has no sprint in progress or to come; calendar_sprints lists them.", error: true };
   }
   const low = String(ref).trim().toLowerCase(), by = (f: (x: JsonVal) => boolean) => ss.filter(f);
   const hit = [by(x => String(x.id) === low), by(x => String(x.name).toLowerCase() === low || title(x).toLowerCase() === low), by(x => title(x).toLowerCase().includes(low))].find(h => h.length);
@@ -42,7 +43,7 @@ async function piOf(ctx: Ctx, a: Dict): Promise<JsonVal> {
   return isOut(r) ? r : pick(r.pis as JsonVal[], a.pi, ["name"], "PI");
 }
 
-const sprintOut = (s: JsonVal) => ({ id: s.id, name: title(s), ...(s.goal ? { goal: s.goal } : {}), start: s.start, end: s.end, workdays: s.workdays, ...(s.repeats ? { repeats: true } : {}),
+const sprintOut = (s: JsonVal) => ({ id: s.id, name: title(s), ...(s.goal ? { goal: s.goal } : {}), start: s.start, end: s.end, ...(s.state ? { state: s.state } : {}), workdays: s.workdays, ...(s.repeats ? { repeats: true } : {}),
   ...(s.totals ? { planned_sp: s.totals.planned_sp, available_sp: s.totals.available_sp, completed_sp: s.totals.completed_sp } : {}) });
 const rowOut = (r: JsonVal) => ({ person_id: r.person_id, name: r.name, planned_sp: r.planned_sp, ...(r.planned_auto ? { planned_auto: true } : {}), available_sp: r.available_sp,
   completed_sp: r.completed_sp, days_off: r.ooo_days, ...(r.worked_days ? { holidays_worked: r.worked_days } : {}), ...(r.flag ? { flag: r.flag === "open" ? "over capacity" : "kept anyway" } : {}),
@@ -97,6 +98,27 @@ export const SPRINTS: Tool[] = [
       const s = await sprintOf(ctx, a); if (isOut(s)) return s;
       const r = await call(ctx, "DELETE", `/api/sprints/${String(s.s.id)}`, { rev: s.s.rev }); if (isOut(r)) return r;
       return { summary: "Sprint deleted." };
+    },
+  },
+  {
+    name: "calendar_sprint_state", title: "Start, close or reopen a sprint", module: "calendar", role: "pm", writes: true,
+    description: "Start, close or reopen a sprint, for a team that does so by hand or whose sprints come from Jira or GitLab (this never changes theirs). Closing before the end date ends the sprint today. Only one sprint is active at a time.",
+    input: { type: "object", properties: { sprint: { ...SPRINT, description: "the sprint, by name or id" }, action: { type: "string", enum: ["start", "close", "reopen"] }, ...TEAM }, required: ["sprint", "action"], additionalProperties: false },
+    covers: ["POST /api/sprints/{id}/start", "POST /api/sprints/{id}/close", "POST /api/sprints/{id}/reopen"],
+    async run(ctx, a) {
+      const s = await sprintOf(ctx, a); if (isOut(s)) return s;
+      const act = String(a.action), r = await call(ctx, "POST", `/api/sprints/${String(s.s.id)}/${act}`, { rev: s.s.rev }); if (isOut(r)) return r;
+      return { summary: `Sprint ${act === "close" ? "closed" : act === "start" ? "started" : "reopened"}.`, data: { sprint: sprintOut(r), ...(r.note ? { note: r.note } : {}) } };
+    },
+  },
+  {
+    name: "calendar_sprint_mode", title: "Start and close sprints by hand or by dates", module: "calendar", role: "pm", writes: true,
+    description: "Set whether your team starts and closes its sprints by hand, or they go by their dates.",
+    input: { type: "object", properties: { by_hand: { type: "boolean", description: "true: by hand; false: by dates" }, ...TEAM }, required: ["by_hand"], additionalProperties: false },
+    covers: ["PUT /api/sprints/mode"],
+    async run(ctx, a) {
+      const r = await call(ctx, "PUT", "/api/sprints/mode", { ...a }); if (isOut(r)) return r;
+      return { summary: r.by_hand ? "Sprints now start and close by hand." : "Sprints now go by their dates.", data: { sprints: (r.sprints as JsonVal[]).map(sprintOut) } };
     },
   },
   {

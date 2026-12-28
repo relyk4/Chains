@@ -34,6 +34,23 @@ describe("OwnerOutTest", () => {
       expect(r.sprint.start <= h.today && r.sprint.end >= h.today).toBe(true);
     },
 
+    async test_1b_the_current_sprint_is_the_active_one_whatever_its_dates() {
+      await as(PAT, "PUT", "/api/sprints/mode", { by_hand: true });
+      const l = (await as(PAT, "GET", "/api/sprints")).sprints as Json[], i = l.findIndex(s => s.state === "active"), cur = l[i], next = l[i + 1];
+      await as(PAT, "POST", `/api/sprints/${cur.id}/close`, {});
+      expect((await as(MO, "GET", "/api/ooo/out")).sprint).toBeNull();
+      await as(PAT, "POST", `/api/sprints/${next.id}/start`, {});
+      expect((await as(MO, "GET", "/api/ooo/out")).sprint).toMatchObject({ name: next.name, end: next.end });
+      await as(PAT, "POST", `/api/sprints/${next.id}/close`, {});
+      await as(PAT, "PATCH", `/api/sprints/${next.id}`, { start: next.start, end: next.end });
+      // Past its last day and still active: it runs to today.
+      const old = l[i - 1], { today } = await as(MO, "GET", "/api/health");
+      await as(PAT, "POST", `/api/sprints/${old.id}/reopen`, {});
+      expect((await as(MO, "GET", "/api/ooo/out")).sprint).toEqual({ name: old.name, start: old.start, end: today });
+      await as(PAT, "POST", `/api/sprints/${old.id}/close`, {});
+      await as(PAT, "PUT", "/api/sprints/mode", { by_hand: false });
+    },
+
     async test_2_an_admin_turns_the_option_off() {
       expect((await call(PAT, "PATCH", "/api/modules/calendar", { options: { owner_out: false } }))[0]).toBe(403);
       expect(await call(ADA, "PATCH", "/api/modules/calendar", { options: { owner_out: "no" } })).toEqual([400, { error: "owner_out must be true or false" }]);
