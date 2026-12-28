@@ -147,7 +147,7 @@ function Cell({ C, S, c, row, edit, dense, sel }: { C: Computed; S: Plan; c: SmC
   const feat = c.feat.id, L = statuses(S);
   return <SortableGroup id={smKey(feat, row.id)}>{(ids, dropRef, isOver) =>
     <div ref={dropRef} className={'sm-cell' + (isOver ? ' over' : '') + (ids.length ? '' : ' empty')} role="cell" data-feat={feat} data-rel={row.id} style={fcVar(fcol(C, c.feat))}>
-      {ids.length ? <ul className="sm-list">{ids.map(id => {
+      {ids.length ? <ul className="stack">{ids.map(id => {
         const t = C.map[id];
         if (!t) return null;
         const f = C.df[id] ?? {}, st = stOf(L, t);

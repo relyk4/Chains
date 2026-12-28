@@ -815,7 +815,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
     // Carrying a card (#972): someone else deletes the one above it; that waits for the drop, which then moves nothing.
     {$('[data-view=story]').click(); await settle();
-      const was = await (await fetch(url)).json(), list = $$('#smv .sm-list').find(l => l.querySelectorAll('.sm-card').length > 1), [first, second] = [...list.querySelectorAll('.sm-card')].map(c => c.dataset.id);
+      const was = await (await fetch(url)).json(), list = $$('#smv .stack').find(l => l.querySelectorAll('.sm-card').length > 1), [first, second] = [...list.querySelectorAll('.sm-card')].map(c => c.dataset.id);
       const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})})};
       const space = async () => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code: 'Space', key: ' ', bubbles: true, cancelable: true})); await settle()}, card = i => $(`#smv .sm-card[data-id="${i}"]`);
       card(second).parentElement.querySelector('.drag-handle').focus(); await space();

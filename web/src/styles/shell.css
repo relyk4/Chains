@@ -179,7 +179,7 @@
 .aprow-c>.hint{margin:0}
 .apmod.off .aprow-l{color:var(--mute)}
 /* A row that opens a sub-page (People & teams): the whole row is the button, its summary and a chevron on the right. */
-.aprow.aprow-go{grid-template-columns:var(--set-lbl) minmax(0,1fr) auto;width:calc(100% + 2*var(--s3));margin:0 calc(-1*var(--s3));padding:var(--s2) var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.aprow.aprow-go{grid-template-columns:var(--set-lbl) minmax(0,1fr) auto;width:calc(100% + 2*var(--s3));margin:0 calc(-1*var(--s3));padding:var(--s2) var(--s3)}
 @media(hover:hover){.aprow-go:hover{background:var(--hover)}}
 .aprow-go>.aprow-sum{font-size:var(--t-sm);color:var(--mute)}
 .aprow-go>.ico{color:var(--mute)}
@@ -214,7 +214,7 @@
 .icard-f .hint{margin:var(--s1) 0 0}
 /* Jira field mappings (#360): Jira field, plan field and type side by side, then Write back and Remove; stacked on phones. */
 .icard h5.ifm-h{display:flex;align-items:center;gap:var(--s1)}
-.ifm-rows{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0 0;padding:0;list-style:none}
+.ifm-rows{margin-top:var(--s3)}
 .ifm-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr) auto auto;align-items:end;gap:var(--s3)}
 .ifm-row .ifm-w{margin:0 0 var(--s2);white-space:nowrap}
 .ifm-add{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
@@ -522,7 +522,7 @@
 .menu.inbox{width:min(360px,calc(100vw - 2*var(--s4)));max-height:70vh;overflow:auto;padding:var(--s2)}
 .inbox-hd{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:0 var(--s2)}
 .inbox-l{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
-.inbox-e{display:grid;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);border:0;border-left:var(--s1) solid transparent;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.inbox-e{display:grid;gap:var(--s1);width:100%;padding:var(--s2) var(--s3);border-left:var(--s1) solid transparent}
 @media(hover:hover){.inbox-e:hover{background:var(--pane)}}
 .inbox-e:focus-visible{background:var(--pane)}
 .inbox-e:active{background-image:linear-gradient(var(--press),var(--press))}
