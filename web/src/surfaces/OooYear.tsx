@@ -13,6 +13,7 @@ import { people } from '../state/team';
 import { focusDay } from './OooMonth';
 import { PeoplePanel, usePanel } from './oooPanel';
 import { TYPE_NAME, TypeLegend } from './oooTypes';
+import { cx } from '../ui/cx';
 
 
 export function OooYear({ data, year, meId }: { data: CalData; year: number; meId: number }) {
@@ -76,7 +77,7 @@ export function OooYear({ data, year, meId }: { data: CalData; year: number; meI
     const full = who.reduce((k, w) => k + w.w, 0), part = who.filter(w => w.type === 'ooo').length, score = seen ? (full + part / 2) / seen : 0;
     // Four steps of the tint; any day with time off (a half day too) gets at least the first.
     const lvl = full ? Math.min(4, Math.max(1, Math.ceil(score * 4))) : 0;
-    const cls = ['oy-d', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', lvl ? 'l' + lvl : part ? 'part' : ''].filter(Boolean).join(' ');
+    const cls = cx('oy-d', weekday(n) > 4 && 'wk', name && 'hol', d === data.today && 'tdy', lvl ? 'l' + lvl : part ? 'part' : '');
     const date = `${DOW[weekday(n)]}, ${monDay(d)}`;
     const list = who.map(w => `${w.name} (${w.type === 'ooo' ? 'OOO, part day' : w.w < 1 ? 'half-day PTO' : TYPE_NAME[w.type]})`).join(', ');
     const tip = [name, who.length ? `Out: ${list}` : ''].filter(Boolean).join('. ');

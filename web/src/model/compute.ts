@@ -243,6 +243,8 @@ export function planOwners(C: { order: readonly Item[] }, extra: readonly string
 }
 /** The first letter or digit of the first two words that have one; a name with none gives none. */
 export const initials = (s: string) => s.split(/[\s@._-]+/).flatMap(w => /[\p{L}\p{N}]/u.exec(w)?.[0] ?? []).slice(0, 2).join('').toUpperCase();
+/** A person's colour, the same wherever the Calendar shows them: a --who-N token by id. */
+export const whoColor = (id: number) => `var(--who-${(id - 1) % 9 + 1})`;
 /** Every team the items name, once each in any case as first written (as the Gantt's By team), by name. */
 export function planTeams(items: readonly Pick<Item, 'team'>[]): { key: string; name: string }[] {
   const m = new Map<string, string>();

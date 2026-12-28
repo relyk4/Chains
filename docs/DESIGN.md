@@ -267,6 +267,10 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
 | `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
+| `Avatar` (`ui/Avatar.tsx`) | `.av(.sm/.lg)(.who)` | A person's initials in a circle, a person icon without a name. `who` puts it on their Calendar colour (null: the accent, for a name that is no person here); without it, the sidebar's grey. 28px, `sm` 22, `lg` 30. Decoration: say the name beside it. |
+| `SearchField` (`ui/SearchField.tsx`) | `.srch` > icon + `input[type=search]` | A search box over a list or a picker. `label` is its accessible name; `className` goes on the box, the rest on the input. |
+
+Class names are joined with `cx` (`ui/cx.ts`).
 
 Tokens: `--pg-w`, `--pg-w-wide` and `--pg-gap` (the two page widths and their gaps), `--pick-w` (a
 picker's least width in a toolbar or card head), `--skel-h`, `--meter-h`.

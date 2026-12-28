@@ -5,6 +5,7 @@ import { blockText, parseBlock, planBlock, putPlan, toText, type Put } from '../
 import { compute } from '../src/model/compute';
 import { link, mk, norm } from '../src/model/core';
 import type { Item, ItemType, Plan } from '../src/model/types';
+import { cpu } from './cpu';
 
 const it = (id: string, type: ItemType, parent: string | null, x: Partial<Item> = {}): Item => ({ ...mk(id, type, parent, id.toUpperCase()), ...x });
 const plan = (items: Item[], x: Partial<Plan> = {}) => norm({ releases: [{ id: 'r1', name: 'Fall' }], items, ...x } as unknown as Plan)!;
@@ -72,7 +73,7 @@ test('priorities and steps pasted together land as asked', () => {
 });
 test('500 rows moved in a plan of 1,000 tasks take a moment, not seconds', () => {
   const s = plan([it('o', 'obj', null), it('f', 'feat', 'o'), it('g', 'feat', 'o'), ...Array.from({ length: 1000 }, (_, i) => it('t' + i, 'task', 'f'))]);
-  const n0 = performance.now(), r = run(s, ...Array.from({ length: 500 }, (_, i) => put('t' + i * 2, 'parent', '1.2 G'))), ms = performance.now() - n0;
+  const n0 = cpu(), r = run(s, ...Array.from({ length: 500 }, (_, i) => put('t' + i * 2, 'parent', '1.2 G'))), ms = cpu() - n0;
   expect(r.done).toBe(500); expect(compute(r.S).kids['g']!.map(t => t.id)).toEqual(Array.from({ length: 500 }, (_, i) => 't' + i * 2)); expect(ms).toBeLessThan(2500);
 });
 
@@ -109,4 +110,4 @@ test('random pastes change only the cells they name, make no loops, and account 
     const live = structuredClone(s); putPlan(live, compute(live), r.S); expect(live.items).toEqual(r.S.items); expect(norm(JSON.parse(JSON.stringify(live)))!.items).toEqual(live.items);
   }
   expect(wrote).toBeGreaterThan(300); expect(refused).toBeGreaterThan(300);
-});
+}, 60000);

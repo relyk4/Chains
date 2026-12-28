@@ -11,6 +11,7 @@ import { useCanEdit } from '../state/hooks';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { Ico } from '../ui/Icon';
+import { SearchField } from '../ui/SearchField';
 import { ItemLink, PagePlan } from './itemLink';
 import { featDone, featLate, KindGlyph } from './rowbits';
 
@@ -139,7 +140,7 @@ export function LinkedItems({ C, ids, pre, link, only, title = 'Linked items' }:
   return <div ref={box} className="field ilinks" id={pre + '-links'}><span>{title}<Count n={items.length} /></span>
     {items.length ? <div className="ilist">{items.map(x => <ItemChip key={x} C={C} d={x} all meta={<IconButton icon="x" className="sm" data-unlink={x} label={`Unlink ${C.lbl[x]} ${C.map[x]!.name}`} onClick={() => link(x, false)} />} />)}</div> : null}
     <div className="btns"><button className="btn sm" id={pre + '-link'} aria-expanded={open} onClick={() => setOpen(!open)}><Ico n="link" />{open ? 'Done linking' : 'Link items'}</button></div>
-    {open ? <div className="pickw"><span className="srch"><Ico n="search" /><input id={pre + '-iq'} type="search" aria-label="Find an item to link" placeholder="Search the plan's items" autoComplete="off" value={q} onChange={e => setQ(e.target.value)} /></span>
+    {open ? <div className="pickw"><SearchField id={pre + '-iq'} label="Find an item to link" placeholder="Search the plan's items" value={q} onChange={setQ} />
       <div className="pick"><Pick C={C} q={q} on={new Set(ids)} link={link} only={only} /></div></div> : null}
   </div>;
 }
