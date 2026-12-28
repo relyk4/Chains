@@ -1349,6 +1349,14 @@ try {
     // Comments (#376): the thread shows Sam's comment with its link as a chip, and the section and Grid count it.
     await until(() => G.$('[data-icm=t1] [data-comment]'), 'the item\'s comment thread');
     ok(G.$('[data-icm=t1] .icm-a').textContent === 'Sam Member' && G.$('[data-icm=t1] .lt-chip')?.dataset.link === 'f' && G.$('[data-sec=comments] .cnt')?.textContent === '11 comment' && !G.$('[data-icm=t1] [data-editcomment]'), 'an item\'s comments show who wrote them, # links as chips and a count; someone else\'s can\'t be edited');
+    // @ offers people by name; the one picked is marked in the comment, and a name that reached nobody is said (#693).
+    const box = G.$('#icm-add-t1'); box.focus(); G.typeTo(box, '@sam'); box.setSelectionRange(4, 4);
+    box.dispatchEvent(new G.w.Event('select', {bubbles: true}));
+    await until(() => G.$('.lt-pop [role=option]'), 'the people @ offers');
+    ok(G.$$('.lt-pop [role=option]').map(o => o.textContent).join() === 'Sam Member', 'typing @ in a comment offers people by name');
+    G.typeTo(box, '@Sam Member and @Zed'); box.closest('form').querySelector('button[type=submit]').click();
+    await until(() => G.$('[data-icm=t1] .lt-who'), 'the comment with its mention');
+    ok(G.$('[data-icm=t1] .lt-who').textContent === '@Sam Member' && G.$('#toast')?.textContent.includes('@Zed reached nobody'), 'a comment marks who it mentions, and the page says which @name reached nobody');
     await until(() => G.$('#f-sprint').tagName === 'BUTTON', 'the Sprint picker');
     G.$('#f-sprint').click(); await settle();
     const opts = G.$$('.sel-m [role=option]').map(o => o.dataset.v);

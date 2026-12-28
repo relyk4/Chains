@@ -3,17 +3,19 @@
 // it is off the page hides the roadmap and the plan keeps it as it is. Model: model/roadmap.ts, roadmapView.ts.
 import { isoDay } from '../../../shared/dates';
 import { dn, nid, unspace } from '../model/core';
-import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, sizeOf } from '../model/roadmap';
+import { laneColor, linkable, MAX_ARROWS, MAX_ENTRIES, MAX_LANES, MAX_Y, MIN_LANE, RM_KINDS, RM_LINE_Y, sizeOf } from '../model/roadmap';
 import { GRP_ORDER, setGrpDate } from '../model/grpDates';
 import { rmFromPlan, rmItem, type RmBars } from '../model/roadmapPlan';
-import { barDrag, markDrag, showEntry, zOf } from '../model/roadmapView';
+import { barDrag, lineSpot, markDrag, rmLayout, showEntry, showRoadmap as shownRoadmap, zOf, type RmShown } from '../model/roadmapView';
 import type { Rag } from '../model/report';
 import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, RmZoom, Roadmap } from '../model/types';
 import { download, fileSafe } from './api';
 import { cell } from './cell';
 import { pngScale, PW, slice, snapSvg, svgImage } from './mapExport';
+import { plainSvg } from './plainSvg';
 import { usePlanModOn } from './planModules';
 import { editView, mutate, onThisPlan, setView, soft, store, toast } from './store';
+import { textMeter } from './textMeter';
 
 /** Is the High-level roadmap on? */
 export const useRmOn = () => usePlanModOn('roadmap');
@@ -44,6 +46,8 @@ export function addLane() {
 /** A lane's name as typed: one Undo step per visit (beginEdit on focus). */
 export const typeLane = (id: string, name: string) => soft(S => { const l = lane(S, id); if (l) l.name = unspace(name) });
 export function setLane(id: string, f: (l: RmLane) => void) { mutate(S => { const l = lane(S, id); if (l) f(l) }) }
+/** A lane's colour while it is being picked: one Undo step per visit (beginEdit on focus). */
+export const softLane = (id: string, f: (l: RmLane) => void) => soft(S => { const l = lane(S, id); if (l) f(l) });
 /** A lane's height set by hand (#554): the least it is, as it still grows to hold its entries. At or under `auto`, the
  * height its entries need, or null, it goes back to following them. */
 export function sizeLane(id: string, h: number | null, auto = 0) {
@@ -95,7 +99,7 @@ function putArrows(r: Roadmap, as: readonly RmArrow[]) {
  * double-clicked on the chart, #571), else today; it opens in the editor. */
 export function addEntry(kind: RmKind, laneId?: string, on?: string) {
   const id = nid(), d = on ?? day();
-  const ok = mutate(S => {
+  const ok = mutate((S, C) => {
     const r = rm(S);
     if (r.entries.length >= MAX_ENTRIES) return false;
     if (!r.lanes.length) r.lanes.push({ id: nid(), name: 'New lane', color: laneColor(0) });
@@ -105,12 +109,18 @@ export function addEntry(kind: RmKind, laneId?: string, on?: string) {
     if (kind === 'bar' || kind === 'sym') e.color = l.color;
     if (kind === 'ext') e.xs = 'pending';
     if (kind === 'dec') e.dec = 'open';
-    if (kind === 'line') { e.y = 12; e.y2 = 12 }
+    if (kind === 'line') e.y = e.y2 = lineAt(S, C, l.id);
     r.entries.push(e);
     return true;
   });
   if (ok === false) { toast(`A roadmap holds at most ${MAX_ENTRIES} entries.`); return }
   if (ok) rmEdit.set(id);
+}
+/** A new line's height in a lane, clear of what is there, as the chart lays it out: at its width, with its text measured. */
+function lineAt(S: Plan, C: Computed, id: string) {
+  const v = shownRoadmap(S, C, rm(S), C.T, { view: { ...rmv(S), folded: [] }, dec: true }), box = document.getElementById('rm-in')?.parentElement;
+  const l = rmLayout(v, box?.clientWidth || 960, textMeter(box?.querySelector('.rm-svg')) ?? undefined).lanes.find(x => x.lane.id === id);
+  return l ? lineSpot(l) : RM_LINE_Y;
 }
 /** A text field typed straight into the entry: one Undo step per visit. */
 export type RmText = 'label' | 'team' | 'ref' | 'from' | 'short';
@@ -172,6 +182,8 @@ export function askDates(id: string, ch: RmDrop) {
   if (e.kind === 'bar' ? !barDates(S, C, id, ch) : !dueDates(S, C, id, ch)) { if (e.kind === 'bar') toast(GRP_ORDER); return }
   rmDates.set({ id, ch });
 }
+/** Says why an entry moved across stayed on its day: its date is the plan's, or was. */
+export const sayStays = (e: RmShown) => toast(e.gone ? 'Its plan item was deleted, so its date stays as last seen. Unlink it to move it.' : 'Its date follows the plan, so it stays on its day here. Change it in the plan.');
 /** Sets Start and Due together, in whichever order keeps Due from coming before Start on the way. */
 const setBoth = (it: Item, sb: string, due: string) => setGrpDate(it, 'startBy', sb) ? setGrpDate(it, 'due', due) : setGrpDate(it, 'due', due) && setGrpDate(it, 'startBy', sb);
 /** The confirm dialog's Change: the plan's new dates and the entry's drop, in one Undo step. */
@@ -213,6 +225,8 @@ export function addArrow(from: string, to: string) {
   mutate(S => { (rm(S).arrows ??= []).push({ id: nid(), from, to }) });
 }
 export function setArrow(id: string, f: (a: RmArrow) => void) { mutate(S => { const a = S.roadmap?.arrows?.find(x => x.id === id); if (a) f(a) }) }
+/** An arrow's colour while it is being picked (softEntry). */
+export const softArrow = (id: string, f: (a: RmArrow) => void) => soft(S => { const a = S.roadmap?.arrows?.find(x => x.id === id); if (a) f(a) });
 export const deleteArrow = (id: string) => mutate(S => { const r = rm(S); if (r.arrows) { r.arrows = r.arrows.filter(a => a.id !== id); if (!r.arrows.length) delete r.arrows } });
 /** Links the entry to plan ids (none: roadmap-only again), keeping what it shows now as its own dates and the linked
  * name as `was`, so it still says what it was if its items go. */
@@ -317,10 +331,10 @@ export async function exportRoadmap(kind: 'png' | 'svg') {
   if (!el) { toast('Open the roadmap to export it.'); return }
   // The caption (plan, date, status) is in the picture though folded away on the page (.rm-cap), so its height is added.
   const cap = el.querySelector<HTMLElement>('.rm-cap'), w = Math.ceil(el.scrollWidth), h = Math.ceil(el.scrollHeight + (cap && !cap.offsetHeight ? cap.scrollHeight : 0));
-  const svg = snapSvg(el, w, h, { light: true, cls: 'rm-shot', bg: rs => rs.getPropertyValue('--paper'), prep: c => { for (const x of c.querySelectorAll('.rm-act')) x.remove() } });
+  const look = { light: true, cls: 'rm-shot', bg: (rs: CSSStyleDeclaration) => rs.getPropertyValue('--paper'), prep: (c: HTMLElement) => { for (const x of c.querySelectorAll('.rm-act')) x.remove() } };
   const name = 'relyk-chains-' + fileSafe(store.get().plan.S.title) + '-roadmap';
-  if (kind === 'svg') { download(name + '.svg', new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml'); return }
-  const s = pngScale(w, h), img = s === null ? null : await svgImage(svg), blob = img && s !== null ? await slice(img, [[0, w]], 0, h, s) : null;
+  if (kind === 'svg') { download(name + '.svg', new Blob([plainSvg(el, look)], { type: 'image/svg+xml' }), 'image/svg+xml'); return }
+  const s = pngScale(w, h), img = s === null ? null : await svgImage(snapSvg(el, w, h, look)), blob = img && s !== null ? await slice(img, [[0, w]], 0, h, s) : null;
   if (!blob) { toast("Couldn't draw the roadmap as an image. Narrow the range or fold lanes, then try again."); return }
   download(name + '.png', blob, 'image/png');
 }

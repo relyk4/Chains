@@ -605,6 +605,26 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#plans [data-unarch]') && /restored/.test($('#toast').textContent) && !still, 'Enter on a focused Restore puts the plan back (#640)')}
   $('#show-arch').click(); await settle();
   ok($$('#plans [data-plan]').length === nPlans + 1, 'and Back to plans lists it again');
+  // An archived plan open says so, and can be restored or deleted for good, after a question (#642).
+  {const x = await api('plans', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Throwaway', data: {title: 'Throwaway', items: []}})});
+    await api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived: true})});
+    $('#rail-plans').open = false; await settle();
+    $('#show-arch').click(); await until(() => $(`#plans [data-plan="${x.id}"]`), 'the archived list');
+    typeTo($('#plan-q'), 'zzz'); await until(() => $('#plans .pe'), 'no match');
+    ok($('#rail-plans').open && $('#plans .pe').textContent === 'No plans match.', 'a search opens the folded list and says when nothing matches');
+    typeTo($('#plan-q'), ''); await settle();
+    $(`#plans [data-plan="${x.id}"]`).click(); await until(() => $('#ttl').value === 'Throwaway', 'the archived plan');
+    $('#more-btn').click(); await settle();
+    ok($('#arch-badge') && $('#more [data-m=unarch]') && !$('#more [data-m=arch]'), 'an archived plan open is marked, with Restore in More');
+    $('#more [data-m=del]').click(); await until(() => $('#pdel-yes'), 'the question');
+    // Put back by someone else meanwhile: refused, and the question stays with the reason.
+    const arch = archived => api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived})});
+    await arch(false); $('#pdel-yes').click(); await until(() => $('#pdel-err'), 'the refusal');
+    ok($('#pdel-yes') && /Could not delete the plan/.test($('#pdel-err').textContent) && d.activeElement === $('#pdel-no'), 'a delete that fails keeps the question open, says why, and puts the focus on Cancel');
+    await arch(true);
+    $('#pdel-yes').click(); await until(() => !$('#pdel-yes') && $('#ttl').value !== 'Throwaway', 'the plan to go');
+    ok(!(await api('plans?archived=1')).some(p => p.id === x.id) && !$('#arch-badge') && !$(`#plans [data-plan="${x.id}"]`), 'Delete for good removes it, and another plan opens');
+    $('#show-arch').click(); await settle()}
   $(`#plans [data-plan="${id}"]`).click(); await settle();
   ok($('#plans .rli:is(.on,.cur)').dataset.plan === id && w.localStorage.getItem('planner.last') === id, 'clicking a plan opens it and remembers it');
 
@@ -709,7 +729,21 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const t0 = isOn($('#ap-tags')); $('#ap-tags').click(); await settle();
     $('#ap-x').click(); await until(() => $('#vw-btn'), 'the plan to show again'); $('#vw-btn').click(); await settle();
     ok(w.localStorage.getItem('planner.tags') === (t0 ? '' : '1') && $('#tags').getAttribute('aria-checked') === String(!t0), 'Settings > Show link tags is the same preference as View > Link tags');
-    key('Escape'); await settle(); $('#app-set').click(); await settle(); $('#ap-tags').click(); await settle()}
+    key('Escape'); await settle(); $('#app-set').click(); await settle(); $('#ap-tags').click(); await settle();
+    const named = b => b.getAttribute('aria-labelledby').split(' ').map(i => d.getElementById(i).textContent).join(' '), l0 = isOn($('#ap-lines'));
+    if (l0) {$('#ap-lines').click(); await settle()}
+    ok($('#ap-tags').disabled && named($('#ap-tags')) === 'Link tags Show type and lag', 'Link tags is off limits while Dependency lines is off, and is read without its key (#687)');
+    if (l0) {$('#ap-lines').click(); await settle()}}
+  // The sidebar as a drawer: focus goes in, Esc closes it and hands focus back (#687).
+  {$('#ap-x').click(); await until(() => $('#rail-tg'), 'the plan to show again');
+    $('#rail-tg').focus(); $('#rail-tg').click(); await settle();
+    const rail = $('#rail'), all = () => [...rail.querySelectorAll('button:not(:disabled),input,a[href],summary,[tabindex="0"]')];
+    ok($('#rail-tg').getAttribute('aria-expanded') === 'true' && d.activeElement === $('#new-plan'), 'opening the drawer says so and moves focus into it');
+    all().at(-1).focus(); all().at(-1).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true}));
+    ok(d.activeElement === all()[0], 'Tab stays in the open drawer');
+    d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(!$('#app').classList.contains('railopen') && d.activeElement === $('#rail-tg') && $('#rail-tg').getAttribute('aria-expanded') === 'false', 'Esc closes it and focus goes back to its button');
+    $('#app-set').click(); await settle()}
   {const pn = k => $('#ap-' + k), secs = () => $$('#apd section[data-apsec]').map(s => s.dataset.apsec).join();
     ok(secs() === 'gen,map,plans,int' && $$('#apd .apsec-sc').map(e => e.textContent).join() === 'This browser,This browser,This server,This server' && $$('#apd .setp-idx [data-api]').map(b => b.dataset.api).join() === 'gen,map,plans,int', 'Settings is one column of sections, each saying whose settings they are');
     ok(!pn('people') && !pn('mod') && !$('#no-team') && !$('#plans-mine') && !$('#c-team'), 'without a sign-in there is no Modules or People & teams section, team note or plan team');
@@ -1179,7 +1213,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!isOpen() && d.activeElement?.dataset.id === id, 'closing the editor puts focus back on its row')}
 
   // the app is named Relyk Chains (#63): title, sidebar and download names
-  ok(d.title === 'Relyk Chains' && $('.brand h1').textContent === 'Relyk Chains', 'tab title and sidebar heading say Relyk Chains');
+  ok(d.title.endsWith(' · Relyk Chains') && $('.brand h1').textContent === 'Relyk Chains', 'tab title and sidebar heading say Relyk Chains');
   {const got = [], click = w.HTMLAnchorElement.prototype.click, co = w.URL.createObjectURL;
     w.URL.createObjectURL = () => 'blob:smoke'; w.URL.revokeObjectURL = () => {};
     w.HTMLAnchorElement.prototype.click = function () {if (this.download) got.push(this.download); else click.call(this)};
@@ -1568,7 +1602,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#rm-undo').click(); await settle(); await saved();
       ok((await mplan()).data.items.find(i => i.id === mi.id).due === mi.due, 'Undo puts the plan\'s date back');}
     $(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=bar]`).click(); await settle();
-    $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle(); $('#rm-done').click(); await settle(); await saved();
+    $('#rm-link').click(); await settle(); $('#rm-dlg [data-dlink]').click(); await settle();
+    $('#rm-dlg [data-dlink]').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok($('#rm-dlg') && !$('#rm-dlg [data-dlink]') && d.activeElement === $('#rm-link'), 'Esc in the Link items list closes the list and leaves the entry\'s editor open (#605)');
+    const px = async v => {typeTo($('#rm-px'), v); $('#rm-px').blur(); await settle(); return $('#rm-px').value};
+    ok([await px('-5'), await px('-5'), await px('')].join() === '12,12,12', 'the size box shows the size used after a number out of range, twice over, and after being emptied (#605)');
+    $('#rm-done').click(); await settle(); await saved();
     const lk = (await mplan()).data.roadmap.entries.find(e => e.kind === 'bar' && e.links), lel = $(`.rm-bar[data-rm="${lk.id}"]`), t0 = lel.getAttribute('transform');
     lel.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle(); await saved();
     ok(!$('#rm-gd-dlg') && (await mplan()).data.roadmap.entries.find(e => e.id === lk.id).start === lk.start && $(`.rm-bar[data-rm="${lk.id}"]`).getAttribute('transform') === t0, 'the arrow keys leave a bar linked to items with no dates where the plan puts it');
@@ -1605,15 +1644,26 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.app.fullmap #rm-exit') && !$('#rm-in .rm-tools') && $('#rm-in .rm-cap')?.textContent.includes('Overall:'), 'Present hides the sidebar, header and lane tools, and captions the roadmap with the plan, the day and the overall status');
     $('#rm-exit').click(); await settle();
     ok(!$('.app.fullmap') && $('#rm-in .rm-tools'), 'Exit brings them back');
+    // The SVG download is drawn from plain shapes, so programs other than a browser show it (#577; its colours and text are unit-tested; jsdom lays nothing out, so here it is empty)
+    {const got = {}, co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
+      w.Range.prototype.getClientRects = () => ({length: 0, item: () => null}); // jsdom has none
+      w.URL.createObjectURL = b => {got.blob = b; return 'blob:smoke'}; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
+      $('#rm-exp-btn').click(); await settle(); $('#rm-svg').click(); await until(() => got.name, 'the roadmap SVG download');
+      w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
+      const svg = new w.DOMParser().parseFromString(await new Promise(done => {const r = new w.FileReader(); r.onload = () => done(r.result); r.readAsText(got.blob)}), 'image/svg+xml');
+      ok(/-roadmap\.svg$/.test(got.name) && svg.documentElement.tagName === 'svg' && !svg.querySelector('foreignObject, style, [class], [style]') && !d.querySelector('.rm-shot'),
+        'Download SVG saves an SVG file with no page inside it, and leaves no copy of the roadmap behind (#577)')}
     // Undo on the toast works while the Lanes dialog is open (#599)
     $('#rm-lanes-btn').click(); await settle(); await saved();
     const r0 = (await mplan()).data.roadmap;
     $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
-    const seen = !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
+    const asks = !!$(`[data-rm-lr="${lane.id}"]`) && $(`[data-rm-ldel="${lane.id}"]`).textContent === 'Click again to delete';
+    $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
+    const seen = asks && !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
     $('#toast-act').dispatchEvent(new w.MouseEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); $('#toast-act').click(); await settle(); await saved();
     const r1 = (await mplan()).data.roadmap;
     ok(seen && $('#rm-lanes') && $(`[data-rm-lr="${lane.id}"]`) && r1.lanes.length === r0.lanes.length && r1.entries.length === r0.entries.length,
-      'deleting a lane in the Lanes dialog offers an Undo that isn\'t hidden under the dialog; it puts the lane and its entries back and the dialog stays (#599)');
+      'deleting a lane in the Lanes dialog asks for a second click (#605), then offers an Undo that isn\'t hidden under the dialog; it puts the lane and its entries back and the dialog stays (#599)');
     $('#rm-lanes-done').click(); await settle();
     // The arrow keys take a bar into the next lane, as dragging does (#602)
     {$('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle();
@@ -1621,6 +1671,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await saved();
       const r = (await mplan()).data.roadmap, to = r.entries.find(e => e.id === bar.id).lane;
       ok(r.lanes.at(-1).id !== lane.id && to === r.lanes.at(-1).id, 'the down arrow takes a bar out of its lane into the next one, and it belongs there')}
+    // A new line goes under its lane's bars where the chart draws them (#605): with letters this wide a name goes above its bar
+    {w.OffscreenCanvas = class {getContext() {return {measureText: t => ({width: t.length * 30})}}};
+      const add = async (l, k) => {$(`[data-rm-la="${l}"]`).click(); await settle(); $(`#rm-la-${l} [data-rm-add=${k}]`).click(); await settle()};
+      $('#rm-add-btn').click(); await settle(); $('#rm-add [data-rm-add=lane]').click(); await settle(); $('#rm-lanes-done').click(); await settle(); await saved();
+      const l = (await mplan()).data.roadmap.lanes.at(-1).id;
+      for (let i = 0; i < 4; i++) {await add(l, 'bar'); typeTo($('#rm-label'), 'Pilot'); d.activeElement.blur(); await settle(); $('#rm-done').click(); await settle()}
+      await add(l, 'line'); $('#rm-done').click(); await settle(); await saved();
+      const es = (await mplan()).data.roadmap.entries.filter(e => e.lane === l), y = b => parseFloat($(`.rm-bar[data-rm="${b.id}"]`).getAttribute('transform').split(',')[1]);
+      const line = $(`.rm-line[data-rm="${es.find(e => e.kind === 'line').id}"] line, .rm-line[data-rm="${es.find(e => e.kind === 'line').id}"] path`), ly = +(line.getAttribute('y1') ?? /M[^,]+,([\d.]+)/.exec(line.getAttribute('d'))?.[1]);
+      const foot = Math.max(...es.filter(e => e.kind === 'bar').map(y)) + 24;
+      ok(es.length === 5 && ly > foot, `a new line is drawn under every bar in its lane, not on one (line at ${ly}, bars down to ${foot})`);
+      delete w.OffscreenCanvas}
     $('#rpt-btn').click(); await settle();
     $('#rpt-rm').click(); await settle();
     ok($('#rpt-rm')?.getAttribute('aria-checked') === 'true' && $('#rpt-roadmap .rm-bar') && !$('#rpt-roadmap .rm-tools'), 'the Status report\'s High-level roadmap box adds the roadmap to the report, read only')}

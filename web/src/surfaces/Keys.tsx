@@ -32,6 +32,7 @@ function esc() {
     // A row a filter hides shows only while it's selected: focus goes on to its ghost.
     if (id) requestAnimationFrame(() => { if (document.activeElement === document.body) edBack(store.get().v, id, null, false) });
   }
+  else if (v.focus && v.view === 'map') setView({ focus: null });
   else if (v.full) { if (document.fullscreenElement) Promise.resolve(document.exitFullscreen()).catch(() => {}); setView({ full: false }) }
 }
 /** A single key on the plan's views. true: it was used. */

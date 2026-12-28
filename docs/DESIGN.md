@@ -83,7 +83,7 @@ them.
 | Objectives | `--obj-bv` a BV column, `--obj-st` the status column, `--obj-it` the items column, `--obj-in` the inline actual BV field, `--obj-min` the table's least width before it scrolls | the Objectives table (#370) |
 | Velocity | `--vel-w` the most width of a chart's summary line and empty state (the chart fills its panel), `--vel-planned`, `--vel-avail`, `--vel-done` its bars | chart marks, 3:1 on the page |
 | Health check | `--hc-round` the most width of a round's name in the trend's table before it wraps, so the pinned Round column keeps the round's ⋯ in view | #815 |
-| Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover | the High-level roadmap's sheet (#571) |
+| Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover, `--rm-halo` the halo that keeps a name legible over arrows and lines | the High-level roadmap's sheet (#571) |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
 | Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |

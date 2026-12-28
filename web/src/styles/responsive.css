@@ -3,8 +3,9 @@
 @media(max-width:900px){
  .gridv{--g-kind-w:var(--g-kind-sm)}
  .app{grid-template-columns:minmax(0,1fr)}
- .rail{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:var(--z-drawer);transform:translateX(-102%);transition:transform var(--dur) ease-out}
- .app.railopen .rail{transform:none}
+ .rail{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:var(--z-drawer);transform:translateX(-102%);visibility:hidden;transition:transform var(--dur) ease-out,visibility var(--dur)}
+ /* Seen at once on opening, so focus can move in. */
+ .app.railopen .rail{transform:none;visibility:visible;transition:transform var(--dur) ease-out}
  .app.railopen .scrim{display:block;position:fixed;inset:0;z-index:var(--z-scrim);background:var(--scrim)}
  #rail-tg{display:inline-flex}
  .appbar{padding:var(--s3) var(--s4)}
