@@ -33,6 +33,7 @@ import { BulkBar } from './surfaces/Bulk';
 import { ContextMenus } from './surfaces/ContextMenus';
 import { Main } from './surfaces/Main';
 import { NewsCard, NewsPage } from './surfaces/News';
+import { Tour } from './surfaces/Tour';
 import { PanelEdge } from './surfaces/PanelEdge';
 import { Rail, startPlan } from './surfaces/Rail';
 import { Settings } from './surfaces/Settings';
@@ -189,7 +190,7 @@ export function App() {
     </div>
     <BulkBar />
     <HitBar />
-    {bootErr !== null || loading ? null : <NewsCard page={page} />}
+    {bootErr !== null || loading ? null : <><NewsCard page={page} /><Tour page={page} /></>}
     <ContextMenus />
     <Import />
     <SaveVersion />
