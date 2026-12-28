@@ -263,7 +263,7 @@ button.lt-chip{cursor:pointer}
 .numf-b:disabled{border-color:var(--hair);color:var(--hair);cursor:not-allowed}
 @media(pointer:coarse){.numf,.numf>input{--fh:var(--ctl)}}
 .datef{--db:var(--ctl-xs);display:flex;align-items:center;position:relative}
-.datef>input{flex:1;min-width:0;padding-right:calc(var(--s2) + 2*var(--db))}
+.datef>input{flex:1;min-width:0;padding-right:calc(var(--s1) + 2*var(--db))}
 .datef-b{position:absolute;right:var(--s1);display:grid;place-items:center;width:var(--db);height:var(--db);padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--mute);cursor:pointer}
 .datef-b:not(:last-child){right:calc(var(--s1) + var(--db))}
 @media(hover:hover){.datef-b:hover:not(:disabled){background:var(--hover);color:var(--ink)}}

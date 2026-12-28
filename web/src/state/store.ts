@@ -507,7 +507,9 @@ function sayDropped() {
   SS.del(K.dropped);
   toast(was === String(person.get()) ? 'Your last plan changes weren\'t saved before someone else signed in here, so they were dropped.' : 'The person signed in here before you had plan changes that weren\'t saved. They were dropped.');
 }
-addEventListener('beforeunload', e => { if (!leaving && state.cur && JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
+/** Leaves the field in focus, so a value still being typed goes in: some give it up only then. */
+function leaveField() { const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur() }
+addEventListener('beforeunload', e => { if (leaving || !state.cur) return; leaveField(); if (JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
 /** Import restoring a backup: the plan list again from the server. Someone who had no plans (#770) gets the first opened. */
 export async function reloadPlans() {
   const plans = await db.list(false);
@@ -594,8 +596,7 @@ export const isConflicted = () => conflicted;
 /** Before another plan takes this one's place: saves what is left, with the value still being typed, which a field gives
  * up only when it is left. false: someone else saved the plan too, and the dialog asks what to keep, so it stays open. */
 export async function leavePlan(): Promise<boolean> {
-  const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur();
-  await flush();
+  leaveField(); await flush();
   return !conflicted || unsavable();
 }
 /** onFail: told why the plan couldn't be opened, in place of the toast. */
@@ -645,8 +646,10 @@ function poll(): Promise<void> {
   if (!pollP) pollP = pollRun().then(() => { pollSaid = false }, pollFailed).finally(() => { pollP = null; pollLater() });
   return pollP;
 }
-// A plan field (editor drawer, grid cell, Backlog row, plan name) has focus: a redraw now could overwrite what is being typed.
-const typing = () => { const a = document.activeElement; return !!a && !!a.closest('#dr,#itemp,#gridv,#bkv,#ttl') && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
+// A plan field (editor drawer, item page, quick edit, grid cell and its source, Backlog row, plan name) has focus: a redraw
+// now could overwrite what is being typed.
+const PLAN_FIELDS = '#dr,#itemp,#qe,#gridv,#gsp,#bkv,#ttl';
+const typing = () => { const a = document.activeElement; return !!a && !!a.closest(PLAN_FIELDS) && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
 // The plan as the server compares saves, without view state (_view_strip in the server).
 const unview = (s: Plan) => { const o: Record<string, unknown> = { ...s }; for (const k of VIEW_KEYS) delete o[k]; o.items = s.items.map(({ collapsed: _, ...i }) => i); return JSON.stringify(o) };
 /** Unsaved edits beyond view state. */
@@ -710,7 +713,8 @@ function pullIn(p: PlanDoc) {
   for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
   const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
-  lastSaved = theirs; histClear(); behind = false;
+  // A field already in focus (a dialog's) took its Undo copy before their change: without it there, its Undo would revert theirs.
+  lastSaved = theirs; histClear(); behind = false; if (pend) pend = JSON.stringify(n);
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
   const say = pulledSay(mine, n, p.updated_by, tmFmt(p.updated || Date.now() / 1000));
@@ -718,7 +722,7 @@ function pullIn(p: PlanDoc) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 // Leaving a plan field loads a version that waited for it.
-document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest('#dr,#itemp,#gridv,#bkv,#ttl')) setTimeout(poll) });
+document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest(PLAN_FIELDS)) setTimeout(poll) });
 
 // New plans are stored as norm() leaves them, or the first view-only save would differ in defaults and write a version (#300).
 export async function newPlan(data: Plan | null, name?: string) {

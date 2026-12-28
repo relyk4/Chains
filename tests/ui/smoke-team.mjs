@@ -4,7 +4,7 @@
 //   cd tests/ui && npm ci --ignore-scripts && node smoke-team.mjs
 // Server: as smoke.mjs (bun run server/main.ts after building web/dist, or PLANNER_SERVER_CMD).
 import {JSDOM} from 'jsdom';
-import {dateTxt, startServer, fields, instrument, pageFetch, reloads, restore, settle, saved, stored, until} from './lib.mjs';
+import {boxTxt, dateTxt, startServer, fields, instrument, pageFetch, reloads, restore, settle, saved, stored, until} from './lib.mjs';
 
 let server, origin;
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example', NIA = 'new@demo.example';
@@ -312,7 +312,7 @@ try {
   const d15 = $$('.dcal td[data-date]').find(td => td.dataset.date.endsWith('-15'))?.dataset.date;
   ok($('.dcal')?.classList.contains('indlg') && !$('.menu:not(.indlg)'), 'the First day picker opens on the layer over the dialog');
   $(`.dcal td[data-date="${d15}"]`).click(); await settle();
-  ok($('#ooo-start').value === d15 && !$('.dcal') && $('#ooo-dlg'), 'picking a day fills First day and keeps the dialog open');
+  ok($('#ooo-start').value === boxTxt(d15) && !$('.dcal') && $('#ooo-dlg'), 'picking a day fills First day and keeps the dialog open');
   calBtn().click(); await settle(); esc(A); await settle();
   ok(!$('.dcal') && $('#ooo-dlg'), 'Esc closes the picker first, leaving the dialog open');
   esc(A); await settle();
@@ -346,7 +346,7 @@ try {
   A.ptr(cell(thu), 'pointerdown'); await settle(); A.ptr(cell(thu), 'pointerout', {relatedTarget: cell(fri)}); A.ptr(cell(fri), 'pointerover', {relatedTarget: cell(thu)}); await settle();
   ok(cell(fri).classList.contains('drag') && cell(thu).classList.contains('drag'), 'dragging across my row marks the days');
   A.ptr(cell(fri), 'pointerup'); await settle();
-  ok($('#ooo-start')?.value === thu && $('#ooo-end')?.value === fri, 'letting go opens the form with those days');
+  ok($('#ooo-start')?.value === boxTxt(thu) && $('#ooo-end')?.value === boxTxt(fri), 'letting go opens the form with those days');
   A.typeTo($('#ooo-note'), 'Training'); $('#ooo-save').click(); await settle();
   ok(A.block(ids[MO], 'Training'), 'and saving adds them');
 
@@ -431,7 +431,7 @@ try {
     A.ptr(box(at(11)), 'pointerdown'); await settle(); A.ptr(box(at(12)), 'pointerover'); await settle();
     ok(box(at(11)).classList.contains('drag') && box(at(12)).classList.contains('drag'), 'dragging across days marks them');
     A.ptr(box(at(12)), 'pointerup'); await settle();
-    ok($('#ooo-start')?.value === at(11) && $('#ooo-end')?.value === at(12), 'letting go opens Add with those days');
+    ok($('#ooo-start')?.value === boxTxt(at(11)) && $('#ooo-end')?.value === boxTxt(at(12)), 'letting go opens Add with those days');
     A.typeTo($('#ooo-note'), 'Workshop'); $('#ooo-save').click(); await settle();
     ok(bar('Mo · Workshop'), 'and saving adds a bar');
     const ws = () => api(MO, 'GET', `ooo?from=${days[0]}&to=${days.at(-1)}`).then(r => r.ooo.find(o => o.note === 'Workshop'));
@@ -449,7 +449,7 @@ try {
     $(`#om-people [data-person="${ids[MO]}"]`).click(); await settle();
     ok(bar('Mo · Workshop'), 'and showing them brings them back');
     box(at(13)).dispatchEvent(new A.w.KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true})); await settle();
-    ok($('#ooo-start')?.value === at(13) && $('#ooo-end')?.value === at(13), 'Space on a day box opens Add for that day');
+    ok($('#ooo-start')?.value === boxTxt(at(13)) && $('#ooo-end')?.value === boxTxt(at(13)), 'Space on a day box opens Add for that day');
     $('#ooo-cancel').click(); await settle();
     await api(MO, 'DELETE', 'ooo/' + w.id, {rev: w.rev});
     $('#cal-tab-team').click(); await settle();
@@ -515,7 +515,7 @@ try {
     A.ptr(col(wed), 'pointerdown', {clientX: cx(), clientY: y(10)}); await settle(); wptr('pointermove', {clientY: y(12)}); await settle();
     ok($('#ooo-week .wk-add')?.textContent.startsWith('10a–'), 'dragging in the hour grid marks the hours: ' + $('#ooo-week .wk-add')?.textContent);
     wptr('pointerup', {clientY: y(12)}); await settle();
-    ok($('#ooo-start')?.value === wed && $('#ooo-one [data-type=ooo][aria-pressed=true]'), 'letting go opens Add as OOO on that day');
+    ok($('#ooo-start')?.value === boxTxt(wed) && $('#ooo-one [data-type=ooo][aria-pressed=true]'), 'letting go opens Add as OOO on that day');
     A.typeTo($('#ooo-note'), 'Standup'); $('#ooo-save').click(); await settle();
     const st = () => api(MO, 'GET', `ooo?from=${wed}&to=${wed}`).then(r => r.ooo.find(o => o.note === 'Standup'));
     let e = await st();
@@ -810,8 +810,8 @@ try {
   // #826: a Last day refused for coming before First day is read again once First day changes
   {$('#ooo-add').click(); await settle(); const d = i => days[days.indexOf(mon) + 7 + i], put = async (id, v) => {A.commit($(id), v); await settle()};
     await put('#ooo-start', d(4)); await put('#ooo-end', d(2)); const no = $('#ooo-end').getAttribute('aria-invalid') === 'true';
-    await put('#ooo-start', d(3)); ok(no && $('#ooo-end').validationMessage.includes(d(3)), 'a refused Last day\'s message follows First day (#826)');
-    await put('#ooo-start', d(1)); ok($('#ooo-end').getAttribute('aria-invalid') !== 'true' && $('#ooo-end').validity.valid && $('#ooo-end').value === d(2), 'and it is taken once First day is before it (#826)');
+    await put('#ooo-start', d(3)); ok(no && $('#ooo-end').validationMessage.includes(boxTxt(d(3))), 'a refused Last day\'s message follows First day (#826)');
+    await put('#ooo-start', d(1)); ok($('#ooo-end').getAttribute('aria-invalid') !== 'true' && $('#ooo-end').validity.valid && $('#ooo-end').value === boxTxt(d(2)), 'and it is taken once First day is before it (#826)');
     ok($('#ooo-dlg').textContent.includes('This uses 2 PTO days'), 'so the dialog counts both days (#826)'); [...$('#ooo-dlg').querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); await settle()}
   await api(PAT, 'PATCH', 'people/' + ids[MO], {name: 'Mo M'});
   await A.refresh();

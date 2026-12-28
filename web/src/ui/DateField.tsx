@@ -1,11 +1,12 @@
 // A date field drawn by the design system (docs/DESIGN.md, Date field): a text input that takes a typed date in the
 // formats Import reads, a calendar popover on Radix Popover following the WAI-ARIA date picker dialog pattern, and a
-// clear button. Weeks start on Monday, as the Gantt's week columns do. Values are YYYY-MM-DD or '' (no date).
+// clear button. Weeks start on Monday, as the Gantt's week columns do. Values are YYYY-MM-DD or '' (no date); the box
+// shows one as the app writes dates, always with its year (Nov 21, 2026, decision 267).
 import * as PO from '@radix-ui/react-popover';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEventHandler, type KeyboardEvent, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { dn, dObj, DOW, MONTHS } from '../model/core';
 import { DATE_NEEDED, dateWhy, readDate } from '../model/dateText';
-import { isoDay, today, weekday as wd, ymdNum } from '../../../shared/dates';
+import { isoDay, today, weekday as wd, yearDay, ymdNum } from '../../../shared/dates';
 import { FieldErr } from './fields';
 import { Ico } from './Icon';
 import { inFlow, POP_PAD, usePopClass } from './menus';
@@ -18,10 +19,12 @@ function addMonths(n: number, k: number) {
   const d = dObj(n), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1 + k, last = dObj(ymdNum(y, m + 1, 0)).getUTCDate();
   return ymdNum(y, m, Math.min(d.getUTCDate(), last));
 }
+/** A value as the box shows it. */
+const show = (v: string) => v && yearDay(v);
 const NO_MARK = { why: '', value: '' };
 const longDate = (n: number) => { const d = dObj(n); return `${DOW[wd(n)]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}` };
 /**
- * onChange runs while typing whenever the text is a whole date (for soft() edits) and on a pick or clear; onCommit when
+ * onChange runs while typing at the text's end whenever it is a whole date (for soft() edits) and on a pick or clear; onCommit when
  * the field commits (blur or Enter, the native change event), a day is picked or the date cleared. Text that isn't a
  * date (#613), a date that can't be (Feb 31, month 13, #578) or one outside min and max is refused when the field
  * commits: the typed text stays, marked, with a message saying what the field takes (`outside` for a date outside
@@ -60,7 +63,7 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
     if (shown.current === value) return;
     shown.current = value;
     if (keep.current === value) { keep.current = null; return }
-    if (readDate(el.value, false) !== value) { el.value = value; from.current = null }
+    if (readDate(el.value, false) !== value) { el.value = show(value); from.current = null }
   }, [value]);
   useEffect(() => {
     const el = inp.current!;
@@ -72,7 +75,7 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
         // Set at once too: Enter submits the form right after this event, before the page renders again.
         refused.current = { text: el.value, why }; setMark({ why, value: f }); el.setCustomValidity(why); c.onRefuse?.(why); return;
       }
-      refused.current = { text: '', why: '' }; setMark(NO_MARK); el.setCustomValidity(''); el.value = v; if (v !== c.value) c.onChange?.(v); c.onCommit?.(v);
+      refused.current = { text: '', why: '' }; setMark(NO_MARK); el.setCustomValidity(''); el.value = show(v); if (v !== c.value) c.onChange?.(v); c.onCommit?.(v);
     };
     return () => { el.onchange = null };
   }, []);
@@ -87,16 +90,16 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
   });
   const put = (v: string) => {
     const el = inp.current!, why = v && check ? check(v) : '';
-    from.current = null; el.value = v;
-    if (why) { refused.current = { text: v, why }; setMark({ why, value }); onRefuse?.(why); return }
+    from.current = null; el.value = show(v);
+    if (why) { refused.current = { text: el.value, why }; setMark({ why, value }); onRefuse?.(why); return }
     refused.current = { text: '', why: '' }; setMark(NO_MARK); if (v !== value) onChange?.(v); onCommit?.(v);
   };
   const setRef = (el: HTMLInputElement | null) => { inp.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el };
   const say = bad && !onRefuse, desc = [rest['aria-describedby'], say ? errId : ''].filter(Boolean).join(' ') || undefined;
   const field = <PO.Root open={open} onOpenChange={o => { if (o) onFocus?.(); setOpen(o) }}>
     <PO.Anchor asChild><span className="datef">
-      <input {...rest} ref={setRef} id={id} type="text" defaultValue={typed ?? value} disabled={disabled} autoComplete="off" spellCheck={false}
-        placeholder={rest.placeholder ?? 'YYYY-MM-DD'} onFocus={onFocus} aria-invalid={bad ? true : rest['aria-invalid']} aria-describedby={desc}
+      <input {...rest} ref={setRef} id={id} type="text" defaultValue={typed ?? show(value)} disabled={disabled} autoComplete="off" spellCheck={false}
+        placeholder={rest.placeholder ?? 'No date'} onFocus={onFocus} aria-invalid={bad ? true : rest['aria-invalid']} aria-describedby={desc}
         onInvalid={e => {
           // Focus in place of the browser's own bubble; the message is already under the field.
           e.preventDefault();
@@ -107,6 +110,9 @@ export function DateField({ value, onChange, onCommit, onFocus, onRefuse, min, m
           const r = refused.current;
           if (r.why) setMark({ why: e.currentTarget.value === r.text ? read(r.text).why : '', value });
           from.current ??= value;
+          // Halfway through changing the text (Nov 21 to Nov 25) it can be another whole date (Nov 2): only text typed to its
+          // end goes in now, the rest when the field commits.
+          if (e.currentTarget.selectionStart !== e.currentTarget.value.length) return;
           const v = readDate(e.currentTarget.value, true, min, max); if (v !== null && v !== value && (v ? !check?.(v) : !required)) onChange?.(v);
         }} aria-required={required || undefined} />
       {clearable && value && !disabled ? <Tip tip="Clear date"><button type="button" className="datef-b" aria-label="Clear date" onClick={() => { onFocus?.(); put(''); inp.current!.focus() }}><Ico n="x" /></button></Tip> : null}
