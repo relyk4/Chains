@@ -51,6 +51,7 @@ web/
     state/
       store.ts          the store: S, C, view state, plans, saving, conflicts, Undo, toasts (toast, toastClear)
       hooks.ts          useStore, usePlan, useView
+      useLoad.ts        what a page reads for itself: one key's data, late replies dropped, retry
       actions.ts        plan actions shared by surfaces (add, expand, zoom…)
       items.ts          go, reveal and the item actions through mutate()
       releases.ts       relShow, relLeft, relLeftShort

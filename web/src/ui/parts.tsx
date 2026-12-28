@@ -84,6 +84,13 @@ export function Skeleton({ label, size = 'block', className, ...rest }: Pass & {
   return <div role="status" {...rest} className={cx('skel', 'skel-' + size, className)}><span className="vh">{label}</span></div>;
 }
 
+/** Waiting for `of` (state/useLoad.ts), or why it failed with Try again, over what an earlier read brought; nothing once it
+ *  is in. what: as in "Couldn't load the workload". */
+export function LoadState({ of, what, size, ...rest }: Pass & { of: { data: unknown; err: string; retry: () => void }; what: string; size?: 'block' | 'fill' }) {
+  return of.err ? <ErrorRetry {...rest} onRetry={of.retry}>{`Couldn't load ${what}: ${of.err}`}</ErrorRetry>
+    : of.data === null ? <Skeleton label={`Loading ${what}`} size={size} /> : null;
+}
+
 /** A field made of several controls (a segmented choice, a list of rows): its label is a span. Children given as a
  *  function get that span's id, to name their group with aria-labelledby. */
 export function FieldGroup({ label, hint, labelId, className, children, ...rest }: Pass & { label: ReactNode; hint?: string; labelId?: string; children: ReactNode | ((labelId: string) => ReactNode) }) {
