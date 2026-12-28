@@ -377,12 +377,15 @@ const p2 = (n: number) => String(n).padStart(2, "0");
 /** time.strftime with the C locale, local time, for the few formats replies and logs use. */
 export function strftime(fmt: string, secs = now()): string {
   const d = new Date(secs * 1000);
-  return fmt.replace(/%([YmdHMSb])/g, (_, c: string) => {
+  return fmt.replace(/%([YmdeHIMSpb])/g, (_, c: string) => {
     switch (c) {
       case "Y": return String(d.getFullYear());
       case "m": return p2(d.getMonth() + 1);
       case "d": return p2(d.getDate());
       case "H": return p2(d.getHours());
+      case "e": return String(d.getDate());
+      case "I": return String(d.getHours() % 12 || 12);
+      case "p": return d.getHours() < 12 ? "AM" : "PM";
       case "M": return p2(d.getMinutes());
       case "S": return p2(d.getSeconds());
       default: return MON[d.getMonth()]!;

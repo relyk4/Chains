@@ -696,6 +696,12 @@ try {
     $('#pio-btn').click(); await settle();
     await until(() => $('#pio-list tr[data-obj]'), 'Mo\'s objectives');
     ok(!$('#pio-add') && $('#pio-list .pio-open').textContent === 'Ship search' && !$('#pio-team') && !$('#pio-level') && !$('#pio-list .pio-in'), 'Mo sees the objective at the current PI but can\'t add one, change the level or type a BV, and picks no team');
+    // Its chat (#863): a member who only reads the objectives still talks.
+    $('#chat-btn').click(); await live(() => $('#chat-none'), 'the objectives\' chat');
+    A.typeTo($('#chat-in'), 'Is search in?'); $('#chat-send').click(); await live(() => B.$('#chat-btn .cnt')?.textContent === '1', 'Mo\'s message counted on Pat\'s page');
+    B.$('#chat-btn').click(); await live(() => B.$('[data-msg]'), 'the message on Pat\'s page'); B.$('[data-msg]').focus(); await settle();
+    ok(B.$('[data-rmmsg]'), 'a team\'s objectives have a chat for the period, and the team\'s PM can delete anyone\'s message');
+    B.$('#chat-btn').click(); $('#chat-btn').click(); await settle();
     $('#pio-fist [data-fist="4"]').click(); B.$('#pio-fist [data-fist="2"]').click();
     await live(() => $('#pio-avg').textContent === 'Average 3 · 2 votes' && B.$('#pio-avg').textContent === 'Average 3 · 2 votes', 'both votes in both pages');
     ok(true, 'two people vote and each page shows the average of both, live');
@@ -1332,7 +1338,38 @@ try {
       G.$('#flt [data-fsq=next]').click(); await settle();
       ok(picked() === names.slice(i, i + 2).join(), 'Current + next adds the one after it');
       G.$('#flt [data-fsq=clear]').click(); await settle();
-      ok(picked() === undefined && G.$('#fltsum').hidden, 'Clear picks none again')}
+      ok(picked() === undefined && G.$('#fltsum').hidden, 'Clear picks none again');
+      // The Backlog (#742): the row's Sprint field and its Move menu change the task's sprint; a done task stays in the
+      // current sprint, struck through, and asks before it leaves.
+      const sec = () => G.$('#bkv .bk-row[data-id=t1]')?.closest('.bk-sec').dataset.sprint, stored = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(x => x.id === 't1').sprint;
+      const spr = async v => {G.$('[data-bk-sprint=t1]').click(); await settle(); G.$(`#bk-sp-t1 [data-sp="${v}"]`).click(); await settle()};
+      G.$('[data-view=backlog]').click(); await settle();
+      await spr(names[i]);
+      ok(sec() === names[i] && G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-now`), 'the Backlog row\'s Sprint field moves it into the current sprint');
+      await saved(); ok(await stored() === names[i], 'and the task\'s sprint is saved');
+      G.$('[data-view=grid]').click(); await settle();
+      G.$('#undo').click(); await settle(); G.$('[data-view=backlog]').click(); await settle();
+      ok(sec() !== names[i], 'one Undo takes the move back');
+      G.$('.bk-row[data-id=t1] .bk-mv').click(); await settle(); G.$(`#bk-mv-t1 [data-mv-to="${names[i]}"]`).click(); await settle();
+      ok(sec() === names[i], 'the row\'s Move menu moves it too');
+      G.$('.bk-row[data-id=t1] .bk-stb').click(); await settle(); G.$('#bk-st-t1 [data-st=done]').click(); await settle();
+      ok(G.$('.bk-row[data-id=t1].done') && sec() === names[i], 'done, it stays in the current sprint, struck through');
+      G.$('.bk-row[data-id=t1] .bk-name').click(); await settle(); G.$('.bk-dock [data-act=assign-me]').click(); await settle();
+      ok(G.$('.bk-dock #f-owner').value && !G.$('[data-act=assign-me]') && G.$('.bk-row[data-id=t1] .bk-own-n').textContent === G.$('#f-owner').value, 'Assign to me in the panel makes the task mine (#743)');
+      G.$('.bk-dock [data-act=close]').click(); await settle();
+      // Quick filters (#744): a person's chip narrows the rows and the counts, not the sprint's points or its warning.
+      G.$('.bk-row[data-id=t1] .bk-pts').click(); await settle(); G.commit(G.$('#bk-pt-t1 input'), '900'); await settle();
+      const cap = () => {const e = G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cap`); return e.dataset.cap + e.textContent}, c0 = cap(), cnt = () => G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cnt`).textContent;
+      ok(c0.startsWith('over900 of '), 'a sprint over its capacity says so');
+      G.$('[data-qf-own=""]').click(); await settle();
+      ok(!sec() && cnt() === '0 of 1 task' && cap() === c0 && G.$('#flt-btn .count, #flt-btn .cnt')?.textContent === '1', 'Unassigned hides the owned task; the header still reads the whole sprint, over capacity');
+      ok(/^No tasks match the filter\. Drag/.test(G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-empty`).textContent) && G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-sum`).textContent === '0 of 1 task · 0 of 900 SP shown', 'an emptied section says why, and how much is shown');
+      G.$(`[data-qf-own="${G.$$('[data-qf-own]').map(e => e.dataset.qfOwn).find(o => o)}"]`).click(); await settle();
+      ok(sec() === names[i], 'a second person adds theirs');
+      G.$('[data-qf=active]').click(); await settle(); ok(!sec(), 'Active work hides the done task');
+      G.$('#qf-clear').click(); await settle(); ok(sec() === names[i] && !G.$('#qf-clear') && cnt() === '1 task', 'Clear filters shows everything again');
+      await spr(''); ok(G.$('#bk-done-dlg') && sec() === names[i], 'moving a done task out asks first');
+      G.$('#bk-done-go').click(); await settle(); ok(!sec(), 'out of the current sprint a done task isn\'t listed')}
     G.close()}
 
   // Scrum poker (#157): Mo starts a session and adds plan tasks; Nia (on no team) joins from the list; Mo's vote shows
@@ -1424,6 +1461,51 @@ try {
     press(P, '8', P.$('#pk-title-in')); press(P, 't', P.$('#pk-title-in')); await settle();
     ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'number keys vote by the card\'s place in the deck, ? picks not sure, and typing in a field votes nothing and starts no countdown');
     P.$$('#pk-add-dlg button').find(b => b.textContent === 'Cancel').click(); await settle();
+    // Chat in the meeting (#863): Mo writes, Nia's closed Chat button counts it, she opens it and answers; keys typed there never reach the round.
+    {const msgs = X => X.$$('#chat-log .chat-t').map(x => x.textContent);
+      ok(P.$('#chat-btn') && !P.$('#chat'), 'a poker session has a Chat button, closed at first');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the empty chat');
+      ok(P.$('#chat-none').textContent === 'No messages yet. Say hello.' && P.$('#chat-send').disabled, 'an empty chat says hello');
+      P.typeTo(P.$('#chat-in'), 'Is this one a 5?'); press(P, '5', P.$('#chat-in')); press(P, 't', P.$('#chat-in')); await settle();
+      ok(P.$('[data-card="?"][aria-pressed=true]') && !P.$('#pk-count-big'), 'typing 5 in the chat picks no card, and T starts no countdown');
+      press(P, 'Enter', P.$('#chat-in')); await live(() => msgs(P)[0] === 'Is this one a 5?' && P.$('#chat-in').value === '', 'Mo\'s message, sent by Enter');
+      ok(P.$('.chat-by b').textContent.endsWith(' (you)'), 'your own messages are marked (you)');
+      await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count');
+      ok(Q.$('#chat-btn').getAttribute('aria-label') === 'Chat, 1 unread' && !Q.$('#chat'), 'the closed Chat button counts the message she hasn\'t read');
+      Q.$('#chat-btn').click(); await live(() => msgs(Q).length === 1, 'the message on Nia\'s page');
+      ok(!Q.$('#chat-btn .cnt') && !Q.$('.chat-by b').textContent.includes('(you)'), 'opening the chat shows it and clears the count');
+      Q.typeTo(Q.$('#chat-in'), 'See https://example.com/a_(b).\n<b>Yes</b>'); Q.$('#chat-send').click(); await live(() => msgs(P).length === 2, 'Nia\'s answer on Mo\'s page');
+      ok(msgs(P)[1] === 'See https://example.com/a_(b).\n<b>Yes</b>' && P.$('.chat-t a').getAttribute('href') === 'https://example.com/a_(b)' && !P.$('.chat-t b'), 'an address is a link, and markup stays text');
+      // Emoji: the picker by keyboard, :name, and a reaction added and taken back.
+      Q.typeTo(Q.$('#chat-in'), 'Nice '); Q.$('#chat-emoji-b').click(); await live(() => Q.$('#chat-emoji-q'), 'the emoji picker');
+      ok(Q.d.activeElement === Q.$('#chat-emoji-q') && Q.$$('#chat-emoji .emo-h').map(x => x.textContent).join() === 'Smileys,People,Animals,Food,Activities,Travel,Objects,Symbols' && Q.$$('#chat-emoji [data-emoji]').every(b => b.getAttribute('aria-label')), 'the picker opens on its search, over eight groups of emoji with a name each');
+      const eq = () => Q.$('#chat-emoji-q'), here = () => Q.d.getElementById(eq().getAttribute('aria-activedescendant'))?.dataset.emoji;
+      press(Q, 'ArrowDown', eq()); await settle(); press(Q, 'ArrowRight', eq()); await settle();
+      ok(here() === '🙃' && Q.$('[data-emoji="🙃"]').getAttribute('aria-selected') === 'true', 'the arrows move over the emoji');
+      Q.typeTo(eq(), 'party po'); await settle(); press(Q, '5', eq()); press(Q, 'Enter', eq()); await settle();
+      ok(Q.$('#chat-in').value === 'Nice 🎉' && Q.$('#chat-emoji'), 'Enter puts the emoji in the box and leaves the picker open');
+      press(Q, 'Escape', eq()); await live(() => !Q.$('#chat-emoji') && Q.d.activeElement === Q.$('#chat-in'), 'Escape back to the box');
+      ok(Q.$('[data-card="?"]').getAttribute('aria-pressed') !== 'true' && !Q.$('.pk-card[aria-pressed=true]'), 'a digit typed in the search picks no card');
+      const box = Q.$('#chat-in'); Q.typeTo(box, 'ok :thu'); box.setSelectionRange(7, 7); box.dispatchEvent(new Q.w.Event('select', {bubbles: true})); await settle();
+      ok(Q.$('#chat-sug [aria-selected=true]')?.textContent === '👍thumbs up', ':thu offers thumbs up first');
+      press(Q, 'Enter', box); await settle();
+      ok(box.value === 'ok 👍 ' && !Q.$('#chat-sug'), 'Enter takes it, and nothing is sent');
+      Q.$('[data-msg]').focus(); await live(() => Q.$('[data-react="👍"]'), 'the quick reactions');
+      Q.$('[data-react="👍"]').click(); await live(() => P.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 1 person', 'the reaction on Mo\'s page');
+      P.$('[data-reaction="👍"]').click(); await live(() => Q.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 2 people, including you', 'both reactions on Nia\'s page');
+      Q.$('[data-reaction="👍"]').click(); await live(() => P.$('[data-reaction="👍"]')?.getAttribute('aria-label') === 'thumbs up, 1 person, including you', 'Nia\'s taken back');
+      ok(P.$('[data-reaction="👍"]').getAttribute('aria-pressed') === 'true' && Q.$('[data-reaction="👍"]').getAttribute('aria-pressed') === 'false', 'a reaction is added and taken back with a press');
+      Q.$('[data-msg]').focus(); await settle();
+      ok(!Q.$('[data-rmmsg]'), 'someone not in charge has no delete on another\'s message');
+      P.$$('[data-msg]')[1].focus(); await settle(); P.$('[data-rmmsg]').click(); await live(() => msgs(Q)[1] === 'Message deleted', 'the delete on Nia\'s page');
+      ok(msgs(P)[1] === 'Message deleted', 'who started the session deletes anyone\'s message, and its place stays');
+      Q.$('#chat [aria-label="Close the chat"]').click(); await settle();
+      ok(!Q.$('#chat'), 'the panel closes to its button');
+      P.$('#pk-task').click(); await live(() => P.$('#dr.open'), 'the task\'s panel');
+      ok(!P.$('#chat'), 'opening the task\'s panel closes the chat (#809)');
+      P.$('#chat-btn').click(); await live(() => P.$('#chat'), 'the chat again');
+      ok(!P.$('#dr.open'), 'and opening the chat closes the task\'s panel');
+      P.$('#chat-btn').click(); await settle()}
     press(P, '8'); await live(() => P.$('[data-card="13"][aria-pressed=true]'), '13 again');
     // Session options (#157 follow-up): a 30-second timer counts down on Nia's page too; auto-point saves a unanimous
     // reveal to the task with Undo
@@ -1516,8 +1598,14 @@ try {
     ok(Q.$$('[data-col="actions"] .rt-card').length === 1, 'pressing Enter twice in the card field posts the card once');
     await live(() => P.$$('[data-col="actions"] .rt-card.hid').length === 1, 'Sam\'s card on Mo\'s page');
     ok(P.$('[data-col="actions"] .rt-card').textContent.startsWith('Hidden until the reveal') && !P.$('[data-col="actions"]').textContent.includes('runbook'), 'someone else\'s card shows up within a second or two, hidden until the reveal');
+    // Chat in the retro (#863): the panel says it isn't hidden as the cards are.
+    P.$('#chat-btn').click(); await live(() => P.$('#chat-none'), 'the retro\'s chat');
+    ok(P.$('#chat-note')?.textContent === 'Chat shows your name.', 'while cards are hidden the chat says it shows your name');
+    P.typeTo(P.$('#chat-in'), 'Two more minutes'); P.$('#chat-send').click(); await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count on Sam\'s page');
+    ok(P.$('#chat-log .chat-t').textContent === 'Two more minutes', 'a retro has its own chat');
     P.$('#rt-reveal').click();
     await live(() => Q.$('[data-col="actions"] .rt-card') && !Q.$('#rt-reveal') && P.$('[data-col="actions"] .rt-ct')?.textContent === 'Write a runbook', 'the reveal');
+    ok(!P.$('#chat-note'), 'after the reveal the note goes');
     ok(!Q.$('#rt-reveal'), 'the facilitator reveals the cards; only the facilitator has Reveal');
     const cid = P.$('[data-col="actions"] .rt-card').dataset.card;
     Q.$(`[data-dot="${cid}"]`).click(); await live(() => Q.$(`[data-dot="${cid}"]`)?.getAttribute('aria-pressed') === 'true', 'Sam\'s dot');
@@ -1554,6 +1642,12 @@ try {
     P.$('#su-btn').click(); await until(() => P.$('#su-mine'), 'the Standup page');
     P.typeTo(P.$('#su-t'), 'Ship it'); P.$('#su-save').click(); Q.$('#su-btn').click();
     ok(await until(() => Q.$('#su-entries [data-entry]')?.textContent.includes('Ship it'), 'Mo\'s check-in on Sam\'s Standup'), 'a check-in shows on the team\'s Standup page');
+    // Its chat (#863): the panel Mo left open in the retro opens here too, on the standup's own room; another day has none.
+    await live(() => P.$('#chat-none') && Q.$('#chat-btn'), 'the standup\'s chat');
+    P.typeTo(P.$('#chat-in'), 'Starting in five'); P.$('#chat-send').click(); await live(() => Q.$('#chat-btn .cnt')?.textContent === '1', 'the unread count on Sam\'s Standup');
+    ok(P.$$('#chat-log .chat-t').length === 1, 'the day\'s standup has a chat of its own, open where the panel was left open');
+    P.$('#su-prev').click(); await until(() => P.$('#su-today'), 'the day before'); await settle();
+    ok(!P.$('#chat-btn') && !P.$('#chat'), 'a day that is over has no chat');
     P.close(); Q.close()}
 
   // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
@@ -1639,6 +1733,10 @@ try {
     const V = await page(SAM, html), N = await page(NIA, html);
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge'), 'the View only badge');
     ok(V.$('#ro-badge') && !V.$('#add-btn') && !V.$('#undo') && V.$('#ttl').readOnly, 'a viewer sees View only, with no Add or Undo and a read-only plan name');
+    // The Backlog's panel (#743) shows a viewer the task, with nothing to press that would do nothing.
+    V.$('[data-view=backlog]').click(); await settle(); V.$('#bkv .bk-name').click(); await settle();
+    ok(V.$('.bk-dock #f-name') && V.$('.bk-dock #f-name').matches(':disabled') && !V.$('[data-act=assign-me]') && !V.$('#bkv .drag-handle'), 'a viewer reads a task in the Backlog\'s panel, its fields off');
+    V.$('.bk-dock [data-act=close]').click(); await settle();
     ok(!N.$(`#plans [data-plan="${pl.id}"]`), 'a restricted plan is left out of the sidebar of someone not granted it');
     // #692: taken off the list, the viewer's page leaves the plan at its next check and says why
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: []});
