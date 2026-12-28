@@ -155,27 +155,28 @@ function hasWord(h: string, a: string) {
 /** A heading as lower-case words: split at a change of case and at _ . and -, so "TaskName", "ParentID" and "start_date"
  * read as "Task Name", "Parent ID" and "start date" do (#858). */
 const words = (h: string) => h.replace(/([a-z0-9])(?=[A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$2 ').replace(/[\s_.-]+/g, ' ').trim().toLowerCase();
-/** Headings of a key or id that is another item's, not the row's own: its parent's always; one of these when it repeats. */
-const OF_PARENT = /\bparent\b/, OF_GROUP = /\b(epic|feature|initiative|objective|sprint|project|release|owner|assignee)\b/;
+/** A heading of a key or id that is another item's, not the row's own. */
+const OF_PARENT = /\bparent\b/;
 /**
  * Each field's column, guessed from the headers: one that is a field's alias, else one that is when its words are run
  * together ("StartDate", "duedate", #858), else one holding an alias as whole words. With the file's rows, a date field
  * takes a column found the second or third way only when the column holds a date that can be read (or nothing), so a
  * yes/no column headed "Done?" isn't an actual end (#660). Name comes last: a column that is plainly another field's
- * ("SprintName"), or the ticket key's, is read as Name only when nothing else can be.
+ * ("SprintName"), or the ticket key's, is read as Name only when nothing else can be. A longer heading that holds "key"
+ * or "id" ("UserId") is the ticket key only when no value repeats: a row with a repeated key makes nothing.
  */
 export function guessMap(head: string[], rows?: Rows): FieldMap {
   const hs = head.map(h => String(h).trim()), lh = hs.map(h => h.toLowerCase()), ws = hs.map(words), run = (s: string) => s.replace(/[\s_.-]+/g, ''), flat = lh.map(run), m: FieldMap = {};
   const vals = (i: number) => (rows ?? []).map(r => String(r[i] ?? '').trim()).filter(Boolean);
   const dated = (i: number) => { const v = vals(i); return !v.length || v.some(x => pdate(x)) };
-  const others = (i: number) => { if (OF_PARENT.test(ws[i]!)) return true; if (!OF_GROUP.test(ws[i]!)) return false; const v = vals(i); return new Set(v).size < v.length };
+  const others = (i: number) => { if (OF_PARENT.test(ws[i]!)) return true; const v = vals(i); return new Set(v).size < v.length };
   const first = (alts: string[], hit: (a: string, c: number) => boolean) => { for (const a of alts) { const i = lh.findIndex((_, c) => hit(a, c)); if (i >= 0) return i } return -1 };
   const is = (a: string, c: number) => lh[c] === a, isRun = (a: string, c: number) => flat[c] === run(a), holds = (a: string, c: number) => hasWord(lh[c]!, a) || hasWord(ws[c]!, a);
   const nameOf = IFIELDS[0]![3], rest = IFIELDS.slice(1), claimed = lh.map((_, c) => rest.some(([, , , alts]) => alts.some(a => isRun(a, c))));
   m.name = -1;
   for (const [f, , , alts] of rest) {
-    const ok = (c: number) => DATE_F.includes(f) ? dated(c) : f !== 'key' || !others(c);
-    let i = first(alts, is); if (i < 0) i = first(alts, (a, c) => isRun(a, c) && ok(c)); if (i < 0) i = first(alts, (a, c) => holds(a, c) && ok(c));
+    const ok = (c: number) => !DATE_F.includes(f) || dated(c);
+    let i = first(alts, is); if (i < 0) i = first(alts, (a, c) => isRun(a, c) && ok(c)); if (i < 0) i = first(alts, (a, c) => holds(a, c) && ok(c) && (f !== 'key' || !others(c)));
     m[f] = i;
   }
   // Beside the app's own status column, Status holds the category.
@@ -286,11 +287,16 @@ function importLinks(rows: Rows, rowItem: (ImpItem | undefined)[], kept: ImpItem
     }
     return false;
   };
-  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too.
+  // A whole entry that is a key in the file wins, so GitHub and GitLab references (group/project#12) work too. Where the
+  // file's own keys are numbers, a number that is none of them is a key too, never the number of a row. The plan is
+  // asked for the shorter reading only when it is all of the entry but a link type and a lag ("UDM-22SS +2d"): the
+  // "web-2" in "acme/web-2#14" is not the plan's WEB-2.
+  const numKeys = keyed && rows.some(r => /^\d+$/.test(val(r, 'key')));
   const find = (s: string) => {
     const w = s.trim().toLowerCase(); if (rowBy.has(w)) return { ri: rowBy.get(w)!, ty: 'FS' as const, keys: [w] };
     const mm = s.match(/([A-Za-z][A-Za-z0-9_]*-\d+|^\d+)\s*(FS|SS|FF|SF)?/i); if (!mm) return { ri: -1, ty: 'FS' as const, keys: [w] };
-    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) ? +k - 1 : -1; return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: [w, k] };
+    const k = mm[1]!.toLowerCase(), ri = rowBy.has(k) ? rowBy.get(k)! : /^\d+$/.test(k) && !numKeys ? +k - 1 : -1, all = w.startsWith(k) && /^\s*(fs|ss|ff|sf)?\s*([+\u2212-]\s*\d.*)?$/.test(w.slice(k.length));
+    return { ri, ty: (mm[2] || 'FS').toUpperCase() as LinkType, keys: all ? [w, k] : [w] };
   };
   // Row tr waits on row fr. Only entries on picked rows count as skipped; a link with one end not picked is cut (once,
   // though Jira names a link on both its rows).
@@ -479,7 +485,7 @@ function impPlanned(P: Plan, b: Built): Planned {
   };
   for (const [e, it] of x.upd) for (const l of it.deps) want(e, l, id(l.id));
   for (const it of x.add) for (const l of it.deps) want(it, l, id(l.id));
-  // What the file names by ticket key and doesn't hold may be in the plan (#862).
+  // What the file names by ticket key and doesn't hold may be in the plan (#862); a key two of its items have is neither's.
   let found = 0;
   if (b.refs.length) {
     const mine = new Map<string, Item>([...x.upd.map(([e, it]) => [it.id, e] as const), ...x.add.map(it => [it.id, it] as const)]), byKey = new Map<string, Item[]>();
@@ -487,7 +493,7 @@ function impPlanned(P: Plan, b: Built): Planned {
     // Any item but an objective can wait; a task, milestone or external can be waited on.
     const can = (i: Item, waits: boolean) => waits ? i.type !== 'obj' : i.type !== 'obj' && i.type !== 'feat';
     for (const r of b.refs) {
-      const me = mine.get(r.item), e = r.keys.flatMap(k => byKey.get(k) ?? []).find(e => can(e, r.blocks));
+      const me = mine.get(r.item), es = new Set(r.keys.flatMap(k => byKey.get(k) ?? []).filter(e => can(e, r.blocks))), e = es.size === 1 ? [...es][0] : undefined;
       if (!me || !e || e === me || !can(me, !r.blocks)) continue;
       found++; if (r.blocks) want(e, r.link, me.id); else want(me, r.link, e.id);
     }
