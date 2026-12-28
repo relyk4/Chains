@@ -54,8 +54,7 @@ export function Capacity() {
   return <section className="cap" aria-label="Capacity">
     <div className="cal-bar" role="toolbar" aria-label="Sprint">
       <IconButton icon="chev-left" className="quiet" id="cap-prev" label="Previous sprint" disabled={i <= 0} onClick={() => go(-1)} />
-      {list.sprints.length ? <Select id="cap-sprint" className="cap-pick" aria-label="Sprint" value={String(s?.id ?? '')} onChange={v => capPick.set(+v)}
-        title={opts.find(o => o.v === String(s?.id ?? ''))?.l} options={opts} /> : <Empty className="cap-none">No sprints yet</Empty>}
+      {list.sprints.length ? <Select id="cap-sprint" className="cap-pick" aria-label="Sprint" value={String(s?.id ?? '')} onChange={v => capPick.set(+v)} options={opts} /> : <Empty className="cap-none">No sprints yet</Empty>}
       <IconButton icon="chev-right" className="quiet" id="cap-next" label="Next sprint" disabled={i < 0 || i >= list.sprints.length - 1} onClick={() => go(1)} />
       <span className="grow"></span>
       {list.can_edit ? <button className="btn pri" id="cap-add" aria-label="Add sprint" onClick={() => setForm({ sprint: null })}><Ico n="plus" /><span className="bl">Add sprint</span></button> : null}
