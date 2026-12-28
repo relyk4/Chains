@@ -83,7 +83,20 @@ const poker = (revealed: boolean): Prep => async c => {
   c.hash = '#poker=' + id;
 };
 /** Signed in as Pat, the team's PM. */
+/** Three chat messages (one each, under the send limit when states follow each other) in the meeting `prep` opened; `room` names it. */
+const chatty = (prep: Prep, room: (c: Ctx) => string): Prep => async c => {
+  await prep(c);
+  for (const [who, text] of [[PAT, 'Morning all. Notes for the first one: https://example.com/wiki/extract'], [SAM, 'Is the validation part of it?'], [MO, 'No, that is the next story.\nThis one only loads the feed.']] as const) await api(c.url, 'chat/' + room(c), 'POST', { text }, who);
+};
+const openChat = async (p: Page) => { await p.click('#chat-btn'); await p.waitForSelector('.chat-m'); await p.waitForTimeout(300) };
 const asPat: Prep = c => { c.init['planner.demo'] = PAT; return Promise.resolve() };
+/** Pat on the team's sample plan, put in the team while the state runs, so its Backlog has the Calendar's sprints. */
+const teamPlan: Prep = async c => {
+  const id = await teamSample(c.url), team = (await api<{ login: string; team_id: number | null }[]>(c.url, 'people', 'GET', undefined, PAT)).find(p => p.login === PAT)!.team_id;
+  await api(c.url, 'plans/' + id, 'PATCH', { team }, PAT);
+  c.undo.push(() => api(c.url, 'plans/' + id, 'PATCH', { team: null }, PAT));
+  c.init['planner.demo'] = PAT; c.init['planner.last'] = id;
+};
 const openPeople = async (p: Page) => { await p.evaluate(() => { location.hash = '#settings/people' }); await p.waitForSelector('#pt-tab-teams') };
 const openTeam = async (p: Page) => { await openPeople(p); await press('#pt-tab-teams')(p); await press('#pt-teams [data-team] .pt-mo')(p); await p.waitForSelector('#pt-mem-list') };
 
@@ -159,6 +172,13 @@ const STATES: State[] = [
   { name: 'grid-steps-pinned', run: async p => { await view('grid')(p); for (const i of [0, 2]) { const td = p.locator('#gridv tbody tr.task td[data-k=step]').nth(i), n = +(await td.innerText()); await td.dispatchEvent('dblclick'); const inp = p.locator('#gridv td.editing input'); await inp.fill(String(n + 2)); await inp.press('Enter'); await p.keyboard.press('Escape') } await p.waitForSelector('#gridv .gpin'); await p.waitForTimeout(200) } },
   { name: 'gantt', run: view('gantt') },
   { name: 'rel-list', run: view('rel') },
+  // The Backlog (#742): the current sprint, the ones after it (one empty) and the Backlog section.
+  { name: 'backlog', run: view('backlog') },
+  // Its details panel beside the list (#743); at the phone width the drawer.
+  { name: 'backlog-panel', run: async p => { await view('backlog')(p); await press('#bkv .bk-row .bk-name')(p); await p.waitForSelector('#dr.open') } },
+  { name: 'backlog-team', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now') } },
+  // Quick filters on (#744): an owner's chip and Active work.
+  { name: 'backlog-filtered', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); await press('.bk-qc[data-qf-own]')(p); await press('[data-qf=active]')(p); await p.waitForSelector('#qf-clear') } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
@@ -215,6 +235,22 @@ const STATES: State[] = [
     if (!fed) await press('#to-mo-fed')(p);
     await p.evaluate(() => document.getElementById('to-months')!.scrollIntoView()); await p.waitForTimeout(300) } }))),
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
+  // The chat beside a round (#863), with a message from three people and a link.
+  { name: 'poker-chat', team: true, prep: chatty(poker(false), c => 'poker:' + c.hash.split('=')[1]), run: openChat },
+  // The same in a retro with hidden cards.
+  { name: 'retro-chat', team: true, prep: chatty(async c => {
+    const { id } = await api<{ id: string }>(c.url, 'retros', 'POST', { name: 'Sprint 13 retro' }, SAM);
+    c.undo.push(async () => { await api(c.url, `retros/${id}/finish`, 'POST', {}, SAM); await api(c.url, 'retros/' + id, 'DELETE', {}, SAM) });
+    for (const [col, text] of [['well', 'Fast reviews'], ['improve', 'Flaky tests']]) await api(c.url, `retros/${id}/cards`, 'POST', { col, text }, SAM);
+    c.hash = '#retro=' + id;
+  }, c => 'retro:' + c.hash.split('=')[1]), run: openChat },
+  // Its emoji picker, a message with reactions, and one of only emoji.
+  { name: 'poker-chat-emoji', team: true, prep: async c => {
+    await poker(false)(c);
+    const u = 'chat/poker:' + c.hash.split('=')[1], { messages: [m] } = await api<{ messages: { id: number }[] }>(c.url, u, 'POST', { text: 'The feed is loading again' }, PAT);
+    for (const [who, emoji] of [[SAM, '🎉'], [MO, '🎉'], [PAT, '🎉'], [SAM, '❤️']] as const) await api(c.url, `${u}/${m!.id}/reactions`, 'POST', { emoji, on: true }, who);
+    await api(c.url, u, 'POST', { text: '🎉👏' }, SAM);
+  }, run: async p => { await openChat(p); await p.click('#chat-emoji-b'); await p.waitForSelector('#chat-emoji-q'); await p.waitForTimeout(300) } },
   { name: 'retro-lobby', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.waitForTimeout(150) } },
   // Before #394 the lobby has no list view: the reference page shows its lobby as is.
   { name: 'retro-lobby-list', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.evaluate(() => document.querySelector<HTMLElement>('[data-rtview="list"]')?.click()); await p.waitForTimeout(150) } },

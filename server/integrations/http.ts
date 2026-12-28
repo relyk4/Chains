@@ -174,8 +174,9 @@ async function call(cfg: IntCfg, method: string, url: string, headers: Record<st
   const host = quiet ? first.hostname : first.host;
   if (first.protocol !== "https:" && !cfg.allow_http) throw new IntError(`Only https:// addresses are allowed for ${host}`);
   const deadline = cfg._deadline;
+  const late = method === "POST" && quiet ? `${host} did not answer in time` : DEADLINE(host);
   const left = () => (deadline ? deadline - now() : 30);
-  if (left() <= 0) throw new IntError(DEADLINE(host));
+  if (left() <= 0) throw new IntError(late);
   let tls: { ca?: string; rejectUnauthorized?: boolean } | undefined;
   if (first.protocol === "https:") {
     tls = {};
@@ -245,7 +246,7 @@ async function call(cfg: IntCfg, method: string, url: string, headers: Record<st
       if (quiet) throw new IntError(`${host} answered ${e.code}`, e.code);
       throw new IntError(`${host} answered ${e.code}${hint}: ${errText(e.body)}`, e.code);
     }
-    if (e instanceof Timeout) throw new IntError(left() <= 1 ? DEADLINE(host) : `${host} did not answer in time`);
+    if (e instanceof Timeout) throw new IntError(left() <= 1 ? late : `${host} did not answer in time`);
     const code = e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : "";
     if (STRERROR[code]) throw new IntError(`Could not reach ${host}: ${STRERROR[code]}`);
     if (/CERT|SELF_SIGNED|VERIFY|ALTNAME|ISSUER/.test(code)) {

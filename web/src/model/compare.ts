@@ -33,6 +33,8 @@ export interface ItemDiff {
   kind: 'added' | 'removed' | 'changed';
   /** Tasks, milestones and externals whose step moved. */
   step?: StepChange;
+  /** Its step in the baseline, for a milestone or external that waits on nothing now and so has no step (#623). */
+  unplaced?: number;
   /** Each date field that changed. */
   dates?: Partial<Record<DateKey, FieldChange>>;
   owner?: FieldChange;
@@ -50,6 +52,8 @@ export interface ItemDiff {
 export interface Totals {
   /** Items whose step moved later or earlier. */
   later: number; earlier: number;
+  /** Items that had a step and have none now. */
+  unplaced: number;
   added: number; removed: number;
   /** Items (in both plans) with a changed date, owner, status, parent or type, and links added or removed over all
    * items. */
@@ -71,7 +75,7 @@ function span(C: Computed, n: Item): [number, number] | null { const ds = tlItem
 export function comparePlans(B: Plan, N: Plan, bc?: Computed, nc?: Computed): Comparison {
   const CB = bc ?? planCalc(B), CN = nc ?? planCalc(N);
   const items: ItemDiff[] = [], byId: Record<string, ItemDiff> = {}, spans: Record<string, [number, number]> = {};
-  const T: Totals = { later: 0, earlier: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, parent: 0, itemType: 0, linksAdded: 0, linksRemoved: 0, changed: 0 };
+  const T: Totals = { later: 0, earlier: 0, unplaced: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, parent: 0, itemType: 0, linksAdded: 0, linksRemoved: 0, changed: 0 };
   const put = (d: ItemDiff) => { items.push(d); byId[d.id] = d };
   for (const n of N.items) {
     const b = CB.map[n.id], la = links(CN, n);
@@ -79,7 +83,8 @@ export function comparePlans(B: Plan, N: Plan, bc?: Computed, nc?: Computed): Co
     if (!b) { T.added++; T.linksAdded += la.length; put({ ...base, kind: 'added', linksAdded: la, linksRemoved: [] }); continue }
     const d: ItemDiff = { ...base, kind: 'changed', linksAdded: [], linksRemoved: [] };
     const s0 = CB.step[n.id], s1 = CN.step[n.id];
-    if (s0 !== undefined && s1 !== undefined && s0 !== s1) { d.step = { from: s0, to: s1, delta: s1 - s0 }; if (s1 > s0) T.later++; else T.earlier++ }
+    if (s0 && s1 === 0) { d.unplaced = s0; T.unplaced++ }
+    else if (s0 !== undefined && s1 !== undefined && s0 !== s1) { d.step = { from: s0, to: s1, delta: s1 - s0 }; if (s1 > s0) T.later++; else T.earlier++ }
     // A following external's status and dates are another plan's, filled in on open (#380): not this plan's change.
     const fw = !!(b.xref || n.xref);
     for (const k of DATE_KEYS) { const c = fw ? undefined : fc(b[k], n[k]); if (c && dn(c.from) !== dn(c.to)) (d.dates ??= {})[k] = c }
@@ -93,7 +98,7 @@ export function comparePlans(B: Plan, N: Plan, bc?: Computed, nc?: Computed): Co
     const lb = links(CB, b), kb = new Set(lb.map(linkKey)), kn = new Set(la.map(linkKey));
     d.linksAdded = la.filter(l => !kb.has(linkKey(l))); d.linksRemoved = lb.filter(l => !kn.has(linkKey(l)));
     T.linksAdded += d.linksAdded.length; T.linksRemoved += d.linksRemoved.length;
-    if (d.step || d.dates || d.owner || d.status || d.parent || d.itemType || d.linksAdded.length || d.linksRemoved.length) { T.changed++; put(d) }
+    if (d.step || d.unplaced || d.dates || d.owner || d.status || d.parent || d.itemType || d.linksAdded.length || d.linksRemoved.length) { T.changed++; put(d) }
   }
   for (const b of B.items) {
     if (CN.map[b.id]) continue;
