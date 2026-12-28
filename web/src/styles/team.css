@@ -5,7 +5,6 @@
 .su-addb{align-self:flex-start}
 .su-team{margin-right:var(--s2)}
 .field+.su-addb{margin-top:var(--s2)}
-.su-blockers{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
 .su-blockers>li{display:flex;align-items:center;gap:var(--s2)}
 .su-blockers>li>.ico{color:var(--late)}
 .su-blockers>li>.grow{min-width:0;overflow-wrap:anywhere}
@@ -26,7 +25,6 @@
 .id-col{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s3);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--pane);min-height:100%}
 .id-col.over{border-color:var(--accent-line);background:var(--accent-soft)}
 .id-col>.empty-state{padding:var(--s2) 0}
-.id-cards{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
 .id-bc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"h t m" ". x .";align-items:start;column-gap:var(--s1)}
 .id-bc>.drag-handle{grid-area:h;align-self:start}
 .id-bc>.card-t{grid-area:t;align-self:center}
@@ -63,9 +61,8 @@
 @media(hover:none){.dw-hd>.drag-handle,.dw-more{opacity:1}}
 .dw-body{display:flex;flex-direction:column;flex:1;min-width:0}
 .dw-body>.empty-state{flex:1}
-/* Velocity brings its own heading; the widget's header already names it. */
+/* Velocity brings its own heading, hidden (base.css .vh): the widget's header already names it. */
 .dw-body>.vel{margin-top:0}
-.dw-body>.vel>.vel-hd>.sec-h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dw-body .vel-sum{max-width:none}
 .dash-pb{width:100%;max-width:none;height:var(--s5)}
 .dw-dlg{width:min(560px,100%)}

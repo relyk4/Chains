@@ -51,7 +51,7 @@ export interface LogRow { id: string; name: string; tone: string; archived: bool
 /** The list's rows, or why there are none. data: the data attribute each row carries its id in. */
 export function LogList({ pre, rows, sel, pick, none, data }: { pre: string; rows: LogRow[]; sel: string | null; pick: (id: string) => void; none: string; data: `data-${string}` }) {
   if (!rows.length) return <Empty id={pre + '-none'} icon="search">{none}</Empty>;
-  return <ul className="log-ul" id={pre + '-ul'}>{rows.map(x => <li key={x.id}>
+  return <ul className="stack" id={pre + '-ul'}>{rows.map(x => <li key={x.id}>
     <button className={'log-row' + (x.id === sel ? ' on' : '') + (x.archived ? ' arch' : '')} data-tone={x.tone} {...{ [data]: x.id }}
       aria-current={x.id === sel ? 'true' : undefined} onClick={() => pick(x.id)}>
       <span className="log-rt" data-tip={x.name} data-tipcut="">{x.name}</span>
