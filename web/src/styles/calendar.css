@@ -766,10 +766,10 @@ button.plan-cb:hover{background:var(--hover)}
 .pf-picks{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);max-width:var(--pf-name)}
 .pf-pn{display:flex;flex-direction:column;min-width:0}
 .pf-pn>.muted{font-size:var(--t-xs)}
-.pf-chart{min-width:var(--pf-min);border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
+.pf-chart{width:max-content;min-width:max(100%,var(--pf-min));border:1px solid var(--line);border-radius:var(--r-3);background:var(--bg)}
 .pf-page{height:100dvh}
 .pf-content{flex:1;min-height:0;overflow:auto}
-.pf-row{display:grid;grid-template-columns:var(--pf-name) var(--pf-num) var(--pf-flag) minmax(0,1fr);min-height:var(--pf-row)}
+.pf-row{display:grid;grid-template-columns:var(--pf-name) var(--pf-num) var(--pf-flag) minmax(calc(var(--pf-n)*var(--pf-month)),1fr);min-height:var(--pf-row)}
 .pf-row>[role=cell]:only-child,.pf-row>.pf-name.muted{grid-column:1/-1}
 .pf-row:not(.pf-axis):not(.pf-ph):hover{background:var(--hover)}
 .pf-row:not(.pf-ph):focus-within{background:var(--hover)}
@@ -790,13 +790,14 @@ button.plan-cb:hover{background:var(--hover)}
 .pf-meter{width:var(--pf-meter)}
 .pf-track{position:relative;border-left:1px solid var(--line)}
 .pf-axis{position:sticky;top:calc(var(--s4) * -1);z-index:2;background:var(--bg);color:var(--mute);font-size:var(--t-xs);border-bottom:1px solid var(--line);border-radius:var(--r-3) var(--r-3) 0 0}
-.pf-mo{position:absolute;top:0;bottom:0;padding-left:var(--s2);border-left:1px solid var(--line);display:flex;align-items:center}
+.pf-mo{position:absolute;top:0;bottom:0;padding-left:var(--s2);border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:var(--s1);line-height:1.1}
+.pf-mo b{color:var(--ink);font-weight:var(--w-medium)}
 .pf-plan+.pf-plan{border-top:1px solid var(--line)}
 .pf-ph{min-height:calc(var(--pf-row) + var(--s2));padding-top:var(--s2)}
 .pf-ph .pf-name b{overflow:hidden;text-overflow:ellipsis;font-weight:var(--w-bold)}
 .pf-pct:focus-visible{outline:var(--focus);outline-offset:var(--focus-w);border-radius:var(--r-1)}
 .pf-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--late)}
-.pf-bar{position:absolute;top:50%;height:var(--pf-bar);transform:translateY(-50%);border-radius:var(--r-1);background:var(--accent-soft);border:1px solid var(--accent-line);overflow:hidden}
+.pf-bar{position:absolute;top:50%;height:var(--pf-bar);transform:translateY(-50%);border-radius:var(--r-1);background:var(--accent-soft);border:1px solid var(--accent);overflow:hidden}
 .pf-bar i{display:block;height:100%;background:var(--accent)}
 .pf-bar.bad{border-color:var(--late);background:var(--late-soft)}
 .pf-bar.bad i{background:var(--late)}
@@ -807,7 +808,7 @@ button.plan-cb:hover{background:var(--hover)}
 .pf-due:focus-visible{outline:var(--focus);outline-offset:var(--focus-w)}
 .pf-dl{position:absolute;top:var(--s1);bottom:var(--s1);border-left:2px dashed var(--mark)}
 .pf-dl.bad{border-left-color:var(--late)}
-@media (max-width:900px){.pf-row{grid-template-columns:var(--pf-name-sm) var(--pf-num) var(--pf-flag) minmax(0,1fr)}.pf-chart{min-width:var(--pf-min-sm)}.pf-content{--pf-edge:var(--s4)}}
+@media (max-width:900px){.pf-row{grid-template-columns:var(--pf-name-sm) var(--pf-num) var(--pf-flag) minmax(calc(var(--pf-n)*var(--pf-month)),1fr)}.pf-chart{min-width:max(100%,var(--pf-min-sm))}.pf-content{--pf-edge:var(--s4)}}
 /* On a phone the names leave the timeline half the screen: they wrap, a Due chip goes under its name. */
 @media (max-width:600px){.pf-row{--pf-name-sm:var(--pf-name-xs)}.pf-name{flex-wrap:wrap;padding:var(--s1) var(--s2) var(--s1) var(--s3)}.pf-k-feat .pf-name{padding-left:var(--s4)}.pf-name .pf-open,.pf-ph .pf-name b{flex:0 1 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}}
 

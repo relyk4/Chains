@@ -50,7 +50,6 @@
  .icard-f{grid-template-columns:minmax(0,1fr)}
  .lr .ow{display:none}
  .imt{grid-template-columns:minmax(0,1fr)}
- .drow{grid-template-columns:repeat(2,minmax(0,1fr))}.drow>:first-child{grid-column:1/-1}
  .setp-col{padding:var(--s5) var(--s4) var(--s6)}
  /* A switch or a button sits at the right of its label; a field or a segmented control takes the row under it. */
  .aprow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s2);padding:var(--s2) 0}
