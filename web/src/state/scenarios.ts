@@ -2,7 +2,7 @@
 // keeps versions and follows the live plan's access), opened like any plan; these calls fork, apply and discard one.
 import { api, ApiError, type PlanMeta } from './api';
 import { compared, compareWith } from './baseline';
-import { flush, openPlan, store, toast, toastWithBack } from './store';
+import { leavePlan, openPlan, store, toast, toastWithBack } from './store';
 
 const url = (id: string, p = '') => `/api/plans/${encodeURIComponent(id)}${p}`;
 
@@ -11,7 +11,7 @@ export const listScenarios = (id: string) => api<PlanMeta[]>('GET', url(id, '/sc
 /** Fork the open plan into a scenario named `name` and open it, comparing it with the live plan. */
 export async function forkScenario(name: string): Promise<void> {
   const live = store.get().cur!.id;
-  await flush();
+  if (!await leavePlan()) return;
   const s = await api<PlanMeta>('POST', url(live, '/scenarios'), { name });
   if (await openPlan(s.id)) await compareLive();
 }
@@ -26,7 +26,7 @@ export async function compareLive(): Promise<void> {
  * refused (409) when the live plan moved since: the user compares again and sees what they would overwrite. */
 export async function applyScenario(): Promise<void> {
   const cur = store.get().cur!, sc = cur.scenario!;
-  await flush();
+  if (!await leavePlan()) return;
   const name = store.get().plan.S.title;
   try { await api('POST', url(cur.id, '/apply'), { base_rev: compared.get()?.meta.rev }) }
   catch (e) {
@@ -42,7 +42,7 @@ export async function applyScenario(): Promise<void> {
 /** Delete the open scenario and go back to its live plan. */
 export async function discardScenario(): Promise<void> {
   const cur = store.get().cur!, sc = cur.scenario!, name = store.get().plan.S.title;
-  await flush();
+  if (!await leavePlan()) return;
   await api('POST', url(cur.id, '/discard'));
   await openPlan(sc.of);
   toast(`Discarded "${name}".`);

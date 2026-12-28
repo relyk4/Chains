@@ -4,6 +4,7 @@ import { api } from './api';
 import { drawable, type Recent } from '../model/search';
 import { cell } from './cell';
 import { gridViewNow } from './gridViews';
+import { whenView } from './itemRoute';
 import { expandTo, reveal } from './items';
 import { K, LS, person } from './prefs';
 import { store } from './store';
@@ -17,7 +18,7 @@ export function showHits(q: string, ids: string[]) {
   const plan = store.get().cur?.id; if (!plan || !ids.length) return;
   expandTo(ids);
   hits.set({ plan, q, ids, at: 0 });
-  requestAnimationFrame(() => reveal(ids[0]!));
+  whenView(() => reveal(ids[0]!));
 }
 /** The matches the view showing draws (Filter, Dated items only), collapsed rows aside. */
 const canDraw = () => { const { plan: { S, C }, v } = store.get(); return drawable(S, C, v.view, v.prioRows, gridViewNow()) };
@@ -31,7 +32,7 @@ export function stepHit(d: number) {
     if (!ok.has(id)) continue;
     expandTo([id]);
     if (at !== h.at) hits.set({ ...h, at });
-    requestAnimationFrame(() => reveal(id));
+    whenView(() => reveal(id));
     return;
   }
 }

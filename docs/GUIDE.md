@@ -97,6 +97,18 @@ Jira. The [README](../README.md) has the short tour.
   them; adding or deleting needs edit access. Files on an item that was
   deleted still count toward the plan's 50 MB: *Plan settings* lists them under
   *Files on removed items*, to download or delete.
+- **An item's own page**: any task, feature, objective, milestone or external
+  item opens as a full page: *Open as page* at the top of its side panel (next to
+  Close) and in quick edit, or *Open page* in the right-click menu. It holds
+  the panel's fields, edited in place, plus the item's linked tickets, its tasks
+  or features, files, decisions and risks, and an *Activity* section with
+  comments and changes by date. The right side has the people, the dates and
+  the release, sprint and milestones it is part of. A section's title opens and
+  closes it, and the page remembers which you closed. The page has its own
+  address: *Copy link* copies it to send or bookmark; whoever opens it needs
+  access to the plan. Back, or the button at the top left, returns to where you
+  were; *Open in panel* does too, with the panel open on the item, and *Show on
+  map* finds it there. Clicking an item still opens what it did before.
 - **Checklists**: each item's editor has a *Checklist* section of small steps
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
