@@ -5,7 +5,7 @@ import { dn, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
 import { isoDay } from '../../shared/dates';
 import { keyDates, legendOf, rmAway } from '../src/model/roadmapKeys';
-import { DEC_AHEAD, rmFromPlan } from '../src/model/roadmapPlan';
+import { DEC_AHEAD, rmFromPlan, rmItem } from '../src/model/roadmapPlan';
 import { ARROW_Z, barDrag, clipName, dropIn, dropZ, itemSpan, markDrag, nudgeIn, rmLayout, RMS, rollup, showEntry, showRoadmap, subLine, subText, zOf, type RmShown, type RmShownAll } from '../src/model/roadmapView';
 import type { Plan, RmEntry } from '../src/model/types';
 
@@ -541,5 +541,22 @@ describe('Build from the plan (#571)', () => {
     expect(b.entries.filter(e => e.kind === 'bar').map(e => e.links)).toEqual([['o1']]);
     expect(b.entries.some(e => e.kind === 'dec')).toBe(false);
     expect(rmFromPlan(S, C, { keys: true, bars: null, dec: false }, ids()).entries.some(e => e.kind === 'bar')).toBe(false);
+  });
+});
+
+describe('Add to plan keeps the entry\'s dates (#604)', () => {
+  const S = plan({ lanes: [lane], entries: [{ id: 'b', lane: 'l1', kind: 'bar', label: 'Beta programme', start: '2030-01-10', end: '2030-02-22' },
+    { id: 'm', lane: 'l1', kind: 'ms', label: 'Go', start: '2030-03-01' }, { id: 'x', lane: 'l1', kind: 'ext', label: 'Vendor', start: '2030-04-01', team: 'Acme', ref: 'A-1', xs: 'committed' }] });
+  const [b, m, x] = S.roadmap!.entries;
+  test('a bar becomes an objective with its Start and End as target dates, so linked to it the bar stays where it was', () => {
+    const it = rmItem(b!, 'o9', 'Beta programme');
+    expect([it.type, it.startBy, it.due]).toEqual(['obj', '2030-01-10', '2030-02-22']);
+    const P = norm({ ...S, items: [...S.items, it] })!, e = showEntry(P, planCalc(P), { ...b!, links: ['o9'], start: '', end: '' }, lane.color, true);
+    expect([e.a, e.b]).toEqual([dn('2030-01-10'), dn('2030-02-22')]);
+  });
+  test('a milestone and an external keep their date, the external its team, ref and status too', () => {
+    const ms = rmItem(m!, 'm9', 'Go'), ext = rmItem(x!, 'x9', 'Vendor');
+    expect([ms.type, ms.due]).toEqual(['ms', '2030-03-01']);
+    expect([ext.type, ext.due, ext.team, ext.ref, ext.status]).toEqual(['ext', '2030-04-01', 'Acme', 'A-1', 'committed']);
   });
 });
