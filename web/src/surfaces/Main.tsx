@@ -46,11 +46,11 @@ import { BaselineBar } from './Baseline';
 // ------------------------------------------------------------------ app bar
 /** The app bar's start, shared with the Calendar's: the demo sign-in warning and, on phones, the sidebar button. */
 export function AppBarStart() {
-  const demo = useStore(s => s.demo) !== null;
+  const demo = useStore(s => s.demo) !== null, open = useStore(s => s.v.railOpen);
   return <>
     {/* In the sticky header so it stays in view; stickTops counts it in --ab. */}
     {demo ? <p className="demo-bar" id="demo-bar" role="note"><Ico n="alert" />Demo sign-in: anyone can act as anyone. Don't use with real data.</p> : null}
-    <IconButton icon="menu" id="rail-tg" label="Show plans" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
+    <IconButton icon="menu" id="rail-tg" label="Show plans" aria-expanded={open} aria-controls="rail" onClick={() => setView({ railOpen: !store.get().v.railOpen })} />
   </>;
 }
 /** Who else has the plan open (#418): their initials, the first few, then how many more; names in the tip. */

@@ -679,7 +679,21 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const t0 = isOn($('#ap-tags')); $('#ap-tags').click(); await settle();
     $('#ap-x').click(); await until(() => $('#vw-btn'), 'the plan to show again'); $('#vw-btn').click(); await settle();
     ok(w.localStorage.getItem('planner.tags') === (t0 ? '' : '1') && $('#tags').getAttribute('aria-checked') === String(!t0), 'Settings > Show link tags is the same preference as View > Link tags');
-    key('Escape'); await settle(); $('#app-set').click(); await settle(); $('#ap-tags').click(); await settle()}
+    key('Escape'); await settle(); $('#app-set').click(); await settle(); $('#ap-tags').click(); await settle();
+    const named = b => b.getAttribute('aria-labelledby').split(' ').map(i => d.getElementById(i).textContent).join(' '), l0 = isOn($('#ap-lines'));
+    if (l0) {$('#ap-lines').click(); await settle()}
+    ok($('#ap-tags').disabled && named($('#ap-tags')) === 'Link tags Show type and lag', 'Link tags is off limits while Dependency lines is off, and is read without its key (#687)');
+    if (l0) {$('#ap-lines').click(); await settle()}}
+  // The sidebar as a drawer: focus goes in, Esc closes it and hands focus back (#687).
+  {$('#ap-x').click(); await until(() => $('#rail-tg'), 'the plan to show again');
+    $('#rail-tg').focus(); $('#rail-tg').click(); await settle();
+    const rail = $('#rail'), all = () => [...rail.querySelectorAll('button:not(:disabled),input,a[href],summary,[tabindex="0"]')];
+    ok($('#rail-tg').getAttribute('aria-expanded') === 'true' && d.activeElement === $('#new-plan'), 'opening the drawer says so and moves focus into it');
+    all().at(-1).focus(); all().at(-1).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true}));
+    ok(d.activeElement === all()[0], 'Tab stays in the open drawer');
+    d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    ok(!$('#app').classList.contains('railopen') && d.activeElement === $('#rail-tg') && $('#rail-tg').getAttribute('aria-expanded') === 'false', 'Esc closes it and focus goes back to its button');
+    $('#app-set').click(); await settle()}
   {const pn = k => $('#ap-' + k), secs = () => $$('#apd section[data-apsec]').map(s => s.dataset.apsec).join();
     ok(secs() === 'gen,map,plans,int' && $$('#apd .apsec-sc').map(e => e.textContent).join() === 'This browser,This browser,This server,This server' && $$('#apd .setp-idx [data-api]').map(b => b.dataset.api).join() === 'gen,map,plans,int', 'Settings is one column of sections, each saying whose settings they are');
     ok(!pn('people') && !pn('mod') && !$('#no-team') && !$('#plans-mine') && !$('#c-team'), 'without a sign-in there is no Modules or People & teams section, team note or plan team');

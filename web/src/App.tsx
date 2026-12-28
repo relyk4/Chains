@@ -1,6 +1,6 @@
 // The page: the rail, the main column, the side panels and every dialog, with the ids and classes the styles and tests
 // select on (web/ARCHITECTURE.md).
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
 import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
 import { download, fileSafe } from './state/api';
@@ -8,6 +8,7 @@ import { exportText } from './model/export';
 import type { Delta } from './model/conflict';
 import { openSettings, useSettingsRoute } from './state/route';
 import { usePage } from './state/page';
+import { setFull } from './state/actions';
 import { Calendar } from './surfaces/Calendar';
 import { Poker } from './surfaces/Poker';
 import { Decisions } from './surfaces/Decisions';
@@ -146,6 +147,8 @@ export function App() {
   const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading), none = useStore(s => s.noPlans);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
+  // Full screen belongs to the page it was turned on in, the only one with the button that ends it (#687).
+  useLayoutEffect(() => () => { if (store.get().v.full) setFull(false) }, [page]);
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
   if (gated) return <SignIn />;
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');

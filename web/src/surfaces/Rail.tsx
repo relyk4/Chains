@@ -2,7 +2,7 @@
 // the footer (account menu, Settings). Ported from index.html's rail, store.js renderPlans/connSet, views.js
 // renderRailRels and wiring.js's rail and account handlers.
 import { withKey } from '../state/shortcuts';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { initials } from '../model/compute';
 import { blank, live } from '../model/core';
 import { openRel } from '../state/actions';
@@ -187,9 +187,32 @@ export async function startPlan() {
   t?.focus(); t?.select();
 }
 
+/** The sidebar as a drawer, in a narrow window (#687): opening it moves focus in, Tab stays inside, Esc closes it, and
+ * a close hands focus back to the button that opens it. Beside the page (a wide window) it is never open this way. */
+function useDrawer(nav: RefObject<HTMLElement | null>) {
+  const open = useStore(s => s.v.railOpen);
+  useEffect(() => {
+    const el = nav.current; if (!open || !el) return;
+    el.querySelector<HTMLElement>('#new-plan')?.focus();
+    // A window made wide shows the sidebar beside the page: no drawer is left to stay inside.
+    const narrow = window.matchMedia?.('(max-width:900px)'), wide = () => { if (!narrow.matches) setView({ railOpen: false }) };
+    narrow?.addEventListener('change', wide);
+    return () => { narrow?.removeEventListener('change', wide); const a = document.activeElement; if (!a || a === document.body || el.contains(a)) document.getElementById('rail-tg')?.focus() };
+  }, [open, nav]);
+  return (e: ReactKeyboardEvent<HTMLElement>) => {
+    // A menu or popover opened from here draws elsewhere and answers its own keys.
+    if (!open || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+    if (e.key === 'Escape') { e.preventDefault(); setView({ railOpen: false }); return }
+    if (e.key !== 'Tab') return;
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input,a[href],summary,[tabindex="0"]')].filter(x => x.checkVisibility?.() ?? true);
+    const end = e.shiftKey ? all[0] : all.at(-1);
+    if (e.target === end) { e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0])?.focus() }
+  };
+}
+
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
-  const page = usePage();
-  return <nav className="rail" id="rail" aria-label="Plans, releases and tools">
+  const page = usePage(), nav = useRef<HTMLElement>(null), drawer = useDrawer(nav);
+  return <nav className="rail" id="rail" ref={nav} onKeyDown={drawer} aria-label="Plans, releases and tools">
     <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={startPlan}><Ico n="plus" />New plan</button>
