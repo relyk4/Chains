@@ -49,6 +49,8 @@ Jira. The [README](../README.md) has the short tour.
   already open picks up a new lock at its regular check; a change made just
   before that is put back when it can't be saved, with any later change that
   builds on it, and the rest is kept.
+  The locks are on items: a release's own name, date and status stay open to
+  everyone who can edit.
 - **Versions**: every save. One person's autosaves within two minutes merge into
   one version; *Save version* at the top of the History panel makes a named
   one. Any version can be restored (the state before is kept too) or downloaded.
