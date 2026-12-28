@@ -104,6 +104,21 @@ export function typingIn(t: EventTarget | null) {
   const a = (t instanceof HTMLElement ? t : null) ?? (document.activeElement as HTMLElement | null);
   return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
 }
+// The text as last typed into the field with focus, since it got focus.
+let typed: { el: EventTarget; text: string } | null = null;
+export function watchTyping(): () => void {
+  const focus = () => { typed = null }, input = (e: Event) => { const el = e.target as HTMLInputElement; typed = { el, text: el.value } };
+  document.addEventListener('focusin', focus); document.addEventListener('input', input, true);
+  return () => { document.removeEventListener('focusin', focus); document.removeEventListener('input', input, true) };
+}
+/** Whether Undo and Redo keys are the field's own: it holds text typed since it got focus. A field only focused (the
+ * side panel's Name as it opens) or emptied since (the Backlog's add box after Enter) has nothing to undo, so the keys
+ * go to the plan. A Grid cell being edited keeps them, as it writes what it shows when left. */
+export function undoesTyping(t: EventTarget | null) {
+  if (!typingIn(t)) return false;
+  const a = (t instanceof HTMLElement ? t : document.activeElement) as HTMLInputElement;
+  return a.isContentEditable || !!a.closest('td.editing') || typed?.el === a && typed.text === a.value;
+}
 /** Item keys (Enter, Delete, arrows) only on the page itself, a map row or bar, or the Grid; never a button or link. */
 export const onItems = (t: EventTarget | null) => t === document.body || t instanceof Element && t.matches('#board, #grid, #gridv, .gt, .lr, .b, .mk, .xk');
 export const overlayOpen = () => !!document.querySelector('.ov,[role=dialog],[role=menu],[role=listbox]');

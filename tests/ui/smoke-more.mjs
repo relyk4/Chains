@@ -1752,6 +1752,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok((await mplan()).data.roadmap.entries.some(e => e.id === star.id), 'Redo puts back what Undo took away');
     $('#rm-undo').click(); await settle(); await saved();
     ok(!(await mplan()).data.roadmap.entries.some(e => e.id === star.id) && !$('#rm-redo').disabled, 'its Undo takes it away again, and Redo stays on until the next change');
+    // The keys in a text field: the field's own only once typed in
+    {const has = async () => (await mplan()).data.roadmap.entries.some(e => e.id === star.id), box = d.querySelector('.rq'), k = async shiftKey => {press('z', box, {ctrlKey: true, shiftKey}); await settle(); await saved()};
+      box.focus(); await k(true); const back = await has(); await k(false); const gone = !(await has());
+      typeTo(box, 'zz'); await k(true); const own = !(await has()); typeTo(box, ''); box.blur(); await settle();
+      ok(back && gone && own, 'in a text field with nothing typed Ctrl+Shift+Z and Ctrl+Z change the plan; once typed in they leave it alone')}
     // A linked milestone's day is the plan's (#571): the arrow keys ask, then change its due date there; Undo puts it back
     {$(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=ms]`).click(); await settle();
       typeTo($('#rm-label'), 'Pilot sign-off'); d.activeElement.blur(); await settle();
