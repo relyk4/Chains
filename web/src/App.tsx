@@ -1,13 +1,14 @@
 // The page: the rail, the main column, the side panels and every dialog, with the ids and classes the styles and tests
 // select on (web/ARCHITECTURE.md).
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
 import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
 import { download, fileSafe } from './state/api';
 import { exportText } from './model/export';
 import type { Delta } from './model/conflict';
 import { openSettings, useSettingsRoute } from './state/route';
-import { usePage } from './state/page';
+import { usePage, type Page } from './state/page';
+import { setFull } from './state/actions';
 import { Calendar } from './surfaces/Calendar';
 import { Poker } from './surfaces/Poker';
 import { Decisions } from './surfaces/Decisions';
@@ -33,6 +34,7 @@ import { SignIn } from './surfaces/SignIn';
 import { Shortcuts } from './surfaces/Find';
 import { HitBar, QuickFind } from './surfaces/Search';
 import { History, SaveVersion } from './surfaces/History';
+import { DeletePlan } from './surfaces/DeletePlan';
 import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
@@ -68,8 +70,9 @@ function Conflict() {
           {dd === null ? <p className="hint" role="status">Comparing the two copies…</p> : 'err' in dd ? <p className="hint" id="cf-err">{`Couldn't compare the two copies: ${dd.err}`}</p>
             : <><Deltas id="cf-theirs" title={`What ${dd.by} changed`} ds={dd.theirs} both={both} /><Deltas id="cf-mine" title="What you changed" ds={dd.mine} both={both} /></>}
           <p id="cf-how">{`Load the saved copy to see their changes: your unsaved edits are dropped, so download your copy first to keep them. Or keep yours and save over theirs: their copy stays in History, under Versions, to restore.${undo}`}</p>
-          <div className="btns"><button className="btn pri" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button>
-            <button className="btn quiet" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button></div>
+          <div className="btns">{/* First, so it has the focus: the other two each put one copy's changes aside (#772). */}
+            <button className="btn pri" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button>
+            <button className="btn" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button></div>
   </DialogShell>;
 }
 
@@ -142,10 +145,24 @@ function SkipLink() {
   return <a className="skip" href={'#' + to} onClick={go}>Skip to main content</a>;
 }
 
+/** Each page in the browser tab's words; the plan's own views are just the plan. */
+const PAGE_NAME: Record<Page, string> = { plan: '', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard',
+  pio: 'Objectives', calendar: 'Calendar', decisions: 'Decision log', raid: 'Risks & issues', report: 'Status report', roadmap: 'High-level roadmap', portfolio: 'Portfolio' };
+/** The browser tab, its bookmarks and history say which plan and page this is (#642): "Decision log · Q1 · Relyk Chains". */
+function useTabTitle(page: Page, gated: boolean) {
+  const plan = useStore(s => s.cur ? s.plan.S.title.trim() || 'Untitled plan' : '');
+  const about = page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
+  const t = [...gated ? ['Sign in'] : [PAGE_NAME[page], about ? plan : ''], 'Relyk Chains'].filter(Boolean).join(' · ');
+  useEffect(() => { document.title = t }, [t]);
+}
+
 export function App() {
   const gated = useStore(s => s.gate !== null), bootErr = useStore(s => s.bootErr), loading = useStore(s => s.loading), none = useStore(s => s.noPlans);
   const railOpen = useStore(s => s.v.railOpen), full = useStore(s => s.v.full), report = useStore(s => s.cur?.id ?? ''), histOpen = useStore(s => s.v.histOpen);
   const set = useSettingsRoute(), page = usePage();
+  useTabTitle(page, gated);
+  // Full screen belongs to the page it was turned on in, the only one with the button that ends it (#687).
+  useLayoutEffect(() => () => { if (store.get().v.full) setFull(false) }, [page]);
   // Built-in sign-in (#395): its form stands in for the whole app until it's done.
   if (gated) return <SignIn />;
   const cls = 'app' + (railOpen ? ' railopen' : '') + (full ? ' fullmap' : '');
@@ -169,6 +186,7 @@ export function App() {
     <ContextMenus />
     <Import />
     <SaveVersion />
+    <DeletePlan />
     <QuickFind />
     <Shortcuts />
     <Keys />
