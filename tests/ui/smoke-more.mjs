@@ -1981,7 +1981,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#pf-empty h2')?.textContent === 'No plans picked' && $('#pf-empty').textContent.includes('no longer') && !$('#pf-chart'), 'a pick of a plan you can no longer see says so, not every plan (#636)');
     $('#pf-empty button').click(); await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'every plan again');
     $('#pf-chart .pf-k-feat .pf-open').click(); await settle();
-    ok(!$('#pf') && $('#views'), 'a Portfolio row opens its item in the plan')}
+    ok(!$('#pf') && $('#views'), 'a Portfolio row opens its item in the plan');
+    // #980: the plan's keys leave the plan behind the Portfolio alone, and a view's key shows that view.
+    const key = k => d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true})), look = async () => (await saved(), JSON.stringify([(await api('plans/' + id)).data.items.length, w.localStorage.getItem('planner.lines')]));
+    d.activeElement.blur(); key('g'); key('m'); await settle(); const was = await look();
+    $('#pf-btn').click(); await settle(); d.activeElement.blur(); key('n'); key('l'); await settle();
+    ok($('#pf') && await look() === was, 'N and L on the Portfolio change nothing in the plan behind it (#980)');
+    key('g'); key('g'); await settle();
+    ok(!$('#pf') && $('#gridv'), 'G then G leaves the Portfolio for the Grid (#980)');
+    key('g'); key('m'); await settle()}
 
   // Behind a sign-in proxy (--trust-user-header) the server's name replaces the typed one, read only. The page reads
   // the server's health once, at load (no Store.db.init global), so a second page loads with health saying so.

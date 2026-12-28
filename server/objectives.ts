@@ -9,6 +9,7 @@
 // /api/objectives?…&rev=R answers {rev, unchanged: true} until something changed (and while `viewer` is the same person,
 // role and team). The module needs the Calendar, which holds the PIs and sprints.
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import { today } from "../shared/dates";
 import { BV_MAX, BV_MIN, LEVELS, MAX_KRS, predictability, voteSummary, type KeyResult, type Level } from "../shared/objectives";
 import { can, canSee, type Person } from "./access";
@@ -109,7 +110,6 @@ const NOT_ALLOWED = "Only an admin or the team's PM can change objectives";
 const MAX_ITEMS = 50, MAX_REASON = 500;
 /** The most objectives one set holds. */
 export const MAX_OBJECTIVES = 50;
-const ID = /^[\w-]{1,64}$/;
 
 /** An objective by id, from either store: ids are unique across both (newId). */
 function objById(con: Database, id: number): ObjectiveRow | null {

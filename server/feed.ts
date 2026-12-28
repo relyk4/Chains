@@ -16,6 +16,7 @@ import { daysOf, type OooRow } from "./ooo";
 import { BY_NAME, display } from "./people";
 import { now } from "./compat";
 import { err, type Reply } from "./routes";
+import { teamName } from "./teamscope";
 
 // `token` holds the token's SHA-256 (hex), so a copy of the database doesn't give anyone a working feed address.
 export const FEED_SCHEMA = `
@@ -125,7 +126,7 @@ function ics(con: Database, me: Person, day: string): string {
   const list = con.query(`SELECT * FROM ooo WHERE person_id IN (${ids.map(() => "?").join(",")}) AND start<=? AND "end">=? ORDER BY start, id`).all(...ids, to, from) as OooRow[];
   const stamp = utcStamp(Date.now());
   const L: string[] = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//Relyk Chains//Calendar feed//EN`, "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-    `X-WR-CALNAME:${esc(me.team_id === null ? `${display(me)}: time off` : `${(con.query("SELECT name FROM teams WHERE id=?").get(me.team_id) as { name: string } | null)?.name ?? "Team"}: time off`)}`, `X-WR-TIMEZONE:${CFG.timezone}`,
+    `X-WR-CALNAME:${esc(me.team_id === null ? `${display(me)}: time off` : `${teamName(con, me.team_id) ?? "Team"}: time off`)}`, `X-WR-TIMEZONE:${CFG.timezone}`,
     // Ask apps to look again every hour; Outlook decides for itself, but most honour one of these.
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
   const event = (uid: string, when: string[], summary: string, note: string, updated: number | null) => {
