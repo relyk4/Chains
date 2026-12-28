@@ -1381,12 +1381,17 @@ try {
     await api('ada@demo.example', 'PATCH', 'sprints/' + cur.id, {label: 'Seen'}); G.$('#sprep-go').click(); await until(() => G.$('#sprep-err')?.textContent.startsWith('Someone changed'), 'the refusal');
     ok(await inS() === cur.name && (await list()).find(s => s.id === cur.id).state === 'active', 'a change someone else got in first stops it, with the dialog still open');
     await settle();
+    // The sprint picked is renamed just before: the task goes to it by its new name.
+    await api('ada@demo.example', 'PATCH', 'sprints/' + next.id, {name: 'Renamed next'});
     G.$('#sprep-go').click(); await until(() => !G.$('#sprep-dlg') && !head(cur.name), 'the closed sprint off the list'); await saved();
-    ok(await inS() === next.name && (await list()).find(s => s.id === cur.id).state === 'closed', 'completing it closes it and moves the task on');
-    ok(G.$('#toast').textContent.includes('Start ' + next.name) && !head(next.name).querySelector('[data-sprint-act=start]').disabled, 'and the next sprint can be started');
+    const said = G.$('#toast').textContent;
+    ok(await inS() === 'Renamed next' && said.includes('moved to Renamed next'), 'the task goes to the picked sprint under the name it has now');
+    ok(await inS() === 'Renamed next' && (await list()).find(s => s.id === cur.id).state === 'closed', 'completing it closes it and moves the task on');
+    ok(said.includes('Start Renamed next') && !head('Renamed next').querySelector('[data-sprint-act=start]').disabled, 'and the next sprint can be started');
     G.$('#undo').click(); await saved(); await until(() => head(cur.name)?.querySelector('[data-sprint-state=closed]'), 'the Closed chip');
     ok(await inS() === cur.name, 'Undo puts the task back');
     ok(!head(cur.name).querySelector('.bk-now') && (await list()).find(s => s.id === cur.id).state === 'closed', 'the sprint stays closed for the team');
+    await api('ada@demo.example', 'PATCH', 'sprints/' + next.id, {name: next.name}); await G.refresh(); await until(() => head(next.name), 'its name back');
     head(next.name).querySelector('[data-sprint-act=start]').click(); await until(() => G.$('#sps-go'), 'the start dialog');
     await api('ada@demo.example', 'PATCH', 'sprints/' + next.id, {label: 'Seen'}); G.typeTo(G.$('#sps-goal'), 'Typed goal'); await settle();
     G.$('#sps-go').click(); await until(() => G.$('#sps-err'), 'the refusal');

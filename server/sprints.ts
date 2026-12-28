@@ -267,7 +267,7 @@ export function setCap(con: Database, me: Person | null, s: SprintRow, p: Person
 }
 
 /** The 400 when another of the team's sprints has the name: items name their sprint, so the two couldn't be told apart (#746). */
-const taken = (con: Database, team: number, name: string, except: number): Reply | null =>
+export const taken = (con: Database, team: number, name: string, except: number): Reply | null =>
   sprintNames(con, team).some(x => x.id !== except && sameName(x.name, name)) ? err(400, `${name} is already a sprint's name. Give this one its own: tasks keep their sprint by name.`) : null;
 
 /** Write a sprint's edited fields, with a new revision when any changed; the caller logs it. A Reply is why not. */

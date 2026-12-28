@@ -159,8 +159,9 @@ export function savePlan(con: Database, pid: string, data: Dict, user: string, n
     ins.run(...([pid, nrev, ts, user, c[0], c[1], clip(c[2], 200), c[3], clip(c[4]), clip(c[5])] as never[]));
   }
   const last = con.query("SELECT * FROM versions WHERE plan_id=? ORDER BY id DESC LIMIT 1").get(pid) as VersionRow | null;
-  // A sprint someone closed since the last version keeps that version: its report ends on it (#747).
-  const sealed = last !== null && r.team_id !== null && con.query("SELECT 1 FROM sprints WHERE team_id=? AND closed>=?").get(r.team_id, last.ts) !== null;
+  // A sprint closed since the last version keeps that version: its report ends on it (#747). A tracker's close is stamped
+  // noon of its day, so until then it isn't one yet.
+  const sealed = last !== null && r.team_id !== null && con.query("SELECT 1 FROM sprints WHERE team_id=? AND closed>=? AND closed<=?").get(r.team_id, last.ts, ts) !== null;
   // The window runs from when the merged version was created (rows from before the column fall back to ts),
   // so a long session still leaves a restore point every `coalesce` seconds.
   if (!forceVersion && !note && !sealed && last !== null && !last.note && last.user === user && ts - (last.created || last.ts) < CFG.coalesce) {

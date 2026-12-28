@@ -226,6 +226,14 @@ export function mutate<T>(fn: (S: Plan, C: Computed) => T): T | undefined {
   commit(S);
   return r;
 }
+/** What mutate(fn) would do, on a copy: fn's result, and why the edit would be refused (null: it wouldn't). For an action
+ * that changes something else first. */
+export function rehearse<T>(fn: (S: Plan, C: Computed) => T): { r: T; no: string | null } {
+  const before = JSON.stringify(state.plan.S), S = JSON.parse(before) as Plan, r = fn(S, state.plan.C);
+  if (JSON.stringify(S) === before) return { r, no: null };
+  const locks = locksOn(state), n = locks && lockedChange(state.plan.S, S, locks);
+  return { r, no: !canEdit(state) ? VIEW_ONLY : n ? lockedSay(n) + '.' : null };
+}
 export function undo() {
   const h = hist.at(-1); if (!h || stepLocked(h)) return;
   hist.pop(); histSaved = Math.min(histSaved, hist.length); histSending = Math.min(histSending, hist.length); fut.push(JSON.stringify(state.plan.S)); commit(JSON.parse(h) as Plan);
@@ -610,6 +618,13 @@ const typing = () => { const a = document.activeElement; return !!a && !!a.close
 const unview = (s: Plan) => { const o: Record<string, unknown> = { ...s }; for (const k of VIEW_KEYS) delete o[k]; o.items = s.items.map(({ collapsed: _, ...i }) => i); return JSON.stringify(o) };
 /** Unsaved edits beyond view state. */
 const edited = () => { const s = JSON.stringify(state.plan.S); return s !== lastSaved && unview(state.plan.S) !== unview(JSON.parse(lastSaved) as Plan) };
+/** Saves this page's edits and takes in what others changed, the plan's locks too; false when some edits are still unsaved. */
+export async function upToDate(): Promise<boolean> {
+  await flush();
+  if (conflicted || edited()) return false;
+  await poll();
+  return true;
+}
 // Drags in progress (map, sizes) register here, so a version never loads under one.
 const dragging: (() => boolean)[] = [];
 export const pollBusyWhen = (f: () => boolean) => { dragging.push(f) };
