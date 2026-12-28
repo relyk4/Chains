@@ -134,7 +134,7 @@ Jira. The [README](../README.md) has the short tour.
   *Start by*, *Due*, *Started* and *Done*. On the Gantt a task's outline
   is its target dates and the fill its actual ones; a fill that runs past the
   outline's end is an overrun (finished, or still going, after its target end).
-  Milestones keep *Due*, and external items *Due* and *Delivered*.
+  Milestones have one date, *Due*, and external items *Due* and *Delivered*.
 - **Milestone and external item lines**: the Gantt and the map's timeline always
   draw what each milestone and external item is connected to. Lines run
   from the end of every task a milestone requires up into its diamond, and
