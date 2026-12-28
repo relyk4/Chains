@@ -5,6 +5,7 @@ import * as RF from '@radix-ui/react-form';
 import * as OTP from '@radix-ui/react-one-time-password-field';
 import * as PTF from '@radix-ui/react-password-toggle-field';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Ico } from './Icon';
 
 /** Server errors: by field name, plus `form` for one that names no field. */
@@ -98,8 +99,9 @@ export function SetupCode({ value, onChange, autoFocus, err, hint }: { value: st
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); at(Math.min(i + (e.key === 'ArrowLeft' ? -1 : 1), value.length))?.focus(); return }
     if (gap.current === i && /^[a-z0-9]$/i.test(e.key)) {
       e.preventDefault(); gap.current = -1;
-      onChange((value.slice(0, i) + e.key + value.slice(i)).toUpperCase());
-      setTimeout(() => at(Math.min(i + 1, CODE_LEN - 1))?.focus());
+      // Moves on before the next key, which would otherwise land in this box too and go missing.
+      flushSync(() => onChange((value.slice(0, i) + e.key + value.slice(i)).toUpperCase()));
+      at(Math.min(i + 1, CODE_LEN - 1))?.focus();
     }
   };
   const cell = (i: number) => <OTP.Input key={i} index={i} autoFocus={autoFocus && i === 0} onKeyDown={key(i)} onBlur={() => { gap.current = -1 }} />;

@@ -453,8 +453,10 @@ export function Grid() {
   // An editor or popover goes with its row or column (its status filtered out, the item's adding undone), or the Grid would
   // keep waiting for it to close. Focus went with it, so it comes back to the Grid.
   const gone = !!opened && !(items.some(i => i.id === opened.id) && cols.some(c => c.k === opened.k)), ed = gone ? null : opened, lost = useRef(false);
+  // Focus leaving a box for something else, which gets it only after the box has closed: a press on the plan's title.
+  const going = useRef(false);
   if (gone) setEd(null);
-  useLayoutEffect(() => { if (ed) lost.current = true; else if (lost.current) { lost.current = false; if (on && (!document.activeElement || document.activeElement === document.body)) focusGrid() } });
+  useLayoutEffect(() => { if (ed) lost.current = true; else if (lost.current) { lost.current = false; if (on && !going.current && (!document.activeElement || document.activeElement === document.body)) focusGrid() } });
   /** The rows and columns an action on cells takes: the block, else the selected cell's column in every shown row selected
    * with it, else that cell. many: selected rows, which may have others between them. */
   const target = (): (Rng & { many?: boolean }) | null => {
@@ -492,7 +494,8 @@ export function Grid() {
     const top = C.map[rows[0]!]!; putBlock(cellsOf({ rows: rows.slice(1), cols: t.cols }).map(c => ({ ...c, t: toText(S, C, top, c.k) })), 'filled', t.many ? hiddenSay() : []);
   };
   const edit = (s: Sel | null, initial?: string) => { if (s && (cellEditable(C.map[s.id], s.k, ro) || cellOpens(C.map[s.id], s.k, ro))) setEd({ ...s, initial }) };
-  const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s); focusGrid() };
+  // Focus comes back in the layout effect above, if nothing else took it: Filter or More, opened by the click that closed this.
+  const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s) };
   const add = (type: ItemType, parent?: string) => {
     const it = addRow(type, parent);
     if (!store.get().plan.C.map[it.id]) return; // refused (view only, or a field lock), and said so
@@ -571,7 +574,8 @@ export function Grid() {
   const args = useMemo(() => ({ S: P.S, C: P.C, cols, flat, shut, msel, gwrap, ro, drag: !!dragRows }), [P, cols, flat, shut, msel, gwrap, ro, dragRows]);
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onCopy={onCopy} onPaste={onPaste}
-      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}>
+      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}
+      onFocusCapture={() => { going.current = false }} onBlurCapture={e => { going.current = !!e.relatedTarget }}>
     {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}
       <tbody><Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} /></tbody></table> : null}
     <Hsb />
