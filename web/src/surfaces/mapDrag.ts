@@ -500,6 +500,8 @@ function sizing(kx: K) {
   on(window, 'pointercancel', () => { lbEnd(true); stEnd(true); tzEnd(true) });
   on(board, 'keydown', (e: KeyboardEvent) => {
     const t = e.target as HTMLElement, G = geo();
+    // Alt with these is the browser's Back and Forward: never from an edge, whether or not it takes the key.
+    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && t.matches('.sep')) e.preventDefault();
     if (t.matches('.lbw') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault(); lbSet(G.LW0 + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10));
       x.post(() => q(grid(), '.lbw[tabindex]')?.focus({ preventScroll: true }));
