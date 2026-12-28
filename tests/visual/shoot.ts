@@ -47,6 +47,9 @@ async function fullSample(url: string, who?: string): Promise<string> {
     try {
       if (who) await ctx.addInitScript(w => localStorage.setItem('planner.demo', w), who);
       const p = await ctx.newPage();
+      // The sample's dates count from the page's today, so it is made on the day the states are shot on: made on the real
+      // day, it has nothing late then.
+      await p.clock.setFixedTime(NOW);
       await p.goto(url); await p.waitForSelector('#noplans, #tal .ptx');
       if (!await has()) { await p.click('#app-set'); await p.click('#ap-sample'); await p.waitForFunction(() => document.querySelector<HTMLInputElement>('#ttl')?.value === 'Sample plan') }
     } finally { await ctx.close() }
@@ -317,7 +320,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
       p.on('pageerror', e => errors.push(String(e)));
       await p.clock.setFixedTime(NOW);
       await p.goto(url + c.hash);
-      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx') }
+      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]', { state: 'attached' }); await p.waitForSelector('#tal .ptx') }
       await p.addStyleTag({ content: MASK });
       await st.run?.(p);
       await p.evaluate(() => document.fonts.ready);
