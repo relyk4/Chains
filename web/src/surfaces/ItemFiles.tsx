@@ -37,20 +37,22 @@ export function ItemFiles({ pid, id, onCount }: { pid: string; id: string; onCou
     if (!fs?.length || !l) return;
     setBusy(true);
     // Each file on its own: one refused (too big, plan full) doesn't stop the rest, and the toast names it.
+    const no: string[] = [];
     for (const f of fs) {
-      if (f.size > l.max) { toast(`${f.name} is over ${size(l.max)}, the most one file can be.`); continue }
+      if (f.size > l.max) { no.push(`${f.name} is over ${size(l.max)}, the most one file can be.`); continue }
       try { await api('POST', `${base}/items/${encodeURIComponent(id)}/files`, { name: f.name, data: await b64(f) }) }
-      catch (e) { toast(`Couldn't upload ${f.name}: ${(e as Error).message}`) }
+      catch (e) { no.push(`Couldn't upload ${f.name}: ${(e as Error).message}`) }
     }
+    if (no.length) toast(no.join(' '));
     if (mounted.current) setBusy(false);
     if (pick.current) pick.current.value = '';
     load();
   };
   const get = async (f: ItemFile) => {
-    try { download(f.name, await apiBlob(`${base}/files/${f.id}`)) } catch (e) { toast('Couldn\'t download the file: ' + (e as Error).message) }
+    try { download(f.name, await apiBlob(`${base}/files/${f.id}`)) } catch (e) { toast.err('Couldn\'t download the file: ' + (e as Error).message) }
   };
   const remove = async (f: ItemFile) => {
-    try { await api('DELETE', `${base}/files/${f.id}`); load() } catch (e) { toast('Couldn\'t delete the file: ' + (e as Error).message) }
+    try { await api('DELETE', `${base}/files/${f.id}`); load() } catch (e) { toast.err('Couldn\'t delete the file: ' + (e as Error).message) }
   };
   if (!l) return <p className="muted" data-ifl-state={id}>{failed || 'Loading…'}</p>;
   return <div className="ifl">
@@ -82,13 +84,13 @@ export function RemovedFiles({ pid, ids }: { pid: string; ids: ReadonlySet<strin
     return () => { gone = true };
   }, [base, pid, n]);
   const remove = async (f: ItemFile) => {
-    try { await api('DELETE', `${base}/files/${f.id}`); load() } catch (e) { toast(`Couldn't delete ${f.name}: ${(e as Error).message}`) }
+    try { await api('DELETE', `${base}/files/${f.id}`); load() } catch (e) { toast.err(`Couldn't delete ${f.name}: ${(e as Error).message}`) }
   };
   const fs = all?.filter(f => !ids.has(f.item));
   if (failed) return <p className="muted">{'Couldn\'t list the plan\'s files: ' + failed}</p>;
   if (!fs?.length) return null;
   return <><h3>Files on removed items</h3><div className="ifl" id="c-rmfiles"><ul>{fs.map(f => <li key={f.id}>
-    <button type="button" className="lnk ifl-n" data-file={f.id} onClick={() => { apiBlob(`${base}/files/${f.id}`).then(b => download(f.name, b), (e: Error) => toast(`Couldn't download ${f.name}: ${e.message}`)) }}><Ico n="download" />{f.name}</button>
+    <button type="button" className="lnk ifl-n" data-file={f.id} onClick={() => { apiBlob(`${base}/files/${f.id}`).then(b => download(f.name, b), (e: Error) => toast.err(`Couldn't download ${f.name}: ${e.message}`)) }}><Ico n="download" />{f.name}</button>
     <span className="muted">{size(f.size)}</span>
     <Arm className="btn sm" icon="trash" label="Delete" armed="Click again to delete" tip={`Delete ${f.name}`} onFire={() => void remove(f)} />
   </li>)}</ul>

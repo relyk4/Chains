@@ -29,7 +29,7 @@ people.subscribe(() => { const me = people.get()?.me.id; if (me !== whose) { who
 export const loadInbox = () => api<{ entries: InboxEntry[]; unread: number }>('GET', '/api/inbox?limit=50');
 /** Marks entries read (all of them without ids) and takes the new count. */
 export async function markRead(ids?: number[]) {
-  try { inboxN.set((await api<{ unread: number }>('POST', '/api/inbox/read', ids ? { ids } : { all: true })).unread) } catch (e) { toast('Couldn\'t mark it read: ' + (e as Error).message) }
+  try { inboxN.set((await api<{ unread: number }>('POST', '/api/inbox/read', ids ? { ids } : { all: true })).unread) } catch (e) { toast.err('Couldn\'t mark it read: ' + (e as Error).message) }
 }
 
 type W = { plan: boolean; items: string[] };
@@ -39,7 +39,7 @@ store.subscribe(() => {
   const id = people.get() ? store.get().cur?.id ?? null : null;
   if (id === wFor) return;
   wFor = id; watching.set(null);
-  if (id) api<W>('GET', url(id)).then(w => { if (wFor === id) watching.set({ plan: id, whole: w.plan, items: w.items }) }).catch((e: Error) => toast('Couldn\'t load what you watch: ' + e.message));
+  if (id) api<W>('GET', url(id)).then(w => { if (wFor === id) watching.set({ plan: id, whole: w.plan, items: w.items }) }).catch((e: Error) => toast.err('Couldn\'t load what you watch: ' + e.message));
 });
 /** Watch the open plan (no item) or one of its items, or stop. */
 export async function setWatch(on: boolean, item?: string) {
@@ -48,5 +48,5 @@ export async function setWatch(on: boolean, item?: string) {
     const w = await api<W>('PUT', url(id), { on, ...(item ? { item } : {}) });
     if (wFor === id) watching.set({ plan: id, whole: w.plan, items: w.items });
     toast(on ? `You'll see changes to ${item ? 'it' : 'this plan'} in your inbox.` : `You no longer watch ${item ? 'it' : 'this plan'}.`);
-  } catch (e) { toast('Couldn\'t change what you watch: ' + (e as Error).message) }
+  } catch (e) { toast.err('Couldn\'t change what you watch: ' + (e as Error).message) }
 }

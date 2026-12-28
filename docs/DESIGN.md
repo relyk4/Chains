@@ -12,6 +12,7 @@ into `dist/app.css`. To see every component in light and dark, open
 | `tokens.css` | every semantic token below |
 | `base.css` | the page, focus, icons |
 | `components.css` | buttons, segmented control, menus, panels, dialogs, chips, fields, callouts, glyphs |
+| `motion.css` | how menus, dialogs, tooltips, messages and folded sections open |
 | `shell.css` | rail, app bar, Settings, toolbar, summary line |
 | `map.css`, `editor.css`, `legend.css`, `lists.css` | the map, timeline and Gantt; the editor; the legend; releases, Grid, History, import, Quick find |
 | `item.css` | an item's own page |
@@ -132,6 +133,19 @@ number for anything that floats over the page.
 Inside a view (`.board`, `.ganttv` and `.gridv` each isolate their own
 stack) and inside one component (a panel's sticky header, the rail footer),
 plain `1`-`8` order the layers locally; they never meet the page scale.
+
+### Motion
+
+Quick and quiet: a thing that opens fades in over `--dur` and slides a few pixels from where it came (`motion.css`,
+decision 284). It is CSS on the `data-state` Radix sets; a new pop-up on `.menu`, `.sel-m`, `.tip` or `DialogShell` has it.
+
+- **Nothing waits for it.** What opens has the focus and takes typing from its first frame.
+- **What takes the focus closes at once.** Radix keeps a closing menu, pop-up or dialog until its animation ends, and
+  gives the focus back only then, so keys pressed meanwhile would be lost. A message fades out, since it hands the
+  focus back first. A tooltip closes at once too, or it would swallow an Esc.
+- **No motion for what repeats:** quick edit and a Grid note (new for each item or cell), a tooltip that follows
+  another, the drawn views' tooltip, a message in place of another.
+- **None with reduced motion:** use `--dur`, `--dur-hover` or `--dur-flash`, which are 0s then, never a time of your own.
 
 ## Colour
 
@@ -254,6 +268,10 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `FieldGroup` | `.field.fgroup` | A field of several controls (a segmented choice, a list of rows) under one label; a function child gets the label's id for `aria-labelledby`. |
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
 | `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
+| `Avatar` (`ui/Avatar.tsx`) | `.av(.sm/.lg)(.who)` | A person's initials in a circle, a person icon without a name. `who` puts it on their Calendar colour (null: the accent, for a name that is no person here); without it, the sidebar's grey. 28px, `sm` 22, `lg` 30. Decoration: say the name beside it. |
+| `SearchField` (`ui/SearchField.tsx`) | `.srch` > icon + `input[type=search]` | A search box over a list or a picker. `label` is its accessible name; `className` goes on the box, the rest on the input. |
+
+Class names are joined with `cx` (`ui/cx.ts`).
 
 Tokens: `--pg-w`, `--pg-w-wide` and `--pg-gap` (the two page widths and their gaps), `--pick-w` (a
 picker's least width in a toolbar or card head), `--skel-h`, `--meter-h`.
@@ -952,7 +970,25 @@ blocked chain lchain`, `reached`, `committed atrisk delivered`. The link tag
 `.tp` (`.FS .SS .FF .SF`, `.bk`) letters a link in its colour.
 
 ### Toast `.toast`
-A short message at the bottom (`toast(text)`). While saving fails, a lasting one (`.savealert`, role `alert`) sits at
+A short message at the bottom (`toast(text)`, or `toast(text, { label, run })` with one button), on Radix Toast
+(`ui/Toasts.tsx`, decision 283). It leaves after 4.2 seconds, 8 with a button. Time stands still for all of them
+while the pointer or the focus is on one. Each has a close button; a swipe to the right closes it too.
+
+- **At most three show.** A plain message takes the place of the plain one before it. One with a button stays until
+  its time is up or someone closes it: when three are up, the next message waits for a place.
+- **An error (`toast.err(text)`) gives way only to another error**, and never before it has shown.
+- **A message closed by a click keeps its place, empty, until the pointer leaves it** (half a second on a touch screen or
+  when it is the only one), so a second click never lands on the next Undo.
+- **Those with a button sit lowest, the oldest at the very bottom**, so a new message never moves the button someone
+  is reaching for.
+- **An Undo takes back its own change only.** By the time it is pressed others may have followed, so `run` puts back
+  what it changed, not the whole as it was, and says so when that can't be done any more.
+  Deletions in one list go through `trail()` (`model/trail.ts`): undone in any order, each goes back beside its
+  neighbours, and a link between two of them comes back with the last.
+- **Keyboard:** F8 goes to the newest message, from inside a dialog too, and closing it goes back. Esc closes a message
+  only while it has the focus; otherwise Esc is the page's.
+
+While saving fails, a lasting one (`.savealert`, role `alert`) sits at
 the top instead, over the side panels that cover the save dot, until a save gets through (#618).
 
 ### What's new `#news`, `.news-card` (`news.css`, #988)
