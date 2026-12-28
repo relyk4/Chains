@@ -693,7 +693,7 @@ try {
     B.$('#pio-go').click(); await settle();
     await until(() => B.$('#pio-empty #pio-add'), 'the PM\'s empty objectives page');
     ok(B.$('#pio-btn')?.getAttribute('aria-current') === 'page' && !B.$('#ooo-grid'), 'Open objectives opens its own page, marked in the sidebar');
-    B.$('#pio-add').click(); await settle();
+    B.$('#pio-add').focus(); B.$('#pio-add').click(); await settle();
     B.typeTo(B.$('#pio-title'), 'Ship search');
     // A planned BV out of 1–10 is refused under the field, never made 1 or 10 (#644).
     {const said = [];
@@ -705,6 +705,7 @@ try {
     B.typeTo(kr[0], 'Queries served'); B.typeTo(kr[1], '25'); B.typeTo(kr[2], '100'); await settle();
     B.$('#pio-save').click();
     await until(() => B.$('#pio-list tr[data-obj]') && !B.$('#pio-dlg'), 'the new objective');
+    await until(() => B.d.activeElement?.id === 'pio-add', 'focus back on Add objective (#648)');
     ok(B.$('#pio-list .pio-kr')?.textContent === '1 key result · 25%', 'a key result shows its progress under the objective (#407)');
     const piId = (await api(PAT, 'GET', 'pis')).pis[0].id, sec = await api(PAT, 'GET', 'objectives?pi=' + piId);
     ok(sec.objectives[0]?.title === 'Ship search' && sec.objectives[0].planned_bv === 8 && !sec.objectives[0].stretch, 'the PM adds a committed objective with its planned BV');
