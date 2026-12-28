@@ -85,6 +85,26 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await typeIn(cell('1.2.2', 'step'), '6'); await settle();
       ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
       $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
+    ok($('#gridv .gt').getAttribute('role') === 'grid' && $('#gridv .gt').tabIndex === 0 && $$('#gridv button[data-tog][aria-expanded]').length > 0 && $('#gridv [data-add] > button'), 'the Grid is one focusable grid whose collapse and Add controls are buttons (#610)');
+    {const g = $('#gridv .gt'), hit = async (k, o = {}) => {d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o})); await settle()}, n = () => $$('#gridv tr.msel').length, on = () => $('#gridv td.gsel')?.dataset.id;
+      const ids = $$('#gridv tr.task td.nmc').map(c => c.dataset.id), cell = id => $(`#gridv td.nmc[data-id="${id}"]`);
+      cell(ids[0]).click(); await settle();
+      for (const k of ['ArrowDown', 'ArrowDown']) await hit(k, {shiftKey: true});
+      const three = n(); await hit('ArrowUp', {shiftKey: true});
+      ok(three === 3 && n() === 2, 'Shift+Up after Shift+Down gives back the last row (#610)');
+      await hit('Escape'); const kept = n(), left = !on(); await hit('Escape');
+      ok(kept === 2 && left && n() === 0, 'one Esc leaves the cell and keeps the rows selected; the next clears them (#610)');
+      // Opened and shut again, the first task stays selected; the cell then moves on to the second.
+      cell(ids[0]).click(); await settle(); await hit('Enter', {shiftKey: true}); await until(() => d.activeElement?.id === 'f-name', 'the side panel'); await hit('Escape');
+      g.focus(); await hit('ArrowDown'); const at = on(), code = at && cell(at).querySelector('.gcd').textContent; await hit('Delete');
+      ok(at === ids[1] && $('#del-h')?.textContent === `Delete ${code}?`, 'Delete in the Grid asks about the selected cell\'s item, not the one left selected (#610): ' + $('#del-h')?.textContent);
+      $('#del-no')?.click(); await settle();
+      cell(at).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle(); await hit('Escape');
+      await until(() => d.activeElement === g, 'focus back on the Grid after a cell\'s menu (#610)');
+      const row = $$('#gridv tr.feat').find(r => r.nextElementSibling?.matches('.task')), fid = row.querySelector('.nmc').dataset.id, tog = () => cell(fid).querySelector('[data-tog]').click();
+      cell(row.nextElementSibling.querySelector('.nmc').dataset.id).click(); await settle(); const named = g.hasAttribute('aria-activedescendant'); tog(); await settle();
+      ok(named && !g.hasAttribute('aria-activedescendant'), 'collapsing the selected cell\'s feature leaves the Grid naming no cell (#610)');
+      tog(); await settle(); g.focus(); await hit('Escape'); await hit('Escape')}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
       for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
       const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -231,6 +251,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#gridv').hidden, 'a row number opens the row (the grid stays)');
     $('[data-view=gantt]').click(); await settle();
     ok($('#ganttv').innerHTML.length > 1000 && $$('#ganttv .tll').length > 20 && $('#ganttv .tk[data-tdrag]') && $('#ganttv .tsum') && $('#ganttv .tmk'), 'gantt view renders rows, bars, summaries and markers');
+    {const k = () => $('#ganttv .tk[data-tdrag]'), x0 = k().style.left; k().focus(); k().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
+      ok(k().style.left !== x0 && /target start/.test($('#toast').textContent), 'Right arrow on a focused task bar moves its target dates a day (#610)'); $('#undo').click(); await settle();
+      const mk = $('#ganttv .tmk[data-tdrag]'), x1 = mk.style.left; mk.focus(); const say = $('#toast').textContent; mk.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true})); await settle();
+      ok($('#toast').textContent === say && $('#ganttv .tmk[data-tdrag]').style.left === x1, 'Alt + arrow on a milestone, which has no end of its own, changes and says nothing (#610)')}
     const t = codes('#ganttv .tll');
     ok(t.indexOf('X5') > t.indexOf('1.2.3') && t.indexOf('X5') < t.indexOf('1.3'), 'the Gantt shows it under the same feature');
     $('#ganttv [data-tl=z-months]').click(); await settle();
@@ -330,6 +354,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
     $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
     ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
+    {const days = () => $$('#met-cfd .met-day'), stops = () => days().filter(e => e.tabIndex === 0).length;
+      if (days().length) {const n0 = days().length; days()[0].focus(); await settle(); const one = stops() === 1 && days()[0].tabIndex === 0;
+        await pick($('#met-range'), '4'); await settle();
+        ok(one && days().length < n0 && stops() === 1, 'a chart keeps its one Tab stop when a shorter range drops the day it was on (#610)');
+        await pick($('#met-range'), '12'); await settle()}
+      else ok(false, 'the Metrics page has a cumulative flow chart to test')}
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
     $('#dr [data-act=close]').click(); await settle()}
