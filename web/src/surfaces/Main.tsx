@@ -6,6 +6,8 @@ import { kl } from '../state/platform';
 import { KEY, withKey } from '../state/shortcuts';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Gantt } from './Gantt';
+import { startTour } from './newsGo';
+import { useNews } from './newsMine';
 import { Grid } from './Grid';
 import { GridViewBar } from './GridViews';
 import { useGridView } from '../state/gridViews';
@@ -336,6 +338,11 @@ function whoSum(S: Plan, C: Computed, flt: Flt, who: Who | null, teams: readonly
   if (flt.feats?.length) p.push('in ' + flt.feats.map(id => C.map[id]?.name).filter(Boolean).join(', '));
   return p.length ? ': ' + p.join(', ') : '';
 }
+/** The note over a starter plan offers the first tour itself, so the corner card needn't (News.tsx). */
+function StarterTour() {
+  const { mine } = useNews(), m = mine.find(x => x.entry.kind === 'welcome');
+  return m ? <button type="button" className="btn sm" id="note-tour" onClick={() => startTour(m, 'plan')}>Show me round</button> : null;
+}
 export function Main() {
   const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = liveFlt(S, useStore(s => s.v.flt)), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams, edit = useCanEdit();
   const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
@@ -344,7 +351,7 @@ export function Main() {
     <div className="content">
       <Summary S={S} C={C} />
       <div className="note" id="note" hidden={!(S.sample || S.starter) || noteX}><Ico n="info" c="nti" /><p>{S.starter ? 'This is your starter plan: each task is a short lesson. Click a task, then the panel button at the top of the box that opens: its Notes say what to try.'
-        : 'This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.'}</p><Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
+        : 'This is a sample plan to show how everything works. Create your own with New plan, or import a CSV or Excel export.'}</p>{S.starter ? <StarterTour /> : null}<Tip tip="Dismiss for this plan"><button className="btn icon sm" id="note-x" aria-label="Dismiss this note" onClick={dismissNote}><Ico n="x" /></button></Tip></div>
       <Toolbar C={C} />
       <p className="fltsum" id="fltsum" role="status" hidden={rv || !on || view === 'grid' && gvOwn !== 'default'}>{on ? <>Showing <b>{shown}</b>{` of ${C.order.length} tasks${whoSum(S, C, flt, who, teams)}`}<button data-fp="all" onClick={clearFlt}>Clear</button></> : null}</p>
       <ScenarioBar />
