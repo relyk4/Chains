@@ -62,7 +62,7 @@ async function poll(): Promise<void> {
     } catch (e) {
       // With no set on screen the page itself says so; over one, a message once per outage, not every second.
       if (!same(piSection.get(), k)) { if (n === asked && watched === k) piErr.set((e as Error).message) }
-      else if (!failing && !(e instanceof ApiError && e.status === 0)) toast('Couldn\'t load the objectives: ' + (e as Error).message);
+      else if (!failing && !(e instanceof ApiError && e.status === 0)) toast.err('Couldn\'t load the objectives: ' + (e as Error).message);
       failing = true;
     }
   }

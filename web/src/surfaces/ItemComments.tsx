@@ -59,17 +59,17 @@ export function ItemComments({ pid, id, mixed, watch = true }: { pid: string; id
     e.preventDefault(); const t = text.trim(); if (!t || busy) return;
     setBusy(true);
     try { const c = await postComment(pid, id, t); drafts.delete(`${pid}:${id}`); tell(c); if (mounted.current && live()) { after(l => [...l, c]); setText('') } }
-    catch (err) { toast('Couldn\'t post the comment: ' + (err as Error).message) }
+    catch (err) { toast.err('Couldn\'t post the comment: ' + (err as Error).message) }
     finally { if (mounted.current) setBusy(false) }
   };
   const save = async () => {
     if (!ed) return; const t = ed.text.trim(); if (!t) return;
     try { const c = await editComment(pid, ed.id, t); tell(c); if (mounted.current && live()) { after(l => l.map(x => x.id === c.id ? c : x)); setEd(null) } }
-    catch (err) { toast('Couldn\'t save the comment: ' + (err as Error).message) }
+    catch (err) { toast.err('Couldn\'t save the comment: ' + (err as Error).message) }
   };
   const remove = async (c: ItemComment) => {
     try { await deleteComment(pid, c.id); if (mounted.current && live()) after(l => l.filter(x => x.id !== c.id)) }
-    catch (err) { toast('Couldn\'t delete the comment: ' + (err as Error).message) }
+    catch (err) { toast.err('Couldn\'t delete the comment: ' + (err as Error).message) }
   };
 
   const comment = (c: ItemComment) => <li key={c.id} className="icm-c" data-comment={c.id}>
