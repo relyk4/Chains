@@ -124,7 +124,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .dlg{width:min(680px,100%);max-height:90vh;overflow:auto;padding:var(--s5) var(--s6) var(--s6);background:var(--bg);color:var(--ink);border:1px solid var(--rim);border-radius:var(--r-3);box-shadow:var(--e3)}
 .dlg.wide{width:min(860px,100%)}
 .dlg.flush{display:flex;flex-direction:column;padding:0;overflow:hidden}
-.dlg>h2,.dlg>form>h2{margin:0 0 var(--s2);font-size:var(--t-xl)}
+.dlg>h2,.dlg>form>h2{overflow-wrap:anywhere;margin:0 0 var(--s2);font-size:var(--t-xl)}
 /* Every dialog that can be closed has its close button in the same corner (#677). */
 .dlg{position:relative}
 .btn.dlg-x{position:absolute;top:var(--s3);right:var(--s3)}
@@ -152,7 +152,10 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .panel .acts .btn{padding:0 var(--s3)}
 /* A panel's footer stays in view while its sections scroll above it (#515). */
 .panel .acts{position:sticky;bottom:0;z-index:3;margin-inline:calc(-1*var(--s5));padding:var(--s3) var(--s5);background:var(--bg)}
-.panel:has(.acts){padding-bottom:0}
+/* A field with the focus stops clear of the header and of the buttons at the foot (#674); those themselves never move. */
+.panel{scroll-padding-top:calc(var(--ctl) + var(--s3) + var(--s2))}
+.panel:has(.acts){padding-bottom:0;scroll-padding-bottom:calc(var(--ctl) + 2*var(--s3) + var(--s2))}
+.panel:has(:is(.panel-hd,.acts) :focus){scroll-padding:0}
 .btns .muted{margin:0;font-size:var(--t-sm)}
 
 /* Chip: a small rounded label. Modifiers: .rel (a release or team on a map row), .dir (Upstream/Downstream/Needed on the
@@ -380,7 +383,7 @@ body:has(#bulk) .toast{bottom:calc(var(--s5) + var(--bulk-h,0px) + var(--s2))}
 .tp.FS,.tp.SS,.tp.FF,.tp.SF{color:var(--c)}
 .tp.bk{background:var(--red);border-color:var(--red);color:var(--onfill)}
 /* Bulk bar #bulk (surfaces/Bulk.tsx): floats at the foot of the window while items are picked. */
-.bulk{position:fixed;left:50%;bottom:var(--s5);transform:translateX(-50%);z-index:var(--z-panel);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s2);max-width:calc(100vw - 2*var(--s3));padding:var(--s2) var(--s3);background:var(--raised);border:1px solid var(--rim);border-radius:var(--r-3);box-shadow:var(--e2)}
+.bulk{position:fixed;left:50%;bottom:var(--s5);transform:translateX(-50%);z-index:var(--z-panel);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s2);width:max-content;max-width:calc(100vw - 2*var(--s3));padding:var(--s2) var(--s3);background:var(--raised);border:1px solid var(--rim);border-radius:var(--r-3);box-shadow:var(--e2)}
 .bulk-n{padding:0 var(--s2);font-weight:var(--w-medium);white-space:nowrap}
 .bulk-f{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s2)}
 .bulk-f .field{margin-top:0}
@@ -400,6 +403,8 @@ body:has(#bulk) .toast{bottom:calc(var(--s5) + var(--bulk-h,0px) + var(--s2))}
 .menu .msub.cm-at{white-space:normal}
 /* Per-plan access (#375): an editor's fields as one fieldset, off for a viewer; the app bar's View only badge; Access… */
 .edfs{border:0;margin:0;padding:0;min-inline-size:0}
+/* No box of its own in a panel, so .acts sticks to the panel's foot, not the fieldset's. */
+.panel .edfs{display:contents}
 .chip.ro-badge{display:inline-flex;align-items:center;gap:var(--s1)}
 .chip.ro-badge .ico{font-size:var(--ico-sm)}
 /* A broken follow link (#621) on an external's map row, Grid status and Gantt row. */

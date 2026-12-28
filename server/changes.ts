@@ -3,9 +3,10 @@
 // endpoint in the same transaction as the change itself, so the two can never disagree. seq is the counter the page
 // polls: "anything new since N?".
 import type { Database } from "bun:sqlite";
-import { byline, can, canSee, type Person } from "./access";
+import { byline, can, canSee, type Person, type Grant } from "./access";
 import { dumps, loads, toInt, type Dict } from "./compat";
 import { offKinds } from "./modules";
+import { grantsOf } from "./privs";
 import type { Reply } from "./routes";
 import { tally, type DaySpec } from "../shared/timeoff";
 
@@ -52,6 +53,10 @@ const KINDS: Record<string, Kind> = {
     if ((a.capacity_pct ?? 100) !== (b.capacity_pct ?? 100)) out.push(n => `set ${n === "them" ? "their" : n + "'s"} capacity to ${Number(a.capacity_pct ?? 100)}%`);
     // Records from before #556 have no cap_counted: counted.
     if ((a.cap_counted ?? true) !== (b.cap_counted ?? true)) out.push(n => (a.cap_counted === false ? `left ${n} out of the team's capacity totals` : `counted ${n} toward the team's capacity again`));
+    // Privileges (#748): "let Mo manage Atlas's sprints". Records of other changes have no privs.
+    const privs = (x: Dict) => (Array.isArray(x.privs) ? x.privs as Grant[] : []), has = (l: Grant[], g: Grant) => l.some(y => y.team_id === g.team_id && y.priv === g.priv);
+    for (const g of privs(a)) if (!has(privs(b), g)) out.push(n => `let ${n} manage ${team(g.team_id)}'s sprints`);
+    for (const g of privs(b)) if (!has(privs(a), g)) out.push(n => `stopped ${n} managing ${team(g.team_id)}'s sprints`);
     const parts = out.map((f, i) => f(i === 0 ? String(a.name) : "them"));
     return `${who} ${parts.join(" and ") || `changed ${String(a.name)}`}`;
   } },
@@ -236,8 +241,11 @@ export function lastChangedBy(con: Database, kind: string, recordId: number | st
 
 const latest = (con: Database) => (con.query("SELECT COALESCE(MAX(seq), 0) n FROM team_changes").get() as { n: number }).n;
 
-function visible(me: Person, r: ChangeRow): boolean {
+/** What of the calendar someone who manages another team's sprints (#748) hears of there. */
+const SPRINT_KINDS = new Set(["sprint", "sprint_mode", "cadence"]);
+function visible(me: Person, r: ChangeRow, grants: readonly Grant[]): boolean {
   if (KINDS[r.kind]?.directory) return true;
+  if (SPRINT_KINDS.has(r.kind) && grants.some(g => g.priv === "sprints" && g.team_id === r.team_id)) return true;
   const before = r.before === null ? null : loads(r.before) as Dict, after = r.after === null ? null : loads(r.after) as Dict;
   // A record that belongs to someone (their OOO) is theirs to see changed, whoever changed it.
   if ((after ?? before)?.person_id === me.id) return true;
@@ -253,8 +261,8 @@ export function routeChanges(method: string, p: string[], q: Map<string, string>
     if (!q.has("since")) return [{ seq, changes: [] }, 200];
     const rows = con.query("SELECT * FROM team_changes WHERE seq>? ORDER BY seq LIMIT 1000").all(toInt(q.get("since"))) as ChangeRow[];
     // A module that is off leaves the feed, so nobody's page reloads its data (#181).
-    const off = offKinds(con);
-    const changes = rows.filter(r => !off.has(r.kind) && visible(me, r)).map(r => ({ seq: r.seq, at: r.at, kind: r.kind, record_id: r.record_id, team_id: r.team_id }));
+    const off = offKinds(con), grants = grantsOf(con, me.id);
+    const changes = rows.filter(r => !off.has(r.kind) && visible(me, r, grants)).map(r => ({ seq: r.seq, at: r.at, kind: r.kind, record_id: r.record_id, team_id: r.team_id }));
     return [{ seq, changes }, 200];
   }
   if (p[1] === "history") {

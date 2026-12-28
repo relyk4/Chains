@@ -2,13 +2,14 @@
 // that day and keeps the end it was planned to have; reopening puts that back while it still fits.
 import type { Database } from "bun:sqlite";
 import { today } from "../shared/dates";
-import { can, canSee, type Person } from "./access";
+import { can, type Person } from "./access";
 import { logTeamChange } from "./changes";
 import { now, type Dict } from "./compat";
 import { CFG } from "./config";
 import { stale } from "./people";
 import { err, type Reply } from "./routes";
-import { NOT_ALLOWED, overlap, ownSprint, saveSprint, sprintById, sprintFields, sprintJson, sprintList, sprintRec, teamArg, type SprintRow } from "./sprints";
+import { mayPriv, seesSprints } from "./privs";
+import { NOT_ALLOWED, NOT_SPRINTS, overlap, ownSprint, saveSprint, sprintById, sprintFields, sprintJson, sprintList, sprintRec, teamArg, type SprintRow } from "./sprints";
 import { byHand, sprintState, stated, takeOver } from "./sprintstate";
 
 const BY_DATES = "This team's sprints start and close by their dates. Switch the team to By hand first";
@@ -23,8 +24,8 @@ export function routeSprintStart(method: string, p: string[], b: Dict, con: Data
   if (p.length === 2 && p[1] === "mode") return modeRoute(method, b, con, me);
   if (p.length !== 3 || !["start", "close", "reopen"].includes(p[2]!) || method !== "POST") return null;
   const s = Number.isInteger(Number(p[1])) ? sprintById(con, Number(p[1])) : null;
-  if (!s || !canSee(me, { team_id: s.team_id })) return err(404, "Sprint not found");
-  if (!can(me, "team", { team_id: s.team_id })) return err(403, NOT_ALLOWED);
+  if (!s || !seesSprints(con, me, s.team_id)) return err(404, "Sprint not found");
+  if (!mayPriv(con, me, "sprints", s.team_id)) return err(403, NOT_SPRINTS);
   const conflict = stale(con, b, "sprint", s.rev, s.id, () => sprintJson(con, s));
   if (conflict) return conflict;
   if (!stated(con, s)) return err(409, BY_DATES);

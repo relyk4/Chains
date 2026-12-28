@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import { CAL, delSel, delAsk, delText, editSel, goCalendar, goPoker, goSettings, goView, keysOpen, linkSel, moveSel, newTask, openSel, selItem, toggleLines, toggleTags } from './commands';
 import { del } from '../state/items';
+import { leaveItemPage, onItemPage } from '../state/itemRoute';
 import { inSettings } from '../state/route';
 import { onItems, overlayOpen, singleKeys, typingIn } from '../state/shortcuts';
 import { redo, setView, store, undo } from '../state/store';
@@ -78,7 +79,7 @@ function keydown(e: KeyboardEvent) {
   }
   if (s.v.poker && !inSettings()) return;
   if (single && e.key === '?') { e.preventDefault(); keysOpen.set(true); return }
-  if (inSettings()) return;
+  if (inSettings() || onItemPage()) return;
   if (s.v.calendar) { const f = CAL[k]; if (single && f && !e.shiftKey) { e.preventDefault(); f() } return }
   if (s.cur && planKey(e, k, single)) e.preventDefault();
 }
@@ -91,7 +92,7 @@ function DelConfirm() {
     onOpenAutoFocus={back.onOpenAutoFocus} onCloseAutoFocus={back.onCloseAutoFocus}>
     <h2 id="del-h">{`${sure}?`}</h2><p>Undo puts it back.</p>
     <div className="btns">
-      <button className="btn danger" id="del-yes" onClick={() => { const d = delAsk.get(); delAsk.set(null); if (d) del(d) }}><Ico n="trash" />Delete</button>
+      <button className="btn danger" id="del-yes" onClick={() => { const d = delAsk.get(); delAsk.set(null); if (!d) return; del(d); if (onItemPage()) leaveItemPage(true) }}><Ico n="trash" />Delete</button>
       <button className="btn" id="del-no" ref={no} onClick={() => delAsk.set(null)}>Cancel</button>
     </div>
   </DialogShell>;

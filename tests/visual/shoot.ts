@@ -47,6 +47,9 @@ async function fullSample(url: string, who?: string): Promise<string> {
     try {
       if (who) await ctx.addInitScript(w => localStorage.setItem('planner.demo', w), who);
       const p = await ctx.newPage();
+      // The sample's dates count from the page's today, so it is made on the day the states are shot on: made on the real
+      // day, it has nothing late then.
+      await p.clock.setFixedTime(NOW);
       await p.goto(url); await p.waitForSelector('#noplans, #tal .ptx');
       if (!await has()) { await p.click('#app-set'); await p.click('#ap-sample'); await p.waitForFunction(() => document.querySelector<HTMLInputElement>('#ttl')?.value === 'Sample plan') }
     } finally { await ctx.close() }
@@ -145,6 +148,11 @@ const settings = (k: string): State => ({ name: 'settings-' + k, run: async p =>
 const press = (sel: string) => async (p: Page) => { await p.evaluate(s => (document.querySelector(s) as HTMLElement).click(), sel); await p.waitForTimeout(150) };
 /** Shows a view: its tab, or on a narrow page where the tab sits in the toolbar's More menu (#514), that menu's item. */
 const view = (v: string) => async (p: Page) => { if (!await p.$('#tab-' + v)) { await press('#tab-more-btn')(p); await p.waitForSelector(`#tab-more [data-view=${v}]`) } await press(`#tab-${v}, #tab-more [data-view=${v}]`)(p) };
+/** Opens an item's page (#754) by its code, at its own address. */
+const itemPage = async (p: Page, code: string) => {
+  await p.evaluate(c => { const r = [...document.querySelectorAll<HTMLElement>('#grid .lr[data-id]')].find(r => r.querySelector('.cd')?.textContent === c)!; location.hash = `#item/${localStorage.getItem('planner.last')}/${r.dataset.id}` }, code);
+  await p.waitForSelector('#itemp #f-name'); await p.waitForTimeout(300);
+};
 const svgClick = (sel: string) => async (p: Page) => { await p.evaluate(s => document.querySelector(s)!.dispatchEvent(new MouseEvent('click', { bubbles: true })), sel); await p.waitForTimeout(150) };
 /** A popover from the toolbar or app bar, opened by a click like the user's (it sits in view at both widths). */
 const menu = (name: string, btn: string, pop: string): State => ({ name, run: async p => { await p.click(btn); await p.waitForSelector(pop); await p.waitForTimeout(150) } });
@@ -181,6 +189,11 @@ const STATES: State[] = [
   { name: 'grid', run: view('grid') },
   { name: 'grid-edit', run: async p => { await view('grid')(p); await p.dblclick('#gridv tbody tr.task td[data-k=name]'); await p.waitForSelector('#gridv td.editing input'); await p.waitForTimeout(100) } },
   // #506: a task's step field, pinned, in its panel; and the Grid's Step column with two pinned steps marked.
+  // #565: a worked-out cell's own box, a block of cells, the bar for several rows and a row being dragged
+  { name: 'grid-source', run: async p => { await view('grid')(p); await p.locator('#gridv tbody tr.feat td[data-k=status]').first().dispatchEvent('dblclick'); await p.waitForSelector('.gsp'); await p.waitForTimeout(250) } },
+  { name: 'grid-block', run: async p => { await view('grid')(p); await p.locator('#gridv tbody tr.task td[data-k=owner]').first().click(); for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight']) await p.keyboard.press('Shift+' + k); await p.waitForSelector('#gridv td.grng') } },
+  { name: 'grid-bulk', run: async p => { await view('grid')(p); for (const i of [0, 2]) await p.locator('#gridv tbody tr.task td.rn').nth(i).click({ modifiers: ['Shift'] }); await p.waitForSelector('#bulk') } },
+  { name: 'grid-row-drag', run: async p => { await view('grid')(p); const at = async (i: number) => (await p.locator('#gridv tbody tr.task td.rn').nth(i).boundingBox())!, a = await at(0), b = await at(2); await p.mouse.move(a.x + 10, a.y + 10); await p.mouse.down(); await p.mouse.move(a.x + 12, a.y + 30, { steps: 4 }); await p.mouse.move(b.x + 10, b.y + b.height - 4, { steps: 6 }); await p.waitForSelector('#gridv .rdl') } },
   { name: 'editor-step', run: async p => { await p.evaluate(() => { localStorage.setItem('planner.clickopens', 'panel'); ([...document.querySelectorAll('#grid .lr')].find(r => r.querySelector('.cd')?.textContent === '2.1.3') as HTMLElement).click() }); await p.waitForSelector('#f-step', { state: 'attached' }); await p.evaluate(() => { const d = document.querySelector<HTMLDetailsElement>('#dr details[data-sec=step]')!; d.open = true; d.dispatchEvent(new Event('toggle')) }); const f = p.locator('#f-step'); await f.fill(String(+(await f.inputValue()) + 2)); await f.press('Enter'); await p.waitForSelector('#dr [data-act=unpin]'); await p.evaluate(() => document.querySelector('#dr details[data-sec=step]')!.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200) } },
   { name: 'grid-steps-pinned', run: async p => { await view('grid')(p); for (const i of [0, 2]) { const td = p.locator('#gridv tbody tr.task td[data-k=step]').nth(i), n = +(await td.innerText()); await td.dispatchEvent('dblclick'); const inp = p.locator('#gridv td.editing input'); await inp.fill(String(n + 2)); await inp.press('Enter'); await p.keyboard.press('Escape') } await p.waitForSelector('#gridv .gpin'); await p.waitForTimeout(200) } },
   { name: 'gantt', run: view('gantt') },
@@ -194,6 +207,8 @@ const STATES: State[] = [
   { name: 'backlog', run: view('backlog') },
   // Its details panel beside the list (#743); at the phone width the drawer.
   { name: 'backlog-panel', run: async p => { await view('backlog')(p); await press('#bkv .bk-row .bk-name')(p); await p.waitForSelector('#dr.open') } },
+  // An item's own page (#754), one kind each with its own sections.
+  ...([['task', '1.3.2'], ['feat', '1.3'], ['ms', 'M3']] as const).map(([k, code]): State => ({ name: 'item-' + k, run: async p => { await itemPage(p, code) } })),
   { name: 'backlog-team', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now') } },
   // Quick filters on (#744): an owner's chip and Active work.
   { name: 'backlog-filtered', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); await press('.bk-qc[data-qf-own]')(p); await press('[data-qf=active]')(p); await p.waitForSelector('#qf-clear') } },
@@ -202,6 +217,9 @@ const STATES: State[] = [
   // Managing sprints there (#746): Create sprint and the current sprint's menu. A page from before shows the Backlog.
   { name: 'backlog-sprint-new', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); if (await p.$('#bk-sp-new')) { await press('#bk-sp-new')(p); await p.waitForSelector('#sp-dlg') } } },
   { name: 'backlog-sprint-menu', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); const m = p.locator('.bk-sec:has(.bk-now) .bk-shr [aria-haspopup=menu]'); if (await m.count()) await m.click(); await p.waitForTimeout(200) } },
+  { name: 'backlog-sprint-complete', team: true, prep: byHand('active'), run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); if (await p.$('[data-sprint-act=complete]')) { await press('[data-sprint-act=complete]')(p); await p.waitForSelector('#sprep-dlg') } } },
+  // The Privileges section of a person's Edit dialog (#748).
+  { name: 'person-privileges', team: true, prep: teamPlan, run: async p => { await openPeople(p); await p.click('#pt-people tr:has(.pt-role.member) .pt-mo'); await p.click('[data-pe=edit]'); await p.waitForSelector('#pt-edit'); await p.waitForTimeout(150) } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
@@ -317,7 +335,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
       p.on('pageerror', e => errors.push(String(e)));
       await p.clock.setFixedTime(NOW);
       await p.goto(url + c.hash);
-      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx') }
+      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]', { state: 'attached' }); await p.waitForSelector('#grid .lr', { state: 'attached' }) }
       await p.addStyleTag({ content: MASK });
       await st.run?.(p);
       await p.evaluate(() => document.fonts.ready);

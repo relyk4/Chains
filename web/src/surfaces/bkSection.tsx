@@ -1,7 +1,7 @@
 // A Backlog section (#742): a sprint, or the Backlog for tasks in none. Its header has the sprint's dates, goal and people,
 // its points by status and against the team's available SP, and its menu; its foot adds a task to it and sums it up.
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { monDay } from '../../../shared/dates';
+import { dayPair } from '../../../shared/dates';
 import { UNPLANNED, type BkSection } from '../model/backlog';
 import { planOwners } from '../model/compute';
 import type { Computed, Plan } from '../model/types';
@@ -20,8 +20,8 @@ import { addTask } from './bkAdd';
 import { secName } from './bkMove';
 import { Avatars } from './bkPickers';
 import { Row } from './bkRow';
-import { CreateSprint, SprintItems } from './bkSprint';
-import { ReopenItem, StateButton, StateChips } from './SprintActs';
+import { CreateSprint, goReport, SprintItems, useOwnCal } from './bkSprint';
+import { CompleteActive, CompleteItems, ReopenItem, StateButton, StateChips } from './SprintActs';
 import { goCalendar } from './commands';
 
 /** The sections folded shut, by sprint; for this visit. */
@@ -53,6 +53,7 @@ export function Section({ s, secs, S, C, cal, edit, open, owners }: SecP) {
 function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; name: string; hid: string; cal: CalNames | null; open: boolean }) {
   const plain = s.sprint === UNPLANNED, over = s.cap !== null && s.sp > s.cap, span = cal?.spans[s.sprint], goal = cal?.goals[s.sprint];
   const sprint = plain ? undefined : cal?.list.find(x => x.name === s.sprint), ctx = { all: cal?.list ?? [], byHand: !!cal?.byHand, canEdit: !!cal?.canEdit };
+  const own = useOwnCal(cal?.team ?? -1), report = sprint && own ? () => goReport(sprint) : undefined;
   const who = useMemo(() => planOwners({ order: s.tasks }), [s.tasks]);
   const toggle = () => { const x = new Set(shut.get()); if (open) x.add(s.sprint); else x.delete(s.sprint); shut.set(x) };
   return <header className="bk-sh">
@@ -68,7 +69,7 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
       </div>
       <div className="bk-sh2">
         {plain ? <span>Tasks not in a sprint, in priority order</span> : <>
-          {span ? <span className="bk-dt">{`${monDay(span.start)} – ${monDay(span.end)}`}</span> : null}
+          {span ? <span className="bk-dt">{dayPair(span.start, span.end).join(' – ')}</span> : null}
           {goal ? <span className="bk-goal" data-tip={goal}>{goal}</span> : null}
           <Avatars names={who} /></>}
       </div>
@@ -78,8 +79,8 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
       {s.cap !== null
         ? <Tip tip={over ? `Over the team's available ${s.cap} SP by ${s.sp - s.cap}` : `The team has ${s.cap} SP available (Capacity)`}><span className={'bk-cap' + (over ? ' over' : '')} data-cap={over ? 'over' : 'ok'}>{`${s.sp} of ${s.cap} SP`}</span></Tip>
         : <span className="bk-cap">{`${s.sp} SP`}</span>}
-      {sprint ? <StateButton s={sprint} x={ctx} /> : null}
-      <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <><ReopenItem s={sprint} x={ctx} /><SprintItems s={sprint} canEdit={ctx.canEdit} /></> : null}</SectionMenu>
+      {!sprint ? null : sprint.state === 'active' ? <CompleteActive s={sprint} x={ctx} report={report} /> : <StateButton s={sprint} x={ctx} />}
+      <SectionMenu name={name} hid={hid} open={open} toggle={toggle}>{sprint ? <><CompleteItems s={sprint} x={ctx} report={report} /><ReopenItem s={sprint} x={ctx} /><SprintItems s={sprint} canEdit={ctx.canEdit} /></> : null}</SectionMenu>
     </div>
   </header>;
 }

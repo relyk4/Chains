@@ -6,7 +6,7 @@
 // them; each row shows what's left this year, and from 1 November a reminder names who still has days to use.
 import { withKey } from '../state/shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
-import { dayNum, holidays, isoDay, monDay, observed, weekday } from '../../../shared/dates';
+import { dayNum, dayPair, holidays, isoDay, monDay, observed, weekday, yearDay, yearPair } from '../../../shared/dates';
 import { DAY_TYPES, fmtTime, fullDay, hoursOf, minTime, offCount, OOO_FROM, OOO_TO, tally, timeMin, workingDays, type DaySpec, type DayType, type Half } from '../../../shared/timeoff';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { addOoo, calendar, calPick, deleteOoo, editOoo, fedOf, oooCapNote, showCal, weekMonday, weekOf, workedBy, type Bank, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
@@ -35,15 +35,13 @@ import { planPick, showPlan } from '../state/plan';
 import { sprints } from '../state/sprints';
 import { PiDialog, PlanNav, PlanView, ZoomPick } from './Plan';
 
-const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const short = (s: string) => SHORT.format(new Date(s + 'T00:00:00Z'));
 /** "Dec 1" or "Dec 1 to Dec 5". */
-export const dayRange = (a: string, b: string) => (a === b ? short(a) : `${short(a)} to ${short(b)}`);
+export const dayRange = (a: string, b: string) => (a === b ? monDay(a) : dayPair(a, b).join(' to '));
 /** YYYY-MM moved by k months. */
 export const addMonth = (m: string, k: number) => { const [y, n] = m.split('-').map(Number); return new Date(Date.UTC(y!, n! - 1 + k, 1)).toISOString().slice(0, 7) };
 const monthLabel = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
 /** "Nov 29 – Dec 5, 2026"; "Dec 4, 2026" for one day. */
-const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; return !a || !b ? '' : a === b ? `${monDay(a)}, ${a.slice(0, 4)}` : `${monDay(a)}${a.slice(0, 4) !== b.slice(0, 4) ? ', ' + a.slice(0, 4) : ''} – ${monDay(b)}, ${b.slice(0, 4)}` };
+const weekLabel = (ds: string[]) => { const a = ds[0], b = ds[ds.length - 1]; return !a || !b ? '' : a === b ? yearDay(a) : yearPair(a, b).join(' – ') };
 /** The Team grid's day under the pointer: its header cells span the columns. */
 const teamDayAt = dayAtCells(() => [...document.querySelectorAll<HTMLElement>('#ooo-grid thead th[data-date]')]);
 /** Scroll a grid sideways so `sel` (today's sprint band or day) sits just right of the sticky names, unless it is in
@@ -112,7 +110,7 @@ export function Ooo() {
       <button className="btn pri" id="ooo-add" aria-label="Add time off" disabled={!mine.length} onClick={add}><Ico n="plus" /><span className="bl">Add time off</span></button>
       {side ? <IconButton icon="filter" className="quiet cal-filt" id="cal-filt" label={filt ? 'Hide people and filters' : 'People and filters'} aria-expanded={filt} onClick={() => setFilt(!filt)} /> : null}
       <CalMore tip="More: holidays, subscribe, display">
-        {isTeam && list?.can_edit && list.team_id !== null ? <><Item id="plan-edit" data-m="plan-edit" onSelect={() => setPiOpen(true)}><Ico n="pencil" />Edit sprints…</Item><Sep /></> : null}
+        {isTeam && list?.can_setup && list.team_id !== null ? <><Item id="plan-edit" data-m="plan-edit" onSelect={() => setPiOpen(true)}><Ico n="pencil" />Edit sprints…</Item><Sep /></> : null}
         <Item id="hol-btn" data-m="hol" onSelect={() => setHolOpen(true)}><Ico n="flag" />Holidays…</Item>
         <Item id="feed-btn" data-m="feed" tip="Show your team's time off in your own calendar app" onSelect={() => setSubOpen(true)}><Ico n="link" />Subscribe…</Item>
         <Item id="cs-btn" data-m="calsync" tip="Bring time off in from your own Google, Outlook or other calendar" onSelect={() => setCsOpen(true)}><Ico n="calendar" />Sync my calendar…</Item>
@@ -157,14 +155,13 @@ function CapNote({ data, meId }: { data: CalData; meId: number }) {
 
 /** "1 Holiday day" / "2 Holiday days". */
 const holDays = (n: number) => `${n} Holiday ${n === 1 ? 'day' : 'days'}`;
-const byDay = (d: string) => short(d).replace(/^(\w+) 0?/, '$1 ');
 
 /** From 1 November (#149, #208): "1 Holiday day left, use by Dec 31", and for a PM or admin, who on the team still has
  * days. Nothing carries into next year. */
 function Remind({ data, meId }: { data: CalData; meId: number }) {
   const r = data.bank.reminder;
   if (!r) return null;
-  const own = r.people.find(p => p.person_id === meId), others = r.people.filter(p => p.person_id !== meId), by = byDay(r.by);
+  const own = r.people.find(p => p.person_id === meId), others = r.people.filter(p => p.person_id !== meId), by = monDay(r.by);
   return <div className="cal-note" role="status" id="fl-remind">
     <Ico n="sun" /><p>
       {own ? `${holDays(own.left)} left, use by ${by}.` : null}

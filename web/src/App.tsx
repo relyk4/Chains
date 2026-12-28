@@ -7,6 +7,7 @@ import { download } from './state/api';
 import { fileSafe } from './model/fileName';
 import { exportText } from './model/export';
 import type { Delta } from './model/conflict';
+import { useItemRoute } from './state/itemRoute';
 import { openSettings, useSettingsRoute } from './state/route';
 import { usePage, type Page } from './state/page';
 import { setFull } from './state/actions';
@@ -23,6 +24,7 @@ import { Ideas } from './surfaces/Ideas';
 import { Dashboard } from './surfaces/Dashboard';
 import { ObjectivesPage } from './surfaces/ObjectivesPage';
 import { Portfolio } from './surfaces/Portfolio';
+import { ItemPage } from './surfaces/ItemPage';
 import { Editor } from './surfaces/Editor';
 import { TimelinePick } from './surfaces/TimelinePick';
 import { QuickEdit } from './surfaces/QuickEdit';
@@ -37,6 +39,7 @@ import { Shortcuts } from './surfaces/Find';
 import { HitBar, QuickFind } from './surfaces/Search';
 import { History, SaveVersion } from './surfaces/History';
 import { DeletePlan } from './surfaces/DeletePlan';
+import { LeaveUnsaved } from './surfaces/LeaveUnsaved';
 import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
@@ -148,13 +151,14 @@ function SkipLink() {
 }
 
 /** Each page in the browser tab's words; the plan's own views are just the plan. */
-const PAGE_NAME: Record<Page, string> = { plan: '', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard',
+const PAGE_NAME: Record<Page, string> = { plan: '', item: 'Item', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard',
   pio: 'Objectives', calendar: 'Calendar', decisions: 'Decision log', raid: 'Risks & issues', report: 'Status report', roadmap: 'High-level roadmap', portfolio: 'Portfolio' };
 /** The browser tab, its bookmarks and history say which plan and page this is (#642): "Decision log · Q1 · Relyk Chains". */
 function useTabTitle(page: Page, gated: boolean) {
   const plan = useStore(s => s.cur ? s.plan.S.title.trim() || 'Untitled plan' : '');
-  const about = page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
-  const t = [...gated ? ['Sign in'] : [PAGE_NAME[page], about ? plan : ''], 'Relyk Chains'].filter(Boolean).join(' · ');
+  const at = useItemRoute(), item = useStore(s => { const it = at && s.cur?.id === at.plan ? s.plan.C.map[at.item] : undefined; return it ? `${s.plan.C.lbl[it.id]} ${it.name}`.trim() : '' });
+  const about = page === 'item' ? item : page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
+  const t = [...gated ? ['Sign in'] : [(page === 'item' && item) || PAGE_NAME[page], about ? plan : ''], 'Relyk Chains'].filter(Boolean).join(' · ');
   useEffect(() => { document.title = t }, [t]);
 }
 
@@ -173,7 +177,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'item' ? <ItemPage /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
@@ -190,6 +194,7 @@ export function App() {
     <Import />
     <SaveVersion />
     <DeletePlan />
+    <LeaveUnsaved />
     <QuickFind />
     <Shortcuts />
     <Keys />

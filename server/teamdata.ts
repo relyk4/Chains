@@ -8,7 +8,7 @@ import type { Database } from "bun:sqlite";
 import { dayNum, today } from "../shared/dates";
 import { DEFAULT_CARRY } from "../shared/pto";
 import { badDays, cleanDays, workingDays, type DaySpec } from "../shared/timeoff";
-import { ROLES, type Person } from "./access";
+import { PRIVS, ROLES, type Person } from "./access";
 import { banking, BANKINGS, defaultAllowance, setBanking, setDefaultAllowance } from "./bank";
 import { logTeamChange } from "./changes";
 import { head, now, strip, type Dict } from "./compat";
@@ -18,6 +18,7 @@ import { optionValue, setOption } from "./modules";
 import { LEVELS, type Level } from "../shared/objectives";
 import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
+import { dropGrants, grantsOf, sameGrants, setGrants } from "./privs";
 import { dateOrNull as day, err, type Reply } from "./routes";
 import { keepEndedCounted, setAck, sprintById } from "./sprints";
 import { byHand, fromDates, takeOver } from "./sprintstate";
@@ -56,6 +57,8 @@ export function exportTeamData(con: Database): Dict | null {
     pto_settings: all<{ k: string; value: string; team: string | null }>("SELECT s.key k, s.value, t.name team FROM team_settings s LEFT JOIN teams t ON s.key='pto.' || t.id WHERE s.key LIKE 'pto.%'")
       .filter(s => s.team !== null || s.k === "pto.none").map(s => ({ team: s.team ?? "", ...JSON.parse(s.value) as Dict })),
     pto_rates: all("SELECT p.login, r.from_day AS 'from', r.rate FROM pto_rates r JOIN people p ON p.id=r.person_id ORDER BY p.id, r.from_day"),
+    // Privileges (#748): likewise.
+    privs: all("SELECT p.login, t.name team, v.priv FROM person_privs v JOIN people p ON p.id=v.person_id JOIN teams t ON t.id=v.team_id ORDER BY p.id, t.id, v.priv"),
     pto_people: all("SELECT p.login, x.joined FROM pto_people x JOIN people p ON p.id=x.person_id ORDER BY p.id"),
     pto_ledger: all("SELECT p.login, l.day, l.kind, l.hours, l.note FROM pto_ledger l JOIN people p ON p.id=l.person_id ORDER BY p.id, l.day, l.id"),
     // pi (#227): the PI's name; an older reader ignores it, an older file has none.
@@ -193,10 +196,18 @@ function restorePeople(ctx: Restore): void {
       bump("people", true);
     } else {
       if (own !== undefined && con.query("UPDATE people SET floating_allowance=?, rev=rev+1 WHERE id=? AND floating_allowance IS NOT ?").run(own, id, own).changes) bump("floating", false);
+      const from = (con.query("SELECT team_id FROM people WHERE id=?").get(id) as { team_id: number | null }).team_id;
+      if (from !== team) dropGrants(con, id, from);
       // The admin restoring keeps their own role, so a restore can't lock them out halfway.
       const r = id === me.id ? me.role : role;
       if (con.query("UPDATE people SET name=?, team_id=?, role=?, ext_id=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR team_id IS NOT ? OR role IS NOT ? OR ext_id IS NOT ?)")
         .run(name, team, r, opt(p.ext_id), id, name, team, r, opt(p.ext_id)).changes) bump("people", false);
+    }
+    // Privileges (#748), as the file has them on its teams; an older file has none, so they keep theirs.
+    if (Array.isArray(td.privs)) {
+      const who = personId(login)!, here = grantsOf(con, who), named = new Set(list(td.teams).map(t => teamId(t.name)));
+      const privs = [...here.filter(g => !named.has(g.team_id)), ...list(td.privs).filter(g => personId(g.login) === who).flatMap(g => { const t = teamId(g.team), priv = PRIVS.find(k => k === g.priv); return t === null || !priv ? [] : [{ team_id: t, priv }] }).filter(g => named.has(g.team_id))];
+      if (!sameGrants(here, privs)) { setGrants(con, who, privs, me.id, ts); if (id !== null) bump("people", false) }
     }
     // Counted toward capacity (#556); an older file has none, so they keep what they have here. Ended sprints keep
     // counting them as before, as on an edit (the file's capacity rows, restored next, say their own).

@@ -11,8 +11,10 @@ import { mutate } from '../state/store';
 import { NumberField } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Menu, Pop } from '../ui/menus';
+import { putOwner } from '../model/cells';
+import { putCell } from '../state/cells';
 import { CommitInput } from './edparts';
-import { itm, putOwner, setSp, setStatus } from './ItemEditor';
+import { itm, setStatus } from './ItemEditor';
 import { whoColor } from './OooMonth';
 
 interface P { t: Item; label: string; edit: boolean }
@@ -53,7 +55,7 @@ export function PointsPick({ t, label, edit }: P) {
   const [open, setOpen] = useState(false), v = t.sp === undefined ? '' : String(t.sp);
   const face = <>{v || '–'}</>, tip = v ? `${v} story points` : 'Not estimated';
   if (!edit) return <span className="bk-pk bk-pts" data-tip={tip}>{face}</span>;
-  const pick = (x: string) => { if (setSp(t.id, x)) setOpen(false) };
+  const pick = (x: string) => { if (putCell(t.id, 'sp', x)) setOpen(false) };
   return <Pop id={'bk-pt-' + t.id} label={`Story points of ${label}`} className="menu bk-ptp" open={open} onOpenChange={setOpen}
     trigger={<button type="button" className={'bk-pk bk-pts' + (v ? '' : ' none')} data-tip={tip} aria-label={`Story points of ${label}: ${v || 'not estimated'}`}>{face}</button>}>
     <p className="fh">Story points</p>

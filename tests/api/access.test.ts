@@ -102,6 +102,10 @@ describe("PlanAccessTest", () => {
       const posted = await as(SAM, "POST", `/api/plans/${pid}/items/t1/comments`, { body: "Looks good" });
       expect((await as(SAM, "GET", `/api/plans/${pid}/items/t1/comments`)).comments.some((x: Json) => x.body === "Looks good")).toBe(true);
       await as(SAM, "GET", `/api/plans/${pid}/comments`);
+      // and watch it (#627), which changes nothing in the plan
+      expect((await call(SAM, "PUT", `/api/plans/${pid}/watch`, { on: true, item: "t1" }))[0]).toBe(200);
+      expect((await as(SAM, "GET", `/api/plans/${pid}`)).rev).toBe(p.rev);
+      expect((await call(NIA, "PUT", `/api/plans/${pid}/watch`, { on: true, item: "t1" }))[0]).toBe(404);
       for (const [method, path, body] of [["GET", `/api/plans/${pid}/comments`], ["GET", `/api/plans/${pid}/items/t1/comments`],
         ["POST", `/api/plans/${pid}/items/t1/comments`, { body: "x" }], ["DELETE", `/api/plans/${pid}/comments/${posted.id}`]] as [string, string, Json?][]) {
         const [c, r] = await call(NIA, method, path, body);

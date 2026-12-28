@@ -33,6 +33,8 @@ interface Live { live: number; sessions: { id: string; name: string; here: numbe
 export type NewStory = { title: string; desc?: string } | { key: string } | { plan: string; item: string; code: string; step: string };
 
 export const pokerList = cell<Live | null>(null);
+/** Why the sessions can't be listed, when they never loaded; '' otherwise. */
+export const pokerErr = cell('');
 /** The session you're in, and when it arrived (performance.now()), so the timer counts on between changes. */
 export const pokerSession = cell<{ s: Session; at: number } | null>(null);
 
@@ -49,6 +51,7 @@ function later() {
 }
 async function poll() {
   clearTimeout(pollT);
+  if (!on()) return;
   const n = ++asked, cur = pokerSession.get();
   try {
     if (cur && store.get().v.poker) {
@@ -60,14 +63,16 @@ async function poll() {
     if (!cur || !store.get().v.poker || performance.now() - listAt > POLL_MS) {
       const r = await api<Live>('GET', '/api/poker');
       listAt = performance.now();
-      if (n === asked) pokerList.set(r);
+      if (n === asked) { pokerList.set(r); pokerErr.set('') }
     }
   } catch (e) {
     if (cur && e instanceof ApiError && e.status === 404 && pokerSession.get()?.s.id === cur.s.id) { gone(); toast('That Scrum poker session has ended.') }
-    // Other failures: the plans' poll shows the connection state; try again on the next tick.
+    // With no list to show the page says why. Else the plans' poll shows the connection state; the next tick tries again.
+    else if (n === asked && !pokerList.get()) pokerErr.set((e as Error).message);
   }
   later();
 }
+export const retryPoker = () => { pokerErr.set(''); void poll() };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 
 /** A change in the session: the reply is the session as it is now. Errors are shown here; false when it failed. */

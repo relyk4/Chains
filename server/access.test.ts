@@ -1,6 +1,6 @@
 // can() and canSee(): the one permission rule for shared team data (#135), over every kind of person and record.
 import { describe, expect, test } from "bun:test";
-import { can, canSee, type Need, type Person, type Role, type Scope } from "./access";
+import { can, canPriv, canSee, type Need, type Person, type Role, type Scope } from "./access";
 
 const T1 = 1, T2 = 2;
 const person = (id: number, role: Role, team_id: number | null): Person => ({ id, login: `p${id}`, name: "", proxy_name: "", team_id, role, ext_id: null, created: 0, rev: 1, floating_allowance: null, capacity_pct: null, cap_counted: 1, last_seen: null, groups: null, pw_hash: null, pw_temp: 0 });
@@ -32,6 +32,15 @@ describe("can", () => {
     ["no team, the team", LONER, "team", TEAM1, false],
   ];
   for (const [name, me, need, rec, want] of cases) test(name, () => expect(can(me, need, rec)).toBe(want));
+});
+
+// Manage sprints (#748) on team 1: by role, or by a grant for that very team.
+describe("canPriv", () => {
+  const on = (team_id: number) => [{ team_id, priv: "sprints" as const }];
+  const cases: [string, Person, boolean, boolean][] = [["admin", ADMIN, true, true], ["PM of the team", PM1, true, true], ["PM of another team", PM2, false, true], ["PM with no team", PM0, false, true],
+    ["member", MEMBER, false, true], ["no team", LONER, false, true]];
+  for (const [name, me, without, granted] of cases) test(name, () => expect([canPriv(me, "sprints", T1, []), canPriv(me, "sprints", T1, on(T1)), canPriv(me, "sprints", T1, on(T2))]).toEqual([without, granted, without]));
+  test("no team is nobody's but an admin's", () => expect([canPriv(MEMBER, "sprints", null, on(T1)), canPriv(PM0, "sprints", null, [])]).toEqual([false, false]));
 });
 
 describe("canSee", () => {

@@ -188,13 +188,6 @@ export function Settings({ sec }: { sec: string }) {
   ];
   const idx = list.map(e => e.k === 'team' ? { ...e, k: 'people', page: true } : e);
   const [inView, setInView] = useState(sec), keys = list.map(e => e.k).join(' ');
-  // The index and the sections' scroll margin stick under the app bar (--ab), whose height (the demo bar wraps into it)
-  // only the map measures; a reload straight into Settings must measure it here too, or the index slides under it.
-  const pg = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = pg.current!, bar = el.querySelector<HTMLElement>('.appbar')!, set = () => el.style.setProperty('--ab', bar.offsetHeight + 'px');
-    set(); const ro = new ResizeObserver(set); ro.observe(bar); return () => ro.disconnect();
-  }, []);
   // The index marks the last section whose top has reached the app bar's foot. At the end of the page, where the last
   // sections can't scroll that far, it marks the last one once you scroll there yourself (#514), and until then the one
   // the address asked for (an index click or a link to a section).
@@ -213,7 +206,7 @@ export function Settings({ sec }: { sec: string }) {
     for (const t of ['wheel', 'touchmove', 'keydown'] as const) addEventListener(t, mine, { passive: true });
     return () => { removeEventListener('scroll', f); removeEventListener('resize', f); for (const t of ['wheel', 'touchmove', 'keydown'] as const) removeEventListener(t, mine) };
   }, [page, keys, sec]);
-  return <main className="main setp" id="apd" aria-labelledby="aph" ref={pg}>
+  return <main className="main setp" id="apd" aria-labelledby="aph">
     <header className="appbar">
       <AppBarStart />
       <IconButton icon="chev-left" id="ap-x" label={page ? 'Back to Settings' : 'Back'} tip={page ? 'Back to Settings (Esc)' : 'Back (Esc)'} onClick={close} />

@@ -7,6 +7,7 @@ import {join, dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import net from 'node:net';
 import {createRequire} from 'node:module';
+import {VirtualConsole} from 'jsdom';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const freePort = () => new Promise(r => {const s = net.createServer().listen(0, () => {const p = s.address().port; s.close(() => r(p))})});
@@ -59,6 +60,19 @@ export const pageFetch = base => (u, o) => {
   else s.addEventListener('abort', () => ac.abort(s.reason), {once: true});
   return fetch(new URL(u, base), {...o, signal: ac.signal});
 };
+
+/** jsdom can't reload a page. For JSDOM's virtualConsole: asked() says whether the page tried to, other errors are logged. */
+export function reloads() {
+  let hit = false;
+  const virtualConsole = new VirtualConsole().sendTo(console, {omitJSDOMErrors: true});
+  virtualConsole.on('jsdomError', e => {if (e.type === 'not implemented' && e.message.includes('navigation')) hit = true; else console.error(e.stack, e.detail)});
+  return {virtualConsole, asked: () => hit};
+}
+/** What window w's browser has stored, to put in the page that loads after it. */
+export const stored = w => {const all = s => Object.fromEntries(Object.keys(s).map(k => [k, s.getItem(k)])); return {local: all(w.localStorage), session: all(w.sessionStorage)}};
+export const restore = (w, s) => {for (const [k, v] of Object.entries(s.local)) w.localStorage.setItem(k, v); for (const [k, v] of Object.entries(s.session)) w.sessionStorage.setItem(k, v)};
+/** A YYYY-MM-DD day as the page writes it (#611): its year only when it isn't the current one. */
+export const dateTxt = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC', ...(+d.slice(0, 4) === new Date().getFullYear() ? {} : {year: 'numeric'})});
 
 /** Field helpers for window w. React tracks field values, so a value goes through the prototype's setter, then the
  *  event the page listens for. A Select (ui/fields.tsx) is driven as a person would: its button, then the option. */
@@ -138,7 +152,7 @@ export function instrument(w) {
   // G-then-key window, poll intervals) see the time a real wait would have taken.
   const pn = w.performance.now.bind(w.performance), dn = w.Date.now;
   w.performance.now = () => pn() + busy.skip;
-  w.Date.now = () => dn() + busy.skip;
+  w.Date.now = () => Math.floor(dn() + busy.skip);
   const busy = w.__busy = {skip: 0, fetch: 0, timers: new Map(), raf: new Set(), muts: 0};
   live.add(w); const close = w.close; w.close = () => {live.delete(w); close.call(w)};
   // A reply that lands after its page closed goes nowhere, as in a browser: its poller would crash on the missing document.

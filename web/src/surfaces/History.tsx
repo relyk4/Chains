@@ -8,7 +8,7 @@ import { TYPE_KEY } from '../model/history';
 import { linksText } from '../model/textLinks';
 import { api, ApiError, download } from '../state/api';
 import { cell } from '../state/cell';
-import { usePlan, useStore, useView } from '../state/hooks';
+import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
 import { conflict, dtFmt, flush, restored, setView, store, toast, toastWithBack, versionSaved } from '../state/store';
 import { useBack } from '../ui/back';
 import { PanelHeader, Segmented } from '../ui/controls';
@@ -40,7 +40,7 @@ function Delta({ c }: { c: Change }) {
 }
 
 function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
-  const [armed, setArmed] = useState<number | null>(null), t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [armed, setArmed] = useState<number | null>(null), t = useRef<ReturnType<typeof setTimeout>>(undefined), edit = useCanEdit();
   const base = compared.use()?.meta.vid;
   useEffect(() => () => clearTimeout(t.current), []);
   const restore = async (id: number, ts: number) => {
@@ -53,11 +53,11 @@ function Versions({ vs, reload }: { vs: Version[]; reload: () => void }) {
     try { const v = await api<{ id: number; data: unknown }>('GET', planUrl('versions/' + id)); download(`relyk-chains-${fileSafe(store.get().plan.S.title)}-version-${v.id}.json`, JSON.stringify(v.data, null, 1)) }
     catch (e) { toast((e as Error).message) }
   };
-  if (!vs.length) return <p className="muted">No saved versions yet. Use Save version to name a point you can come back to.</p>;
+  if (!vs.length) return <p className="muted">No saved versions yet.{edit ? ' Use Save version to name a point you can come back to.' : ''}</p>;
   return <>{vs.map((v, i) => <div key={v.id} className="hv">
     <div><b>{v.note || 'Autosaved edits'}</b>{i === 0 ? <>{' '}<span className="chip ok">Current</span></> : null}</div>
     <div className="muted">{`${v.user || ''} · ${dtFmt(v.ts)} · ${v.nchanges} ${v.nchanges === 1 ? 'change' : 'changes'}`}</div>
-    <div className="btns">{i === 0 ? null : <button className="btn sm" data-restore={v.id} data-armed={armed === v.id ? '1' : undefined} onClick={() => restore(v.id, v.ts)}><Ico n="undo" />{armed === v.id ? 'Click again to restore' : 'Restore'}</button>}<button className="btn sm" data-vdl={v.id} onClick={() => dl(v.id)}><Ico n="download" />Download</button>{i === 0 ? null : base === v.id
+    <div className="btns">{i === 0 || !edit ? null : <button className="btn sm" data-restore={v.id} data-armed={armed === v.id ? '1' : undefined} onClick={() => restore(v.id, v.ts)}><Ico n="undo" />{armed === v.id ? 'Click again to restore' : 'Restore'}</button>}<button className="btn sm" data-vdl={v.id} onClick={() => dl(v.id)}><Ico n="download" />Download</button>{i === 0 ? null : base === v.id
       ? <Tip tip="Turn the comparison off"><button className="btn sm" data-cmp={v.id} aria-pressed onClick={stopCompare}><Ico n="swap" />Comparing</button></Tip>
       : <Tip tip="Show what changed since this version on the map, Grid and Gantt"><button className="btn sm" data-cmp={v.id} aria-pressed={false} onClick={() => void compareWith({ vid: v.id, note: v.note, ts: v.ts })}><Ico n="swap" />Compare</button></Tip>}</div>
   </div>)}</>;
@@ -106,13 +106,13 @@ function HistList() {
 
 const close = () => { setView({ histOpen: false }); document.getElementById('hist-btn')?.focus() };
 export function History() {
-  const open = useView().histOpen, t = tab.use(), ref = useRef<HTMLDivElement>(null);
+  const open = useView().histOpen, t = tab.use(), edit = useCanEdit(), ref = useRef<HTMLDivElement>(null);
   // Its button is far from it in Tab order, so opening moves focus into the panel; the next Tab is Close (#623).
   useEffect(() => { if (open) ref.current!.focus({ preventScroll: true }) }, [open]);
   return <div id="hp" ref={ref} tabIndex={-1} className={'panel aux' + (open ? ' open' : '')}>{open ? <>
     <PanelHeader title="History" close={{ label: 'Close history', 'data-hp': 'close', onClick: close }} />
     <p className="dsay">Every save is recorded. Autosaves from one person within two minutes are grouped into one version.</p>
-    <div className="btns"><Segmented aria-label="Show" attr="data-ht" value={t} onPick={tab.set} choices={[{ v: 'changes', label: 'Change log' }, { v: 'versions', label: 'Versions' }]} /><span className="grow"></span><Tip tip="Name this point so you can find it here and restore it later"><button className="btn" id="ver-btn" onClick={verOpen}><Ico n="history" />Save version</button></Tip></div>
+    <div className="btns"><Segmented aria-label="Show" attr="data-ht" value={t} onPick={tab.set} choices={[{ v: 'changes', label: 'Change log' }, { v: 'versions', label: 'Versions' }]} /><span className="grow"></span>{edit ? <Tip tip="Name this point so you can find it here and restore it later"><button className="btn" id="ver-btn" onClick={verOpen}><Ico n="history" />Save version</button></Tip> : null}</div>
     <HistList />
   </> : null}</div>;
 }
