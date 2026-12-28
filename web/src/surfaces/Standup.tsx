@@ -195,7 +195,7 @@ function HistoryList({ who, onClose }: { who: { person: number | null; name: str
   const [list, setList] = useState<Entry[] | null>(null), rev = standupDay.use()?.rev;
   useEffect(() => {
     let live = true;
-    standupHistory(who.person).then(r => { if (live) setList(r.entries) }, (e: Error) => { if (live) { toast('Couldn\'t load the history: ' + e.message); setList([]) } });
+    standupHistory(who.person).then(r => { if (live) setList(r.entries) }, (e: Error) => { if (live) { toast.err('Couldn\'t load the history: ' + e.message); setList([]) } });
     return () => { live = false };
   }, [who.person, rev]);
   const days = [...new Set((list ?? []).map(e => e.day))];

@@ -68,7 +68,7 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
     <td className="pt-c-seen pt-ro">{p.last_seen ? ago(p.last_seen) : 'Never signed in'}</td>
     <td className="pt-c-act">{edit || pwd || join ? <RowMenu id={'pt-pm-' + p.id} className="pt-mo" label={`Actions for ${who}`}>
       {edit ? <Item data-pe="edit" onSelect={() => setDlg('edit')}><Ico n="pencil" />Edit…</Item> : null}
-      {join ? <Item data-add={String(p.id)} onSelect={() => { editPerson(p, { team_id: me.team_id }).catch((e: Error) => toast(e.message)) }}><Ico n="plus" />{`Add to ${data.team?.name ?? 'your team'}`}</Item> : null}
+      {join ? <Item data-add={String(p.id)} onSelect={() => { editPerson(p, { team_id: me.team_id }).catch((e: Error) => toast.err(e.message)) }}><Ico n="plus" />{`Add to ${data.team?.name ?? 'your team'}`}</Item> : null}
       {pwd && (edit || join) ? <Sep /> : null}
       {pwd ? <Item data-pwd-set={String(p.id)} onSelect={() => setDlg('set')}><Ico n="lock" />Set temporary password…</Item> : null}
       {pwd && p.has_password ? <Item data-pwd-off={String(p.id)} onSelect={() => setDlg('off')}><Ico n="unlock" />Turn off password sign-in…</Item> : null}
@@ -103,7 +103,7 @@ export function PeopleList({ data }: { data: P }) {
     let live = true;
     (local ? peopleAll(filter, q, team).then(people => ({ people, total: people.length, all: true, none: null }))
       : peoplePage(filter, q, offset, PAGE, team).then(r => ({ people: r.people, total: r.total, all: false, none: r.counts.none })))
-      .then(r => { if (live) setGot(r) }).catch((e: Error) => toast('Couldn\'t load people: ' + e.message));
+      .then(r => { if (live) setGot(r) }).catch((e: Error) => toast.err('Couldn\'t load people: ' + e.message));
     return () => { live = false };
   }, [filter, team, q, offset, local, data]);
   const set = (patch: Partial<Filters>) => { setF({ ...f, ...patch }); setOffset(0) };

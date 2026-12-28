@@ -18,10 +18,10 @@ function Listed({ data }: { data: P }) {
   const s = data.settings;
   return <section className="pt-sec" id="pt-listed"><h4 className="pt-h">Who is listed</h4>
     <SetRow label="Hide inactive people" htmlFor="pt-inactive" help="People who haven't signed in for this many days are left out of the lists. They stay in History and come back when they sign in again.">
-      <NumberField id="pt-inactive" min={0} max={3650} value={String(s.inactive_days)} onCommit={v => { const d = Math.round(Number(v)) || 0; if (d !== s.inactive_days) setListSettings({ inactive_days: d }).catch((e: Error) => toast(e.message)) }} />
+      <NumberField id="pt-inactive" min={0} max={3650} value={String(s.inactive_days)} onCommit={v => { const d = Math.round(Number(v)) || 0; if (d !== s.inactive_days) setListSettings({ inactive_days: d }).catch((e: Error) => toast.err(e.message)) }} />
       <span className="hint">days without a sign-in. 0 lists everyone.</span></SetRow>
     {s.groups ? <SetRow label="Mapped people only" htmlFor="pt-mapped" help="Only people on a team or in a mapped group are listed. Everyone can still sign in and use plans; the others just aren't listed for team tools.">
-      <Checkbox id="pt-mapped" checked={s.mapped_only} onChange={v => { setListSettings({ mapped_only: v }).catch((e: Error) => toast(e.message)) }} /></SetRow> : null}
+      <Checkbox id="pt-mapped" checked={s.mapped_only} onChange={v => { setListSettings({ mapped_only: v }).catch((e: Error) => toast.err(e.message)) }} /></SetRow> : null}
   </section>;
 }
 
@@ -31,7 +31,7 @@ function Recent({ data, scope }: { data: P; scope: number | null }) {
   const seq = teamSeq.use(), [list, setList] = useState<Change[] | null>(null);
   useEffect(() => {
     let live = true;
-    teamHistory(scope).then(r => { if (live) setList(r) }).catch((e: Error) => toast('Couldn\'t load recent changes: ' + e.message));
+    teamHistory(scope).then(r => { if (live) setList(r) }).catch((e: Error) => toast.err('Couldn\'t load recent changes: ' + e.message));
     return () => { live = false };
   }, [scope, seq, data]);
   return <section className="pt-sec" id="pt-recent"><h4 className="pt-h">{scope === null ? 'Recent changes, all teams' : 'Recent changes in your team'}</h4>
