@@ -26,7 +26,7 @@ import type { DayType, Half } from '../../../shared/timeoff';
 import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, restorePlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
-import { CtxItem as I, CtxMenu, CtxPick, CtxSep as Sep, CtxSub as Sub } from '../ui/menus';
+import { CtxItem as I, CtxMenu, CtxSep as Sep, CtxSub as Sub, CtxWhere } from '../ui/menus';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
 import { statuses, stOf } from '../model/statuses';
@@ -250,8 +250,7 @@ function AddSub({ id, grid }: { id: string; grid?: { prio: boolean } | undefined
     later(() => { openItem(nw, { key: true }); reveal(nw); setTimeout(() => { const f = document.querySelector<HTMLInputElement>('#q-name,#f-name'); f?.focus(); f?.select() }) });
   };
   return <>
-    <CtxPick label="Where" attr="data-ins" value={below ? 'below' : 'above'} onPick={v => { addBelow = v === 'below'; setBelow(addBelow) }}
-      choices={[{ v: 'above', label: 'Above', icon: 'arrow-up' }, { v: 'below', label: 'Below', icon: 'arrow-down' }]} />
+    <CtxWhere below={below} onPick={b => { addBelow = b; setBelow(b) }} />
     <p className="cm-hd">{`${below ? 'Below' : 'Above'} ${C.lbl[id] || ''} ${n.name}`}</p>
     {spots.map(([t, s]) => <I key={t} data-add={t} disabled={'no' in s} onSelect={'no' in s ? undefined : () => add(t, s.put)} onFocus={() => setHi(t)} onBlur={() => setHi(null)}>
       <KindMark k={t} />{KIND[t]}<span className="msub cm-at">{'no' in s ? s.no : s.ph}</span>
