@@ -727,7 +727,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await submit('Smoke-admin-token');
     ok($('#ap-adm') && /isn't this server's admin token/.test($('#ap-admmsg').textContent) && /--integrations-admin-token/.test($('#ap-admmsg').textContent), 'a wrong token (here only its case) says so and where the real one is set');
     await submit('smoke-admin-token');
-    ok($('#ap-lock') && !$('#ap-adm'), 'the right token unlocks');
+    ok($('#ap-lock') && !$('#ap-adm') && d.activeElement === $('#ap-lock') && d.getElementById($('#ap-lock').getAttribute('aria-describedby')).textContent === 'Unlocked', 'the right token unlocks, with focus on Lock, which reads Unlocked');
     ok(card() && chip() === 'Off' && !card().querySelector('[data-ik]') && card().querySelector('[data-ion][role=switch]'), 'an off Jira card is only its head and switch');
     {const cal = () => $('#ap-intb [data-int=calendar]'), s = () => cal().querySelector('[data-ion]');
       ok(cal().classList.contains('off') && !$('#cal-hosts') && s(), 'the Calendar sync card is folded to its head and switch while off');
@@ -744,10 +744,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     card().querySelector('[data-idep=server]').click(); await settle();
     ok(pane('cloud').hidden && !pane('server').hidden && pane('server').querySelector('[data-ik=ca_file]') && !pane('server').querySelector('[data-ik=email]'), 'the Data Center/Server tab swaps in base URL, access token and certificate options');
     ok(!isOn(card().querySelector('[data-ik=can_write]')) && card().querySelector('[data-ik=can_create]').disabled, 'Jira starts read only');
+    pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9/?x=1'; card().querySelector('[data-ia=save]').click();
+    await until(() => pane('server').querySelector('[data-ik=base_url]').getAttribute('aria-invalid') === 'true', 'the refused address');
+    {const f = pane('server').querySelector('[data-ik=base_url]'); await settle();
+      ok(d.activeElement === f && /can't have a \? part/.test(d.getElementById(f.getAttribute('aria-describedby')).textContent) && /Check the marked field/.test(card().querySelector('[role=status]').textContent), 'a refused Save marks its field, says why beside it and moves there')}
     pane('server').querySelector('[data-ik=base_url]').value = 'https://127.0.0.1:9'; pane('server').querySelector('[data-ik=token]').value = 'tok-123';
     card().querySelector('[data-ia=save]').click();
-    await until(() => chip() === 'Read only' && /token is saved/.test(card().textContent), 'the card to say Read only and that the token is saved');
-    ok(chip() === 'Read only' && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
+    await until(() => chip() === 'Nothing allowed yet' && /token is saved/.test(card().textContent), 'the card to say that no project is allowed and that the token is saved');
+    ok(!isOn(card().querySelector('[data-ik=can_write]')) && !card().querySelector('.chip.ok') && /token is saved/.test(card().textContent) && pane('server').querySelector('[data-ik=token]').value === '' && !d.body.innerHTML.includes('tok-123'), 'saving turns Jira on, read only; the token is kept on the server and never shown again');
     ok(!card().querySelector('[data-ia=test]').disabled, 'unlocked, an on Jira offers Test connection');
     $('#ap-lock').click(); await settle();
     ok(card().querySelector('[data-ia=test]').disabled && card().querySelector('[data-ia=save]').disabled, 'locked, Test connection is off like Save (#668)');
@@ -755,7 +759,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await flip(false);
     ok(chip() === 'Off' && !card().querySelector('[data-ik]'), 'switching Jira off hides its settings');
     await flip(true);
-    ok(chip() === 'Read only' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
+    ok(chip() === 'Nothing allowed yet' && !pane('server').hidden && pane('server').querySelector('[data-ik=base_url]').value === 'https://127.0.0.1:9' && /token is saved/.test(card().textContent), 'switching it back on shows the saved settings again');
     {const f = card().querySelector('[data-ik=allow]'); f.value = 'TYPED'; f.dispatchEvent(new w.Event('input', {bubbles: true}))}
     {const cw = card().querySelector('[data-ik=can_write]'); cw.click(); await settle();
       ok(!card().querySelector('[data-ik=can_create]').disabled, 'allowing writing enables creating issues');
@@ -764,6 +768,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     {const gh = () => $('#ap-intb [data-int=github]'), gp = k => gh().querySelector(`[data-pane=${k}]`), gl = $('#ap-intb [data-int=gitlab]');
       ok(gh() && gl && !gh().querySelector('[data-ik]') && !gl.querySelector('[data-ik]'), 'GitHub and GitLab get their own cards, folded while off');
       const s = gh().querySelector('[data-ion]'); s.focus(); s.click(); await settle();
+      ok(gh().querySelector('.chip').textContent === 'Not saved yet' && /Fill in the settings below/.test(gh().textContent), 'GitHub switched on for the first time is not on until Save, like Jira');
       ok(!gp('cloud').hidden && gp('cloud').querySelector('input[readonly]').value === 'https://api.github.com' && !gp('cloud').querySelector('[data-ik=base_url]') && !gp('cloud').querySelector('[data-ik=email]') && gp('cloud').querySelector('[data-ik=token]'), 'GitHub.com shows its fixed API address read only, and a token');
       ok(card().querySelector('[data-ik=allow]').value === 'TYPED', 'switching GitHub on redraws only its card: Jira keeps what was typed');
       w.location.hash = '#settings/gen'; await settle(); w.location.hash = '#settings/int'; await settle();

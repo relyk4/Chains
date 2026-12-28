@@ -617,7 +617,8 @@ points (SP) per person: planned, days off, available and completed.
   off"). It follows time off: add two days of PTO and the plan drops by 2,
   with no flag.
 - **Set it by hand** by typing a number, using −/+, *Suggest* or *Copy last
-  sprint* (which copies only the numbers set by hand). That number stays as
+  sprint* (which copies only the numbers set by hand, says how many people's
+  changed, and has an *Undo*). That number stays as
   typed when time off changes. *Reset to auto* (the arrow next to the field)
   goes back to following the days. Clearing the field does the same. A 0
   means the person isn't working on the sprint.
@@ -637,7 +638,8 @@ points (SP) per person: planned, days off, available and completed.
   counted.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
-  less days off), so velocity history doesn't change.
+  less days off), so velocity history doesn't change. On the *Team* tab they
+  say *Ended* in place of free or over, and *Over capacity* leaves them out.
 - **Sprints from Jira or GitLab**: with integrations on, an admin can pick,
   per team, a Jira board (Jira card, *Sprints for the Calendar*) or a GitLab
   group (GitLab card, the same heading) the team's sprints come from. For
@@ -661,6 +663,35 @@ points (SP) per person: planned, days off, available and completed.
   cadence makes no sprints while either is set, and a team takes one or the
   other, not both. Once a team takes its sprints from GitLab, a GitLab-linked
   plan's *Sprint* follows each issue's iteration on a pull.
+
+## Sync your own calendar
+
+With calendar sync on (an admin sets it up, see [HOSTING](HOSTING.md#integrations)),
+your time off can come from your own Google, Outlook or other calendar:
+
+- On the Calendar, open **More** (⋯) > *Sync my calendar…* and paste your
+  calendar's **secret address in iCal format**. In Google Calendar it is under
+  *Settings* > your calendar > *Integrate calendar*; in Outlook, *Settings* >
+  *Shared calendars* > *Publish a calendar*, the ICS link. The dialog lists the
+  hosts the admin allows.
+- Only events whose title has one of the words you list count (*OOO, PTO,
+  vacation, out of office, leave* to start with; none means every event). You
+  can also take all-day events only, or leave out events shown as free. Your
+  team sees the titles of the events that count.
+- It syncs when you save the address, on *Sync now*, and every 3 hours, from 30
+  days back to a year ahead. Synced time off is read only here: change it in
+  your calendar. Days you typed in Chains always win over synced ones.
+- The address works like a password for reading your calendar, so the server
+  keeps it and never shows it again. *Remove address* deletes it with everything
+  it brought in.
+
+## Merge requests on an item
+
+On a plan that follows GitLab, open an item whose ticket key is a GitLab issue
+(`acme/shop#12`): *Merge requests* in its editor lists the ones that mention or
+close the issue, each with its state (*Open*, *Merged*, *Closed* or *Locked*).
+Click one to open it in GitLab. The list is read from GitLab when you open the
+item, and nothing is kept in the plan.
 
 ## Metrics
 
@@ -1096,8 +1127,10 @@ can reopen it).
 Settings) opens the retro boards.
 
 - **Start one** for a sprint of your team (from the Calendar, when it's on) or
-  under any name. Copy the invite link to bring people in; anyone signed in
-  can join, and cards show up for everyone within a second or two.
+  under any name. *Who can see it* sets who can join: your team (and admins),
+  or *Anyone signed in*. Copy the invite link to bring them in; cards show up
+  for everyone within a second or two. The link doesn't open a team's retro for
+  someone outside the team: start it for *Anyone signed in* to invite a guest.
 - **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
   pencil. The facilitator adds columns, picks each one's colour in its menu,
   and reorders them by dragging a column's header (or *Move left* and *Move
@@ -1126,6 +1159,8 @@ Settings) shows your team's check-ins for the day.
   way, and how you feel (optional). Do it before the meeting or live in it;
   everyone's check-ins show up within a few seconds. Change it any time that
   day, or up to a week back with the day picker.
+- **Whose standup**: your own team's. People on no team share one. An admin
+  picks any team, or *No team*, at the top.
 - **Who's missing**: the team members who haven't checked in yet are listed
   above the check-ins.
 - **Blockers**: type `#` in a blocker to link an item of the plan you have

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { allow, gitAllowed, gitKeyOk, gitPath, refKey, refScope } from "./common";
+import { allow, gitAllowed, gitEntry, gitKeyOk, gitPath, refKey, refScope } from "./common";
 import { IntError } from "./http";
 import { Jira, jql } from "./jira";
 
@@ -48,8 +48,14 @@ describe("git paths and keys stay inside the allow-list", () => {
   test("an allowed entry is an exact repository or a whole owner, case-insensitive, never a name prefix", () => {
     expect(gitAllowed(cfg("ACME"), "acme/shop", "GitHub")).toBe("acme/shop");
     expect(gitAllowed(cfg("acme/shop/"), "acme/shop", "GitHub")).toBe("acme/shop");
-    expect(() => gitAllowed(cfg("acm"), "acme/shop", "GitHub")).toThrow("is not in the projects an admin allowed");
+    expect(() => gitAllowed(cfg("acm"), "acme/shop", "GitHub")).toThrow("is not in the repositories an admin allowed");
     expect(() => gitAllowed(cfg("acme/web"), "acme/shop", "GitHub")).toThrow(IntError);
+  });
+
+  test("an allow-list entry that can match nothing is told apart", () => {
+    for (const ok of ["acme", "acme/shop", "/acme/shop/", "acme/tools/cli", "acme-labs/x_1.y"]) expect([ok, gitEntry(ok)]).toEqual([ok, true]);
+    for (const bad of ["acme/../x", ".", "..", "acme/shop?x", "acme/shop#1", "acme%2Fshop", "<script>", "acme//shop", "/", "x".repeat(400)]) expect([bad, gitEntry(bad)]).toEqual([bad, false]);
+    expect([gitEntry("acme/tools/cli", 2), Jira.entry_ok("plat"), Jira.entry_ok("acme/shop")]).toEqual([false, true, false]);
   });
 
   test("issue keys", () => {
