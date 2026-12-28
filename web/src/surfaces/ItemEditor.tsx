@@ -1,7 +1,7 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
 import { useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, link, live, okSp, okUrl, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
+import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, live, okUrl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
 import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
@@ -9,6 +9,7 @@ import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
 import { downOf, featsOf, held, heldBy, heldUp, inTop, linkBase, linkState, planTeams, prioPut, prioWhy, rkTxt, ROOT, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
+import { setLink } from '../model/tlPick';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useCanEdit, useStore } from '../state/hooks';
@@ -20,7 +21,7 @@ import { addItem } from '../state/actions';
 import { CheckRow, Count, IconButton, PanelHeader } from '../ui/controls';
 import { NumberField, Select, SwatchPicker, type Opt } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, ItemChip, J, lateTxt, nameOf } from './edparts';
+import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, linkWarn, ItemChip, J, lateTxt, nameOf } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
 import { afterPress, bkMove } from './bkMove';
@@ -43,7 +44,7 @@ import { REPEATS, repeatTxt } from '../model/repeat';
 import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
 import { openItem } from './QuickEdit';
-import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
+import { hrs, hrsWhy, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
 import { ownerChoices, readOwner, sameText, type OutPerson } from '../model/ownerout';
 
 // ------------------------------------------------------------------ sections (decision 40)
@@ -94,25 +95,25 @@ export const itm = (S: Plan, id: string) => S.items.find(i => i.id === id);
 /** Writes a task's story points (#157) from typed text; blank unsets them. false when the text isn't 0 to MAX_SP in halves. */
 export function setSp(id: string, text: string) {
   const t = text.trim(), n = Number(t);
-  if (t && !okSp(n)) { toast(`Story points are a number from 0 to ${MAX_SP}, in halves (such as 0.5 or 3), or blank for none.`); return false }
+  const why = spWhy(t); if (why) { toast(why); return false }
   if ((t ? n : undefined) === itm(store.get().plan.S, id)?.sp) return true;
   mutate(S => { const it = itm(S, id)!; if (t) it.sp = n; else delete it.sp });
   return true;
 }
 export function SpField({ it, id }: { it: Item; id: string }) {
-  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
+  return <label className="field">Story points<NumberField id={id} data-f="sp" min={0} max={MAX_SP} step={0.5} check={spWhy} value={it.sp === undefined ? '' : String(it.sp)} placeholder="Not estimated" onCommit={v => setSp(it.id, v)} /></label>;
 }
 /** Writes one of a task's hours (#401) from typed text; blank unsets it. false when the text isn't hours in range. */
 export function setHrs(id: string, k: TimeKey, text: string) {
   const n = parseHrs(text);
-  if (n === null) { toast(`${TIME_LBL[k]} is a number of hours from 0 to ${MAX_HRS}, or blank for none.`); return false }
+  if (n === null) { toast(hrsWhy(k, text)); return false }
   if ((n === '' ? undefined : n) === itm(store.get().plan.S, id)?.[k]) return true;
   mutate(S => { const it = itm(S, id)!; if (n === '') delete it[k]; else it[k] = n });
   return true;
 }
 function TimeFields({ it }: { it: Item }) {
   const l = leftOf(it);
-  return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5}
+  return <div className="two">{TIME_KEYS.map(k => <label key={k} className="field">{TIME_LBL[k] + ' (h)'}<NumberField id={'f-' + k} data-f={k} min={0} max={MAX_HRS} step={0.5} check={v => hrsWhy(k, v)}
     value={it[k] === undefined ? '' : String(it[k])} placeholder={k === 'left' && l !== undefined ? String(l) : 'None'} onCommit={v => setHrs(it.id, k, v)} /></label>)}</div>;
 }
 type Str<T> = { [K in keyof T]-?: T[K] extends string ? K : never }[keyof T];
@@ -182,7 +183,7 @@ function DepCard({ C, n, l, bump }: { C: Computed; n: Item; l: Link; bump: () =>
   return <div className={`dep ${l.type}${bk ? ' bk' : ''}`} id={'dep-' + id}>
     <div className="dtop"><KindGlyph C={C} n={C.map[id]!} /><button className="lnk" data-go={id} onClick={() => go(id)}>{nameOf(C, id)}</button><i className={`tp ${l.type}${bk ? ' bk' : ''}`}>{l.type + lagTxt(l)}</i><span className={'dst ' + s.toLowerCase()}>{s}</span>
       <Tip tip="Type, lag, status and note"><button className="btn icon sm dlk" id={'dlo-' + id} data-lko={id} aria-expanded={on} aria-controls={'dlk-' + id} aria-label={`Edit the link to ${name}`} onClick={e => { const k = n.id + '>' + id; if (!edLk.delete(k)) edLk.add(k); e.currentTarget.focus(); bump() }}><Ico n="chev-down" c="cv" /></button></Tip>
-      <IconButton icon="x" className="sm danger" data-rmdep={id} label={`Remove link to ${name}`} tip="Remove link" onClick={() => mutate(S => { const o = itm(S, n.id); if (o) o.deps = o.deps.filter(x => x.id !== id) })} /></div>
+      <IconButton icon="x" className="sm danger" data-rmdep={id} label={`Remove link to ${name}`} tip="Remove link" onClick={() => mutate(S => setLink(S, n.id, id, null))} /></div>
     {!on && l.note ? <p className="dnote">{l.note}</p> : null}
     <div className="dbody" id={'dlk-' + id} hidden={!on}>
       <div className="drow"><label>Type<Select id={'lt-' + id} data-lk={id} data-lf="type" value={l.type} onChange={v => setL('type', v)} options={Object.entries(TYPES).map(([k, v]) => ({ v: k, l: `${k}: ${v}` }))} /></label>
@@ -201,7 +202,7 @@ function PickList({ C, it, q }: { C: Computed; it: Item; q: string }) {
   return <>{list.map(t => {
     const loop = down.has(t.id);
     return <CheckRow key={t.id} cls={`pk${loop ? ' off' : ''}`} data-dep={t.id} checked={it.deps.some(l => l.id === t.id)} disabled={loop}
-      onChange={on => { mutate(S => { const o = itm(S, it.id)!; o.deps = on ? [...o.deps, link(t.id)] : o.deps.filter(x => x.id !== t.id) }) }}
+      onChange={on => { mutate(S => setLink(S, it.id, t.id, on ? 'FS' : null)) }}
       inner={<><span className="cd">{C.lbl[t.id]}</span><span className="nm">{t.name}</span>{loop ? <em>would create a loop</em> : null}</>} />;
   })}</>;
 }
@@ -293,7 +294,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit, dock }: Parts):
     const s = C.step[id], ef = taskState(C, it), said = stateSay(C, it), xb = it.blocker.trim(), ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
     const sw = ls.filter(l => l.type[1] === 'S' && !C.sat(l)), fw = ls.filter(l => l.type[1] === 'F' && !C.sat(l)), bl = ls.filter(l => l.st === 'blocked');
     const frn = relName(S, C.map[it.parent!]?.rel || ''), orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '';
-    const w = C.warn[id] || [], rk = C.rank[id];
+    const w = linkWarn(C, id), rk = C.rank[id];
     const st = status('Status', statuses(S).map(s => [s.id, s.name]), stOf(statuses(S), it).id);
     const feat = <label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>;
     const rel = <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label>;
@@ -315,7 +316,7 @@ function taskParts({ S, C, it, id, owner, key, kk, status, crit, dock }: Parts):
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,
         fw.length && it.status !== 'done' ? [<br />, "Can't finish until: " + fw.map(lt).join(', ')] : null,
         ef === 'done' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>
-      {w.length ? <div className="info warn">{`Status breaks ${w.length === 1 ? 'a link' : w.length + ' links'}: ${w.map(l => `this is ${l.type[1] === 'S' ? 'started' : 'done'} but ${C.lbl[l.id]} has not ${l.type[0] === 'S' ? 'started' : 'finished'} (${l.type})`).join('; ')}.`}</div> : null}
+      {w ? <div className="info warn">{w}</div> : null}
       <DatesBox C={C} it={it} />
       <DepBlock C={C} it={it} title="Depends on" />
     </>;

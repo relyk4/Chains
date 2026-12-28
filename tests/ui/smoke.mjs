@@ -11,7 +11,7 @@
 // - Esc, L and T go to the document (press), as a key pressed with nothing focused does.
 // - The minute tick is captured from setInterval before the page loads (w.ticks).
 import {JSDOM} from 'jsdom';
-import {settle, saved, until} from './lib.mjs';
+import {dateTxt, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -21,6 +21,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.tip')?.textContent.startsWith('Change log and saved versions') && hb.getAttribute('aria-label') === 'History' && !hb.hasAttribute('title'), 'focusing a toolbar button shows its tooltip; its name stays its aria-label');
     hb.blur(); await settle(); ok(!$('.tip'), 'the tooltip goes when focus leaves');
     ok(!$$('[title]').length, 'no element uses the browser\'s title tooltip');
+    ok($('#undo').getAttribute('aria-description') === '(Ctrl+Z)' && !$('#grid .b[data-tip]').hasAttribute('aria-description'), 'a hint is a control\'s description, less what its name says already (#934)');
     const bar = $('#grid .b'); bar.dispatchEvent(new w.PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}));
     ok(!$('.tip'), 'a map bar\'s tooltip waits a moment');
     await until(() => $('.tip'), 'the map bar\'s tooltip'); ok($('.tip')?.textContent.startsWith(bar.getAttribute('data-tip')) && bar.getAttribute('aria-label') === bar.getAttribute('data-tip'), 'hovering a map bar shows its hint, the same text as its accessible name');
@@ -258,7 +259,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const es = () => $$('#grid path.e'), n0 = es().length, g0 = $$('#grid line.g').length, linesOn = () => w.localStorage.getItem('planner.lines') !== '0';
     const vwState = async id => {$('#vw-btn').click(); await settle(); const b = $('#vwl ' + id), r = [b.getAttribute('aria-checked'), b.getAttribute('aria-disabled')]; press('Escape'); await settle(); return r};
     ok(n0 > 0 && linesOn() && !w.localStorage.getItem('planner.lines'), 'a fresh browser opens the map with dependency lines on');
-    press('l'); await settle();
+    // Focus is on the row Esc left it on, where L would link that row (below).
+    d.activeElement.blur(); press('l'); await settle();
     ok(!es().length && !$('#grid .tp.lk') && !$('#grid .lnh') && w.localStorage.getItem('planner.lines') === '0', 'L hides every dependency line, tag and nudge band, and remembers it');
     ok($$('#grid line.g').length === g0 && g0 > 0 && $$('#grid .rgl').length > 0, 'milestone, external and release gate lines stay');
     ok((await vwState('#tags')).join() === 'false,true', 'Link tags is disabled while lines are off');
@@ -275,7 +277,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('[data-view=map]').click(); await settle();
     {const ttl = $('#ttl'); ttl.focus(); press('l', ttl); await settle(); ok(!linesOn(), 'or while typing in a field'); ttl.blur()}
     press('L'); await settle();
-    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back')}
+    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back');
+    const r = $$('#grid .lr').find(x => x.querySelector('.cd')?.textContent === '2.1.3'); r.focus(); press('l', r); await until(() => $('#dr.open #f-pick')?.getAttribute('aria-expanded') === 'true', 'L on a focused row to open its dependency picker (#610)');
+    ok(linesOn() && $('#f-name').value === r.querySelector('.nm').textContent, 'L on a focused row, with nothing selected, adds a dependency to it and leaves the lines alone (#610)');
+    $('#dr [data-act=close]').click(); await settle(); press('Escape'); await settle(); d.activeElement.blur()}
   {const h0 = parseFloat($('#grid .b').style.height);
     $('#zm-in').click(); await settle();
     ok(parseFloat($('#grid .b').style.height) > h0 && $('#grid').style.getPropertyValue('--z') === '1.1', 'zoom in redraws the map larger');
@@ -578,7 +583,47 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // milestone and external lines (#564), drawn with nothing selected and before the bars, so those cover them
   {const row = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c).dataset.id, line = (m, t) => $(`#ganttv .tlln[data-m="${row(m)}"][data-task="${row(t)}"]`);
     ok(line('M2', '1.1.1') && line('M2', '1.1.3') && line('X3', '1.3.2')?.classList.contains('late') && !line('X1', '1.2.2').classList.contains('late'), 'the Gantt draws each milestone\'s and external\'s lines, a conflict in the late colour');
-    ok($$('#ganttv .tllh').some(l => l.dataset.tip.startsWith('Conflict: 1.3.2 is planned to start ')) && $('#ganttv .tlls').compareDocumentPosition($('#ganttv .tk')) & 4, 'a line\'s tooltip says why it conflicts, and bars are drawn over the lines')}
+    ok($$('#ganttv .tllh').some(l => l.dataset.tip.startsWith('Conflict: 1.3.2 is planned to start ')) && $('#ganttv .tlls').compareDocumentPosition($('#ganttv .tk')) & 4, 'a line\'s tooltip says why it conflicts, and bars are drawn over the lines');
+    // Clicking a marker picks its tasks: each tick or switch is the real link, one Undo step, its line drawn at once.
+    const mark = c => $(`#ganttv .tmk[data-id="${row(c)}"][data-tdrag]`), box = c => $(`#tlpk [data-ptask="${row(c)}"]`), undo = async () => {$('#undo').click(); await settle()};
+    const deps = async c => (await saved(), (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.find(i => i.id === row(c)).deps);
+    mark('M3').click(); await until(() => $('#tlpk'), 'the milestone\'s picker');
+    ok($('#tlpk h2').textContent === 'Achieved when these tasks are done' && $('#tlpk-n').textContent === '0 of 1 done' && box('1.3.3').getAttribute('aria-checked') === 'true' && !line('M3', '1.2.2'), 'clicking a milestone on the Gantt lists the plan\'s tasks, the ones it requires ticked');
+    box('1.2.2').click(); await settle();
+    ok(line('M3', '1.2.2') && $('#tlpk-n').textContent === '0 of 2 done' && (await deps('M3')).some(l => l.id === row('1.2.2') && l.type === 'FS'), 'ticking a task adds the link and draws its line');
+    await undo();
+    ok(!line('M3', '1.2.2') && box('1.2.2').getAttribute('aria-checked') === 'false', 'one Undo takes it back');
+    $('#tlpk-x').click(); await settle(); mark('X3').click(); await until(() => $('#tlpk h2')?.textContent.startsWith('Tasks held up'), 'the external\'s picker');
+    const bar = $(`#ganttv .tk[data-id="${row('1.3.2')}"]`), end = () => +line('X3', '1.3.2').getAttribute('d').split('H').at(-1), left = Math.round(parseFloat(bar.style.left)), right = Math.round(parseFloat(bar.style.left) + parseFloat(bar.style.width)), was = end();
+    box('1.3.2').closest('.tlpk-r').querySelector('[data-pend=FF]').click(); await settle();
+    ok(was === left && end() === right && (await deps('1.3.2')).find(l => l.id === row('X3')).type === 'FF', 'switching an external\'s task to Finish moves its line to the bar\'s end and changes the link');
+    await undo();
+    ok(end() === left && (await deps('1.3.2')).find(l => l.id === row('X3')).type === 'FS', 'and Undo puts both back');
+    $('#tlpk-x').click(); await settle();
+    ok(!$('#tlpk'), 'the picker closes');
+    // A bar with only actual dates connects by dragging, both ways. jsdom lays nothing out, so its box is stubbed.
+    const tll = $$('#ganttv .tll').find(r => r.dataset.id === row('1.2.2')), shut = async () => {$('#dr [data-act=close]').click(); await settle()};
+    tll.click(); await settle();
+    for (const f of ['due', 'startBy']) {$('#f-' + f).closest('.datef').querySelector('[aria-label="Clear date"]').click(); await settle()}
+    await shut();
+    const only = () => $(`#ganttv .tko[data-id="${row('1.2.2')}"]`), over = el => {d.elementFromPoint = () => el}, grip = el => el.querySelector('.tlgrip');
+    ok(only() && parseFloat(only().style.left) > 0 && parseFloat(only().style.width) >= 4 && only().querySelector('.sg').style.left === '0px' && grip(only()), 'a task with only actual dates has a bar of its real place and length, with a handle');
+    const types = async () => (await deps('1.2.2')).filter(l => l.id === row('X3')).map(l => l.type).join();
+    for (const [x, type] of [[120, 'FS'], [180, 'FF']]) {
+      const el = only(); el.getBoundingClientRect = () => ({left: 100, right: 200, x: 100, y: 0, top: 0, bottom: 18, width: 100, height: 18}); over(el);
+      fire(grip(mark('X3')), 'pointerdown', 10, 10); fire(w, 'pointermove', x, 9); fire(w, 'pointerup', x, 9); await settle();
+      ok(await types() === type, `an external dropped on its ${type === 'FS' ? 'start' : 'end'} half adds a ${type} link`)}
+    over(mark('M3')); fire(grip(only()), 'pointerdown', 10, 10); fire(w, 'pointermove', 60, 60); fire(w, 'pointerup', 60, 60); await settle();
+    ok(line('M3', '1.2.2') && (await deps('M3')).some(l => l.id === row('1.2.2')), 'and its own handle, dropped on a milestone, adds that link');
+    // Esc ends a drag with the button still down: the click its release sends opens nothing; the next click does.
+    for (const [what, from] of [['connecting', () => grip(only())], ['date', () => $(`#ganttv .tk[data-id="${row('1.3.2')}"]`)]]) {
+      const was = JSON.stringify(await deps('M4')), bar2 = from().closest('[data-id]'); over(mark('X3'));
+      fire(from(), 'pointerdown', 10, 10); fire(w, 'pointermove', 90, 10); press('Escape', d.body); await settle();
+      fire(bar2, 'pointerup', 90, 10); bar2.click(); await settle();
+      ok(!isOpen() && JSON.stringify(await deps('M4')) === was && !$('.tldrag, .tdrag'), `Esc cancels a ${what} drag, and letting go over its bar opens nothing`);
+      pclick(bar2); await settle(); ok(isOpen(), 'the next click opens it'); await shut()}
+    delete d.elementFromPoint; for (let i = 0; i < 5; i++) await undo();
+    ok(!only() && !line('M3', '1.2.2') && await types() === '', 'Undo takes the drags and the cleared dates back')}
   // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
   {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
     const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
@@ -806,7 +851,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await saved(); const t = (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.find(i => i.id === id);
       ok(t.startBy === '2026-03-02' && t.due === '2026-03-13' && t.startedOn === '2026-03-04' && t.doneOn === '2026-03-12', 'the four dates save in the task\'s startBy, due, startedOn and doneOn');
       pclick2($('[data-view=gantt]')); await until(() => $(`#ganttv .tk[data-id="${id}"]`), 'the task\'s Gantt bar');
-      ok($(`#ganttv .tk[data-id="${id}"]`).dataset.tip.includes('Target: Mar 2 → Mar 13 · Actual: Mar 4 (+2 days) → Mar 12 (1 day early)'), 'the Gantt tooltip names the Target and Actual dates with their offsets');
+      ok($(`#ganttv .tk[data-id="${id}"]`).dataset.tip.includes(`Target: Mar 2 → ${dateTxt('2026-03-13')} · Actual: ${dateTxt('2026-03-04')} (+2 days) → ${dateTxt('2026-03-12')} (1 day early)`), 'the Gantt tooltip names the Target and Actual dates with their offsets');
       pclick2($('[data-view=map]')); await settle(); pclick2(barOf('2.1.3')); await settle();
       for (let i = 0; i < 6; i++) {$('#undo').click(); await settle()}
       ok(f('startBy').value !== '2026-03-02' && !f('doneOn').value, 'one Undo per date and status edit puts them back')}

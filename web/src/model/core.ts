@@ -4,7 +4,7 @@ import type { CheckItem, Decision, DecStatus, Item, ItemType, Repeat, Level, Lin
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
 import type { GridView, GVFilt, TlLanes } from './types';
 import { PAL } from '../styles/palette';
-import { isoDay, MON, today, ymdNum } from '../../../shared/dates';
+import { bareDay, dayPair, isoDay, MON, monDay, today, yearDay, yearPair, ymdNum } from '../../../shared/dates';
 import { xrefOf } from '../../../shared/xref';
 import { CF, normCustom, normFields } from './fields';
 import { LINK_DEF, MAX_SP, statusDef } from '../../../shared/plan';
@@ -40,10 +40,15 @@ export const dn = (v: unknown): number | null => { if (!ISO.test(String(v ?? '')
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** Weekday names, Monday first (shared/dates weekday() numbering). */
 export const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-export const fd = (n: number) => { const d = new Date(n * 864e5); return MON[d.getUTCMonth()] + ' ' + d.getUTCDate() };
-/** fd(n), with its year when that isn't the year of `now` (#831). */
-export const fdy = (n: number, now: number) => { const y = dObj(n).getUTCFullYear(); return fd(n) + (y === dObj(now).getUTCFullYear() ? '' : ', ' + y) };
-export const fr = (a: number, b: number) => { const A = new Date(a * 864e5), B = new Date(b * 864e5); return a === b ? fd(a) : A.getUTCMonth() === B.getUTCMonth() ? `${fd(a)}–${B.getUTCDate()}` : `${fd(a)} – ${fd(b)}` };
+/** A day number as every date is written (#611): "Mar 7", with its year when it isn't the current one. */
+export const fd = (n: number) => monDay(isoDay(n));
+/** The two ends of a range in day numbers (shared/dates dayPair()). */
+export const fdPair = (a: number, b: number) => dayPair(isoDay(a), isoDay(b));
+const range = (day: typeof monDay, pair: typeof dayPair) => (a: number, b: number) => { const A = isoDay(a), B = isoDay(b); return a === b ? day(A) : A.slice(0, 7) === B.slice(0, 7) ? `${bareDay(A)}–${day(B).slice(4)}` : pair(A, B).join(' – ') };
+/** A range in day numbers: "Mar 2–20", "Mar 2 – Apr 3", with years as dayPair() has them. */
+export const fr = range(monDay, dayPair);
+/** fr() that always says its year: "Jan 1 – Jun 30, 2027", "Dec 17, 2026 – Dec 17, 2027". */
+export const frYear = range(yearDay, yearPair);
 /** "1 day", "3 days"; `many` for irregular plurals. */
 export const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const days = (n: number) => pl(n, 'day');
@@ -150,6 +155,8 @@ export const psName = (v: unknown) => typeof v === 'string' ? v.trim().slice(0, 
 export const REPEAT_KEYS: readonly Repeat[] = ['week', '2weeks', 'month', 'sprint'];
 /** Story points (#157), as in Capacity: 0 to MAX_SP in halves. */
 export const okSp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SP && Number.isInteger(v * 2);
+/** Why typed text can't be story points; '' when it can, blank (not estimated) included. */
+export const spWhy = (s: string) => !s.trim() || okSp(Number(s)) ? '' : `Story points are a number from 0 to ${MAX_SP}, in halves (such as 0.5 or 3), or blank for none.`;
 /** Checklist caps (#400): entries per item and characters per entry. */
 export const CHECK_MAX = 100, CHECK_LEN = 500;
 /** A stored checklist (#400): entries with text, ids kept to [\w-] (fresh when not), at most CHECK_MAX; undefined when none. */
@@ -324,7 +331,7 @@ export function norm(s: any): Plan | null {
    const c = i.custom && normCustom(fid(i.custom), fields); if (c) i.custom = c; else delete i.custom;
    // Hashes of the last pull's values (#360), for fields the plan still has.
    const raw = i.synced as Record<string, unknown> | undefined; delete i.synced;
-   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if ((raw.blocked === true || raw.blocked === 'plan') && i.type === 'task' && i.status === 'blocked') o.blocked = raw.blocked; if (o.notes !== undefined || o.custom || o.blocked) i.synced = o }
+   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if ((raw.blocked === true || raw.blocked === 'plan') && i.type === 'task' && i.status === 'blocked') o.blocked = raw.blocked; if (raw.twin === true && !i.key.trim()) o.twin = true; if (o.notes !== undefined || o.custom || o.blocked || o.twin) i.synced = o }
  }
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];

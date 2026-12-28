@@ -3,6 +3,7 @@
 // place and votes.
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { addComment, dot, editCard, groupCard, removeCard, removeComment, type Board, type Card, type TaskRef } from '../state/retro';
+import { yearOpt } from '../../../shared/dates';
 import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Item, Sep } from '../ui/menus';
@@ -14,7 +15,7 @@ let dragging: string | null = null;
 export const drag = { take: () => { const id = dragging; dragging = null; return id } };
 
 export const taskSay = (t: TaskRef) => t.gone ? `Task gone from ${t.plan_name}` : `Task in ${t.plan_name} · ${t.status === 'done' ? 'Done' : t.status === 'doing' ? 'In progress' : 'To do'}`;
-const stamp = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const stamp = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', ...yearOpt(sec), hour: 'numeric', minute: '2-digit' });
 
 export function CardView({ b, c, ro, onTask }: { b: Board; c: Card; ro: boolean; onTask: (c: Card) => void }) {
   const [menu, setMenu] = useState(false), [over, setOver] = useState(false), [thread, setThread] = useState(false);

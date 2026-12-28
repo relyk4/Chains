@@ -60,6 +60,9 @@ export const pageFetch = base => (u, o) => {
   return fetch(new URL(u, base), {...o, signal: ac.signal});
 };
 
+/** A YYYY-MM-DD day as the page writes it (#611): its year only when it isn't the current one. */
+export const dateTxt = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC', ...(+d.slice(0, 4) === new Date().getFullYear() ? {} : {year: 'numeric'})});
+
 /** Field helpers for window w. React tracks field values, so a value goes through the prototype's setter, then the
  *  event the page listens for. A Select (ui/fields.tsx) is driven as a person would: its button, then the option. */
 export function fields(w) {
@@ -141,9 +144,11 @@ export function instrument(w) {
   w.Date.now = () => dn() + busy.skip;
   const busy = w.__busy = {skip: 0, fetch: 0, timers: new Map(), raf: new Set(), muts: 0};
   live.add(w); const close = w.close; w.close = () => {live.delete(w); close.call(w)};
-  const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return f().finally(() => busy.fetch--)}} return r};
+  // A reply that lands after its page closed goes nowhere, as in a browser: its poller would crash on the missing document.
+  const open = p => new Promise((yes, no) => {p.then(r => live.has(w) && yes(r), e => live.has(w) && no(e))});
+  const read = r => {for (const m of ['json', 'text', 'arrayBuffer', 'blob']) {const f = r[m].bind(r); r[m] = () => {busy.fetch++; return open(f().finally(() => busy.fetch--))}} return r};
   const f = w.fetch;
-  w.fetch = (...a) => {busy.fetch++; return f(...a).then(read).finally(() => busy.fetch--)};
+  w.fetch = (...a) => {busy.fetch++; return open(f(...a).then(read).finally(() => busy.fetch--))};
   const st = w.setTimeout, ct = w.clearTimeout;
   w.setTimeout = (fn, ms = 0, ...a) => {
     if (typeof fn !== 'function' || +ms > TRACKED_MS) return st.call(w, fn, ms, ...a);

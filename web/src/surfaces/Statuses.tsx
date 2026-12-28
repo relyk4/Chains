@@ -32,7 +32,7 @@ function StatusRow({ r, set, remove, used, move }: {
     <span className="st-acts">
       <IconButton type="button" icon="arrow-up" className="sm" label={`Move ${label(r)} up`} disabled={!move.up} onClick={move.up} />
       <IconButton type="button" icon="arrow-down" className="sm" label={`Move ${label(r)} down`} disabled={!move.down} onClick={move.down} />
-      <IconButton type="button" icon="trash" className="sm" label={`Remove ${label(r)}${used ? ` (${used} tasks)` : ''}`} onClick={remove} />
+      <IconButton type="button" icon="trash" className="sm" label={`Remove ${label(r)}${used ? ` (${used} ${used === 1 ? 'task' : 'tasks'})` : ''}`} onClick={remove} />
     </span>
   </li>;
 }

@@ -1,7 +1,7 @@
 // Objectives' and features' own Target start and Target end (#557, #562), stored in the items' startBy and due, beside
 // the span their tasks roll up to, their worked-out Actual start and end, and the late and at-risk flags they give.
 // calc() fills C.gd; the views read it through these helpers.
-import { days, dn, fd, fr, pl } from './core';
+import { days, dn, fd, fdPair, fr, pl } from './core';
 import type { Computed, GrpDates, Item } from './types';
 
 /** An open task ending this many days or fewer before its objective's or feature's target end puts it at risk. */
@@ -60,7 +60,7 @@ export const grpEnd = (g: GrpDates): string => g.ato !== null ? fd(g.ato) : g.af
 /** Its worked-out Actual dates in words: "Actual: Mar 4 → Mar 20", "Actual: started Mar 4, in progress"; '' for none. */
 export function grpActTxt(g: GrpDates): string {
   if (g.afrom === null) return g.ato !== null ? 'Actual: ended ' + fd(g.ato) : '';
-  return 'Actual: ' + (g.ato !== null ? `${fd(g.afrom)} → ${fd(g.ato)}` : `started ${fd(g.afrom)}, ${g.done ? 'no end date' : 'in progress'}`);
+  return 'Actual: ' + (g.ato !== null ? fdPair(g.afrom, g.ato).join(' → ') : `started ${fd(g.afrom)}, ${g.done ? 'no end date' : 'in progress'}`);
 }
 /** Its own dates, its actual ones and the tasks' span together: "Target start Mar 1 · Target end Mar 31 · Actual:
  * started Mar 3, in progress · tasks run Mar 3 – Apr 14"; sep joins them. */

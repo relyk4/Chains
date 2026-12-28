@@ -37,9 +37,11 @@ function idMap(S: Plan) {
   S.releases.forEach((r, n) => m.set(r.id, 'R' + n));
   return m;
 }
+/** Dates as the classic page wrote them, without the year they now have outside the current one (#611). */
+const noYear = (s: string) => s.replace(/\b([A-Z][a-z]{2} \d{1,2}(?:–\d{1,2})?), \d{4}\b/g, '$1');
 /** A deep, order-stable copy: Sets sorted, Maps as entries, items and releases by id, functions dropped, ids renamed. */
 function canon(v: any, m: Map<string, string>, seen = new WeakSet()): any {
-  if (typeof v === 'string') return m.get(v) ?? v.replace(/\b(i[a-z0-9]{4,})\b/g, s => m.get(s) ?? s);
+  if (typeof v === 'string') return m.get(v) ?? noYear(v).replace(/\b(i[a-z0-9]{4,})\b/g, s => m.get(s) ?? s);
   if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
   if (v instanceof Set || v?.constructor?.name === 'Set') return [...v].map(x => canon(x, m, seen)).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
   if (v instanceof Map || v?.constructor?.name === 'Map') return [...v].map(([k, x]) => [canon(k, m, seen), canon(x, m, seen)]);
@@ -205,7 +207,7 @@ describe('model matches core.js', () => {
   test('date and text helpers', () => {
     const O = classic().Core;
     for (const n of [0, 19000, 20000, 20424, 20454, 20500, 21000]) {
-      expect(core.fd(n)).toBe(O.fd(n)); expect(isoDay(n)).toBe(O.iso(n)); expect(core.fr(n, n + 3)).toBe(O.fr(n, n + 3)); expect(core.fr(n, n + 40)).toBe(O.fr(n, n + 40));
+      expect(noYear(core.fd(n))).toBe(O.fd(n)); expect(isoDay(n)).toBe(O.iso(n)); expect(noYear(core.fr(n, n + 3))).toBe(O.fr(n, n + 3)); expect(noYear(core.fr(n, n + 40))).toBe(O.fr(n, n + 40));
       for (const u of ['day', 'week', 'month', 'quarter', 'year']) { expect(core.uStart(n, u)).toBe(O.uStart(n, u)); expect(core.uNext(n, u)).toBe(O.uNext(n, u)); expect(core.uLabel(n, u, false)).toBe(O.uLabel(n, u, false)); expect(core.uLabel(n, u, true)).toBe(O.uLabel(n, u, true)) }
     }
     for (const v of ['2026-12-03', '2026-2-3', '', null, 'x', '1999-12-31']) { expect(core.dn(v)).toBe(O.dn(v)); expect(core.okd(v)).toBe(O.okd(v)) }
@@ -251,7 +253,7 @@ describe('downloads match actions.js', () => {
     // are empty in these plans. The date columns' headers were renamed (#562); their cells are as before.
     // State (#816): a task only held up isn't called Blocked, as the classic page did.
     const rows = C.order.filter(t => C.eff[t.id] === 'blocked' && t.status !== 'blocked').reduce((s, t) => s.split('\n').map(l => l.startsWith(C.lbl[t.id]! + ',Task,') ? l.replace(ex.csvQ(cm.stateSay(C, t)), 'Blocked') : l).join('\n'), ex.csv(S, C));
-    expect(rows.replace(/(,PI,Sprint,Labels,Ticket key|,,,,[^,"\n]*)$/gm, '').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
+    expect(rows.replace(/(,PI,Sprint,Labels,Ticket key|,,,,[^,"\n]*)$/gm, '').replace(',Target text or team,', ',Target,').replace(',Target start,Target end,Actual start,Actual end,', ',Start by,Due,Started,Done,')).toBe(old.__x.csv());
     // The Jira download gained five columns at the end (#661: the status's own name, sprint, PI, the actual dates), and
     // a description with no notes starts with a line break where the classic one got the formula guard's apostrophe.
     const more = new RegExp(`(,${ex.JIRA_MORE.join(',')}|(,[^,"\\r\\n]*){${ex.JIRA_MORE.length}})(?=\\r\\n|$)`, 'g');

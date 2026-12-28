@@ -6,9 +6,9 @@ import { niceStep } from '../model/velocity';
 export interface Frame { H: number; LEFT: number; RIGHT: number; TOP: number; BOTTOM: number }
 export const FRAME: Frame = { H: 200, LEFT: 36, RIGHT: 12, TOP: 16, BOTTOM: 28 };
 
-/** Gridlines and the scale for 0 to `max` (at least 1): the ticks and the y of a value. */
+/** Gridlines, a whole number apart since the charts count things, and the scale for 0 to `max` (at least 1): the ticks and the y of a value. */
 export function scale(max: number, f: Frame = FRAME): { ticks: number[]; y: (v: number) => number } {
-  const m = Math.max(1, max), step = niceStep(m), top = Math.ceil(m / step) * step, ticks: number[] = [];
+  const m = Math.max(1, max), step = Math.max(1, niceStep(m)), top = Math.ceil(m / step) * step, ticks: number[] = [];
   for (let t = 0; t <= top; t += step) ticks.push(t);
   return { ticks, y: (v: number) => f.TOP + (f.H - f.TOP - f.BOTTOM) * (1 - v / top) };
 }
