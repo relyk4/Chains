@@ -1,5 +1,6 @@
 // Small shared controls (docs/DESIGN.md, Components). Each renders the classes the styles and tests know, and passes
 // ids, data-* and aria-* through.
+import * as TG from '@radix-ui/react-toggle-group';
 import { useId, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Checkbox } from './fields';
 import { Ico } from './Icon';
@@ -25,17 +26,32 @@ export function PanelHeader({ title, close, children }: { title: ReactNode; chil
   return <div className="panel-hd"><h2>{title}</h2>{children}<IconButton icon="x" tip="Close" {...close} /></div>;
 }
 
-interface Choice<K extends string> { v: K; label: ReactNode; tip?: string }
+interface Choice<K extends string> { v: K; label: ReactNode; tip?: string; id?: string; say?: string }
+interface Group { className?: string; id?: string; hidden?: boolean; 'aria-label'?: string; 'aria-labelledby'?: string; 'aria-describedby'?: string }
 /**
- * Segmented control (.seg): one choice of a few, each a button with aria-pressed. `attr` names the data attribute each
- * button carries (its value, or `data` of it); onPick is left out where a parent listens for clicks on that attribute.
+ * Segmented control (.seg): one choice of a few, on @radix-ui/react-toggle-group. The group is one Tab stop, Left, Right,
+ * Home and End move inside it and Space or Enter picks. `attr` names the data attribute each button carries (its value,
+ * or `data` of it); onPick is left out where a parent listens for clicks on that attribute, and also hears a click on
+ * the button already chosen. A choice's `say` is its accessible name, where the label alone says too little.
  */
 export function Segmented<K extends string>({ choices, value, onPick, attr, data, className, ...group }: {
-  choices: readonly Choice<K>[]; value: K; onPick?: (v: K) => void; attr: `data-${string}`; data?: (v: K) => string; className?: string;
-  id?: string; hidden?: boolean; 'aria-label'?: string; 'aria-labelledby'?: string;
-}) {
+  choices: readonly Choice<K>[]; value: K; onPick?: (v: K) => void; attr: `data-${string}`; data?: (v: K) => string;
+} & Group) {
+  // "multiple" keeps aria-pressed ("single" turns the buttons into radios); the value is always the one choice.
+  return <TG.Root {...group} type="multiple" role="group" orientation="horizontal" value={[value]} data-rove="" className={'seg' + (className ? ' ' + className : '')}>
+    {choices.map(c => <TG.Item key={c.v} value={c.v} asChild onClick={onPick && (() => onPick(c.v))}>
+      <Tip tip={c.tip}><button {...{ [attr]: data ? data(c.v) : c.v }} id={c.id} aria-label={c.say}>{c.label}</button></Tip>
+    </TG.Item>)}
+  </TG.Root>;
+}
+
+/** Zoom out, the zoom (a click sets it back to 100%) and zoom in, in the segmented control's frame. Three actions, not a
+ *  choice: no button is pressed. ids and tips run out, reset, in. */
+export function ZoomButtons({ z, min, max, onStep, onReset, ids, tips, className, ...group }: { z: number; min: number; max: number; onStep: (by: 1 | -1) => void; onReset: () => void; ids: [string, string, string]; tips: [string, string, string] } & Group) {
   return <div {...group} className={'seg' + (className ? ' ' + className : '')} role="group">
-    {choices.map(c => <Tip key={c.v} tip={c.tip}><button type="button" {...{ [attr]: data ? data(c.v) : c.v }} aria-pressed={c.v === value} onClick={onPick && (() => onPick(c.v))}>{c.label}</button></Tip>)}
+    <Tip tip={tips[0]}><button id={ids[0]} aria-label="Zoom out" disabled={z <= min + 1e-3} onClick={() => onStep(-1)}><Ico n="zoom-out" /></button></Tip>
+    <Tip tip={tips[1]}><button id={ids[1]} onClick={onReset}>{Math.round(z * 100) + '%'}</button></Tip>
+    <Tip tip={tips[2]}><button id={ids[2]} aria-label="Zoom in" disabled={z >= max - 1e-3} onClick={() => onStep(1)}><Ico n="zoom-in" /></button></Tip>
   </div>;
 }
 

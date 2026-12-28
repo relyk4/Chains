@@ -35,6 +35,7 @@ web/
       gridCols.ts, gridView.ts  Grid views (#187): the column list; columns, widths, sort, filters, grouping
       keys.ts           shortcut labels per platform (#277): keyLabel, macLike; state/platform.ts's kl() applies them
       ownerout.ts       which tasks to flag when their owner is out (#200)
+      news.ts           What's new (#988): the append-only list of entries, who each is for, which are unread
       plan.ts           the Team tab's PI and sprint planning (#227)
       poker.ts          scrum poker's decks and what a reveal shows (#157)
       search.ts         the open plan's side of search and its ranking (#242)
@@ -70,6 +71,7 @@ web/
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       route.ts          Settings as a page at #settings (#250)
       itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed
+      news.ts           What's new (#988): how far you have read, on the server or in this browser
       rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
     ui/                 Dialog (the modal shell), Confirm (the question before a delete), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
@@ -82,7 +84,7 @@ web/
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooPanel, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
                         Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
-                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives); rowbits and shared
+                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ newsGo, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
                         hold pieces the views share, legend.html the map legend
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts
@@ -114,6 +116,7 @@ classic page had:
 | Scrum poker | in place of `<Main />` (App.tsx) | `v.poker`, signed in, Poker module on |
 | Retrospectives | in place of `<Main />` (App.tsx) | `v.retro`, signed in, Retrospectives module on |
 | Objectives | in place of `<Main />` (App.tsx) | `v.pio`, signed in, Objectives and Calendar modules on |
+| What's new | in place of `<Main />` (App.tsx) | `v.tool === 'news'`; its corner card `#news-card` over any page |
 | Settings page | in place of `<Main />` (App.tsx) | the `#settings/<tab>` route (`state/route.ts`) |
 | An item's page | in place of `<Main />` (App.tsx) | the `#item/<plan>/<item>` route (`state/itemRoute.ts`) |
 
@@ -212,8 +215,10 @@ uses the part there, and a Radix part without one gets one there first. The pop-
   `aria-labelledby` set to the classic heading id, and `onPointerDownOutside`/`onInteractOutside` prevented: classic
   dialogs close from their buttons and Esc only. Focus the classic first field in `onOpenAutoFocus` (prevent the
   default). See Settings.tsx and `Conflict` in App.tsx.
-- Tabs: Radix Tabs with `forceMount` and `hidden={k !== cur}` on each panel (panels keep typed values), and the classic
-  ids passed explicitly (`id`, `aria-controls`, `aria-labelledby`).
+- Tabs: `Tabs` in `ui/Tabs.tsx` (Radix Tabs), which draws only the chosen panel and sets its own ids (`<id>-tab-<value>`,
+  `<id>-p-<value>`). The plan's view tabs in `Main.tsx` are hand-built, since they fold into *More*.
+- Segmented controls: `Segmented` in `ui/controls.tsx`, on Radix ToggleGroup with `type="multiple"`, which keeps
+  `aria-pressed`. A Radix part around a `Tip` goes outside it (`<Part asChild><Tip><button>`), or the tip keeps its focus event from Radix.
 - Mounted only while open: a closed menu or dialog's id is absent. Tests check `!$('#more')`, not `.hidden`.
 - Context menus: one Radix `ContextMenu` for the page (`surfaces/ContextMenus.tsx`, `#cm`), built from `CtxMenu`, `CtxItem`,
   `CtxSub`, `CtxWhere` and `CtxSep` in `ui/menus.tsx` on the `.menu` shell. A capture-phase `contextmenu` listener resolves the target
