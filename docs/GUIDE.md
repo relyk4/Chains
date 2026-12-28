@@ -344,6 +344,35 @@ you can't view its plan, the external shows a broken link instead of its
 name or dates. Its status and dates can't be changed in the Grid, quick
 edit or the timeline while it follows.
 
+## Chat in meetings
+
+A live Scrum poker session, an open retro, your team's standup today and your
+team's objectives for a period each have a **Chat** button in the bar (signed
+in, unless an admin turned it off). It opens a panel beside the meeting; on a phone it
+covers the meeting until you close it.
+
+- **Who sees it**: whoever can open the meeting, and nobody else. Each message
+  carries its writer's name, also in a retro whose cards are still hidden.
+- **Write** in the box at the foot: *Enter* sends, *Shift+Enter* starts a new
+  line, up to 500 characters. Web addresses become links. A message shows for
+  everyone within about a second.
+- **Emoji**: the smiley opens a picker with a search; it stays open while you
+  pick several. Or type a colon and the start of a name: `:thu` offers 👍, and
+  *Enter* or *Tab* takes it. A message of one to three emoji is drawn large.
+- **React** by pointing at a message and picking an emoji. Under the message,
+  press a reaction to add yours or take it back; its tip says who reacted.
+- **Closed**, the button counts the messages you haven't read. Scrolled up to
+  read, the panel stays where you are and offers the new ones.
+- **Delete** your own message by pointing at it. Whoever started the
+  poker session or the retro, the team's PM in a standup or objectives, and
+  admins can delete anyone's. *Message deleted* stays in its place.
+- **It isn't kept.** The chat lasts as long as the meeting: it goes when the
+  session ends, the retro is finished, the standup's day is over or an admin turns it off, after 12 hours with nobody in it, and when the server restarts.
+  It is never saved, and isn't in backups, exports, Search or History.
+
+An admin turns it off per module in *Settings > Modules*, under *Chat in the
+meeting*.
+
 ## Inbox and watching
 
 Behind a sign-in, the **Inbox** in the sidebar (the bell) shows what happened
