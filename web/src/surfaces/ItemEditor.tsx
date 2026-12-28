@@ -25,7 +25,7 @@ import { ItemLink } from './itemLink';
 import { CommitInput, EditOnly, act, Arm, DateIn, DateSay, FeatDot, heldTxt, ItemChip, J, lateTxt, nameOf, RowOwner } from './edparts';
 import { featDone, featLate, featRisk, KindGlyph } from './rowbits';
 import { palNow } from '../styles/palette';
-import { bkMove } from './bkMove';
+import { afterPress, bkMove } from './bkMove';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
 import { useDecOn } from '../state/decisions';
@@ -203,12 +203,15 @@ export function DepBlock({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' 
   const [, bump] = useReducer((n: number) => n + 1, 0), [q, setQ] = useState(''), pickRef = useRef<HTMLButtonElement>(null), qRef = useRef<HTMLInputElement>(null), focusQ = useRef<boolean | null>(null);
   const ls = C.own(it), inh = it.type === 'task' ? C.links(it).filter(l => !it.deps.includes(l)) : [], out = C.succL[it.id] || [], on = edPick === it.id;
   useLayoutEffect(() => { if (focusQ.current === null) return; (focusQ.current ? qRef.current : pickRef.current)?.focus(); focusQ.current = null });
+  const toggle = () => { edPick = on ? null : it.id; setQ(''); focusQ.current = !on; bump() };
+  // Esc closes the search and goes back to its button; the next one closes the editor (#677).
+  const esc = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); toggle() } };
   return <>
     <H>{DEP_TITLE[it.type] + ' '}<span>{ls.length}</span></H>{it.type === 'feat' && ls.length ? <p className="hint">Every task in it waits on these.</p> : null}
     <div className="ilist">{ls.map(l => <DepCard key={l.id} C={C} n={it} l={l} bump={bump} />)}{!ls.length && !inh.length ? <p className="muted">None yet.</p> : null}</div>
     {inh.length ? <><p className="hint">{`Set on feature ${C.lbl[it.parent!]}. Change them there:`}</p><div className="ilist">{inh.map(l => <ItemChip key={l.id} C={C} d={l.id} all l={l} />)}</div></> : null}
-    <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={() => { edPick = on ? null : it.id; setQ(''); focusQ.current = !on; bump() }}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
-    {on ? <div id="pickw" className="pickw"><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
+    <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={toggle}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
+    {on ? <div id="pickw" className="pickw" onKeyDown={esc}><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" aria-controls="pick" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
     {it.type === 'feat' ? null : <><H>{'Waiting on this '}<span>{out.length}</span></H><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
   </>;
 }
@@ -380,7 +383,7 @@ function taskParts(p: Parts): [ReactNode, ReactNode[]] {
     const s = C.step[id], orn = it.rel && it.rel !== '-' ? relName(S, it.rel) : '', rk = C.rank[id];
     const body = <>
       {dock ? <>
-        <div className="two">{f.st}<PsF it={it} f="sprint" id="f-sprint" onPick={v => bkMove(id, v, null, false)} /></div>
+        <div className="two">{f.st}<PsF it={it} f="sprint" id="f-sprint" onPick={v => afterPress(() => bkMove(id, v, null, false))} /></div>
         <div className="two">{f.sp}{f.prio}</div>{f.prioH}
         <div className="two">{f.feat}{f.rel}</div>
         <LabelsField S={S} it={it} />
@@ -438,7 +441,7 @@ function featParts(p: Parts): [ReactNode, ReactNode[]] {
       <DepBlock C={C} it={it} />
     </>, [
     <EdBox key="flow" k="flow" title="Waits on and waiting on this" say={`waits on ${waits.length}, ${feeds.length} waiting on this`}><FeatFlow C={C} it={it} /></EdBox>,
-    <EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'color'].filter(Boolean).join(', ')}>{key}{psRow(it)}{f.color}</EdBox>]];
+    <EdBox key="det" k="det" title="Details" say={[kk, psSay(it), it.color && 'Color set'].filter(Boolean).join(', ')}>{key}{psRow(it)}{f.color}</EdBox>]];
 }
 function objParts(p: Parts): [ReactNode, ReactNode[]] {
   const { C, it, id, owner, key, kk } = p;

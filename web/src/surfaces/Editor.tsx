@@ -31,7 +31,8 @@ export function shutEditor() {
   const v = store.get().v, a = document.activeElement as HTMLElement | null, dr = document.getElementById('dr');
   if (a && dr && a !== dr && dr.contains(a)) a.blur();
   setView({ drShut: v.sel });
-  edBack(v, v.sel, null, false);
+  // On the Backlog a field left just now may have moved the row, so focus waits for it to be drawn in its new place.
+  if (v.view === 'backlog') requestAnimationFrame(() => edBack(v, v.sel, null, false)); else edBack(v, v.sel, null, false);
 }
 /** Focus goes back to where the editor was opened from (editor.js edBack). */
 export function edBack(v: ViewState, id: string | null, rid: string | null, cal: boolean) {
@@ -50,7 +51,7 @@ function useOutsideClose() {
     let press: { x: number; y: number } | null = null;
     // #poker: a task's panel stays open beside a poker round while cards are picked (#809).
     const inPanel = (t: Element) => !t.isConnected || !!t.closest('#dr,#hp,.drh,.gnw,.ov,.lnh,.hsb,[role=dialog],#poker');
-    const sig = () => { const v = store.get().v; return [v.sel, v.qe, v.selRel, v.calOpen, v.histOpen, v.importOpen].join() };
+    const sig = () => { const v = store.get().v; return [v.sel, v.drShut, v.qe, v.selRel, v.calOpen, v.histOpen, v.importOpen].join() };
     const down = (e: PointerEvent) => { press = e.button === 0 && e.isPrimary !== false && !inPanel(e.target as Element) ? { x: e.clientX, y: e.clientY } : null };
     let tUp: number | undefined, tClose: number | undefined;
     const up = () => { clearTimeout(tUp); tUp = window.setTimeout(() => { press = null }, 0) }, cancel = () => { press = null };

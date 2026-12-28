@@ -11,6 +11,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useBack } from './back';
+import { IconButton } from './controls';
 import { InDialog } from './menus';
 
 type Outside = { preventDefault: () => void; target: EventTarget | null };
@@ -35,6 +36,7 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   // Without its own close handler a dialog gives focus back to what opened it (useBack): Radix does only for its Trigger.
   const openFocus = (e: Event) => { name(); if (!onCloseAutoFocus) back.onOpenAutoFocus(e); onOpenAutoFocus?.(e) };
   const closeFocus = onCloseAutoFocus ?? back.onCloseAutoFocus;
+  const esc = () => { if (onEscape?.() === 'nudge') setNudge(n => n + 1) };
   // The hint goes once the form is back as it was (or the dialog closes).
   if (nudge && (!dirty || !open)) setNudge(0);
   const outside = dismiss === 'any' ? undefined : (e: Outside) => {
@@ -48,9 +50,11 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
       <Dialog.Overlay className={top ? 'ov top' : 'ov'} id={ovId} ref={ov}>
         <Dialog.Content ref={box} className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
           data-nudge={nudge ? nudge % 2 : undefined} data-live={live ? '' : undefined}
-          onEscapeKeyDown={onEscape ? e => { e.preventDefault(); if (onEscape() === 'nudge') setNudge(n => n + 1) } : dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
+          onEscapeKeyDown={onEscape ? e => { e.preventDefault(); esc() } : dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
           onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
           <InDialog value>{children}</InDialog>
+          {/* Last, so the dialog's own first control still takes focus. A .flush dialog lays out its own header. */}
+          {dismiss === 'none' || !onClose || className?.split(' ').includes('flush') ? null : <IconButton icon="x" className="quiet dlg-x" label="Close" onClick={onEscape ? esc : onClose} />}
           {/* Always present, so the status region exists before its text arrives; a new span per nudge is announced each time. */}
           {dismiss === 'form' ? <p className="dlg-nudge" role="status">{nudge ? <span key={nudge}>You have unsaved changes: Save or Cancel</span> : null}</p> : null}
         </Dialog.Content>

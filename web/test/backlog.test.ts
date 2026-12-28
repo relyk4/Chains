@@ -55,6 +55,13 @@ describe('backlogAdd', () => {
     expect(S.prio).toEqual(['c', 'a', 'n']);
     expect(ids(backlogSections(backlogTasks(C(S)), null)[0]!.tasks)).toEqual(['c', 'a', 'n']);
   });
+  test('last below tasks nobody ranked, and below those a filter hides', () => {
+    const S = norm({ prio: ['a'], items: [{ id: 'o', type: 'obj', parent: null, name: 'O' }, { id: 'f', type: 'feat', parent: 'o', name: 'F' }, it('a', { sprint: 'S1', owner: 'Jo' }), it('b', { sprint: 'S1' }), it('c', { sprint: 'S1' })] })!;
+    const c = recalc(S, { ...V, flt: { hide: [], compact: true, owners: ['Jo'] } }).C, n = norm({ items: [it('n')] })!.items[0]!; n.parent = 'f';
+    expect(ids(backlogTasks(c))).toEqual(['a']);
+    backlogAdd(S, c, backlogTasks(c, null, true), n, 'S1');
+    expect(ids(backlogTasks(C(S)))).toEqual(['a', 'b', 'c', 'n']);
+  });
   test('in the Backlog it has no sprint', () => { expect(add(UNPLANNED).items.find(i => i.id === 'n')!.sprint).toBeUndefined() });
 });
 
@@ -70,13 +77,13 @@ describe('backlogPlace', () => {
     expect(S.prio).toEqual(['c', 'b', 'a']);
     const T = place('e', UNPLANNED, null);
     expect(T.items.find(i => i.id === 'e')!.sprint).toBeUndefined();
-    expect(T.prio).toEqual(['c', 'a', 'e']);
+    expect(T.prio).toEqual(['c', 'a', 'b', 'e']);
   });
-  test('to a section\'s end: only the moved task is ranked, after the section\'s last ranked one', () => {
+  test('to a section\'s end: last in it, after its ranked tasks and its unranked ones', () => {
     const S = place('e', 'S1', null);
     expect(S.items.find(i => i.id === 'e')!.sprint).toBe('S1');
     expect(S.prio).toEqual(['c', 'a', 'e']);
-    expect(place('b', 'Old', null).prio).toEqual(['c', 'a', 'b']);
+    expect(place('b', 'Old', null).prio).toEqual(['c', 'a', 'e', 'b']);
   });
   test('a drop where it already is changes nothing', () => {
     const list = backlogTasks(C(plan()));
@@ -91,13 +98,13 @@ describe('backlogPlace', () => {
 });
 
 describe('rankPlace', () => {
-  test('ranks the tasks above the drop too, so it lands where dropped; at the end only it, after the last ranked', () => {
+  test('ranks the tasks above the drop too, so it lands where dropped, at the end too', () => {
     const S = plan(), c = C(S);
     rankPlace(S, c, ['c', 'a', 'b'], 'e', 'b');
     expect(S.prio).toEqual(['c', 'a', 'e']);
     const T = plan();
     rankPlace(T, C(T), ['c', 'a', 'b'], 'e', null);
-    expect(T.prio).toEqual(['c', 'a', 'e']);
+    expect(T.prio).toEqual(['c', 'a', 'b', 'e']);
     const U = plan();
     rankPlace(U, C(U), ['c', 'a'], 'b', 'c');
     expect(U.prio).toEqual(['b', 'c', 'a']);
