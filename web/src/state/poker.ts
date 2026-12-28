@@ -5,6 +5,7 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
+import { copyLink } from './clipboard';
 import { POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
@@ -122,9 +123,7 @@ export async function endSession() {
 }
 const inviteLink = (id: string) => `${location.origin}${location.pathname}#poker=${id}`;
 export function copyInvite(id: string) {
-  const link = inviteLink(id);
-  // No clipboard (a plain-http page, or permission refused): say so, with the link to copy by hand.
-  Promise.resolve().then(() => navigator.clipboard.writeText(link)).then(() => toast('Invite link copied.'), () => toast('Couldn\'t copy the invite link. Copy it by hand: ' + link));
+  void copyLink(inviteLink(id), 'Invite link copied.', 'Couldn\'t copy the invite link. Copy it by hand:');
 }
 
 /** The story the page shows, which a vote or a move is for. */
