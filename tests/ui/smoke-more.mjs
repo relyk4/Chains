@@ -1710,7 +1710,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       press('ArrowDown', t); await settle(); press('Enter', t); await settle(); t.blur(); await settle(); await saved();
       const x = (await mplan()).data.raid?.[0], to = opts[1].dataset.lto;
       ok(x.notes.endsWith(`[[item:${to}]] `) && x.items.length === 2 && x.items[1] === to && $(`[data-ltview=raid-notes] .lt-chip[data-link="${to}"]`),
-        'Enter inserts the link, adds the item to Linked items and shows it as a chip')}
+        'Enter inserts the link, adds the item to Linked items and shows it as a chip');
+      ok(!$('[data-ltview=raid-notes]').closest('[aria-hidden]') && $('[data-ltview=raid-notes] .lt-chip').tabIndex === 0, 'the chip is a Tab stop and not hidden from a screen reader (#648)');
+      $('[data-ltview=raid-notes] .lt-chip').click(); await until(() => d.activeElement?.id === 'f-name', 'focus on the name of the item a chip opened by key (#648)');
+      $('#raid-btn').click(); await until(() => $('#raid-links [data-go]'), 'the entry again')}
     const linked = r.items[0];
     $('#raid-links [data-go]').click(); await settle();
     ok(!$('#raids') && $(`[data-id="${linked}"] [data-raid=late]`), 'a linked item opens in the plan with a red RAID flag');
@@ -1749,6 +1752,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(await until(() => $(`#pf-chart [data-pf-plan="${id}"] .pf-ph b`)?.textContent === name, 'the new name in the Portfolio', 5000).then(() => true, () => false), 'a plan renamed just before opening the Portfolio shows there with its new name');
     await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
     ok($$('#pf-chart .pf-k-obj').length > 0 && $('#pf-chart .pf-k-rel'), 'the Portfolio shows objectives and releases');
+    ok(/\d, \d+ of \d+ tasks done$/.test($('#pf-chart .pf-bar[tabindex="0"]')?.getAttribute('aria-label')), 'a Portfolio bar takes focus and says its dates (#648)');
     // #636: no plan ticked, or a pick of plans you can no longer see, shows No plans picked, never every plan
     $('#pf-pick-btn').click(); await settle();
     for (const b of $$('#pf-pick [data-pf][aria-checked=true]')) {b.click(); await settle()}
