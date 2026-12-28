@@ -11,6 +11,7 @@ import { IconButton } from '../ui/controls';
 import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 
 const open = cell(false);
@@ -64,19 +65,14 @@ function StatusesDialog({ S, onClose }: { S: Plan; onClose: () => void }) {
       <p className="hint">The statuses a task can have in this plan, in Board column order; drag a status by its grip to reorder. Each belongs to a category, which decides what it means for dates, links and progress. Changing a status's category moves its tasks with it; a removed status's tasks take the first status of their category.</p>
       <SortableList ids={rows.map(r => r.id)} onMove={mv} name={id => rows.find(r => r.id === id)?.name.trim() || 'Status'}
         overlay={id => { const r = rows.find(x => x.id === id); return r ? <div className="drag-card"><Ico n="grip" />{`${label(r)} · ${ST_CATS.find(([c]) => c === r.cat)?.[1] ?? ''}`}</div> : null }}>
-        <ul className="cf-rows">{rows.map((r, i) => <StatusRow key={r.id} r={r} used={used(r.id)} set={p => set(i, p)} remove={() => setRows(rs => rs.filter((_, j) => j !== i))}
+        <ul className="cards">{rows.map((r, i) => <StatusRow key={r.id} r={r} used={used(r.id)} set={p => set(i, p)} remove={() => setRows(rs => rs.filter((_, j) => j !== i))}
           move={{ up: i ? () => mv(r.id, i - 1) : undefined, down: i < rows.length - 1 ? () => mv(r.id, i + 1) : undefined }} />)}</ul>
       </SortableList>
       <div className="btns">
         <button type="button" className="btn sm" id="st-add" disabled={rows.length >= MAX_ST} onClick={() => setRows(rs => [...rs, { id: nid(), name: '', cat: 'doing', fresh: true }])}><Ico n="plus" />Add status</button>
         <button type="button" className="btn sm quiet" id="st-reset" onClick={() => setRows(DEF_ST.map(s => ({ ...s })))}>Use the defaults</button>
       </div>
-      {err ? <p className="ferr" id="st-err" role="alert">{err}</p> : null}
-      <div className="btns">
-        <span className="grow"></span>
-        <button type="button" className="btn" id="st-cancel" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn pri" id="st-save">Save</button>
-      </div>
+      <FormFoot id="st" err={err} ok="Save" onCancel={onClose} />
     </form>
   </DialogShell>;
 }

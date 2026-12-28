@@ -63,6 +63,9 @@ try {
   cells[3].focus(); await press('Backspace');
   await press('q');
   ok(filled() === 'ZZZQZZZ_' && A.d.activeElement === cells[4], 'and the next character goes in there: ' + filled());
+  // Typed with no pause: the box has moved on before the next key (it went missing).
+  cells[3].focus(); await press('Backspace'); void press('w');
+  ok(filled() === 'ZZZWZZZ_' && A.d.activeElement === cells[4], 'and the box after it takes the next key at once: ' + filled()); await settle();
   await press('ArrowLeft');
   ok(A.d.activeElement === cells[3], 'the left arrow moves a box back');
   A.typeTo(cells[7], 'Z'); await settle();

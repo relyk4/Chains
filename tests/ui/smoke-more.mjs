@@ -152,6 +152,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         ok(!pop() && w.document.activeElement === $('#gridv .gt') && at(f, 'status').getAttribute('aria-haspopup') === 'dialog' && !!$('#gridv td.gsel'), 'Esc closes it and goes back to the cell'); await undoAll(1);
         await openSrc(f, 'sp'); for (const c of kids) {const i = pop().querySelector(`[data-src="${at(c, 'name').dataset.id}"]`); commit(i, '4.5'); await settle()}
         ok(at(f, 'sp').textContent === String(4.5 * kids.length) && at(kids[0], 'sp').textContent === '4.5' && $('.gsp-t').textContent.includes(String(4.5 * kids.length)), 'story points set in a feature\'s popover add up in its cell'); await shut(); await undoAll(kids.length);
+        await openSrc(f, 'status'); $('#more-btn').click(); await settle(); {const m = $('#more'), was = !pop() && !!m?.contains(d.activeElement); await shut(); ok(was && !$('#more'), 'opening More closes it, and More stays open with the focus')}
         await openSrc(f, 'step'); const step = c => parseInt(at(c, 'step').textContent), was = kids.map(step); pop().querySelector('[data-shift="1"]').click(); await settle();
         ok(kids.every((c, i) => step(c) === was[i] + 1), 'a feature\'s tasks move a step later together: ' + kids.map(step).join()); await shut(); await undoAll(1); ok(kids.every((c, i) => step(c) === was[i]), 'and one Undo puts them back');
         await openSrc(kids[0], 'flags'); ok($('#gs-due') && pop().querySelector('[data-src]'), 'Flags opens the item\'s status and target end'); await sel(pop().querySelector('[data-src]'), 'blocked'); ok(/Blocked/.test(at(kids[0], 'flags').textContent) && $('#gs-blocker'), 'Blocked from there shows its flag and asks what blocks it'); await shut(); await undoAll(1);
@@ -825,7 +826,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
     // Carrying a card (#972): someone else deletes the one above it; that waits for the drop, which then moves nothing.
     {$('[data-view=story]').click(); await settle();
-      const was = await (await fetch(url)).json(), list = $$('#smv .sm-list').find(l => l.querySelectorAll('.sm-card').length > 1), [first, second] = [...list.querySelectorAll('.sm-card')].map(c => c.dataset.id);
+      const was = await (await fetch(url)).json(), list = $$('#smv .stack').find(l => l.querySelectorAll('.sm-card').length > 1), [first, second] = [...list.querySelectorAll('.sm-card')].map(c => c.dataset.id);
       const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})})};
       const space = async () => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code: 'Space', key: ' ', bubbles: true, cancelable: true})); await settle()}, card = i => $(`#smv .sm-card[data-id="${i}"]`);
       card(second).parentElement.querySelector('.drag-handle').focus(); await space();
