@@ -81,7 +81,7 @@ export function itemGroups(ctx: Ctx, C: Computed, S: Plan, at: At, to: (at: At) 
   if (at.step === 'owner') {
     const ps = store.get().ownerOut?.people, all = planOwners(C, ps?.map(p => p.name)), cur = ownKey(n.owner);
     const rows = all.filter(o => has(ws, o)).map(o => one('v' + o, <Avatar name={o} id={ps?.find(p => p.name === o)?.id} />, o, ownKey(o) === cur, put('owner', o, `now with ${o}`)));
-    if (!ws.length || has(ws, 'No one')) rows.unshift(one('v', ico('user'), 'No one', !cur, put('owner', '', `no ${ownerWord(n)}`)));
+    if (!ws.length || has(ws, 'No one')) rows.push(one('v', ico('user'), 'No one', !cur, put('owner', '', `no ${ownerWord(n)}`)));
     if (typed && !all.some(o => ownKey(o) === ownKey(typed))) rows.push(one('+', ico('plus'), `Use “${typed}”`, false, put('owner', typed, `now with ${typed}`)));
     return group(rows);
   }

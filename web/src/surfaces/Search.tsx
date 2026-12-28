@@ -131,7 +131,7 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
     const box = list.current, end = box?.querySelector<HTMLElement>('[data-grow]'); if (!box || !end) return;
     if (end.getBoundingClientRect().top < box.getBoundingClientRect().bottom + NEAR) grow(end.dataset.grow!);
   };
-  return <Cmd label={step && n ? stepTitle(C, n, step.step) : LABEL} groups={groups.map(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => o.key))} reset={`${step?.id ?? ''}/${step?.step ?? ''}/${q}`} className="qf-cmd"
+  return <Cmd label={step && n ? stepTitle(C, n, step.step) : LABEL} groups={groups.map(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => o.key))} start={n && !q ? groups[0]?.rows.find(o => o.on)?.key : undefined} reset={`${step?.id ?? ''}/${step?.step ?? ''}/${q}`} className="qf-cmd"
     onKeyDown={(e, marked) => {
       const mod = e.ctrlKey || e.metaKey;
       if (e.key === 'Enter' && mod) { e.preventDefault(); onMap() }

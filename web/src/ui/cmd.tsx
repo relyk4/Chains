@@ -13,15 +13,16 @@ const Base = createContext(''), Active = createContext<string | undefined>(undef
 const rowId = (base: string, key: string) => base + encodeURIComponent(key);
 const all = () => 1;
 
-/** groups: each group's row keys, in the order drawn. reset: marks the first row again when it changes (what is typed). */
-export function Cmd({ label, groups, reset, onKeyDown, children, ...rest }: {
-  label: string; groups: readonly (readonly string[])[]; reset: string; className?: string; children: ReactNode;
+/** groups: each group's row keys, in the order drawn. reset: marks the first row again when it changes (what is typed). start: the row
+ * marked until a key moves it (the value now); without one, the first. */
+export function Cmd({ label, groups, reset, start, onKeyDown, children, ...rest }: {
+  label: string; groups: readonly (readonly string[])[]; reset: string; start?: string | undefined; className?: string; children: ReactNode;
   /** The box's keys, before the list's own; marked is the marked row's key. */
   onKeyDown?: (e: KeyboardEvent, marked: string | undefined) => void;
 }) {
   const base = useId(), [at, setAt] = useState<string | null>(null), [was, setWas] = useState(reset);
   if (was !== reset) { setWas(reset); setAt(null) }
-  const keys = useMemo(() => new Set(groups.flat()), [groups]), first = groups.find(g => g.length)?.[0], sel = at !== null && keys.has(at) ? at : first;
+  const keys = useMemo(() => new Set(groups.flat()), [groups]), first = groups.find(g => g.length)?.[0], sel = [at, start].find(k => k != null && keys.has(k)) ?? first;
   const active = sel === undefined ? undefined : rowId(base, sel);
   useLayoutEffect(() => {
     const el = active && document.getElementById(active); if (!el) return;
