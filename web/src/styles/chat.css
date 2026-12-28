@@ -53,7 +53,7 @@
 .chat-row .btn{flex:none}
 /* The `:name` suggestions, over the messages above the box. */
 .menu.chat-sug{position:absolute;right:var(--s4);bottom:calc(100% + var(--s1));left:var(--s4)}
-.chat-sug>button{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:0 var(--s3);border:0;border-radius:var(--r-2);background:none;color:var(--ink);font:inherit;font-size:var(--t-sm);text-align:left;cursor:pointer}
+.chat-sug>button{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:0 var(--s3);font-size:var(--t-sm)}
 .chat-sug>button[aria-selected=true]{background:var(--accent-soft)}
 /* The emoji picker: a search, eight columns of emoji under their groups' names, and the name of the one you're on. */
 .menu.emo{display:flex;flex-direction:column;gap:var(--s2);width:var(--emo-w);max-width:calc(100vw - var(--s5)*2);padding:var(--s3)}

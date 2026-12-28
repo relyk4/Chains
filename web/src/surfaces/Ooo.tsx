@@ -22,6 +22,7 @@ import { Meter, RowMenu } from '../ui/parts';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { DOW, MONTHS, pl } from '../model/core';
@@ -334,14 +335,10 @@ function OooForm({ form, people: ps, data, onClose }: { form: Form; people: CalP
       <BankNote b={bank} />
       <PtoNote person={person} days={days} entry={form.entry} />
       <label className="field">Note (optional)<input id="ooo-note" maxLength={80} placeholder="Vacation, Training…" value={note} onChange={e => setNote(e.target.value)} /></label>
-      {err ? <p className="ferr" id="ooo-err" role="alert">{err}</p> : null}
-      <div className="btns">
+      {/* An entry needs a working day, new or changed (#586, #840): one without takes no time off, shows nowhere and blocks later bookings. */}
+      <FormFoot id="ooo" err={err} ok={form.entry ? 'Save' : 'Add'} off={busy || backwards || short || (ok && !work.length)} onCancel={onClose}>
         {form.entry ? <button type="button" className="btn danger" id="ooo-del" disabled={busy} onClick={() => void run(() => deleteOoo(form.entry!))}><Ico n="trash" />Delete</button> : null}
-        <span className="grow"></span>
-        <button type="button" className="btn" id="ooo-cancel" onClick={onClose}>Cancel</button>
-        {/* An entry needs a working day, new or changed (#586, #840): one without takes no time off, shows nowhere and blocks later bookings. */}
-        <button type="submit" className="btn pri" id="ooo-save" disabled={busy || backwards || short || (ok && !work.length)}>{form.entry ? 'Save' : 'Add'}</button>
-      </div>
+      </FormFoot>
     </form>
   </DialogShell>;
 }

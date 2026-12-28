@@ -1,13 +1,10 @@
 // Ideas (#390): the ideas of the teams you see, shown in the main area instead of the plan (view state `tool`), behind
 // a sign-in and while its module is on. Add one, vote, set its status, and promote it into a plan you can edit as a
 // task or a feature; a promoted idea links to its item. Most votes first.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { stampDay } from '../../../shared/dates';
-import { norm } from '../model/core';
 import { FACTORS, scoreFrom } from '../../../shared/score';
 import { numIn } from '../model/numText';
-import { api, type PlanDoc } from '../state/api';
-import { useStore } from '../state/hooks';
 import { addIdea, deleteIdea, editIdea, ideas, ideasErr, promoteIdea, retryIdeas, showIdeas, STATUS_LABEL, voteIdea, type Idea, type IdeaScore, type IdeaStatus } from '../state/ideas';
 import { go } from '../state/items';
 import { K, LS } from '../state/prefs';
@@ -22,6 +19,7 @@ import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
+import { PlanField, useEditPlan, usePickedPlan } from './planPick';
 import { ToolPage } from './ToolPage';
 
 const STATUSES = Object.keys(STATUS_LABEL) as IdeaStatus[];
@@ -139,40 +137,26 @@ function PromoteDialog({ idea, onClose }: { idea: Idea | null; onClose: () => vo
   </DialogShell>;
 }
 
-interface Parent { id: string; name: string }
 /** Pick a plan you can edit, a task or a feature, and the feature (or objective) it goes under. */
 function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
-  const plans = useStore(s => s.plans).filter(p => p.my_access !== 'view'), cur = useStore(s => s.cur?.id);
-  const [plan, setPlan] = useState(cur && plans.some(p => p.id === cur) ? cur : plans[0]?.id ?? ''), [type, setType] = useState<'task' | 'feat'>('task');
-  const [items, setItems] = useState<{ plan: string; feats: Parent[]; objs: Parent[] } | null>(null), [parent, setParent] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!plan) return;
-    let live = true;
-    api<PlanDoc>('GET', '/api/plans/' + encodeURIComponent(plan)).then(r => {
-      if (!live) return;
-      const all = norm(r.data)?.items ?? [], of = (t: string) => all.filter(i => i.type === t).map(i => ({ id: i.id, name: i.name || 'Untitled' }));
-      setItems({ plan, feats: of('feat'), objs: of('obj') });
-    }, (e: Error) => toast('Couldn\'t load that plan: ' + e.message));
-    return () => { live = false };
-  }, [plan]);
-  const list = items && items.plan === plan ? (type === 'task' ? items.feats : items.objs) : null, pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';
+  const p = useEditPlan(), { S, err } = usePickedPlan(p.plan), [type, setType] = useState<'task' | 'feat'>('task'), [parent, setParent] = useState(''), [busy, setBusy] = useState(false);
+  const list = S?.items.filter(i => i.type === (type === 'task' ? 'feat' : 'obj')), pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || !pick) return;
     setBusy(true);
-    void promoteIdea(idea.id, { plan, type, parent: pick }, plans.find(p => p.id === plan)?.name ?? 'the plan').then(ok => { setBusy(false); if (ok) onClose() });
+    void promoteIdea(idea.id, { plan: p.plan, type, parent: pick }, p.name).then(ok => { setBusy(false); if (ok) onClose() });
   };
   return <form onSubmit={submit}>
     <h2 id="id-pr-h">Promote to a plan</h2>
     <p>{idea.title}</p>
-    <label className="field">Plan
-      {plans.length ? <Select id="id-pr-plan" value={plan} options={plans.map(p => ({ v: p.id, l: p.name }))} onChange={setPlan} /> : <span className="hint">There's no plan you can edit.</span>}
-    </label>
+    <PlanField id="id-pr-plan" pick={p} />
     <FieldGroup label="Add it as" labelId="id-pr-as">{l => <Segmented aria-labelledby={l} attr="data-as" value={type} onPick={setType} choices={[{ v: 'task', label: 'Task' }, { v: 'feat', label: 'Feature' }]} />}</FieldGroup>
     <label className="field">{type === 'task' ? 'Under the feature' : 'Under the objective'}
       {list && !list.length ? <span className="hint" id="id-pr-none">{`That plan has no ${type === 'task' ? 'features' : 'objectives'} yet.`}</span>
-        : <Select id="id-pr-parent" value={pick} disabled={!list} options={(list ?? []).map(x => ({ v: x.id, l: x.name }))} onChange={setParent} />}
+        : <Select id="id-pr-parent" value={pick} disabled={!list} options={(list ?? []).map(x => ({ v: x.id, l: x.name || 'Untitled' }))} onChange={setParent} />}
     </label>
+    {err ? <p className="ferr" role="alert">{`Couldn't load that plan: ${err}`}</p> : null}
     <div className="btns">
       <button className="btn pri" id="id-pr-ok" type="submit" disabled={busy || !pick}><Ico n="plus" />{type === 'task' ? 'Add task' : 'Add feature'}</button>
       <button className="btn" type="button" onClick={onClose}>Cancel</button>

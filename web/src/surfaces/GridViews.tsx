@@ -17,6 +17,7 @@ import { clearGridFilters, deleteGridView, discardGridView, duplicateGridView, e
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
 import { Tip } from '../ui/Tip';
@@ -115,7 +116,7 @@ function NameDialog({ ask, close }: { ask: Ask; close: () => void }) {
     <form onSubmit={e => { e.preventDefault(); ok() }}>
       <label className="field">Name<input id="gv-name" maxLength={80} value={name} placeholder="My open tasks" onChange={e => setName(e.target.value)} /></label>
       {ask.mode === 'new' ? <CheckRow cls="ckf" id="gv-shared" checked={share} onChange={setShare} inner={<span>Share with everyone who opens this plan</span>} /> : null}
-      <div className="btns"><span className="grow"></span><button type="button" className="btn" id="gv-cancel" onClick={close}>Cancel</button><button type="submit" className="btn pri" id="gv-ok" disabled={!name.trim()}>{ask.mode === 'rename' ? 'Rename' : 'Save'}</button></div>
+      <FormFoot id="gv" okId="gv-ok" ok={ask.mode === 'rename' ? 'Rename' : 'Save'} off={!name.trim()} onCancel={close} />
     </form>
   </DialogShell>;
 }
