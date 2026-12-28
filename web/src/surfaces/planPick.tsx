@@ -46,6 +46,6 @@ export function PlanItemPick<T extends { id: string; label: string }>({ id, lead
   return <>
     <Select id={id + '-plan'} aria-label="Plan" value={gone ? '' : pid} options={[{ v: '', l: lead }, ...plans.map(p => ({ v: p.id, l: p.name || 'Untitled plan' }))]} onChange={setPid} />
     {got ? <Select id={id + '-item'} aria-label="Item" value="" options={[{ v: '', l: got.length ? 'Pick an item' : none }, ...got.map(x => ({ v: x.id, l: x.label }))]} onChange={pick} /> : null}
-    {gone ? <Gone /> : from.err ? <ErrorRetry onRetry={from.retry}>{`Couldn't open that plan: ${from.err}`}</ErrorRetry> : null}
+    {gone ? <Gone /> : from.err ? <ErrorRetry busy={from.busy} onRetry={from.retry}>{`Couldn't open that plan: ${from.err}`}</ErrorRetry> : null}
   </>;
 }
