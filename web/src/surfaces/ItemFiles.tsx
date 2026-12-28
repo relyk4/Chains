@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, apiBlob, download } from '../state/api';
 import { useCanEdit } from '../state/hooks';
-import { store, toast } from '../state/store';
+import { toast } from '../state/store';
+import { useLoad } from '../state/useLoad';
 import { Ico } from '../ui/Icon';
+import { LoadState } from '../ui/parts';
 import { Arm } from './edparts';
 
 interface ItemFile { id: number; name: string; size: number; by_name: string; created: number }
@@ -18,21 +20,9 @@ async function b64(f: File) {
 }
 
 export function ItemFiles({ pid, id, onCount }: { pid: string; id: string; onCount: (n: number) => void }) {
-  const [l, setL] = useState<Listing | null>(null), [failed, setFailed] = useState(''), [busy, setBusy] = useState(false), pick = useRef<HTMLInputElement>(null);
-  const can = useCanEdit(), base = `/api/plans/${encodeURIComponent(pid)}`, live = () => store.get().cur?.id === pid;
-  const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false }, []);
-  // Fetched for the plan and item, and again after each change (n); state is set only after the reply.
-  const [n, setN] = useState(0), load = () => setN(x => x + 1);
-  useEffect(() => {
-    let gone = false;
-    void (async () => {
-      try { const r = await api<Listing>('GET', `${base}/items/${encodeURIComponent(id)}/files`); if (!gone && live()) { setL(r); setFailed(''); onCount(r.files.length) } }
-      catch (e) { if (!gone && live()) setFailed((e as Error).message) }
-    })();
-    return () => { gone = true };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- live() reads the store; base and id are what the list is for
-  }, [base, id, n, onCount]);
+  const can = useCanEdit(), base = `/api/plans/${encodeURIComponent(pid)}`, [busy, setBusy] = useState(false), pick = useRef<HTMLInputElement>(null);
+  const list = useLoad(`${pid}:${id}`, () => api<Listing>('GET', `${base}/items/${encodeURIComponent(id)}/files`)), l = list.data;
+  useEffect(() => { onCount(l ? l.files.length : 0) }, [l, onCount]);
   const upload = async (fs: FileList | null) => {
     if (!fs?.length || !l) return;
     setBusy(true);
@@ -44,18 +34,19 @@ export function ItemFiles({ pid, id, onCount }: { pid: string; id: string; onCou
       catch (e) { no.push(`Couldn't upload ${f.name}: ${(e as Error).message}`) }
     }
     if (no.length) toast(no.join(' '));
-    if (mounted.current) setBusy(false);
+    setBusy(false);
     if (pick.current) pick.current.value = '';
-    load();
+    list.retry();
   };
   const get = async (f: ItemFile) => {
     try { download(f.name, await apiBlob(`${base}/files/${f.id}`)) } catch (e) { toast.err('Couldn\'t download the file: ' + (e as Error).message) }
   };
   const remove = async (f: ItemFile) => {
-    try { await api('DELETE', `${base}/files/${f.id}`); load() } catch (e) { toast.err('Couldn\'t delete the file: ' + (e as Error).message) }
+    try { await api('DELETE', `${base}/files/${f.id}`); list.retry() } catch (e) { toast.err('Couldn\'t delete the file: ' + (e as Error).message) }
   };
-  if (!l) return <p className="muted" data-ifl-state={id}>{failed || 'Loading…'}</p>;
+  if (!l) return <LoadState of={list} what="the files" />;
   return <div className="ifl">
+    <LoadState of={list} what="the files" />
     {l.files.length ? <ul>{l.files.map(f => <li key={f.id}>
       <button type="button" className="lnk ifl-n" data-file={f.id} onClick={() => void get(f)}><Ico n="download" />{f.name}</button>
       <span className="muted">{`${size(f.size)} · ${f.by_name}`}</span>
@@ -70,29 +61,15 @@ export function ItemFiles({ pid, id, onCount }: { pid: string; id: string; onCou
 /** Plan settings' list of files on items no longer in the plan (#417): they still count toward its cap. Download or
  * delete; the section hides when there are none. */
 export function RemovedFiles({ pid, ids }: { pid: string; ids: ReadonlySet<string> }) {
-  const [all, setAll] = useState<(ItemFile & { item: string })[] | null>(null), [failed, setFailed] = useState(''), base = `/api/plans/${encodeURIComponent(pid)}`;
-  const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false }, []);
-  // Fetched for the plan, and again after a delete (n); state is set only after the reply.
-  const [n, setN] = useState(0), load = () => setN(x => x + 1);
-  useEffect(() => {
-    let gone = false;
-    void (async () => {
-      try { const r = await api<{ files: (ItemFile & { item: string })[] }>('GET', `${base}/files`); if (!gone && store.get().cur?.id === pid) { setAll(r.files); setFailed('') } }
-      catch (e) { if (!gone) setFailed((e as Error).message) }
-    })();
-    return () => { gone = true };
-  }, [base, pid, n]);
+  const base = `/api/plans/${encodeURIComponent(pid)}`, list = useLoad(pid, () => api<{ files: (ItemFile & { item: string })[] }>('GET', `${base}/files`));
   const remove = async (f: ItemFile) => {
-    try { await api('DELETE', `${base}/files/${f.id}`); load() } catch (e) { toast.err(`Couldn't delete ${f.name}: ${(e as Error).message}`) }
+    try { await api('DELETE', `${base}/files/${f.id}`); list.retry() } catch (e) { toast.err(`Couldn't delete ${f.name}: ${(e as Error).message}`) }
   };
-  const fs = all?.filter(f => !ids.has(f.item));
-  if (failed) return <p className="muted">{'Couldn\'t list the plan\'s files: ' + failed}</p>;
-  if (!fs?.length) return null;
-  return <><h3>Files on removed items</h3><div className="ifl" id="c-rmfiles"><ul>{fs.map(f => <li key={f.id}>
+  const fs = list.data?.files.filter(f => !ids.has(f.item));
+  return <>{list.err ? <LoadState of={list} what="the plan's files" /> : null}{fs?.length ? <><h3>Files on removed items</h3><div className="ifl" id="c-rmfiles"><ul>{fs.map(f => <li key={f.id}>
     <button type="button" className="lnk ifl-n" data-file={f.id} onClick={() => { apiBlob(`${base}/files/${f.id}`).then(b => download(f.name, b), (e: Error) => toast.err(`Couldn't download ${f.name}: ${e.message}`)) }}><Ico n="download" />{f.name}</button>
     <span className="muted">{size(f.size)}</span>
     <Arm className="btn sm" icon="trash" label="Delete" armed="Click again to delete" tip={`Delete ${f.name}`} onFire={() => void remove(f)} />
   </li>)}</ul>
-    <p className="hint">These were attached to items since deleted. They still count toward the plan's file limit; Undo of the delete would bring them back to their item.</p></div></>;
+    <p className="hint">These were attached to items since deleted. They still count toward the plan's file limit; Undo of the delete would bring them back to their item.</p></div></> : null}</>;
 }

@@ -990,6 +990,15 @@ try {
       ok(B.$('#cal-tab-month')?.getAttribute('aria-selected') === 'true' && B.$('#cal-month')?.textContent.startsWith('January'), 'clicking a cell opens that month in the Month view');
       B.$('#cal-tab-timeoff').click(); await settle()}
     B.$('#cal-tab-team').click(); await settle()}
+  // What a page loads for itself (#1041): a failure says why and offers another try, and a failed refresh keeps what was there.
+  {const down = () => {fake = u => String(u).startsWith('/api/workload') ? Promise.reject(new Error('no network')) : undefined}, shows = () => !!B.$('#wl-err button') + ',' + !!B.$('#wl-note, #wl-none, #wl-noplans');
+    down(); B.$('#cal-tab-work').click(); await until(() => B.$('#wl-err'), 'the failure'); const first = shows();
+    fake = null; const again = B.$('#wl-err button'); again?.focus(); again?.click(); await Promise.resolve(); await Promise.resolve(); const held = again?.getAttribute('aria-disabled') === 'true' && B.d.activeElement === again;
+    await until(() => !B.$('#wl-err') && shows() === 'false,true', 'the workload').catch(() => {}); await settle(); const at = B.d.activeElement;
+    ok(held && /^H[1-3]$/.test(at?.tagName), `Try again keeps the focus while it waits, then its heading has it (#1041): ${held}, ${at?.tagName}`);
+    down(); const o = await api(MO, 'POST', 'ooo', {start: days.at(-1), end: days.at(-1), note: 'Refresh'}); await B.refresh(); await until(() => B.$('#wl-err'), 'the failed refresh').catch(() => {});
+    ok(first === 'true,false' && shows() === 'true,true', `the Workload tab offers Try again when it can't load, and a failed refresh leaves it on screen (#1041): ${first} then ${shows()}`);
+    fake = null; await api(MO, 'DELETE', 'ooo/' + o.id); await B.refresh(); B.$('#cal-tab-team').click(); await settle()}
   // Time off and Capacity are the PM's and admins' (#429): a member gets four tabs; booking PTO shows the balance on that day
   {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year,Workload' && B.$$('.cal-tabs [role=tab]').length === 7, 'a member gets every tab but Time off and Capacity; the PM all seven');
     $('#ooo-add').click(); await settle();
@@ -1067,6 +1076,10 @@ try {
       [...C.$$('#pt-edit button')].find(b => b.textContent === 'Cancel').click(); await settle()}
     C.$('#pt-tab-activity').click(); await settle();
     ok(C.$('#pt-recent') && C.$('#pt-listed #pt-inactive'), 'an admin\'s Activity tab holds Recent changes and Who is listed');
+    {C.$('#pt-tab-people').click(); await settle(); fake = u => /^\/api\/(team\/history|people)\b/.test(String(u)) ? Promise.reject(new Error('no network')) : undefined;
+      C.typeTo(C.$('#pt-q'), 'a'); await until(() => C.$('#pt-panel .err, .pt-panel .err'), 'the failed search').catch(() => {}); const kept = !!C.$('.pt-panel .err button') && !!C.$('#pt-people');
+      C.$('#pt-tab-activity').click(); await until(() => C.$('#pt-recent .err'), 'the failed changes').catch(() => {}); const why = C.$('#pt-recent .err p')?.textContent; fake = null; C.$('#pt-recent .err button')?.click();
+      ok(kept && /^Couldn't load recent changes: ./.test(why) && await until(() => C.$('#pt-log') && !C.$('#pt-recent .err'), 'the changes').then(() => true, () => false), `a search that fails keeps the people listed, and Recent changes offers Try again, which loads them (#1041): ${kept}, ${why}`)}
     C.$('#pt-tab-teams').click(); await settle();
     ok(C.$('#pt-new-open') && C.$$('#pt-teams [data-team] .pt-mo').length === C.$$('#pt-teams [data-team]').length, 'an admin can add a team and open every team');
     C.$('#pt-teams [data-team] .pt-mo').click(); await settle();

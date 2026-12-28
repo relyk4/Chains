@@ -2004,6 +2004,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
 
   // Status report (#332): save one with a summary and RAG, change the plan, and the saved one still reads as it was sent
   {ok($('#rpt-btn'), 'without a sign-in the Status report is in the sidebar');
+    {const f0 = w.fetch; w.fetch = (u, o) => /\/(reports|versions\?limit=2000)$/.test(String(u)) ? Promise.reject(new Error('no network')) : f0(u, o);
+      $('#rpt-btn').click(); await until(() => $$('#rpt .rpt-side .err button').length === 2 && $('#rpt-doc #rpt-prog'), 'both failures and the report').catch(() => {});
+      const n = $$('#rpt .rpt-side .err button').length, none = !!$('#rpt-none'), form = $('#rpt-sum'); w.fetch = f0; for (let i = 0; i < n; i++) {$('#rpt .rpt-side .err button')?.click(); await settle()}
+      ok($('#rpt-sum') === form, 'Try again on the saved reports leaves the report being written on screen (#1041)');
+      ok(n === 2 && !none && $('#rpt-none') && !$('#rpt .err'), `saved reports and versions that can't load each offer Try again, and the page doesn't say there are none (#1041): ${n}, ${none}`)}
     $('#rpt-btn').click(); await until(() => $('#rpt-doc #rpt-prog'), 'the report');
     ok($('#rpt') && $('#rpt-progress') && $('#rpt-ms') && $('#rpt-ext') && $('#rpt-raid')?.textContent.includes('Vendor feed slips') && $('#rpt-dec'), 'the report opens with progress, milestones, externals, and RAID and decisions while those modules are on');
     typeTo($('#rpt-sum'), 'Steady week.'); $('#rpt-rag [data-rag=amber]').click(); await settle();
@@ -2030,11 +2035,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   // Portfolio (#379): the open plan's rows on the shared timeline; a row opens its item in the plan. A plan renamed
   // and straight to the Portfolio, before its autosave, shows there with the new name (#637).
   {const id = w.localStorage.getItem('planner.last'), name = $('#ttl').value + ' renamed';
+    const real = w.fetch, reads = []; w.fetch = (u, o) => {if (String(u).includes('/api/portfolio')) reads.push(u); return real(u, o)};
     typeTo($('#ttl'), name); $('#pf-btn').click();
     ok(await until(() => $(`#pf-chart [data-pf-plan="${id}"] .pf-ph b`)?.textContent === name, 'the new name in the Portfolio', 5000).then(() => true, () => false), 'a plan renamed just before opening the Portfolio shows there with its new name');
     await until(() => $('#pf-chart [data-pf-row] .pf-open'), 'the portfolio');
+    await settle(); ok(reads.length === 1, 'opened with an unsaved edit, the Portfolio is read once, after the save (#1041): ' + reads.length);
     ok($$('#pf-chart .pf-k-obj').length > 0 && $('#pf-chart .pf-k-rel'), 'the Portfolio shows objectives and releases');
     ok(/\d, \d+ of \d+ tasks done$/.test($('#pf-chart .pf-bar[tabindex="0"]')?.getAttribute('aria-label')), 'a Portfolio bar takes focus and says its dates (#648)');
+    // Someone saves the open plan, which moves it up the list, and reading the Portfolio again fails: the chart stays (#1041).
+    {const top = () => $('[data-plan]').dataset.plan, other = $$('[data-plan]').map(b => b.dataset.plan).find(x => x !== id), chart = () => $$('#pf-chart [data-pf-plan]').length;
+      $(`[data-plan="${other}"]`).click(); await until(() => w.localStorage.getItem('planner.last') === other, 'the other plan'); await settle(); typeTo($('#ttl'), $('#ttl').value + ' too'); await saved();
+      $(`[data-plan="${id}"]`).click(); await until(() => w.localStorage.getItem('planner.last') === id, 'the plan again'); await settle(); $('#pf-btn').click(); await until(() => chart(), 'the portfolio again');
+      const before = top(), n = chart(), url = origin + 'api/plans/' + encodeURIComponent(id), sv = await mplan();
+      w.fetch = (u, o) => String(u).includes('/api/portfolio') ? Promise.reject(new Error('no network')) : real(u, o);
+      await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, title: name + ' (theirs)'}, base_rev: sv.rev})});
+      d.dispatchEvent(new w.Event('visibilitychange')); await until(() => $('#pf-retry') && top() === id, 'the failed refresh').catch(() => {}); const kept = chart(); w.fetch = real;
+      const again = $('#pf-retry'); again?.focus(); again?.click();
+      ok(before === other && top() === id && kept === n && await until(() => !$('#pf .err') && $(`#pf-chart [data-pf-plan="${id}"] .pf-ph b`)?.textContent.endsWith('(theirs)'), 'the portfolio read again').then(() => true, () => false), `a failed refresh keeps the Portfolio when the save reorders the plans (#1041): ${kept} of ${n}`)}
     // #636: no plan ticked, or a pick of plans you can no longer see, shows No plans picked, never every plan
     $('#pf-pick-btn').click(); await settle();
     for (const b of $$('#pf-pick [data-pf][aria-checked=true]')) {b.click(); await settle()}

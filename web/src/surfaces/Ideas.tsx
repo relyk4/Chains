@@ -15,7 +15,7 @@ import { Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
+import { Card, CardHead, CardList, CardText, Empty, ErrorRetry, FieldGroup, LoadState, Meta, RowMenu, Skeleton, Toolbar } from '../ui/parts';
 import { Item } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { Board, Matrix } from './Discovery';
@@ -139,8 +139,8 @@ function PromoteDialog({ idea, onClose }: { idea: Idea | null; onClose: () => vo
 
 /** Pick a plan you can edit, a task or a feature, and the feature (or objective) it goes under. */
 function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
-  const p = useEditPlan(), { S, err } = usePickedPlan(p.plan), [type, setType] = useState<'task' | 'feat'>('task'), [parent, setParent] = useState(''), [busy, setBusy] = useState(false);
-  const list = S?.items.filter(i => i.type === (type === 'task' ? 'feat' : 'obj')), pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';
+  const p = useEditPlan(), from = usePickedPlan(p.plan), [type, setType] = useState<'task' | 'feat'>('task'), [parent, setParent] = useState(''), [busy, setBusy] = useState(false);
+  const list = from.data?.items.filter(i => i.type === (type === 'task' ? 'feat' : 'obj')), pick = list?.some(x => x.id === parent) ? parent : list?.[0]?.id ?? '';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (busy || !pick) return;
@@ -156,7 +156,7 @@ function PromoteForm({ idea, onClose }: { idea: Idea; onClose: () => void }) {
       {list && !list.length ? <span className="hint" id="id-pr-none">{`That plan has no ${type === 'task' ? 'features' : 'objectives'} yet.`}</span>
         : <Select id="id-pr-parent" value={pick} disabled={!list} options={(list ?? []).map(x => ({ v: x.id, l: x.name || 'Untitled' }))} onChange={setParent} />}
     </label>
-    {err ? <p className="ferr" role="alert">{`Couldn't load that plan: ${err}`}</p> : null}
+    {from.err ? <LoadState of={from} what="that plan" /> : null}
     <div className="btns">
       <button className="btn pri" id="id-pr-ok" type="submit" disabled={busy || !pick}><Ico n="plus" />{type === 'task' ? 'Add task' : 'Add feature'}</button>
       <button className="btn" type="button" onClick={onClose}>Cancel</button>
