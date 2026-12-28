@@ -72,8 +72,8 @@ function posOf(data: { current?: Record<string, unknown> | undefined } | undefin
 const placeSay = (index: number, size: number, group?: string) => `position ${index + 1} of ${Math.max(size, index + 1)}${group === undefined ? '' : ` in ${group}`}`;
 
 /** keyed: a keyboard drag, whose moves and drop the surface says itself (Said). */
-function announcements(name: (id: Id) => string, keyed: boolean, groupName?: (c: Id) => string): Announcements {
-  const where = (p: Pos | null) => !p ? 'outside the list' : placeSay(p.index, p.size, groupName && p.container !== null ? groupName(p.container) : undefined);
+function announcements(name: (id: Id) => string, keyed: boolean, groupName?: (c: Id) => string, ordered = true): Announcements {
+  const where = (p: Pos | null) => !p ? 'outside the list' : !ordered && groupName && p.container !== null ? groupName(p.container) : placeSay(p.index, p.size, groupName && p.container !== null ? groupName(p.container) : undefined);
   const nm = (x: UniqueIdentifier) => name(sid(x)) || 'Item';
   return {
     onDragStart: ({ active }) => `Picked up ${nm(active.id)} at ${where(posOf(active.data))}.`,
@@ -94,13 +94,19 @@ interface Shared {
   children: ReactNode;
 }
 
-/** While dragging, Esc cancels the drag only: marked handled before a Radix dialog or popover sees it and closes. */
-function useEscGuard(dragging: boolean) {
+let drags = 0;
+/** Whether an item is being carried, by pointer or keyboard: other people's changes wait for the drop (#972). */
+export const carrying = () => drags > 0;
+
+/** While dragging: counts it for carrying(), and Esc cancels the drag only: marked handled before a Radix dialog or
+ * popover sees it and closes. */
+function useDragging(dragging: boolean) {
   useEffect(() => {
     if (!dragging) return;
+    drags++;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') e.preventDefault() };
     window.addEventListener('keydown', k, true);
-    return () => window.removeEventListener('keydown', k, true);
+    return () => { drags--; window.removeEventListener('keydown', k, true) };
   }, [dragging]);
 }
 
@@ -120,7 +126,7 @@ export function SortableList({ ids, onMove, axis = 'y', name, overlay, children 
   // key: where a keyboard drag is, for the key handler; at: the same, to draw it (null: no drag, or a pointer's).
   const key = useRef<number | null>(null), [at, setAt] = useState<number | null>(null), [said, setSaid] = useState('');
   const [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0);
-  useEscGuard(active !== null);
+  useDragging(active !== null);
   const go = (n: number | null) => { key.current = n; setAt(n) };
   const sensors = useDndSensors((e, { active: id, context: { collisionRect, droppableRects } }) => {
     if (key.current === null || !isArrow(e.code)) return;
@@ -153,6 +159,9 @@ export function SortableList({ ids, onMove, axis = 'y', name, overlay, children 
 
 const NONE: readonly Id[] = [];
 const GroupsCtx = createContext<Groups>({});
+const OrderedCtx = createContext(true);
+/** Nothing makes room in a container without an order. */
+const still = () => null;
 const find = (g: Groups, id: Id) => g[id] ? id : id.startsWith(GROUP) ? id.slice(GROUP.length) : Object.keys(g).find(k => g[k]!.includes(id));
 
 /**
@@ -174,17 +183,20 @@ export const groupCollision: CollisionDetection = args => {
  * shows in the container it is over. `onMove(id, toContainer, toIndex)` fires once on drop, only when something moved;
  * toIndex is its index in that container after the move.
  */
-export function SortableGroups({ groups, onMove, name, groupName, overlay, aim = false, children }: Shared & {
+export function SortableGroups({ groups, onMove, name, groupName, overlay, aim = false, ordered = true, children }: Shared & {
   groups: Groups;
   onMove: (id: Id, toContainer: Id, toIndex: number) => void;
   /** The container's name for the screen reader ("…in Doing"). */
   groupName: (container: Id) => string;
   /** Scroll late and slowly at the edges (EDGE_SCROLL). */
   aim?: boolean;
+  /** False when the containers keep no order of their own: an item goes to a container, not to a place in it. */
+  ordered?: boolean;
 }) {
   const [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0), [said, setSaid] = useState('');
   const [live, setLive] = useState<Groups | null>(null), g = live ?? groups;
-  useEscGuard(active !== null);
+  useDragging(active !== null);
+  const where = (at: number, n: number, group: Id) => ordered ? placeSay(at, n, groupName(group)) : groupName(group);
   // A keyboard drag's place and the groups with the item there, for the key handler; carry: one is under way.
   const key = useRef<{ groups: Groups; p: Place } | null>(null), [carry, setCarry] = useState<{ id: Id } | null>(null);
   const sensors = useDndSensors((e, { active: a, context: { droppableContainers } }) => {
@@ -193,12 +205,12 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, aim =
     e.preventDefault();
     const boxes = new Map<Id, Box>();
     for (const c of Object.keys(k.groups)) { const b = droppableContainers.get(GROUP + c)?.node.current?.getBoundingClientRect(); if (b) boxes.set(c, b) }
-    const p = nextPlace(k.groups, k.p, e.code, boxes);
+    const p = nextPlace(k.groups, k.p, e.code, boxes, ordered);
     if (!p) return;
     const next = placed(k.groups, id, p);
     key.current = { groups: next, p };
     setLive(next); setCarry({ id });
-    setSaid(`${name(id) || 'Item'} moved to ${placeSay(p.at, next[p.group]!.length, groupName(p.group))}.`);
+    setSaid(`${name(id) || 'Item'} moved to ${where(p.at, next[p.group]!.length, p.group)}.`);
   });
   const start = ({ active: a, activatorEvent }: DragStartEvent) => {
     const id = sid(a.id), group = find(groups, id), k = byKey(activatorEvent) && group !== undefined;
@@ -214,7 +226,7 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, aim =
     // multi-container example), so the placement settles instead of flipping each frame.
     const dest = g[to]!, oi = dest.indexOf(sid(o.id)), r = a.rect.current.translated;
     const below = oi >= 0 && r !== null && r.top + r.height / 2 > o.rect.top + o.rect.height / 2;
-    const at = oi < 0 ? dest.length : oi + (below ? 1 : 0);
+    const at = oi < 0 || !ordered ? dest.length : oi + (below ? 1 : 0);
     setLive({ ...g, [from]: g[from]!.filter(x => x !== id), [to]: [...dest.slice(0, at), id, ...dest.slice(at)] });
   };
   const end = ({ active: a, over: o }: DragEndEvent) => {
@@ -222,14 +234,14 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, aim =
     stop();
     if (k) {
       const { group, at } = k.p, same = groups[group]?.indexOf(id) === at;
-      setSaid(`${name(id) || 'Item'} dropped ${same ? 'back where it was' : `at ${placeSay(at, k.groups[group]!.length, groupName(group))}`}.`);
+      setSaid(`${name(id) || 'Item'} dropped ${same ? 'back where it was' : `${ordered ? 'at' : 'in'} ${where(at, k.groups[group]!.length, group)}`}.`);
       if (!same) onMove(id, group, at);
       return;
     }
     if (!o || !c) return;
     let list = g[c]!;
     const oi = list.indexOf(sid(o.id)), ai = list.indexOf(id);
-    if (oi >= 0 && oi !== ai) list = arrayMove([...list], ai, oi);
+    if (ordered && oi >= 0 && oi !== ai) list = arrayMove([...list], ai, oi);
     const to = list.indexOf(id);
     if (c !== find(groups, id) || to !== groups[c]!.indexOf(id)) onMove(id, c, to);
   };
@@ -237,9 +249,9 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, aim =
   const hit: CollisionDetection = args => !carry ? groupCollision(args)
     : [{ id: args.droppableContainers.some(d => d.id === carry.id) ? carry.id : GROUP + (find(g, carry.id) ?? '') }];
   return <DndContext sensors={sensors} collisionDetection={hit} autoScroll={aim ? EDGE_SCROLL : true}
-    accessibility={{ announcements: announcements(name, carry !== null, groupName), screenReaderInstructions: INSTRUCTIONS }}
+    accessibility={{ announcements: announcements(name, carry !== null, groupName, ordered), screenReaderInstructions: INSTRUCTIONS }}
     onDragStart={start} onDragOver={over} onDragEnd={end} onDragCancel={() => { stop(); setSaid('') }}>
-    <DurCtx value={ms}><GroupsCtx value={g}><CarryCtx value={carry}>{children}</CarryCtx></GroupsCtx></DurCtx>
+    <DurCtx value={ms}><GroupsCtx value={g}><OrderedCtx value={ordered}><CarryCtx value={carry}>{children}</CarryCtx></OrderedCtx></GroupsCtx></DurCtx>
     <Overlay id={carry ? null : active} ms={ms} render={overlay} />
     <Said>{said}</Said>
   </DndContext>;
@@ -253,9 +265,9 @@ export function SortableGroup({ id, axis = 'y', children }: {
   axis?: 'x' | 'y';
   children: (ids: readonly Id[], dropRef: (el: HTMLElement | null) => void, isOver: boolean) => ReactNode;
 }) {
-  const ids = use(GroupsCtx)[id] ?? NONE;
+  const ids = use(GroupsCtx)[id] ?? NONE, ordered = use(OrderedCtx);
   const { setNodeRef, isOver } = useDroppable({ id: GROUP + id, data: { group: id } });
-  return <SortableContext id={id} items={ids as Id[]} strategy={axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>
+  return <SortableContext id={id} items={ids as Id[]} strategy={!ordered ? still : axis === 'y' ? verticalListSortingStrategy : horizontalListSortingStrategy}>
     {children(ids, setNodeRef, isOver)}
   </SortableContext>;
 }

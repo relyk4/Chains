@@ -34,14 +34,15 @@ function beside(boxes: ReadonlyMap<Id, Box>, from: Id, [dx, dy]: readonly [numbe
 }
 
 /** The place an arrow moves the item at `p` to (`groups` holds it there), or null with none that way. Up and down go
- * through the container, then into the next; left and right go to the container beside it, as far down as fits. */
-export function nextPlace(groups: Groups, p: Place, code: string, boxes: ReadonlyMap<Id, Box>): Place | null {
+ * through the container, then into the next; left and right go to the container beside it, as far down as fits. Without
+ * `ordered`, every arrow goes to another container, at its end: there are no places in one to choose from. */
+export function nextPlace(groups: Groups, p: Place, code: string, boxes: ReadonlyMap<Id, Box>, ordered = true): Place | null {
   const d = DIR[code];
   if (!d) return null;
   const to = p.at + d[1];
-  if (d[1] && to >= 0 && to < (groups[p.group]?.length ?? 0)) return { group: p.group, at: to };
+  if (ordered && d[1] && to >= 0 && to < (groups[p.group]?.length ?? 0)) return { group: p.group, at: to };
   const group = beside(boxes, p.group, d), n = group === null ? 0 : groups[group]?.length ?? 0;
-  return group === null ? null : { group, at: d[0] ? Math.min(p.at, n) : d[1] > 0 ? 0 : n };
+  return group === null ? null : { group, at: !ordered ? n : d[0] ? Math.min(p.at, n) : d[1] > 0 ? 0 : n };
 }
 
 /** The groups with item `id` moved to `p`. */

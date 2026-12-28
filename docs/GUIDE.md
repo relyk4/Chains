@@ -572,7 +572,9 @@ points are done.
   left and right go to the cell beside it, up and down go one place in the
   cell, then on to the next slice. The card shows where it will land, and a
   screen reader says it. Space drops it there; Esc puts it back. Cards on the
-  Board, tasks in the Backlog and ideas on their board move the same way. Or
+  Board and tasks in the Backlog move the same way; ideas on their board go
+  from column to column. While you carry a card, other people's changes wait
+  until you drop it. Or
   focus the card and press Shift
   with an arrow key: left and right change its feature, up and down its slice.
   Or right-click it and pick *Move to*, a feature, then a slice.

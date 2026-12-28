@@ -666,9 +666,10 @@ export async function upToDate(): Promise<boolean> {
 // Drags in progress (map, sizes) register here, so a version never loads under one.
 const dragging: (() => boolean)[] = [];
 export const pollBusyWhen = (f: () => boolean) => { dragging.push(f) };
+export const dragBusy = () => dragging.some(f => f());
 // Someone else's version waits while this page has edits of its own (autosave gets the 409 and the conflict dialog),
 // a save in flight, a focused plan field or a drag.
-const busy = () => !!savingP || conflicted || goneId === state.cur?.id || edited() || typing() || dragging.some(f => f());
+const busy = () => !!savingP || conflicted || goneId === state.cur?.id || edited() || typing() || dragBusy();
 async function pollRun() {
   if (!polling()) return;
   const [list, arch] = await Promise.all([db.list(false, state.cur?.id), state.showArch ? db.list(true) : null]);

@@ -232,6 +232,8 @@ their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list i
 - The layer brings the sensors (pointer after 4 px, touch after a 200 ms press, keyboard: Space or Enter picks up and
   drops, arrows move one place or one container (`dndKeys.ts`), Esc cancels), auto-scroll, plain-words announcements and the drop animation, timed by `--dur`
   and so off under reduced motion.
+- While an item is carried, `carrying()` holds other people's changes (`pollBusyWhen` in App.tsx, `dragBusy()` for lists
+  polled outside the plan). `ordered={false}` on `SortableGroups` is for containers with no order of their own (Ideas).
 - `onMove` fires once, on drop: make one `mutate()` there (or, in a dialog that saves on *Save*, update its draft), so
   Undo sees one step. First user: the Statuses dialog.
 - Dragging needs a one-click alternative (WCAG 2.5.7): keep Move up and Move down buttons, or a menu, beside the grip.

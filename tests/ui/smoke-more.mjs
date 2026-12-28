@@ -813,6 +813,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await fetch(url + '/edits', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({edits: [{op: 'set', id: other, set: {name: 'Edited by Alex'}}]})});
     await check();
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
+    // Carrying a card (#972): someone else deletes the one above it; that waits for the drop, which then moves nothing.
+    {$('[data-view=story]').click(); await settle();
+      const was = await (await fetch(url)).json(), list = $$('#smv .sm-list').find(l => l.querySelectorAll('.sm-card').length > 1), [first, second] = [...list.querySelectorAll('.sm-card')].map(c => c.dataset.id);
+      const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})})};
+      const space = async () => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code: 'Space', key: ' ', bubbles: true, cancelable: true})); await settle()}, card = i => $(`#smv .sm-card[data-id="${i}"]`);
+      card(second).parentElement.querySelector('.drag-handle').focus(); await space();
+      await put(was.data.items.filter(i => i.id !== first)); await check();
+      ok(card(first), 'another person\'s change waits while a card is carried');
+      await space(); await check();
+      ok(!card(first) && card(second) && puts === 0, 'it loads after the drop, which moved nothing as no arrow was pressed');
+      await put(was.data.items); await check(); $('[data-view=map]').click(); await settle()}
     // A date changed in the middle of its text goes in when its box is left (#955). jsdom doesn't fire change on blur, as browsers do.
     {const was = w.localStorage.getItem('planner.clickopens'), row = $(`#grid .lr[data-id="${other}"]`), task = async () => (await (await fetch(url)).json()).data.items.find(t => t.id === other);
       const mid = v => {const i = $('#q-due'); i.focus(); setVal(i, v); i.setSelectionRange(5, 5); i.dispatchEvent(new w.Event('input', {bubbles: true})); i.addEventListener('blur', () => i.dispatchEvent(new w.Event('change', {bubbles: true})), {once: true})};

@@ -43,13 +43,14 @@ export function move(id: string, feat: string, row: string, at?: { id: string; a
   if (!t) return;
   const same = t.parent === feat && M.cell(feat, row).some(x => x.id === id);
   if (same && !at) return;
-  mutate(P => {
+  const done = mutate(P => {
     const x = P.items.find(i => i.id === id), a = at && P.items.find(i => i.id === at.id);
     if (!x) return;
     if (!same) smMove(P, x, feat, row, slice);
     if (a) smPlace(P, x, a, at.after);
+    return true;
   });
-  toast(same ? `${t.name || 'Untitled'} moved` : `${t.name || 'Untitled'} moved to ${C.map[feat]?.name || 'Untitled'}, ${rowName(M, row)}`);
+  if (done) toast(same ? `${t.name || 'Untitled'} moved` : `${t.name || 'Untitled'} moved to ${C.map[feat]?.name || 'Untitled'}, ${rowName(M, row)}`);
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`#smv .sm-card[data-id="${id}"]`)?.focus());
 }
 
@@ -91,7 +92,7 @@ function Body() {
   if (!M.cols.length) return <Empty id="sm-none" icon="storymap">No features yet. Add objectives and features on the map to lay out the story map.</Empty>;
   const total = M.rows.reduce((a, r) => a + r.n, 0), done = M.rows.reduce((a, r) => a + r.done, 0);
   const onMove = (id: string, to: string, i: number) => {
-    const [feat, row] = to.split('\n') as [string, string], list = groups[to]!.filter(x => x !== id), next = list[i], prev = list[i - 1];
+    const [feat, row] = to.split('\n') as [string, string], list = (groups[to] ?? []).filter(x => x !== id), next = list[i], prev = list[i - 1];
     move(id, feat, row, next ? { id: next, after: false } : prev ? { id: prev, after: true } : undefined);
   };
   const cellName = (k: string) => { const [f, r] = k.split('\n'); return `${C.map[f!]?.name || 'Untitled'}, ${rowName(M, r!)}` };
