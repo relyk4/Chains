@@ -61,7 +61,8 @@ Jira. The [README](../README.md) has the short tour.
   to restore.
 - **Baseline compare**: in History > *Versions*, *Compare* on an earlier
   version makes it the baseline. The map shows a dashed ghost where each moved
-  item was and a step badge (+2 later, −1 earlier), and marks new items *New*;
+  item was and a step badge (+2 later, −1 earlier), marks new items *New* and,
+  with a !, a milestone that waits on nothing any more and so lost its step;
   the Gantt shows date changes only: a thin bar under each row whose dates
   changed, at its baseline dates; the Grid
   gets a *Change* column (step, dates, owner, status, links). A bar under the

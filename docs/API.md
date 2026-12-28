@@ -71,7 +71,7 @@ is no identity, so access control is off and every plan is open.
 | GET | `/api/plans/{id}/versions?limit=&before_ts=` | Version list, newest first (`limit` default 200, at most 2000); `before_ts` (#378, epoch seconds) keeps only versions saved before then, 400 `before_ts must be a number` |
 | POST | `/api/plans/{id}/versions` | Named version `{note, base_rev}`; 409 if `base_rev` is given and stale |
 | GET | `/api/plans/{id}/versions/{vid}` | One version's data |
-| POST | `/api/plans/{id}/restore` | Restore `{version_id}` |
+| POST | `/api/plans/{id}/restore` | Restore `{version_id, when?}`; `when` is how the page writes that version's time, for the new version's note (at most 40 characters; without it, the server's own time) |
 | GET | `/api/plans/{id}/changes?item=&limit=&before=` | Change log |
 | GET | `/api/plans/{id}/comments?rev=` | Behind a sign-in (#376): comment counts per item `{rev, counts: {item: n}}`, deleted comments left out; with the current `rev`: `{rev, unchanged: true}`. Without a sign-in every comments path is 404 *Comments need a sign-in proxy (--trust-user-header)* |
 | GET / POST | `/api/plans/{id}/items/{item}/comments?rev=` | An item's thread `{rev, comments}`, oldest first, each `{id, item, by_name, body, created, edited, mine, can_delete}`; with the current `rev`: `{rev, unchanged: true}` / add `{body}` (201, the comment; 400 *A comment needs some words*, *A comment is up to 2000 characters*, or a bad item id; 404 *Item not found* for an id the plan doesn't have; 409 *An item holds up to 500 comments*). Comments aren't plan data: no rev, version or change-log row, and an imported or copied plan starts with none |
