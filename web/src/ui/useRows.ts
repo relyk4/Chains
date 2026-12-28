@@ -1,5 +1,5 @@
 // Drawing only the rows in or near the window (decision 286), on TanStack Virtual, for a long list that scrolls with the
-// page: the Grid, and the Backlog's sections. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
+// page: the Grid, the Backlog's sections and the Gantt. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
 // scrolled to: the caller's pins, the row last focused and the ones Tab goes to from it.
 import { useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
@@ -15,8 +15,8 @@ export interface RowList {
   ids: readonly string[];
   /** What row i looks like: rows of a kind are taken as equally tall until they are drawn. */
   kind: (i: number) => string;
-  /** Whether row i holds something Tab stops at. */
-  stop: (i: number) => boolean;
+  /** Whether row i holds something Tab stops at; one each for parts Tab goes through one after the other. */
+  stops: readonly ((i: number) => boolean)[];
 }
 /** A row to draw, by its place in the list, or the height in px of a run of rows left out; k is that run's React key. */
 export type RowPart = { row: number } | { gap: number; k: string };
@@ -36,16 +36,16 @@ export function tabStops(n: number, stop: (i: number) => boolean, f: number): nu
 /**
  * What to draw of a list whose rows are children of `box`, each with `data-index` and `ref={measure}` while `on`.
  * look: what changes every row's height (compact rows, whole notes). pins: ids of rows to keep drawn. guess: a row's height by kind,
- * for the first draw. all: the rows of every list on the page, when there are several: together they decide whether to.
+ * for the first draw. root: what else of the rows', with their `data-index`, is drawn in, when not in `box` alone. all: the rows of every list on the page, when there are several: together they decide whether to.
  */
-export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess, all = list.ids.length }: { look?: string; all?: number; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
+export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess, root = box, all = list.ids.length }: { look?: string; root?: RefObject<HTMLElement | null>; all?: number; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
   const n = list.ids.length, [print, setPrint] = useState(false), on = all > WHOLE && !print;
   const [margin, setMargin] = useState(0), [tall, setTall] = useState<Record<string, number>>({});
   const [focus, setFocus] = useState<string>(), [want, setWant] = useState<string>();
   const [first] = useState(() => ({ width: innerWidth, height: innerHeight }));
   const at = useMemo(() => new Map(list.ids.map((id, i) => [id, i])), [list]);
   const f = focus === undefined ? -1 : at.get(focus) ?? -1;
-  const keep = on ? [...[...pins, focus, want].map(id => id === undefined ? -1 : at.get(id) ?? -1), ...tabStops(n, list.stop, f)] : [];
+  const keep = on ? [...[...pins, focus, want].map(id => id === undefined ? -1 : at.get(id) ?? -1), ...list.stops.flatMap(stop => tabStops(n, stop, f))] : [];
   const key = useCallback((i: number) => look + ' ' + list.ids[i]!, [list, look]);
   const size = (i: number) => tall[look + list.kind(i)] ?? guess(list.kind(i));
   const v = useWindowVirtualizer<HTMLElement, string>({
@@ -75,11 +75,11 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
   useLayoutEffect(() => { v.measure({ keepMeasured: true }) }, [v, tall]);
   useEffect(() => {
     const el = box.current; if (!on || !el) return;
-    const into = (e: FocusEvent) => { const i = (e.target as Element).closest<HTMLElement>('[data-index]')?.dataset.index; setFocus(i === undefined ? undefined : list.ids[+i]) };
+    const at = root.current ?? el, into = (e: FocusEvent) => { const i = (e.target as Element).closest<HTMLElement>('[data-index]')?.dataset.index; setFocus(i === undefined ? undefined : list.ids[+i]) };
     // Kept once the focus goes elsewhere: into a menu or popover of the row's, which would close with it.
-    el.addEventListener('focusin', into);
-    return () => { el.removeEventListener('focusin', into) };
-  }, [box, on, list]);
+    at.addEventListener('focusin', into);
+    return () => { at.removeEventListener('focusin', into) };
+  }, [box, root, on, list]);
   // Paper has every row.
   useEffect(() => {
     const go = () => flushSync(() => setPrint(true)), done = () => setPrint(false);

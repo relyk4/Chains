@@ -429,7 +429,7 @@ function Rows({ args, rows, hot, pins, look }: { args: RowArgs; rows: GRow[]; ho
     ids: rows.map(rowKey),
     kind: i => { const r = rows[i]!; return 'add' in r ? 'add' : 'gh' in r ? 'group' : !isItem(r) ? r.type : rowLook(r, cols, gwrap) },
     // A heading's arrow, an Add button or a ticket's link.
-    stop: i => { const r = rows[i]!; return !isItem(r) || !flat && (r.type === 'obj' || r.type === 'feat') || !!tkUrl(S, r) },
+    stops: [i => { const r = rows[i]!; return !isItem(r) || !flat && (r.type === 'obj' || r.type === 'feat') || !!tkUrl(S, r) }],
   }), [rows, cols, gwrap, flat, S]);
   const chg = compared.use(), big = rows.length > WHOLE;
   const wide = useMemo(() => big ? widest(S, C, rows.filter(isItem), cols, px, id => { const d = chg?.byId[id]; return d ? changeParts(d).map(p => p.short) : [] }) : [], [big, S, C, rows, cols, chg]);
