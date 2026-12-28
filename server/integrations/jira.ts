@@ -95,7 +95,7 @@ async function jiraFields(cfg: IntCfg, maps: FieldMapRow[], push: boolean, missi
   for (const m of maps) {
     const byId = JIRA_ID_RE.test(m.jira), want = m.jira.toLowerCase();
     const f = all.find(x => byId ? get(x, "id") === m.jira : str(or(get(x, "name"), "")).toLowerCase() === want);
-    if (!byId && !f) { missing.push(`No Jira field is named "${m.jira}", so ${m.name} was not synced. Check the field mappings in Settings > Modules & Integrations.`); continue }
+    if (!byId && !f) { missing.push(`No Jira field is named "${m.jira}", so ${m.name} was not synced. Check Custom fields in Settings > Integrations > Jira.`); continue }
     const sc = og(f, "schema", {}), custom = str(or(get(isDict(sc) ? sc : {}, "custom"), ""));
     out.set(m.name, { id: byId ? m.jira : str(at(f, "id")), adf: cloud && (custom.endsWith(":textarea") || ["description", "environment"].includes(m.jira)) });
   }
@@ -272,7 +272,7 @@ export const Jira: Provider = {
     if (Object.hasOwn(ch, "start")) {
       // An epic's (or any issue's) Start (#557) goes to the admin's start date field; Jira has none of its own.
       await step(out, "Jira", "start", async () => {
-        if (!truthy(cfg.start_field)) throw new IntError("Set the start date field in Settings > Modules & Integrations > Jira");
+        if (!truthy(cfg.start_field)) throw new IntError("Set the start date field in Settings > Integrations > Jira > Fields and new issues");
         await call(cfg, "PUT", `issue/${k}`, { fields: { [str(cfg.start_field)]: or(ch.start, null) } });
       });
     }
@@ -303,7 +303,7 @@ export const Jira: Provider = {
   },
 
   async create(cfg, it) {
-    if (!truthy(cfg.project)) throw new IntError("Set the project key for new issues in Settings > Modules & Integrations > Jira");
+    if (!truthy(cfg.project)) throw new IntError("Set the project key for new issues in Settings > Integrations > Jira > Fields and new issues");
     if (!allow(cfg).map(a => a.toUpperCase()).includes(String(cfg.project).toUpperCase())) {
       throw new IntError("The project for new issues must be one of the allowed projects");
     }

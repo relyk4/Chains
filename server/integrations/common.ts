@@ -1,6 +1,7 @@
 // Pieces every provider shares: the admin's allow-list, normalized issue records, git paths and keys.
 import { D, get, isDict, or, str, strip, stripChars, truthy, W, WS, type Dict, type JsonVal } from "../compat";
 import { IntError, type IntCfg } from "./http";
+import { CFG } from "../config";
 import { MAX_SP } from "../../shared/plan";
 
 export const INT_MAX = 2000;   // issues per pull, so one huge scope can't fill the database
@@ -25,9 +26,15 @@ export function allow(cfg: Dict): string[] {
   return (v ? String(v) : "").split(new RegExp(`[${WS},]+`)).filter(a => a);
 }
 
+/** The 429's text for a Sync now pressed again within CFG.sync_gap. */
+export function recentSay(): string {
+  const s = CFG.sync_gap;
+  return `Synced moments ago. Try again in ${s === 30 ? "half a minute" : s < 60 ? `${s} ${s === 1 ? "second" : "seconds"}` : s < 90 ? "a minute" : `${Math.round(s / 60)} minutes`}.`;
+}
+
 export function needAllow(cfg: Dict, label: string): void {
   if (!allow(cfg).length) {
-    throw new IntError(`No projects are allowed for ${label} yet. An admin sets them in Settings > Modules & Integrations.`);
+    throw new IntError(`No projects are allowed for ${label} yet. An admin sets them in Settings > Integrations.`);
   }
 }
 
@@ -93,7 +100,7 @@ const SEG_RE = new RegExp(`^[${W}.\\-]{1,100}(?=\\n?$)`, "u");
 export function gitPath(p: string, what: [string, string]): string {
   const segs = stripChars(p, "/").split("/");
   if (segs.length < 2 || segs.some(s => !SEG_RE.test(s) || s === "." || s === "..")) {
-    throw new IntError(`Enter a ${what[0]} path, like ${what[1]}, optionally followed by milestone:Name`);
+    throw new IntError(`Enter a ${what[0]} path, like ${what[1]}, optionally followed by milestone:Title`);
   }
   return segs.join("/");
 }
@@ -104,22 +111,32 @@ export function gitEntry(a: string, max = Infinity): boolean {
   return segs.length <= max && segs.every(s => SEG_RE.test(s) && s !== "." && s !== "..");
 }
 
+/** The first read of a project's own address: a 404 there means the path, not the base URL. */
+export async function findProject<T>(label: string, what: string, path: string, read: Promise<T>): Promise<T> {
+  try {
+    return await read;
+  } catch (e) {
+    if (e instanceof IntError && e.status === 404) throw new IntError(`${label} has no ${what} ${path}, or its token can't see it. Check the path.`, 404);
+    throw e;
+  }
+}
+
 /** The path is one of the admin's allowed owner/repo entries, or inside an allowed group prefix. */
 export function gitAllowed(cfg: Dict, path: string, label: string): string {
   needAllow(cfg, label);
   const low = path.toLowerCase();
   if (!allow(cfg).some(a => low === stripChars(a.toLowerCase(), "/") || low.startsWith(stripChars(a.toLowerCase(), "/") + "/"))) {
-    throw new IntError(`${path} is not in the projects an admin allowed for ${label}`);
+    throw new IntError(`${path} is not in the ${label === "GitHub" ? "repositories" : "projects"} an admin allowed for ${label}`);
   }
   return path;
 }
 
 const SCOPE_RE = new RegExp(`^([^${WS}]+)(?:[${WS}]+milestone:[${WS}]*(.+))?(?=\\n?$)`, "u");
 
-/** Split "owner/repo milestone:Name" into [path, milestone or ""]. */
+/** Split "owner/repo milestone:Title" into [path, milestone or ""]. */
 export function refScope(scope: string, what: [string, string]): [string, string] {
   const m = SCOPE_RE.exec(strip(scope));
-  if (!m) throw new IntError(`Enter a ${what[0]} path, like ${what[1]}, optionally followed by milestone:Name`);
+  if (!m) throw new IntError(`Enter a ${what[0]} path, like ${what[1]}, optionally followed by milestone:Title`);
   return [gitPath(m[1]!, what), strip(m[2] ?? "")];
 }
 

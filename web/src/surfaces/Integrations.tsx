@@ -19,6 +19,8 @@ import { GitlabHook, readHook } from './IntGitlabHook';
 export interface IntItem {
   kind: string; label: string; enabled: boolean; can_write: boolean; can_create: boolean;
   deployment: string; deployments: [string, string][]; fields: string[]; hints: Record<string, string>;
+  /** The plan fields its pulls set. */
+  owns: string[];
   cloud_base?: string; base_url?: string; has_token?: boolean; tested?: { ok: boolean; message: string; ts: number };
   interval: number; allow?: string; scope_hint?: string; insecure?: boolean; allow_http?: boolean;
   /** Jira only (#201): every team and the board its Calendar sprints come from ("" for none). */
@@ -32,21 +34,40 @@ export interface IntItem {
   [k: string]: unknown;
 }
 export interface Intg { enabled: boolean; admin: boolean; admin_ok: boolean; admin_from?: string; items: IntItem[]; calendar?: CalAdmin; webhook?: HookAdmin }
-/** The line under a card's buttons: a message (bad: an error), or with no message the last test's result. */
-interface Say { text: string; bad?: boolean }
+/** The line under a card's buttons: a message (bad: an error; field: the field it is about, which shows it instead),
+ * or with no message the last test's result. */
+export interface Say { text: string; bad?: boolean; field?: string }
 
 const INTIV: [number, string][] = [[0, 'Off (only when you click Sync now)'], [5, 'Every 5 minutes'], [15, 'Every 15 minutes'], [30, 'Every 30 minutes'], [60, 'Every hour'], [240, 'Every 4 hours'], [1440, 'Once a day']];
 const tok = () => SS.get(K.intAdmin);
 export const intApi = <T,>(m: string, u: string, b?: unknown) => api<T>(m, u, b, tok() ? { 'X-Admin-Token': tok() } : undefined);
 
+/** Says a refused Save on the field the server named, and moves there; on the status line when it named none. */
+export function refused(a: IntApi, kind: string, e: ApiError) {
+  const field = typeof e.body?.field === 'string' ? e.body.field : undefined;
+  if (field === 'project') a.setOpen(o => ({ ...o, [kind]: true }));
+  a.setSay(x => ({ ...x, [kind]: { text: e.message, bad: true, field } }));
+  // After the render that marks it (and unfolds its group).
+  if (field) setTimeout(() => [...document.querySelectorAll<HTMLElement>(`#ap-intb [data-int="${kind}"] [data-fk="${field}"]`)].find(f => !f.closest('[data-pane][hidden]'))?.focus());
+}
+/** What the status line says: a refusal shown on its field is only pointed to. */
+export const sayText = (s?: Say) => !s ? '' : s.field ? 'Not saved. Check the marked field.' : s.text;
+/** A field's marks: aria-invalid and its error's id while the refusal names it, and the key it is found by. */
+export const fieldBad = (kind: string, k: string, s?: Say) => {
+  const bad = s?.field === k, id = `int-${kind}-${k}-err`;
+  return { attrs: { 'data-fk': k, 'aria-invalid': bad || undefined, 'aria-describedby': bad ? id : undefined }, err: bad ? <p className="hint ferr" id={id}>{s.text}</p> : null };
+};
+
 /** Integrations state, owned by the Settings page; each visit starts from the server's values. */
 export function useIntegrations(showTab: () => void) {
   const [intg, setIntg] = useState<Intg | null>(null), [err, setErr] = useState('');
-  // on: cards switched on in this tab that the server refused to turn on yet (no base URL), so they show their settings.
+  // on: cards switched on in this tab but not saved yet, or that the server refused to turn on, so they show their settings.
   const [on, setOn] = useState<Record<string, boolean>>({});
   const [say, setSay] = useState<Record<string, Say>>({});
   const [gen, setGen] = useState<Record<string, number>>({});
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  // open: cards whose New issues group is unfolded, so a Save, which remounts the card, leaves it as it was.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const warned = useRef(false);
   const load = async () => {
     let v: Intg | null = null;
@@ -63,7 +84,7 @@ export function useIntegrations(showTab: () => void) {
     void load();
   }, [up]);
   return {
-    intg, err, on, say, gen, dirty, load, redraw, setOn, setSay, setIntg,
+    intg, err, on, say, gen, dirty, open, load, redraw, setOpen, setOn, setSay, setIntg,
     markDirty: (kind: string) => { if (!dirty[kind]) setDirty(d => ({ ...d, [kind]: true })) },
     /** Back and Escape: a card with unsaved edits holds the page once and says so; leaving again drops the edits. */
     canClose() {
@@ -82,18 +103,22 @@ export type IntApi = ReturnType<typeof useIntegrations>;
 
 export function Chip({ p, on }: { p: IntItem; on: boolean }) {
   if (!p.enabled) return <span className="chip">{on ? 'Not saved yet' : 'Off'}</span>;
+  // On, but with nothing it may do yet: never the green Read only.
+  if (!p.has_token) return <span className="chip">No token yet</span>;
+  if (!p.allow) return <span className="chip">Nothing allowed yet</span>;
   return p.can_write ? <span className="chip late"><Ico n="alert" />Can write</span> : <span className="chip ok"><Ico n="check" />Read only</span>;
 }
 
 /** The card's field builders: text inputs, the token input and checkboxes, all read back by `data-ik` on Save. */
-function fieldMakers(p: IntItem, locked: boolean, dirty: () => void) {
+function fieldMakers(p: IntItem, locked: boolean, s: Say | undefined, dirty: () => void) {
+  const bad = (k: string) => fieldBad(p.kind, k, s);
   // Settings values are the server's strings, numbers and booleans.
   // eslint-disable-next-line @typescript-eslint/no-base-to-string
   const val = (k: string) => String(p[k] ?? '');
-  const tf = (k: string, l: string, ph: string, ty = 'text', hint = '') => <div><label className="field">{l}<input data-ik={k} type={ty} defaultValue={val(k)} placeholder={ph} autoComplete="off" disabled={locked} /></label>{hint ? <p className="hint">{hint}</p> : null}</div>;
-  const token = (l: string, sayT: string) => <div><label className="field">{l}<input data-ik="token" type="password" defaultValue="" placeholder={p.has_token ? 'Saved. Type a new token to replace it' : 'Paste a token'} autoComplete="new-password" disabled={locked} /></label><p className="hint">{p.has_token ? <><Ico n="check" /> A token is saved on the server. </> : null}{sayT}</p></div>;
+  const tf = (k: string, l: string, ph: string, ty = 'text', hint = '') => <div><label className="field">{l}<input data-ik={k} type={ty} defaultValue={val(k)} placeholder={ph} autoComplete="off" disabled={locked} {...bad(k).attrs} /></label>{bad(k).err}{hint ? <p className="hint">{hint}</p> : null}</div>;
+  const token = (l: string, sayT: string) => <div><label className="field">{l}<input data-ik="token" type="password" defaultValue="" placeholder={p.has_token ? 'Saved. Type a new token to replace it' : 'Paste a token'} autoComplete="new-password" disabled={locked} {...bad('token').attrs} /></label>{bad('token').err}<p className="hint">{p.has_token ? <><Ico n="check" /> A token is saved on the server. </> : null}{sayT}</p></div>;
   const ck = (k: string, l: React.ReactNode, sayT: React.ReactNode, extra?: { disabled?: boolean; checked?: boolean; onChange?: (v: boolean) => void }) => <div className="ifw"><CheckRow cls="ckf" data-ik={k} {...(extra?.checked !== undefined ? { checked: extra.checked } : { defaultChecked: !!p[k] })} onChange={v => { dirty(); extra?.onChange?.(v) }} disabled={extra?.disabled ?? locked} inner={<span>{l}<span className="hint">{sayT}</span></span>} /></div>;
-  return { tf, token, ck, dirty };
+  return { tf, token, ck, bad, dirty };
 }
 
 /** One tracker: a head row (name, chip, switch); while on, its settings in deployment panes, permissions and actions. */
@@ -102,9 +127,10 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
   const on = p.enabled || !!a.on[p.kind], s = a.say[p.kind];
   const put = async (b: Record<string, unknown>) => { const n = await intApi<IntItem>('PUT', '/api/integrations/' + encodeURIComponent(p.kind), b); a.setIntg(g => g && { ...g, items: g.items.map(x => x.kind === p.kind ? n : x) }); a.setOn(o => { const c = { ...o }; delete c[p.kind]; return c }); return n };
   const adminLost = async (e: ApiError) => { await a.load(); a.setSay(x => ({ ...x, [p.kind]: { text: e.message } })) };
-  // The On switch saves at once. A tracker never set up opens its settings instead, and Save turns it on.
+  // The On switch saves at once. A tracker never set up (no address, or neither token nor allowed projects) opens its
+  // settings instead, and Save turns it on.
   const toggle = async (want: boolean) => {
-    if (want && !p.base_url && !p.cloud_base) { a.setOn(o => ({ ...o, [p.kind]: true })); a.redraw(p.kind, { text: `Fill in the settings below, then Save to turn ${p.label} on.` }); return }
+    if (want && (!p.base_url && !p.cloud_base || !p.has_token && !p.allow)) { a.setOn(o => ({ ...o, [p.kind]: true })); a.redraw(p.kind); return }
     try { await put({ enabled: want }); a.redraw(p.kind) }
     catch (err) { const e = err as ApiError; if (e.body?.admin) { await adminLost(e); return } a.setOn(o => { const c = { ...o }; if (want) c[p.kind] = true; else delete c[p.kind]; return c }); a.redraw(p.kind, { text: e.message }) }
   };
@@ -121,33 +147,39 @@ function Card({ p, locked, a }: { p: IntItem; locked: boolean; a: IntApi }) {
     if (p.fields.includes('field_map')) b.field_map = readFieldMap(c);
     try { await put(b); a.redraw(p.kind, { text: 'Saved.' }) }
     // A refused save keeps what was typed and says why under the buttons; only a lost admin unlock reloads.
-    catch (err) { const e = err as ApiError; if (e.body?.admin) await adminLost(e); else a.setSay(x => ({ ...x, [p.kind]: { text: e.message, bad: true } })) }
+    catch (err) { const e = err as ApiError; if (e.body?.admin) await adminLost(e); else refused(a, p.kind, e) }
   };
   // Testing touches only the status line, so unsaved edits in this card stay.
+  const [testing, setTesting] = useState(false);
   const test = async () => {
+    if (testing) return;
+    setTesting(true);
     a.setSay(x => ({ ...x, [p.kind]: { text: 'Testing…' } }));
     try { await intApi('POST', `/api/integrations/${encodeURIComponent(p.kind)}/test`, {}); await a.load(); a.setSay(x => { const n = { ...x }; delete n[p.kind]; return n }) }
     catch (err) { const e = err as ApiError; if (e.body?.admin) await adminLost(e); else a.setSay(x => ({ ...x, [p.kind]: { text: e.message, bad: true } })) }
+    setTesting(false);
   };
-  const f = fieldMakers(p, locked, () => a.markDirty(p.kind)), { ck } = f;
+  const f = fieldMakers(p, locked, s, () => a.markDirty(p.kind)), { ck } = f;
   const [canCreate, setCanCreate] = useState(!!p.can_create);
-  const status = s ? s.text : p.tested ? <>{p.tested.ok ? <Ico n="check" /> : <Ico n="alert" />}{`${p.tested.message} (${ago(p.tested.ts)})`}</> : '';
+  const failed = s ? s.bad : p.tested && !p.tested.ok;
+  const status = s ? sayText(s) : p.tested ? <>{p.tested.ok ? <Ico n="check" /> : <Ico n="alert" />}{`${p.tested.message} (${ago(p.tested.ts)})`}</> : '';
   const hd = <div className="icard-hd"><h4>{p.label}</h4><Chip p={p} on={!!a.on[p.kind]} /><span className="grow"></span><Checkbox role="switch" className="tgl" data-ion="" aria-label={'Use ' + p.label} checked={on} disabled={locked} onChange={v => void toggle(v)} /></div>;
   if (!on) return <div className="icard off" data-int={p.kind} ref={ref}>{hd}{s ? <p className="hint ferr" role="status">{s.text}</p> : null}</div>;
   return <div className="icard" data-int={p.kind} ref={ref} data-dirty={a.dirty[p.kind] ? '' : undefined}
     onInput={e => { if ((e.target as HTMLElement).matches('[data-ik],[data-ib],[data-ig]')) a.markDirty(p.kind) }}>
     {hd}
+    {p.enabled ? null : <p className="hint">{`Fill in the settings below, then Save to turn ${p.label} on.`}</p>}
     <div className="icard-dep"><Segmented aria-label={`${p.label} deployment`} attr="data-idep" value={dep} onPick={v => { a.markDirty(p.kind); setDep(v) }} choices={p.deployments.map(([v, l]) => ({ v, label: l }))} /></div>
     <Connection p={p} dep={dep} locked={locked} f={f} markDirty={() => a.markDirty(p.kind)} />
-    <Issues p={p} locked={locked} f={f} />
-    {p.kind === 'gitlab' ? <GitlabHook has={!!p.has_hook} locked={locked} ck={ck} /> : null}
+    <Issues p={p} locked={locked} f={f} open={!!a.open[p.kind]} onOpen={o => a.setOpen(x => ({ ...x, [p.kind]: o }))} />
+    {p.kind === 'gitlab' ? <GitlabHook has={!!p.has_hook} locked={locked} ck={ck} bad={f.bad('hook_token')} /> : null}
     <h5>Permissions</h5>
     <div className="icard-f">
       {/* Turning writing off also turns creating off; creating needs writing. */}
       {ck('can_write', `Allow writing back to ${p.label}`, <><i>Send changes</i>{` updates ${p.kind === 'github' ? 'open or closed and assignee' : p.kind === 'jira' ? 'status, assignee, due date, Blocks links and custom fields set to Write back' : 'status, assignee, due date and Blocks links'} of issues with a key, logged in History.`}</>, { checked: canWrite, onChange: v => { setCanWrite(v); if (!v) setCanCreate(false) } })}
-      {ck('can_create', 'Also create issues for new tasks', 'For tasks without a ticket key, in the project above.', { checked: canCreate, onChange: setCanCreate, disabled: locked || !canWrite })}
+      {ck('can_create', 'Also create issues for new tasks', `For tasks without a ticket key, in the ${p.kind === 'github' ? 'repository' : 'project'} under ${p.kind === 'jira' ? 'Fields and new issues' : 'New issues'} above.`, { checked: canCreate, onChange: setCanCreate, disabled: locked || !canWrite })}
     </div>
-    <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={locked || !p.enabled} onClick={test}><Ico n="server" />Test connection</button><p className={'hint' + (s?.bad ? ' ferr' : '')} role="status">{status}</p></div>
+    <div className="btns"><button className="btn pri" data-ia="save" disabled={locked} onClick={save}>Save</button><button className="btn" data-ia="test" disabled={locked || !p.enabled} aria-disabled={testing} aria-busy={testing} onClick={() => void test()}><Ico n="server" />{testing ? 'Testing…' : 'Test connection'}</button><p className={'hint' + (failed ? ' ferr' : '')} role="status">{status}</p></div>
   </div>;
 }
 
@@ -171,28 +203,30 @@ function Connection({ p, dep, locked, f: { tf, token, ck }, markDirty }: { p: In
 }
 
 /** Custom fields and where new issues go, and the board (Jira) or group (GitLab) each team's sprints come from. */
-function Issues({ p, locked, f: { tf, dirty } }: { p: IntItem; locked: boolean; f: Fields }) {
+function Issues({ p, locked, f: { tf, bad, dirty }, open, onOpen }: { p: IntItem; locked: boolean; f: Fields; open: boolean; onOpen: (o: boolean) => void }) {
   const h = p.hints || {}, jira = p.fields.includes('email');
   return <>
-    <details className="more"><summary><Ico n="chev-right" c="cv" />{jira ? 'Fields and new issues' : 'New issues'}</summary>
+    <details className="more" open={open} onToggle={e => { if (e.currentTarget.open !== open) onOpen(e.currentTarget.open) }}><summary><Ico n="chev-right" c="cv" />{jira ? 'Fields and new issues' : 'New issues'}</summary>
       <div className="icard-f">{jira ? <>{tf('start_field', 'Start date field', 'customfield_10015')}{tf('epic_field', 'Epic link field (Data Center)', 'customfield_10014')}{tf('sp_field', 'Story points field', 'customfield_10016')}{tf('sprint_field', 'Sprint field', 'customfield_10020')}<p className="hint ifw">Custom fields for start dates, older epic links, story points and sprints. Leave them blank if you don't use them; story points then use customfield_10016.</p>
         {tf('project', 'Project key for new issues', h.project || '')}{tf('issue_type', 'Issue type for new issues', 'Task')}</> : tf('project', 'Where new issues go', h.project || '')}</div>
     </details>
     {p.fields.includes('field_map') ? <FieldMap map={p.field_map ?? []} locked={locked} dirty={dirty} /> : null}
     {jira ? <><h5>Sprints for the Calendar</h5>
       <p className="hint">The Jira board each team's sprints and completed story points come from, by its number (in the board's address, rapidView=12 or boards/12). The board must be in an allowed project. Planned SP stay manual.</p>
-      {p.boards?.length ? <div className="icard-f">{p.boards.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ib={t.team_id} inputMode="numeric" defaultValue={t.board_id} placeholder="No board" autoComplete="off" disabled={locked} /></label></div>)}</div>
+      {p.boards?.length ? <div className="icard-f">{p.boards.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ib={t.team_id} inputMode="numeric" defaultValue={t.board_id} placeholder="No board" autoComplete="off" disabled={locked} {...bad(`boards.${t.team_id}`).attrs} /></label>{bad(`boards.${t.team_id}`).err}</div>)}</div>
         : <p className="hint">There are no teams yet. Add them in People &amp; teams.</p>}</> : null}
     {p.iterations ? <><h5>Sprints for the Calendar</h5>
       <p className="hint">The GitLab group each team's sprints come from as iterations, with completed story points from the weight of closed issues. Add cadence:12 after the group to use one iteration cadence. Iterations need GitLab Premium or Ultimate. Planned SP stay manual.</p>
-      {p.iterations.length ? <div className="icard-f">{p.iterations.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ig={t.team_id} defaultValue={t.scope} placeholder="No group" autoComplete="off" spellCheck={false} disabled={locked} /></label></div>)}</div>
+      {p.iterations.length ? <div className="icard-f">{p.iterations.map(t => <div key={t.team_id}><label className="field">{t.team}<input data-ig={t.team_id} defaultValue={t.scope} placeholder="No group" autoComplete="off" spellCheck={false} disabled={locked} {...bad(`iterations.${t.team_id}`).attrs} /></label>{bad(`iterations.${t.team_id}`).err}</div>)}</div>
         : <p className="hint">There are no teams yet. Add them in People &amp; teams.</p>}</> : null}
   </>;
 }
 
 /** Locked or unlocked as one slim bar: the state, why, and the token field or the button to lock again. */
 function Lock({ locked, a }: { locked: boolean; a: IntApi }) {
-  const [msg, setMsg] = useState(''), field = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState(''), field = useRef<HTMLInputElement>(null), was = useRef(locked);
+  // Unlocking or locking swaps the bar's controls: focus moves to the one that took the pressed one's place.
+  useEffect(() => { if (was.current !== locked) document.getElementById(locked ? 'ap-adm' : 'ap-lock')?.focus(); was.current = locked }, [locked]);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); const v = field.current!.value.trim();
     if (!v) { setMsg('Enter the admin token.'); return }
@@ -204,8 +238,8 @@ function Lock({ locked, a }: { locked: boolean; a: IntApi }) {
     setMsg(`That isn't this server's admin token. It is case-sensitive; compare it with ${where}.`);
     field.current?.setAttribute('aria-invalid', 'true'); field.current?.select();
   };
-  const lock = async () => { SS.del(K.intAdmin); a.setOn({}); await a.load(); setTimeout(() => document.getElementById('ap-adm')?.focus()) };
-  if (!locked) return <div className="ilock"><span className="chip ok"><Ico n="check" />Unlocked</span><span className="ilock-t">Until you lock it or close this tab.</span><button className="btn sm" id="ap-lock" onClick={lock}><Ico n="lock" />Lock</button></div>;
+  const lock = async () => { SS.del(K.intAdmin); a.setOn({}); await a.load() };
+  if (!locked) return <div className="ilock"><span className="chip ok" id="ap-unl"><Ico n="check" />Unlocked</span><span className="ilock-t">Until you lock it or close this tab.</span><button className="btn sm" id="ap-lock" aria-describedby="ap-unl" onClick={lock}><Ico n="lock" />Lock</button></div>;
   return <><form className="ilock" id="ap-admf" onSubmit={submit}><span className="chip">Locked</span><span className="ilock-t" id="ap-admwhy">Only the server's admin can change these. The token is in its start command or environment.</span><span className="ilock-f"><input id="ap-adm" ref={field} type="password" autoComplete="off" placeholder="Admin token" aria-label="Admin token" aria-describedby="ap-admwhy ap-admmsg" /><button className="btn pri sm" id="ap-admgo"><Ico n="unlock" />Unlock</button></span></form><p className={'hint ilock-m' + (msg ? ' ferr' : '')} id="ap-admmsg" role="alert">{msg}</p></>;
 }
 

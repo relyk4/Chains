@@ -2,7 +2,7 @@
 // Milestones become releases; an issue with sub-issues becomes a feature over them. Keys are owner/repo#n.
 import { get, isDict, or, str, strip, truthy, urlencode, W } from "../compat";
 import {
-  at, day, pd, gitAllowed, gitCat, gitEntry, gitKeyOk, INT_MAX, iter, num, og, pages, rec, refKey, refScope, step,
+  at, day, findProject, pd, gitAllowed, gitCat, gitEntry, gitKeyOk, INT_MAX, iter, num, og, pages, rec, refKey, refScope, step,
   type Provider, type Rec, type StepResult,
 } from "./common";
 import { http, IntError, type IntCfg } from "./http";
@@ -48,13 +48,13 @@ export const GitHub: Provider = {
     gitAllowed(cfg, repo, "GitHub");
     const q: [string, unknown][] = [["state", "all"], ["per_page", 100]];
     if (ms) {
-      const allMs = await all(cfg, `repos/${repo}/milestones?state=all`, "milestones");
+      const allMs = await findProject("GitHub", "repository", repo, all(cfg, `repos/${repo}/milestones?state=all`, "milestones"));
       const hit = allMs.filter(m => isDict(m) && get(m, "title") === ms);
       if (!hit.length) throw new IntError(`No milestone called ${ms} in ${repo}`);
       q.push(["milestone", num(get(hit[0], "number"))]);
     }
-    const issues = await pages(page => call(cfg, "GET", `repos/${repo}/issues?${urlencode([...q, ["page", page]])}`),
-      "GitHub answered with something other than a list of issues", i => isDict(i) && !Object.hasOwn(i, "pull_request"));
+    const issues = await findProject("GitHub", "repository", repo, pages(page => call(cfg, "GET", `repos/${repo}/issues?${urlencode([...q, ["page", page]])}`),
+      "GitHub answered with something other than a list of issues", i => isDict(i) && !Object.hasOwn(i, "pull_request")));
     const recs = new Map<string, Rec>();
     for (const i of issues.slice(0, INT_MAX)) {
       const labels = iter(or(get(i, "labels"), [])).map(l => (isDict(l) ? get(l, "name", "") : str(l)));
@@ -105,7 +105,7 @@ export const GitHub: Provider = {
   async create(cfg, it) {
     const project = str(or(cfg.project, ""));
     if (!REPO_RE.test(project) || project.split("/").includes("..")) {
-      throw new IntError("Set the repository for new issues (owner/repo) in Settings > Modules & Integrations > GitHub");
+      throw new IntError("Set the repository for new issues (owner/repo) in Settings > Integrations > GitHub > New issues");
     }
     gitAllowed(cfg, project, "GitHub");
     const r = or(await call(cfg, "POST", `repos/${project}/issues`, { title: or(it.title, "Untitled") }), {});

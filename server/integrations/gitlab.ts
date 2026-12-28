@@ -4,7 +4,7 @@
 // Keys are group/project#iid; epics are group&iid.
 import { get, isDict, or, quote, str, strip, truthy, urlencode, urlparse, type Dict, type JsonVal } from "../compat";
 import {
-  at, day, gitAllowed, gitCat, gitEntry, gitKeyOk, INT_MAX, iter, iterName, num, og, pages, rec, refKey, refScope, spOf, step,
+  at, day, gitAllowed, findProject, gitCat, gitEntry, gitKeyOk, INT_MAX, iter, iterName, num, og, pages, rec, refKey, refScope, spOf, step,
   type Provider, type Rec, type StepResult,
 } from "./common";
 import { db } from "../db";
@@ -122,8 +122,8 @@ export const GitLab: Provider = {
     const pq = quote(proj, "");
     const q: [string, unknown][] = [["scope", "all"], ["per_page", 100]];
     if (ms) q.push(["milestone", ms]);
-    const issues = await pages(page => call(cfg, "GET", `projects/${pq}/issues?${urlencode([...q, ["page", page]])}`),
-      "GitLab answered with something other than a list of issues", isDict);
+    const issues = await findProject("GitLab", "project", proj, pages(page => call(cfg, "GET", `projects/${pq}/issues?${urlencode([...q, ["page", page]])}`),
+      "GitLab answered with something other than a list of issues", isDict));
     const recs: Rec[] = [], linked = iterLinked();
     const epics = new Map<string, JsonVal>();
     for (const i of issues.slice(0, INT_MAX)) {
@@ -208,7 +208,7 @@ export const GitLab: Provider = {
 
   async create(cfg, it) {
     const project = str(or(cfg.project, ""));
-    if (!refKey(project + "#1")) throw new IntError("Set the project for new issues (group/project) in Settings > Modules & Integrations > GitLab");
+    if (!refKey(project + "#1")) throw new IntError("Set the project for new issues (group/project) in Settings > Integrations > GitLab > New issues");
     gitAllowed(cfg, project, "GitLab");
     const body: Record<string, unknown> = { title: or(it.title, "Untitled") };
     if (day(it.due)) body.due_date = day(it.due);

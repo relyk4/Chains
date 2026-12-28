@@ -121,7 +121,7 @@ describe("GitTest", () => {
       expect([code, j]).toEqual([200, { mrs: [
         { ref: "acme/shop!11", title: "MR 11", state: "opened", url: `${git.url}/acme/shop/-/merge_requests/11`, merged_at: null },
         { ref: "acme/shop!12", title: "MR 12", state: "merged", url: `${git.url}/acme/shop/-/merge_requests/12`, merged_at: "2027-03-04T10:00:00Z" },
-      ] }]);
+      ], more: 0 }]);
       for (const k of ["acme/other#7", "acme/shop#99", "acme&2"]) expect((await b.call("GET", url(k)))[0]).toBe(404);
       const other = await planFor("gitlab", "acme/shop milestone:M1"); // its pull returns #7 only
       expect((await b.call("POST", `/api/plans/${other}/sync`))[0]).toBe(200);
@@ -247,6 +247,40 @@ describe("GitTest", () => {
       expect(git.reqs.filter((r) => r.path.includes("..") || r.path.includes("/acme/web"))).toEqual([]);
     },
 
+    async test_merge_requests_past_the_limit_are_counted() {
+      await setupGit("gitlab", { base_url: git.url + "/" }); // its own cache entry, apart from the test above
+      const pid = await planFor("gitlab", "acme/shop milestone:M1");
+      await b.call("POST", `/api/plans/${pid}/sync`);
+      git.glMany = 120;
+      const [, j] = await b.call("GET", `/api/plans/${pid}/sync/mrs?key=${encodeURIComponent("ACME/shop#7")}`);
+      expect([j.mrs.length, j.more]).toEqual([50, 72]);
+    },
+
+    async test_a_mistyped_project_is_named_not_the_base_url() {
+      for (const [kind, want] of [["gitlab", "GitLab has no project acme/nope, or its token can't see it. Check the path."], ["github", "GitHub has no repository acme/nope, or its token can't see it. Check the path."]] as const) {
+        await setupGit(kind);
+        expect((await b.call("POST", `/api/plans/${await planFor(kind, "acme/nope")}/sync`))[1].error).toBe(want);
+      }
+    },
+
+    async test_settings_are_checked_and_the_field_named() {
+      await setupGit("gitlab");
+      const bad = async (kind: string, body: Json) => { const [c, j] = await b.call("PUT", "/api/integrations/" + kind, body); return [c, j.field, j.error] };
+      const write = { can_write: true, can_create: true };
+      expect(await bad("gitlab", { ...write, project: "" })).toEqual([400, "project", "Say where new GitLab issues go, like group/project, before allowing them to be created"]);
+      expect(await bad("gitlab", { ...write, project: "acme" })).toEqual([400, "project", "New GitLab issues need a full path, like group/project"]);
+      expect(await bad("gitlab", { ...write, project: "other/x" })).toEqual([400, "project", "New issues can't go to other/x: it isn't among the projects plans may follow"]);
+      expect(await bad("github", { allow: "acme", project: "acme/a/b" })).toEqual([400, "project", "New GitHub issues need a full path, like owner/repo"]);
+      expect((await bad("gitlab", { allow: "a?b" }))[1]).toBe("allow");
+      for (const [url, why] of [["https://gl.example/?a=1", "can't have a ? part"], ["https://gl.example/#x", "can't have a # part"], ["https://me:pw@gl.example", "can't have a user name or password in it"], ["gl.example", "must be a full https:// address"]] as const) {
+        expect(await bad("gitlab", { base_url: url })).toEqual([400, "base_url", `The base URL ${why}. Enter it like https://gitlab.example.mil.`]);
+      }
+      // Each entry once, separated the way the field says.
+      const [code, j] = await b.call("PUT", "/api/integrations/gitlab", { allow: "acme/shop acme/shop,  other ACME/shop", can_write: true, can_create: true, project: "/acme/shop/" });
+      expect([code, j.allow, j.project, j.can_create]).toEqual([200, "acme/shop, other", "acme/shop", true]);
+      await setupGit("gitlab", { can_write: false });
+    },
+
     async test_an_allow_list_entry_that_can_match_nothing_is_refused_at_save() {
       await setupGit("gitlab");
       const put = async (kind: string, allow: string) => { const [c, j] = await b.call("PUT", "/api/integrations/" + kind, { allow }); return [c, j.error ?? j.allow] };
@@ -271,6 +305,44 @@ describe("GitTest", () => {
       expect((await save({ allow: "acme/shop" }))[1].allow).toBe("acme/shop");
       expect((await save({}))[0]).toBe(400);
       await setupGit("github", { interval: 0 });
+    },
+
+    async test_a_long_allow_list_is_kept_whole_or_refused_never_cut() {
+      const save = async (body: Json) => b.call("PUT", "/api/integrations/github", body);
+      const entries = Array.from({ length: 131 }, (_, i) => `acme/repo-${String(1000 + i)}`); // 1,964 characters with spaces, over 2,000 with commas
+      await setupGit("github", { allow: entries.join(" ") });
+      const [, first] = await b.call("GET", "/api/integrations"), shown = first.items.find((x: Json) => x.kind === "github").allow;
+      expect([entries.join(" ").length <= 2000, shown.length > 2000]).toEqual([true, true]);
+      const [code, j] = await save({ allow: shown, interval: 60 });
+      expect([code, j.interval, j.allow.split(", ")]).toEqual([200, 60, entries]);
+      // Cut at 2,000 characters, this list would end in "acme": every repository of the owner.
+      const pad = Array.from({ length: 130 }, (_, i) => `octo/repo-${1000 + i}`), fill = `octo/${"x".repeat(1995 - pad.join(" ").length - 6)}`;
+      const long = [...pad, fill, "acme/tools"].join(" ");
+      expect(long.slice(0, 2000).split(" ").pop()).toBe("acme");
+      const [c, no] = await save({ allow: long });
+      expect([c, no.field, no.error]).toEqual([400, "allow", "Repositories plans may follow: the list is too long, at most 2000 characters. Allow an owner instead of its repositories one by one."]);
+      const [, all] = await b.call("GET", "/api/integrations");
+      expect(all.items.find((x: Json) => x.kind === "github").allow).toBe(shown);
+      await setupGit("github", { interval: 0 });
+    },
+
+    async test_an_old_project_for_new_issues_does_not_block_other_changes() {
+      const save = async (kind: string, body: Json) => { const [c, j] = await b.call("PUT", "/api/integrations/" + kind, body); return [c, j.field ?? j.interval] };
+      for (const [kind, project] of [["github", "octo"], ["gitlab", "other/x"]] as const) {
+        await setupGit(kind, { can_write: true, can_create: false, project: "" });
+        store(kind, { project });
+        expect(await save(kind, { project, interval: 60, can_write: true, can_create: false })).toEqual([200, 60]);
+        expect(await save(kind, { project, interval: 0, can_write: false })).toEqual([200, 0]);
+        // Turning creating on checks it, sent along or not; so does changing it.
+        expect(await save(kind, { can_write: true, can_create: true })).toEqual([400, "project"]);
+        expect(await save(kind, { project: "elsewhere/y" })).toEqual([400, "project"]);
+      }
+      // Creating already on with nowhere to go.
+      await setupGit("gitlab", { can_write: true, can_create: true, project: "acme/shop" });
+      store("gitlab", { project: "" });
+      expect(await save("gitlab", { project: "", interval: 60, can_write: true, can_create: true })).toEqual([200, 60]);
+      await setupGit("gitlab", { can_write: false, interval: 0, project: "" });
+      await setupGit("github", { can_write: false, project: "" });
     },
 
     async test_gitlab_push_rechecks_the_current_allow_list() {
