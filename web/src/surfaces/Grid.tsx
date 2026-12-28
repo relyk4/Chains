@@ -419,7 +419,7 @@ let meters: ReturnType<typeof textMeter>[] | null = null;
 const px = (t: string, bold: boolean) => (meters ??= [textMeter(document.body, 400), textMeter(document.body, 600)])[bold ? 1 : 0]?.(t) ?? 0;
 /** The table's rows, the ones near the window when there are many. pins: rows to keep drawn wherever the page is. */
 function Rows({ args, rows, hot, pins, look }: { args: RowArgs; rows: GRow[]; hot: Hot; pins: readonly (string | undefined)[]; look: string }) {
-  const box = useRef<HTMLTableSectionElement>(null), { S, C, cols, flat, gwrap } = args;
+  const box = useRef<HTMLTableSectionElement>(null), cur = useStore(s => s.cur?.id), { S, C, cols, flat, gwrap } = args;
   // Each item's row number, and the list as useRows() takes it.
   const nos = useMemo(() => { let n = 0; return rows.map(r => isItem(r) ? ++n : 0) }, [rows]);
   const list = useMemo((): RowList => ({
@@ -430,7 +430,7 @@ function Rows({ args, rows, hot, pins, look }: { args: RowArgs; rows: GRow[]; ho
   }), [rows, cols, gwrap, flat, S]);
   const chg = compared.use(), big = rows.length > WHOLE;
   const wide = useMemo(() => big ? widest(S, C, rows.filter(isItem), cols, px, id => { const d = chg?.byId[id]; return d ? changeParts(d).map(p => p.short) : [] }) : [], [big, S, C, rows, cols, chg]);
-  const { on, parts, measure, shown } = useRows(list, box, { look, pins: [...pins, ...wide], guess });
+  const { on, parts, measure, shown } = useRows(list, box, { look, pins: [...pins, ...wide], guess, place: 'grid ' + cur, under: () => box.current?.closest('table')?.tHead?.querySelector('th')?.getBoundingClientRect().bottom ?? 0 });
   useLayoutEffect(() => { shownRows.grid = shown; return () => { delete shownRows.grid } }, [shown]);
   // Rows drawn while the view is scrolled sideways: their pinned cells follow.
   useLayoutEffect(() => { if (on) hsFit('grid') });

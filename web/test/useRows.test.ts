@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { compute } from '../src/model/compute';
 import { norm } from '../src/model/core';
 import { rowLook, widest } from '../src/model/gridText';
-import { tabStops, withPins } from '../src/ui/useRows';
+import { heldRow, rowAt, tabStops, withPins, type Drawn } from '../src/ui/useRows';
 
 describe('the rows drawn', () => {
   test('the ones near the window and the pinned ones, once each and in order', () => {
@@ -21,6 +21,30 @@ test('Tab finds the rows it would stop at next, however far away', () => {
   expect(tabStops(1000, stop, -1)).toEqual([7, 907]);
   expect(tabStops(1000, stop, 7)).toEqual([7, 907, -1, 107]);
   expect(tabStops(3, () => false, 1)).toEqual([-1, -1, -1, -1]);
+});
+
+describe('the row held still when the list changes', () => {
+  // Rows of 30px from page offset 100; those from 20 on are drawn, and row 0, pinned. The window starts within row 22.
+  const row = (i: number): Drawn => ({ id: 'r' + i, index: i, start: 100 + i * 30, end: 130 + i * 30 }), drawn = [row(0), ...Array.from({ length: 20 }, (_, k) => row(20 + k)), row(90)], from = 100 + 22 * 30 + 10;
+  const held = (ids: string[]) => { const m = new Map(ids.map((id, i) => [id, i])); return heldRow(drawn, from, id => m.get(id))?.id }, all = Array.from({ length: 100 }, (_, i) => 'r' + i);
+  test('the first in sight, with rows added or gone above', () => {
+    expect(held(['new', 'new2', ...all])).toBe('r22');
+    expect(held(all.filter(x => x !== 'r3' && x !== 'r21'))).toBe('r22');
+  });
+  test('the next one still there when that is gone, or has been moved away', () => {
+    expect(held(all.filter(x => x !== 'r22' && x !== 'r23'))).toBe('r24');
+    expect(held(['r22', ...all.filter(x => x !== 'r22')])).toBe('r23');
+    expect(held(['r39'])).toBe('r39');
+  });
+  test('none once the rows in sight are gone, though a pinned one is left, or the list is sorted', () => {
+    expect(held(['r0', 'r90'])).toBeUndefined();
+    expect(held([...all].reverse())).toBeUndefined();
+  });
+  test('none while the list starts in sight', () => expect(heldRow([row(0), row(1)], 50, () => 5)).toBeUndefined());
+});
+test('the row under a height, drawn or not', () => {
+  const rows = [{ start: 100 }, { start: 130 }, { start: 190 }];
+  expect([99, 100, 189, 5000].map(y => rowAt(rows, y))).toEqual([-1, 0, 1, 2]);
 });
 
 describe('the rows that hold the Grid\'s column widths', () => {

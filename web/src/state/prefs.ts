@@ -49,6 +49,8 @@ export const K = {
   /** What's new (#988): what this browser has read without a sign-in, JSON {start, seen}; and per person (0 without a sign-in) the
    * day its corner card was put off. */
   news: 'planner.news', newsLater: (p: number) => 'planner.newslater.' + p,
+  /** Per person here (#990): the step each tour was left at, JSON {id: step}. */
+  newsAt: (p: number) => 'planner.newsat.' + p,
   /** Session only: the integrations admin token. */
   intAdmin: 'planner.intadmin',
   /** Session only, per person and plan (#635): the Status report being written, JSON {rag, summary, burn, rm, since}. */

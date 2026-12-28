@@ -9,6 +9,7 @@ the map's drag layer, the server): `docs/ARCHITECTURE.md`. The look: `docs/DESIG
 web/
   index.html            page template: theme script, app.css, <!--sprite--> (filled from src/sprite.svg), #root, app.js
   scripts/build.ts      Bun.build → dist/ (iife app.js, app.css joined from src/styles/); --watch rebuilds on change
+  pictures/             What's new's pictures (tests/visual/pictures.ts takes them), copied into dist/ as they are
   scripts/radix.ts      generates src/styles/radix.css from @radix-ui/colors
   src/
     styles/             every style: radix.css (generated), tokens.css, then one file per part; palette.ts PAL (docs/DESIGN.md)
@@ -72,8 +73,9 @@ web/
       route.ts          Settings as a page at #settings (#250)
       itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed
       news.ts           What's new (#988): how far you have read, on the server or in this browser
+      tour.ts           the tour that is showing (#990), and the step each was left at
       rules.ts          runs the plan's automation rules after each edit, in the same Undo step (#414)
-    ui/                 Dialog (the modal shell), Confirm (the question before a delete), form (a saving form's busy state and last row), menus (Radix patterns), controls (icon button, panel header, segmented
+    ui/                 Dialog (the modal shell), Avatar, SearchField, cx (joins class names), Confirm (the question before a delete), form (a saving form's busy state and last row), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
     surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
@@ -84,7 +86,7 @@ web/
                         QuickEdit, Bulk (multi-select bar), ContextMenus, Calendar (+ Ooo, OooMonth, OooWeek,
                         OooWeekParts, OooYear, oooDrag, oooWeekDrag, oooPanel, oooTypes, Capacity, Velocity, Plan, TimeOff (+ TimeOffMonths),
                         Holidays, HolidayBank, WhosOut), Poker (+ PokerLobby, PokerRound, PokerAdd), Retro (+ RetroBoard,
-                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ newsGo, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
+                        RetroTask), Chat (+ ChatLog, ChatBox, EmojiPicker; in the meetings), ObjectivesPage (+ PiObjectives), News (+ NewsPicture, Tour, newsGo, newsMine, newsQuiet; the page, the corner card, the sidebar's button); rowbits and shared
                         hold pieces the views share, legend.html the map legend
   test/                 golden.test.ts (model, links, items, exports) and import.test.ts (import, sync) against the
                         classic page's model files, frozen in test/classic/ and run in node:vm; styles.test.ts
@@ -235,6 +237,12 @@ scroll box of its own uses `useWindow.ts`.
   which draws a row at once wherever the page is, and `place(id)`, where it is in the window. Only then look its element up.
 - **Pin what is in use** (the selected cell, an open editor, a popover's anchor): a pinned row stays drawn wherever the page
   scrolls. The row with the focus and the rows Tab goes to next are pinned by the hook.
+- **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
+  it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
+  out from under what is stuck above them.
+- **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
+  it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
+  out from under what is stuck above them.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.

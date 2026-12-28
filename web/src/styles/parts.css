@@ -76,3 +76,11 @@ button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radiu
 .meter.late .meter-f{background:var(--late)}
 
 @media(max-width:900px){.content.pg-narrow{padding:var(--s7) var(--s4);gap:var(--s7)}}
+
+/* Someone's initials (ui/Avatar.tsx): the sidebar's grey, or with .who on their Calendar colour, the accent for a name
+   that is no person here. */
+.av{--av:28px;flex:none;display:inline-grid;place-items:center;width:var(--av);height:var(--av);border-radius:var(--r-full);background:var(--railon);color:var(--railink);font-size:var(--t-xs);font-weight:var(--w-bold);letter-spacing:.02em}
+.av.sm{--av:calc(var(--s6) - var(--s1));letter-spacing:-.02em;line-height:1}
+.av.lg{--av:var(--ctl-sm);letter-spacing:0}
+.av.who{background:color-mix(in srgb,var(--who,var(--accent)) 26%,var(--bg));color:var(--ink)}
+.av .ico{font-size:var(--ico-md)}

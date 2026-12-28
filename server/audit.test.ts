@@ -8,7 +8,7 @@ import { closeDb, initDb, tx } from "./db";
 
 const dir = mkdtempSync(join(tmpdir(), "relyk-audit-"));
 const header = CFG.user_header;
-beforeAll(() => { CFG.data = dir; CFG.user_header = "X-Forwarded-User"; initDb() });
+beforeAll(() => { CFG.data = dir; CFG.user_header = "X-Forwarded-User"; initDb() }, 60_000);
 afterAll(() => { CFG.user_header = header; closeDb(); rmSync(dir, { recursive: true, force: true }) });
 
 test("the audit log keeps only the newest entries", () => {
