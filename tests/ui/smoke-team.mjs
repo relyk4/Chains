@@ -221,10 +221,10 @@ try {
   ok(A.w.document.activeElement === $('#ap-people'), 'Back from People & teams focuses the row that opened it');
   $('#ap-x').click(); await settle();
 
-  // the Calendar button (#103), with the other team tools under the rail's Team heading (#514); the footer holds only you and Settings
+  // the Calendar button (#103), with the other team tools under the rail's Team heading (#514); the footer holds only you, What's new (#988) and Settings
   const teamIds = [...$('#rail-team .rail-grp').children].map(k => k.id), cal = $('#cal-btn');
-  ok(cal && teamIds.join() === 'pf-btn,cal-btn,pio-btn,pk-btn,rt-btn,su-btn,id-btn,db-btn' && [...$('.rail-ft').children].length === 2 && $('.rail-ft #acct-btn') && $('.rail-ft #app-set'),
-    'Team lists Portfolio, the Calendar, Objectives (#357), Scrum poker (#157), Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410); the footer is you and Settings');
+  ok(cal && teamIds.join() === 'pf-btn,cal-btn,pio-btn,pk-btn,rt-btn,su-btn,id-btn,db-btn' && [...$('.rail-ft').children].length === 3 && $('.rail-ft #acct-btn') && $('.rail-ft #news-btn') && $('.rail-ft #app-set'),
+    'Team lists Portfolio, the Calendar, Objectives (#357), Scrum poker (#157), Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410); the footer is you, What\'s new and Settings');
   $('#dec-btn')?.click(); await settle();
   ok(!$('#dec-btn') || $$('#rail .rli.on').length === 1, 'one sidebar row shows as the page at a time');
   // the Dashboard (#486): a widget added from the gallery joins the grid, kept for this person and team
