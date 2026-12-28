@@ -8,7 +8,7 @@ import { stateOf } from '../../../shared/sprintstate';
 import { BCOL_NAME, BCOLS, type BCat } from '../model/board';
 import { localStart } from '../model/burndown';
 import { ownKey, planTeams } from '../model/compute';
-import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, throughput, type FlowCounts, type FlowTask } from '../model/flow';
+import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, perWeek, throughput, type FlowCounts, type FlowTask, type FlowWeek } from '../model/flow';
 import type { Item } from '../model/types';
 import { usePlanHistory, type PlanRef } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
@@ -51,7 +51,7 @@ function Body() {
     if (!log) return null;
     const days = dayRange(start, end), cfd = cumulativeFlow(S.items, log.rows, days, localStart, keep, log.base);
     const done = flowTasks(S.items, log.rows).filter(t => { const d = localDay(t.done); return keep(t) && d >= start && d <= end });
-    return { days, cfd, done, weeks: throughput(done.map(t => localDay(t.done)), start, end) };
+    return { days, cfd, done };
   }, [log, S.items, start, end, keep]);
   const rangeOpts = [...WEEKS.map(w => ({ v: String(w), l: `Last ${w} weeks` })), ...(names.length ? [{ v: 'sprints', l: 'Sprints…' }] : [])];
   const sprintOpts = names.map(n => ({ v: n, l: cal?.titles[n] ?? n }));
@@ -73,7 +73,7 @@ function Body() {
         choices={[{ v: 'cycle', label: 'Cycle time' }, { v: 'lead', label: 'Lead time' }]} />}
         note={time === 'cycle' ? 'Days from first In progress to Done, per task finished in the range.' : 'Days from created to Done, per task finished in the range.'}>
         <Scatter tasks={m.done} time={time} start={start} end={end} /></Card>
-      <Card id="tp" title="Throughput" note="Tasks finished per whole week, from the first Monday in the range."><Bars weeks={m.weeks} /></Card>
+      <Card id="tp" title="Throughput" note="Tasks finished per week, from the first Monday in the range."><Bars weeks={throughput(m.done.map(t => localDay(t.done)), start, end, day)} /></Card>
     </>}
   </section>;
 }
@@ -166,16 +166,17 @@ function Scatter({ tasks, time, start, end }: { tasks: FlowTask[]; time: Time; s
   </figure>;
 }
 
-function Bars({ weeks }: { weeks: { week: string; n: number }[] }) {
+function Bars({ weeks }: { weeks: FlowWeek[] }) {
   const [fig, w] = useChartWidth(W, LEFT * 8), { ticks, y } = scale(Math.max(0, ...weeks.map(x => x.n))), marks = useMarks(weeks.map(x => x.week));
   const band = (w - LEFT - RIGHT) / Math.max(1, weeks.length), bar = Math.max(2, Math.min(24, band - 6));
   const every = Math.max(1, Math.ceil(64 / band)), total = weeks.reduce((s, x) => s + x.n, 0);
+  const avg = perWeek(weeks), part = weeks.some(x => x.part);
   if (!total) return <Empty id="met-tp-none" icon="clock">No task finished in the range while History was kept.</Empty>;
   return <figure className="vel-fig" ref={fig}>
-    <p className="vel-sum" id="met-tp-sum">{`${total} ${total === 1 ? 'task' : 'tasks'} finished, about ${weeks.length ? Math.round(total / weeks.length * 10) / 10 : 0} a week`}</p>
+    <p className="vel-sum" id="met-tp-sum">{`${total} ${total === 1 ? 'task' : 'tasks'} finished${avg === null ? '. No whole week to average yet.' : `, about ${avg} a week${part ? '. The last week isn’t whole, so the average leaves it out.' : ''}`}`}</p>
     <svg className="vel-svg" id="met-tp-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="group" aria-label="Tasks finished per week">
       <Axis w={w} ticks={ticks} y={y} labels={weeks.flatMap((x, i) => (weeks.length - 1 - i) % every === 0 ? [{ x: LEFT + band * i + band / 2, t: monDay(x.week) }] : [])} />
-      <g {...marks.group}>{weeks.map((x, i) => <rect key={x.week} className="vel-done" x={LEFT + band * i + (band - bar) / 2} y={y(x.n)} width={bar} height={y(0) - y(x.n)} data-week={x.week} {...marks.mark(i, `Week of ${monDay(x.week)}: ${x.n}`)} />)}</g>
+      <g {...marks.group}>{weeks.map((x, i) => <rect key={x.week} className={'vel-done' + (x.part ? ' part' : '')} x={LEFT + band * i + (band - bar) / 2} y={y(x.n)} width={bar} height={y(0) - y(x.n)} data-week={x.week} {...marks.mark(i, `Week of ${monDay(x.week)}${x.part ? ' (not whole)' : ''}: ${x.n}`)} />)}</g>
     </svg>
   </figure>;
 }
