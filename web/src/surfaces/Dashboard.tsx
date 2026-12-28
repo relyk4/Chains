@@ -105,7 +105,7 @@ export function Dashboard() {
     const was = own;
     put(null);
     toast('Back to the team\'s layout.', { label: 'Undo', run: () => {
-      if (tid !== null && cachedLayout(me, tid).w) toast('The dashboard has changed since, so your earlier layout can\'t come back.'); else put(was);
+      if (tid !== null && cachedLayout(me, tid).w) toast('You changed the dashboard since, so it stays as it is now. Your earlier layout can\'t come back.'); else put(was);
     } });
   };
   const share = () => {
@@ -121,7 +121,7 @@ export function Dashboard() {
     void set(ok, `The team's default is now this dashboard, with its sizes and settings${skip ? `, less ${pl(skip, 'widget')} whose plan you can't open` : ''}.`,
       made => void api<Board>('GET', '/api/dashboard?team=' + b.team_id).then(n => {
         if (same(n.pins, made.pins)) void set(was, 'The team\'s default is back as it was.');
-        else toast('The team\'s default has changed since, so this can\'t be undone.');
+        else toast('The team\'s default has changed since, so it stays as it is now.');
       }, (e: Error) => toast.err('Couldn\'t change the team\'s default: ' + e.message)));
   };
 
@@ -130,7 +130,7 @@ export function Dashboard() {
   if (widgets?.some(w => w.kind === 'velocity')) off.velocity = 'Already on your dashboard.';
   const teams = (p?.teams ?? []).filter(t => p?.me.role === 'admin' || t.id === p?.me.team_id);
   const editing = dlg && 'set' in dlg ? widgets?.find(w => w.id === dlg.set) ?? null : null;
-  const addBtn = <Tip tip={full && `A dashboard holds ${MAX_WIDGETS} widgets`} wrap={full}><button type="button" className="btn pri" id="db-add" disabled={!widgets || !ready || full} onClick={() => setDlg({ add: true })}><Ico n="plus" /><span className="bl">Add widget</span></button></Tip>;
+  const addBtn = (id: string) => <Tip tip={full && `A dashboard holds ${MAX_WIDGETS} widgets`} wrap={full}><button type="button" className="btn pri" id={id} disabled={!widgets || !ready || full} onClick={() => setDlg({ add: true })}><Ico n="plus" /><span className="bl">Add widget</span></button></Tip>;
 
   return <ToolPage id="dash" className="dash" icon="chart" title="Dashboard" bodyClass="dash-page">
       <Toolbar label="Dashboard">
@@ -138,7 +138,7 @@ export function Dashboard() {
           options={teams.map(t => ({ v: String(t.id), l: t.name }))} /></label> : <span className="dash-team">{b?.team}</span>}
         {own ? <span className="hint" id="db-own">Your layout</span> : null}
         <span className="grow"></span>
-        {addBtn}
+        {addBtn('db-add')}
         <RowMenu id="db-menu" triggerId="db-more" size="md" label="Dashboard options" disabled={!widgets || !ready}>
           <Item id="db-reset" disabled={!own} onSelect={reset}><Ico n="reset" />Reset to the team's layout</Item>
           {b?.can_edit ? <Item id="db-share" onSelect={share}><Ico n="users" />Make this the team's default</Item> : null}
@@ -147,7 +147,7 @@ export function Dashboard() {
       {tid === null ? <Empty id="db-noteam" icon="chart">You are not on a team yet, so there is no dashboard to show.</Empty>
         : !widgets && (err || layErr) ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{`Couldn't load the dashboard: ${err || layErr}`}</ErrorRetry>
         : !widgets ? <ul className="dash-grid" aria-busy="true">{[1, 2, 3].map(i => <li key={i} className="dw"><div className="dw-card"><Skeleton size="fill" label="Loading the dashboard" /></div></li>)}</ul>
-        : !widgets.length ? <Empty id="db-none" icon="chart" title="Your dashboard is empty" framed action={addBtn}>Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Empty>
+        : !widgets.length ? <Empty id="db-none" icon="chart" title="Your dashboard is empty" framed action={addBtn('db-add1')}>Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Empty>
         : <>{layErr ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{`Couldn't load your dashboard layout, so this browser's copy shows. It can be changed once yours has loaded: ${layErr}`}</ErrorRetry> : null}
         <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
           name={id => { const w = widgets.find(x => x.id === id); return w ? titleOf(w) : '' }}

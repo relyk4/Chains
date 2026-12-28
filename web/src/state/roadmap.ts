@@ -15,7 +15,7 @@ import { fileSafe } from '../model/fileName';
 import { cell } from './cell';
 import { pngScale, PW, slice, snapSvg, svgImage } from './mapExport';
 import { plainSvg } from './plainSvg';
-import { usePlanModOn } from './planModules';
+import { planModOn, usePlanModOn } from './planModules';
 import { editView, mutate, onThisPlan, setView, soft, store, toast } from './store';
 import { textMeter } from './textMeter';
 
@@ -259,12 +259,14 @@ export function linkEntry(id: string, ids: string[], decOn: boolean) {
 }
 /** Deletes an entry and its arrows; the toast's Undo puts them back (in its lane, or the first if that lane went too). */
 export function deleteEntry(id: string) {
-  const r0 = store.get().plan.S.roadmap, all = r0?.entries ?? [], e = all.find(x => x.id === id);
+  const { S, C } = store.get().plan, r0 = S.roadmap, all = r0?.entries ?? [], e = all.find(x => x.id === id);
   if (!e) return;
+  // Its name as the chart shows it: a linked one's is its plan item's.
+  const name = showEntry(S, C, e, '', planModOn('decisions')).label.trim();
   const cut = cutEntry(store.get().cur?.id ?? '', all.map(x => x.id), [id], (r0?.arrows ?? []).filter(a => a.from === id || a.to === id));
   mutate(S => { const r = rm(S); r.entries = r.entries.filter(x => x.id !== id); dropArrows(r, new Set([id])) });
   if (rmEdit.get() === id) rmEdit.set(null);
-  toast(`Deleted ${e.label.trim() || 'the ' + RM_KINDS[e.kind].toLowerCase()}`, { label: 'Undo', run: onThisPlan(() => {
+  toast(`Deleted ${name || 'the ' + RM_KINDS[e.kind].toLowerCase()}`, { label: 'Undo', run: onThisPlan(() => {
     const now = store.get().plan.S.roadmap, lane = now?.lanes.find(l => l.id === e.lane) ?? now?.lanes[0];
     if (now?.entries.some(x => x.id === id)) { toast('That entry is already back.'); return }
     if (!lane) { toast('The roadmap has no lanes now, so the entry can\'t go back.'); return }

@@ -982,6 +982,7 @@ while the pointer or the focus is on one. Each has a close button; a swipe to th
   is reaching for.
 - **An Undo takes back its own change only.** By the time it is pressed others may have followed, so `run` puts back
   what it changed, not the whole as it was, and says so when that can't be done any more.
+  When it refuses, it names what stays (`undoThis(what)` for a plan edit, which adds that Ctrl+Z still works).
   Deletions in one list go through `trail()` (`model/trail.ts`): undone in any order, each goes back beside its
   neighbours, and a link between two of them comes back with the last.
 - **Keyboard:** F8 goes to the newest message, from inside a dialog too, and closing it goes back. Esc closes a message
