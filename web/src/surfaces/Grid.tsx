@@ -369,22 +369,30 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
 // drag sets the header's width directly while it moves; the view gets the width once, on release.
 const cwStyle = (w?: number) => w ? { width: w + 'px', minWidth: w + 'px', maxWidth: w + 'px' } : undefined;
 const setCw = (k: string, w: number | null) => editGridView(v => { const c = v.cols.find(c => c.k === k); if (!c) return; if (w === null) delete c.w; else c.w = Math.max(CWMIN, Math.min(CWMAX, Math.round(w))) });
+/** Drag column `k`'s right edge from the grip pressed: `th`, its header, takes the width directly, the view once on release. */
+function dragCw(e: RPointerEvent<HTMLElement>, k: string, th: HTMLElement) {
+  e.stopPropagation(); if (e.button !== 0) return; e.preventDefault();
+  const el = e.currentTarget, x0 = e.clientX, w0 = th.offsetWidth; let w = w0;
+  el.setPointerCapture(e.pointerId);
+  const mv = (ev: PointerEvent) => { w = Math.max(CWMIN, Math.min(CWMAX, w0 + ev.clientX - x0)); Object.assign(th.style, cwStyle(w)) };
+  const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (w !== w0) setCw(k, w) };
+  el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+const edgeTip = (c: Col) => `Drag to resize ${c.l}. Double-click to reset it`;
+/** The half of the previous column's edge that lies in the next header, `cols[i]`'s: pointer only, as the edge itself has the keys. */
+function EdgeTwin({ cols, i }: { cols: Col[]; i: number }) {
+  const c = cols[i - 1];
+  if (!c || c.k === 'name' || c.k === CHG.k) return null;
+  return <div data-tip={edgeTip(c)} className="gcw nx" aria-hidden="true" onPointerDown={e => dragCw(e, c.k, e.currentTarget.parentElement!.previousElementSibling as HTMLElement)} onDoubleClick={e => { e.stopPropagation(); setCw(c.k, null) }} onClick={e => e.stopPropagation()}></div>;
+}
 function ColEdge({ c }: { c: Col }) {
   // The drawn width, for keyboard steps and aria-valuenow when the view sets none.
   const [drawn, setDrawn] = useState(0), ref = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- measuring the laid-out header
   useLayoutEffect(() => { const w = ref.current?.parentElement?.offsetWidth || 0; if (w !== drawn) setDrawn(w) });
   const now = c.cw ?? (drawn || c.w);
-  const down = (e: RPointerEvent<HTMLDivElement>) => {
-    e.stopPropagation(); if (e.button !== 0) return; e.preventDefault();
-    const el = e.currentTarget, th = el.parentElement!, x0 = e.clientX, w0 = th.offsetWidth; let w = w0;
-    el.setPointerCapture(e.pointerId);
-    const mv = (ev: PointerEvent) => { w = Math.max(CWMIN, Math.min(CWMAX, w0 + ev.clientX - x0)); Object.assign(th.style, cwStyle(w)) };
-    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (w !== w0) setCw(c.k, w) };
-    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  };
   const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setCw(c.k, now + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10)) };
-  return <div data-tip={`Drag to resize ${c.l}. Double-click to reset it`} className="gcw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`${c.l} column width`} aria-valuemin={CWMIN} aria-valuemax={CWMAX} aria-valuenow={now} ref={ref} onPointerDown={down} onKeyDown={key} onDoubleClick={e => { e.stopPropagation(); setCw(c.k, null) }} onClick={e => e.stopPropagation()}></div>;
+  return <div data-tip={edgeTip(c)} className="gcw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`${c.l} column width`} aria-valuemin={CWMIN} aria-valuemax={CWMAX} aria-valuenow={now} ref={ref} onPointerDown={e => dragCw(e, c.k, e.currentTarget.parentElement!)} onKeyDown={key} onDoubleClick={e => { e.stopPropagation(); setCw(c.k, null) }} onClick={e => e.stopPropagation()}></div>;
 }
 type Sort = { k: string; dir: 'asc' | 'desc' }[];
 function SortBtn({ c, sort }: { c: Col; sort: Sort }) {
@@ -393,11 +401,11 @@ function SortBtn({ c, sort }: { c: Col; sort: Sort }) {
 }
 const ariaSort = (sort: Sort, k: string) => sort[0]?.k === k ? (sort[0].dir === 'asc' ? 'ascending' : 'descending') : undefined;
 function gridHead(cols: Col[], sort: Sort, nw: number, W: number, wrap: boolean) {
-  return <thead><tr><th className="rn">#</th>{cols.map(c => c.k === 'name'
+  return <thead><tr><th className="rn">#</th>{cols.map((c, i) => c.k === 'name'
     ? <th key={c.k} className="nmc" aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><NameEdge w={nw} W={W} /></th>
-    : c.k === 'notes' ? <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} />{' '}<button data-tip={wrap ? 'Show the first line of each note' : 'Show every note in full'} className="lnk bare gwrapb" data-gwrap="" aria-pressed={wrap}>Wrap</button><ColEdge c={c} /></th>
-    : c.k === CHG.k ? <th key={c.k} className="gchg" style={{ minWidth: c.w + 'px' }}>{c.l}</th>
-    : <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><ColEdge c={c} /></th>)}</tr></thead>;
+    : c.k === 'notes' ? <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} />{' '}<button data-tip={wrap ? 'Show the first line of each note' : 'Show every note in full'} className="lnk bare gwrapb" data-gwrap="" aria-pressed={wrap}>Wrap</button><EdgeTwin cols={cols} i={i} /><ColEdge c={c} /></th>
+    : c.k === CHG.k ? <th key={c.k} className="gchg" style={{ minWidth: c.w + 'px' }}>{c.l}<EdgeTwin cols={cols} i={i} /></th>
+    : <th key={c.k} data-col={c.k} style={cwStyle(c.cw) ?? { minWidth: c.w + 'px' }} aria-sort={ariaSort(sort, c.k)}><SortBtn c={c} sort={sort} /><EdgeTwin cols={cols} i={i} /><ColEdge c={c} /></th>)}</tr></thead>;
 }
 
 type EdProps = { 'aria-label': string; onBlur: () => void };
@@ -440,7 +448,7 @@ function gridBody({ S, C, cols, rows, flat, shut, gsel, ed, msel, gwrap, done, r
     return <tr key={it.id} className={it.type + (msel.includes(it.id) ? ' msel' : '')}><td data-tip="Open in editor" className="rn" data-open={it.id}>{n}</td>{cols.map((c, ci) => {
       const can = cellEditable(it, c.k, ro), isSel = gsel?.id === it.id && gsel.k === c.k, editing = !!ed && ed.id === it.id && ed.k === c.k;
       const body = editing ? <Editor S={S} C={C} it={it} ed={ed} done={done(ed)} /> : null;
-      if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
+      if (ci === 0) return <td key={c.k} className={'nmc ed' + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k="name" data-tip={editing ? undefined : it.name} data-tipcut="" style={{ paddingLeft: gridPad(lvl) + 'px' }}>{body ?? <>
         <Fcs C={C} n={it} />{!flat && (it.type === 'obj' || it.type === 'feat') ? <span className="gcar" data-tog={it.id}><Ico n={it.collapsed ? 'chev-right' : 'chev-down'} /></span> : <span className="gcar"></span>}<KindGlyph C={C} n={it} /><span className={'gcd' + idk(C, it.id)}>{C.lbl[it.id] || ''}</span><CommentBadge id={it.id} />{it.name || <span className="muted">Untitled</span>}</>}</td>;
       return <td key={c.k} className={(can ? 'ed' : 'ro') + (isSel ? ' gsel' : '') + (editing ? ' editing' : '')} data-id={it.id} data-k={c.k} style={c.cw ? { maxWidth: c.cw + 'px' } : undefined} data-tip={c.k === 'notes' && !gwrap && !editing && it.notes ? linksText(it.notes, S, C) : c.k === 'kind' ? kindTxt(it) : undefined} data-tipcut={c.k === 'notes' || c.k === 'kind' ? '' : undefined}>{body ?? (c.k === CHG.k ? <ChangeCell id={it.id} /> : <Cell S={S} C={C} it={it} k={c.k} wrap={gwrap} />)}</td>;
     })}</tr>;

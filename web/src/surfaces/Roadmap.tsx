@@ -120,7 +120,7 @@ export function Roadmap() {
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
   return <ToolPage id="rm" className="rm" bodyClass="rm-body" icon="gantt" title="High-level roadmap" titleId="rm-h" search={false}
-    bar={<><span className="log-pn muted">{S.title}</span>{v ? <RagMenu rag={v.rag} auto={v.auto} edit={edit} /> : null}</>}
+    bar={<><span className="log-pn muted" data-tip={S.title} data-tipcut="">{S.title}</span>{v ? <RagMenu rag={v.rag} auto={v.auto} edit={edit} /> : null}</>}
     end={v && lanes ? <Toolbar label="Roadmap" className="rm-tbar">
       {/* Scale and range are view state: anyone may change them, and they make no revision. */}
       <Segmented id="rm-zoom" aria-label="Time scale" attr="data-rm-z" value={view?.zoom ?? 'month'} onPick={setZoom} choices={ZOOMS} />
