@@ -1667,7 +1667,19 @@ try {
     ok(P.$$('#chat-log .chat-t').length === 1, 'the day\'s standup has a chat of its own, open where the panel was left open');
     P.$('#su-prev').click(); await until(() => P.$('#su-today'), 'the day before'); await settle();
     ok(!P.$('#chat-btn') && !P.$('#chat'), 'a day that is over has no chat');
-    P.close(); Q.close()}
+    Q.close(); // on the chat it asks every second, and a page only opens once the others are quiet
+    // #672: on a team there's one standup to open, so no picker; an admin picks any team or No team; a failed load says so and leaves the placeholder.
+    {const A2 = await page('ada@demo.example', html), G = await page(PAT, html);
+      for (const X of [A2, G]) {X.$('#su-btn').click(); await until(() => X.$('#su-mine'), 'the Standup page')}
+      ok([P, G].every(X => !X.$('#su-team') && X.$('#su-team-name')?.textContent === 'Data platform') && A2.$('#su-team'), 'a member and a PM see their team\'s name and aren\'t offered No team; an admin has the Team picker');
+      await A2.pick(A2.$('#su-team'), 'none'); await until(() => A2.$('#su-none'), 'No team\'s day');
+      ok(A2.$('#su-team').value === 'none' && !A2.$('#su-err'), 'an admin opens No team');
+      const f = G.w.fetch; G.w.fetch = (u, o) => String(u).startsWith('/api/standups') ? Promise.reject(new Error('no network')) : f(u, o);
+      G.$('#su-prev').click(); await until(() => G.$('#su-err'), 'the failed load');
+      ok(G.$('#su-err').textContent.startsWith('Couldn\'t load the standup') && !G.$('#standup [role=status]'), 'a standup that can\'t load says so instead of loading for ever');
+      G.w.fetch = f; G.$('#su-retry').click(); ok(await until(() => !G.$('#su-err') && G.$('#su-mine'), 'the day after Try again'), 'Try again loads it');
+      A2.close(); G.close()}
+    P.close()}
 
   // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
   {await api('ada@demo.example', 'PATCH', 'modules/health', {on: true});

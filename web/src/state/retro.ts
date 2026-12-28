@@ -51,7 +51,7 @@ let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = -Infin
 function later() {
   clearTimeout(pollT);
   if (!on() || document.visibilityState === 'hidden') return;
-  const open = retroBoard.get(), live = open && open.b.finished === null;
+  const open = retroBoard.get(), live = open && open.b.finished === null && store.get().v.retro;
   pollT = setTimeout(() => void poll(), live ? BOARD_MS : store.get().v.retro ? LIST_MS : POLL_MS);
 }
 async function poll() {

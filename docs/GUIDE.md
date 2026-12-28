@@ -1156,6 +1156,8 @@ Settings) shows your team's check-ins for the day.
   way, and how you feel (optional). Do it before the meeting or live in it;
   everyone's check-ins show up within a few seconds. Change it any time that
   day, or up to a week back with the day picker.
+- **Whose standup**: your own team's. People on no team share one. An admin
+  picks any team, or *No team*, at the top.
 - **Who's missing**: the team members who haven't checked in yet are listed
   above the check-ins.
 - **Blockers**: type `#` in a blocker to link an item of the plan you have
