@@ -6,6 +6,7 @@
 import type { KeyResult, Level } from '../../../shared/objectives';
 import { api, ApiError } from './api';
 import { cell } from './cell';
+import { pollChat } from './chat';
 import { setView, toast } from './store';
 import { people } from './team';
 
@@ -50,6 +51,7 @@ async function poll(): Promise<void> {
   const k = watched;
   if (k === null) return;
   if (document.visibilityState !== 'hidden') {
+    void pollChat();
     const n = ++asked, cur = piSection.get();
     try {
       const r = await api<PiSection | { rev: number; unchanged: true }>('GET', `/api/objectives?${q(k)}${same(cur, k) ? `&rev=${cur!.rev}&viewer=${encodeURIComponent(cur!.viewer)}` : ''}`);

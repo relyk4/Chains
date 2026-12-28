@@ -2,7 +2,7 @@
 // pairs the map draws between shown items linked through hidden ones (model/via.ts).
 import { describe, expect, test } from 'bun:test';
 import { norm } from '../src/model/core';
-import { fltN, recalc } from '../src/model/compute';
+import { fltN, recalc, whyHidden } from '../src/model/compute';
 import { viaPairs } from '../src/model/via';
 import type { Flt } from '../src/model/types';
 
@@ -43,6 +43,22 @@ describe('sprint filter', () => {
   });
 });
 
+describe('release and feature filters (#744)', () => {
+  test('a feature keeps its own tasks', () => {
+    expect(shown({ feats: ['f1'] })).toEqual(['a', 'b', 'd']);
+    expect(shown({ feats: ['f1'], owners: [''], hide: ['done'] })).toEqual([]);
+  });
+  test('a release keeps its features\' tasks, but not one that says no release; none finds the rest', () => {
+    const s = S(); s.releases = [{ id: 'r', name: 'R1', target: '', status: 'planned', notes: '' }];
+    s.items.find(i => i.id === 'f1')!.rel = 'r'; s.items.find(i => i.id === 'b')!.rel = '-';
+    const of = (rels: string[]) => { const C = recalc(s, { sel: null, selRel: null, focus: null, view: 'map', relHide: null, relPage: null, flt: { hide: [], compact: true, rels }, who: null }).C; return C.order.filter(t => C.fs!.has(t.id)).map(t => t.id) };
+    expect(of(['r'])).toEqual(['a', 'd']);
+    expect(of([''])).toEqual(['b', 'c']);
+    expect(of(['r', ''])).toEqual(['a', 'b', 'd', 'c']);
+  });
+  test('each counts as one part of the filter', () => { expect(fltN({ hide: [], compact: true, rels: ['r', ''], feats: ['f1'] })).toBe(2) });
+});
+
 describe('via pairs', () => {
   const via = (succ: Record<string, string[]>, hidden: string) => viaPairs(succ, Object.keys(succ), id => !hidden.split(' ').includes(id));
   test('A → B → C with B hidden: A to C via B', () => {
@@ -63,4 +79,11 @@ describe('via pairs', () => {
   test('a pair also linked directly gets none', () => {
     expect(via({ A: ['B', 'C'], B: ['C'], C: [] }, 'B')).toEqual([]);
   });
+});
+
+test('a hidden item says why: its sprint only where the Sprint filter hides it (#616)', () => {
+  const flt: Flt = { hide: ['done'], compact: true, sprints: ['Sprint 5'], owners: ['Jo'] }, C = calc(flt), why = (id: string) => whyHidden(C, { flt }, C.map[id]!).word;
+  expect(['a', 'b', 'c', 'd', 'f2'].map(why)).toEqual(['Alex Kim', 'Sprint 6', 'no sprint', 'done', 'feature']);
+  // Alex's own task, hidden by the Label filter: the owner isn't why.
+  expect(whyHidden(C, { flt: { ...flt, owners: ['alex kim'], labels: ['api'] } }, C.map.a!).word).toBe('');
 });

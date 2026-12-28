@@ -15,6 +15,7 @@ import { Check, Item, Menu, Sep } from '../ui/menus';
 import { Info } from '../ui/Info';
 import { Meta, RowMenu, SectionHead } from '../ui/parts';
 import { Tip } from '../ui/Tip';
+import { ChatButton, ChatPanel } from './Chat';
 import { AppBarStart } from './Main';
 import { when } from './Retro';
 import { CardView, drag, taskSay } from './RetroCard';
@@ -58,6 +59,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
       </div>
       <SearchBox />
       {ro ? null : <button className="btn pk-inv" id="rt-invite" aria-label="Copy invite link" onClick={() => copyRetroLink(b.id)}><Ico n="link" /><span>Copy invite link</span></button>}
+      <ChatButton module="retros" room={ro ? null : `retro:${b.id}`} />
       {waiting && b.can_facilitate ? <button className="btn pri" id="rt-reveal" onClick={() => { void reveal().then(ok => { if (ok) toast('Cards revealed.') }) }}><Ico n="eye" />Reveal</button> : null}
       <Menu id="rt-menu" label="Retro" open={menu} onOpenChange={setMenu} trigger={<button className="btn pk-sess" id="rt-more" aria-label="Retro"><span className="pk-wide-only">Retro</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button>}>
         {!ro && b.can_facilitate ? <>
@@ -93,6 +95,7 @@ export function BoardView({ b, at }: { b: Board; at: number }) {
         {!ro && b.can_facilitate && b.columns.length < 8 ? <NewColumn /> : null}
       </div>
     </div>
+    <ChatPanel note={waiting ? 'Chat shows your name.' : undefined} />
     <TaskDialog card={task} onClose={() => setTask(null)} />
     <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="rt-clr-h" className="sm">
       <h2 id="rt-clr-h">Clear your votes?</h2>
