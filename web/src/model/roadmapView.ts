@@ -3,7 +3,7 @@
 // and the layout in pixels: entries stacked clear of each other unless placed by hand (#554), lines, and the arrows
 // between entries. surfaces/RoadmapChart.tsx draws from these.
 import { isoDay } from '../../../shared/dates';
-import { dn, dObj, fd, fr, RST, uNext, uStart, XSL } from './core';
+import { dn, fd, fr, RST, uNext, uStart, XSL } from './core';
 import { lateHeld, tasksUnder, tlDates } from './compute';
 import { grpOrderOk, grpSet, isGrp } from './grpDates';
 import { isKey, isMark, MIN_LANE, RM_LINE_Y, RM_SIZE } from './roadmap';
@@ -332,11 +332,6 @@ export function fitName(s: string, w: number, room: number): string {
   if (w <= room) return s;
   const cs = [...CHARS.segment(s)], n = Math.floor(cs.length * room / w) - 1;
   return n < 1 ? '' : s.slice(0, cs[n]!.index).trimEnd() + '…';
-}
-/** A time frame in words, always with its year: "Jan 1 – Jun 30, 2027", "Dec 17, 2026 – Dec 17, 2027". */
-export function frameSay(a: number, b: number): string {
-  const y = dObj(a).getUTCFullYear(), z = dObj(b).getUTCFullYear();
-  return y === z ? `${fr(a, b)}, ${y}` : `${fd(a)}, ${y} – ${fd(b)}, ${z}`;
 }
 /** Where a chart that scrolls sideways goes when its scale or first day changes, or null to stay: opened or rescaled, to
  * Time now (tx) when that lies out of sight; with only the first day moved, it keeps the days in view. view: the

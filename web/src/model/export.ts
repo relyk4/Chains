@@ -7,9 +7,12 @@ import { grpFlagT } from './grpDates';
 import type { Computed, Item, Plan } from './types';
 import { cfText } from './fields';
 import { statuses, stOf } from './statuses';
+import { bareDay, isoDay } from '../../../shared/dates';
 import { DATE_LABELS } from '../../../shared/plan';
 
 type Cell = string | number;
+/** A day inside a CSV cell's words: never with its year, so a file reads the same whichever year it is made in (#611). */
+const csvDay = (n: number) => bareDay(isoDay(n));
 /** The "For Jira" download's columns after Relyk Chains id, before the custom fields (#661). */
 export const JIRA_MORE = ['Relyk Chains status', 'Sprint', 'PI', 'Actual start', 'Resolved'] as const;
 /** The marker the Jira download writes above its extra description lines; import drops what follows it (import.js). */
@@ -32,7 +35,7 @@ export function csv(S: Plan, C: Computed) {
   const rn = (id: string) => S.releases.find(r => r.id === id)?.name || '';
   const dl = (n: Item) => C.links(n).map(l => `${C.lbl[l.id]} ${tag(l)}${l.note ? ` (${l.note})` : ''}`).join('; ');
   const ul = (n: Item) => (C.succL[n.id] || []).map(({ n: s, l }) => `${C.lbl[s.id]} ${tag(l)}`).join('; ');
-  const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f)] };
+  const dcols = (n: Item) => { const f = C.df[n.id] || {}; return [n.startBy || '', n.due, n.startedOn || '', n.doneOn || '', flagT(C, f, csvDay)] };
   // Custom fields (#360) go last, one column each, under their names. Ticket key (#661) is before them: the first column
   // holds the key or the outline number, as Item IDs says, so on its own a key could be nowhere in the file.
   const fs = S.fields ?? [], cv = (n: Item) => [n.key || '', ...fs.map(f => cfText(n, f))], blank = ['', ...fs.map(() => '')], labs = (n: Item) => (n.labels ?? []).join(', ');

@@ -35,13 +35,13 @@ import { ToolPage } from './ToolPage';
 
 /** The page's item: its plan opened first when the address names another one. */
 export function ItemPage() {
-  const at = useItemRoute(), cur = useStore(s => s.cur), { S, C } = usePlan(), [failed, setFailed] = useState<{ plan: string; gone: boolean } | null>(null), [n, setN] = useState(0);
+  const at = useItemRoute(), cur = useStore(s => s.cur), { S, C } = usePlan(), [failed, setFailed] = useState<{ plan: string; why: string } | null>(null), [n, setN] = useState(0);
   const plan = at?.plan ?? '', have = cur?.id === plan;
   useEffect(() => {
     // On the way out the address still names the plan just left: opening that would undo what the person did.
     if (!plan || have || leavingItem()) return;
     let gone = false;
-    void openPlan(plan, e => { if (!gone) setFailed({ plan, gone: e instanceof ApiError && e.status === 404 }) });
+    void openPlan(plan, e => { if (!gone) setFailed({ plan, why: !(e instanceof ApiError) || e.status ? e instanceof ApiError && e.status === 404 ? '' : e.message : 'The server can\'t be reached right now.' }) });
     return () => { gone = true };
   }, [plan, have, n]);
   const it = at && have ? C.map[at.item] : undefined;
@@ -51,7 +51,7 @@ export function ItemPage() {
     : <button className="btn pri" id="itp-plan" onClick={() => leaveItemPage()}><Ico n="chev-left" />Go to your plans</button>;
   return <ToolPage id="itemp" icon="maximize" title="Item">
     {have ? <Empty icon="alert" title="This item isn't in the plan" action={back}>It may have been deleted, or the link may be cut short.</Empty>
-      : !failed?.gone ? <Empty icon="alert" title="This item can't be loaded" action={<span className="btns"><button className="btn pri" id="itp-retry" onClick={() => { setFailed(null); setN(n + 1) }}><Ico n="history" />Try again</button>{back}</span>}>The server can't be reached right now.</Empty>
+      : failed?.why ? <Empty icon="alert" title="This item can't be loaded" action={<span className="btns"><button className="btn pri" id="itp-retry" onClick={() => { setFailed(null); setN(n + 1) }}><Ico n="history" />Try again</button>{back}</span>}>{failed.why}</Empty>
       : <Empty icon="alert" title="You can't open this item" action={back}>Its plan was deleted, or isn't shared with you. Ask the person who sent the link to give you access.</Empty>}
   </ToolPage>;
 }
