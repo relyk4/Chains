@@ -230,7 +230,7 @@ their own drag code (`mapDrag.ts`, `oooDrag.ts`), which moves shapes, not list i
   `handle` for `<DragHandle {...handle} />`, the shared `.drag-handle` grip. Only the grip starts a drag, so fields and
   buttons in the row work as usual.
 - The layer brings the sensors (pointer after 4 px, touch after a 200 ms press, keyboard: Space or Enter picks up and
-  drops, arrows move, Esc cancels), auto-scroll, plain-words announcements and the drop animation, timed by `--dur`
+  drops, arrows move one place or one container (`dndKeys.ts`), Esc cancels), auto-scroll, plain-words announcements and the drop animation, timed by `--dur`
   and so off under reduced motion.
 - `onMove` fires once, on drop: make one `mutate()` there (or, in a dialog that saves on *Save*, update its draft), so
   Undo sees one step. First user: the Statuses dialog.
