@@ -1663,7 +1663,7 @@ try {
         const offered = rows().map(r => r.textContent), none = !o().hasAttribute('aria-activedescendant'); await k('Enter');
         ok(offered.some(t => t.startsWith(mine)) && none && !rows().length && o().value === mine.slice(0, 2).toLowerCase(), `the owner box offers people, and Enter keeps the text as typed (${offered})`);
         G.typeTo(o(), mine.slice(0, -1)); await settle(); await k('ArrowDown'); const at = G.d.getElementById(o().getAttribute('aria-activedescendant')); await k('Enter');
-        ok(at?.textContent.startsWith(mine) && at.getAttribute('aria-selected') === 'true' && o().value === mine && G.d.activeElement === o() && !rows().length, 'an arrow key and Enter take the person, and focus stays in the box');
+        ok(at?.textContent.startsWith(mine) && at.getAttribute('aria-selected') === 'true' && o().value === mine && G.d.activeElement === o() && !rows().length, `an arrow key and Enter take the person, and focus stays in the box (${at?.textContent}, ${at?.getAttribute('aria-selected')}, ${o().value}, ${rows().length})`);
         o().blur(); await settle()}
       G.$('.bk-dock [data-act=close]').click(); await settle();
       // Quick filters (#744): a person's chip narrows the rows and the counts, not the sprint's points or its warning.
