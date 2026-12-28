@@ -96,7 +96,7 @@ describe("GitLabSprintsTest", () => {
       // No group: nothing to sync.
       await setup({ iterations: { [other]: "" } });
       const [c2, r2] = await as("admin", "POST", "/api/integrations/gitlab/sprints", { team_id: other });
-      expect([c2, r2.error]).toEqual([409, "No GitLab group is set for this team's iterations. An admin sets one in Settings > Modules & Integrations > GitLab."]);
+      expect([c2, r2.error]).toEqual([409, "No GitLab group is set for this team's iterations. An admin sets one in Settings > Integrations > GitLab."]);
       // A team with a Jira board can't also take a GitLab group.
       await b.setupJira({ boards: { [other]: "7" } });
       const [c3, r3] = await b.call("PUT", "/api/integrations/gitlab", { iterations: { [other]: "acme" } });

@@ -7,7 +7,7 @@
    printed (#571): a caption (.rm-cap: the plan, the day and the overall status, folded away on the page unless
    presenting), the chart (.rm-row), then the legend and the key dates (.rm-foot); caption and foot are as wide as the
    box and stay put (.rm-stick) while the chart scrolls sideways. */
-.rm{height:100vh;height:100dvh;overflow:hidden}
+.rm{container:roadmap/inline-size;height:100vh;height:100dvh;overflow:hidden}
 .rm-body{flex:1;min-height:0;overflow:auto}
 .rm-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);max-width:var(--log-pane);margin:var(--s3) 0 0}
 .rm-start{justify-content:center;flex-wrap:wrap}
@@ -51,14 +51,18 @@
 .rm-lanes{position:sticky;left:0;z-index:2;flex:none;border-right:1px solid var(--line);background:var(--chrome)}
 .rm-corner{display:flex;align-items:center;gap:var(--s1);box-sizing:border-box;padding:0 var(--s2);border-bottom:1px solid var(--line)}
 .rm-lh{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
-.rm-lh.folded{background:var(--pane)}
+/* Folded, a lane is as tall as one line of its name over how many entries it hides (#598; RMS.FOLD). */
+.rm-lh.folded{padding-block:var(--s2);background:var(--pane)}
 /* A lane's bottom edge, to drag for its height (#554): a strip along it, a line in the accent on hover and
    focus. It is 24px to press (#676), under the lane's buttons, which a short lane brings down to it. */
 .rm-lrz{position:absolute;left:0;right:0;bottom:0;height:var(--ctl-xs);cursor:row-resize;touch-action:none}
 .rm-lrz:is(:hover,:focus-visible){outline:none;background:linear-gradient(var(--accent),var(--accent)) bottom/100% 2px no-repeat}
 .rm-ln{flex:1;min-width:0;font-size:var(--t-sm);font-weight:var(--w-medium);overflow-wrap:break-word}
 .rm-tools{position:relative;z-index:1;display:inline-flex;flex:none;gap:var(--s1)}
-.rm-off{flex-basis:100%;order:3;color:var(--mute);font-size:var(--t-xs)}
+/* A name too long for its lane ends in "…" on the last line there is room for (clampName() in RoadmapChart.tsx). */
+.rm-lnm{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.rm-off{display:block}
+.rm-off{color:var(--mute);font-size:var(--t-xs)}
 .rm-in.narrow .rm-ln{flex-basis:100%;order:2}
 .rm-in.narrow .rm-tools{margin-left:auto}
 
@@ -92,7 +96,7 @@
 .rm-bl{dominant-baseline:central;fill:var(--ink);font-weight:var(--w-medium)}
 .rm-bl.in{fill:var(--onfill)}
 /* A name off the bar, or on stripes, a fade or an outline, reads in ink with a halo in the page colour. */
-.rm-bl:not(.in),.rm-bar:is(.f-outline,.f-hatch,.f-fade) .rm-bl.in{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.rm-bl:not(.in),.rm-bar:is(.f-outline,.f-hatch,.f-fade) .rm-bl.in{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:var(--rm-halo);stroke-linejoin:round}
 .rm-svg .inked :is(.rm-bl,.rm-ml){fill:var(--ink-own)}
 .rm-t-d{font-size:var(--t-xs);font-weight:var(--w-regular)}
 .rm-rag{stroke:var(--onfill);stroke-width:1.5}
@@ -124,12 +128,12 @@
 .rm-mk.own .rm-sym{fill:var(--c);stroke:var(--c);stroke-dasharray:none}
 .rm-mk .f-outline .rm-sym{fill:var(--bg);stroke:var(--c);stroke-width:2}
 .rm-mk :is(.f-hatch,.f-fade) .rm-sym{fill:inherit;stroke:var(--c)}
-/* Marker labels sit over the Time now line and grid: a halo in the page colour keeps them legible. */
-.rm-ml{text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;fill:var(--ink);font-weight:var(--w-medium)}
+/* Marker labels sit over arrows, the Time now line and the grid: a halo in the page colour keeps them legible. */
+.rm-ml{text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:var(--rm-halo);stroke-linejoin:round;fill:var(--ink);font-weight:var(--w-medium)}
 .rm-ml.rm-t-s{fill:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .rm-ml.rm-ts{text-anchor:start}
 .rm-ml.rm-te{text-anchor:end}
-.rm-tx{fill:var(--c);dominant-baseline:central;font-weight:var(--w-medium);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.rm-tx{fill:var(--c);dominant-baseline:central;font-weight:var(--w-medium);paint-order:stroke;stroke:var(--bg);stroke-width:var(--rm-halo);stroke-linejoin:round}
 .rm-ln{fill:none;stroke:var(--c)}
 .rm-ln.dot{stroke-linecap:round}
 .rm-lhd{fill:var(--c)}
@@ -172,7 +176,6 @@
 .rm-gd-list{display:flex;flex-direction:column;gap:var(--s1);margin:var(--s3) 0;padding-left:var(--s5)}
 .rm-lname{flex:1;min-width:0}
 .rm-lfold{margin:0;font-weight:var(--w-regular)}
-.rm-swi{display:block;width:100%;height:100%;border-radius:inherit}
 /* The entry's Look (#554): a heading over its own fields, swatches with "none" and any colour, a size in pixels, the
    arrows from it; the time frame's quick picks. */
 .rm-look{margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--hair)}
@@ -192,6 +195,15 @@
 .rm-bend{display:inline-flex;gap:var(--s1)}
 .rm-quick{display:grid;grid-template-columns:repeat(3,auto);gap:var(--s2)}
 
+/* The header stays on one row as the page narrows: first the buttons show only their icons, then the plan's name goes. */
+@container roadmap (max-width:1160px){
+  .rm-tbar .bl{display:none}
+  .rm-tbar>.btn:has(.bl){min-width:var(--ctl-sm);padding:0 var(--s2)}
+}
+@container roadmap (max-width:1000px){
+  .rm :is(.log-pn,.pg-ttl .ico){display:none}
+  .rm-tbar .seg button{padding-inline:var(--s2)}
+}
 @media(max-width:900px){
   .rm .appbar .bl,.rm .log-pn{display:none}
   .rm-tbar>.btn:has(.bl){min-width:var(--ctl-sm);padding:0 var(--s2)}

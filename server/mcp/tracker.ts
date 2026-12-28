@@ -91,8 +91,8 @@ export const TRACKER_TOOLS: Tool[] = [
       if (!it.key) return { summary: "That item has no issue key.", error: true };
       const r = await ctx.api("GET", `/api/plans/${o.id}/sync/mrs?key=${encodeURIComponent(it.key)}`);
       if (r.status >= 400) return refusal(r);
-      const mrs = (r.body).mrs as JsonVal[];
-      return { summary: `${plural(mrs.length, "merge request")}.`, data: { mrs } };
+      const mrs = (r.body).mrs as JsonVal[], more = (r.body).more as number;
+      return { summary: more ? `${mrs.length} of ${mrs.length + more} merge requests; GitLab has the rest.` : `${plural(mrs.length, "merge request")}.`, data: { mrs, more } };
     },
   },
   {
