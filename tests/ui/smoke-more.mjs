@@ -85,6 +85,29 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await typeIn(cell('1.2.2', 'step'), '6'); await settle();
       ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
       $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
+    ok($('#gridv .gt').getAttribute('role') === 'grid' && $('#gridv .gt').tabIndex === 0 && $$('#gridv button[data-tog][aria-expanded]').length > 0 && $('#gridv [data-add] > button'), 'the Grid is one focusable grid whose collapse and Add controls are buttons (#610)');
+    {const g = $('#gridv .gt'), hit = async (k, o = {}) => {d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true, ...o})); await settle()}, n = () => $$('#gridv tr.msel').length, on = () => $('#gridv td.gsel')?.dataset.id;
+      const ids = $$('#gridv tr.task td.nmc').map(c => c.dataset.id), cell = id => $(`#gridv td.nmc[data-id="${id}"]`);
+      cell(ids[0]).click(); await settle();
+      for (const k of ['ArrowDown', 'ArrowDown']) await hit(k, {shiftKey: true});
+      const three = n(); await hit('ArrowUp', {shiftKey: true});
+      ok(three === 3 && n() === 2, 'Shift+Up after Shift+Down gives back the last row (#610)');
+      await hit('Escape'); const kept = n(), left = !on(); await hit('Escape');
+      ok(kept === 2 && left && n() === 0, 'one Esc leaves the cell and keeps the rows selected; the next clears them (#610)');
+      // Opened and shut again, the first task stays selected; the cell then moves on to the second.
+      cell(ids[0]).click(); await settle(); await hit('Enter', {shiftKey: true}); await until(() => d.activeElement?.id === 'f-name', 'the side panel'); await hit('Escape');
+      g.focus(); await hit('ArrowDown'); const at = on(), code = at && cell(at).querySelector('.gcd').textContent; await hit('Delete');
+      ok(at === ids[1] && $('#del-h')?.textContent === `Delete ${code}?`, 'Delete in the Grid asks about the selected cell\'s item, not the one left selected (#610): ' + $('#del-h')?.textContent);
+      $('#del-no')?.click(); await settle();
+      await hit('ArrowDown', {shiftKey: true}); await hit('Delete'); const bulk = n() > 1 && !$('#del-h'); $('#bulk-x').click(); await settle();
+      g.focus(); $(`#gridv td.ro[data-id="${at}"]`).click(); await settle(); await hit('Backspace');
+      ok(bulk && !$('#del-h') && $('#gridv td.gsel.ro'), 'Delete asks nothing with several rows selected, nor in a cell that is worked out (#610)');
+      cell(at).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle(); await hit('Escape');
+      await until(() => d.activeElement === g, 'focus back on the Grid after a cell\'s menu (#610)');
+      const row = $$('#gridv tr.feat').find(r => r.nextElementSibling?.matches('.task')), fid = row.querySelector('.nmc').dataset.id, tog = () => cell(fid).querySelector('[data-tog]').click();
+      cell(row.nextElementSibling.querySelector('.nmc').dataset.id).click(); await settle(); const named = g.hasAttribute('aria-activedescendant'); tog(); await settle();
+      ok(named && !g.hasAttribute('aria-activedescendant'), 'collapsing the selected cell\'s feature leaves the Grid naming no cell (#610)');
+      tog(); await settle(); g.focus(); await hit('Escape'); await hit('Escape')}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
       for (let i = 0; i < 40 && $('#gridv td.gsel')?.dataset.k !== lastK; i++) {key('ArrowRight'); await settle()}
       const td = $('#gridv td.gsel'); td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -106,6 +129,52 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       cell('1.1.3', 'status').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       key('Tab'); await settle();
       ok(!$('.sel-m') && !$('#gridv td.editing') && $('#gridv td.gsel')?.dataset.k !== 'status' && d.activeElement?.closest('#gridv'), 'Tab in a Grid status list moves to the next cell');
+      // #565: fields the plan keeps for a kind are editable in its Grid row, and read back in its editor.
+      {const pick = async (c, k, l) => {cell(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); $$('.sel-m [role=option]').find(o => o.textContent === l).click(); await settle()};
+        const panel = async c => {cell(c, 'name').parentNode.querySelector('td.rn[data-open]').click(); await settle()}, shut = async () => {$('#dr [data-act=close]').click(); await settle()};
+        const rel = (await mplan()).data.releases[1], relShown = () => $('#dr #f-rel')?.value === rel.id;
+        for (const c of ['1', 'M1', 'X1']) {await pick(c, 'rel', rel.name); const g = cell(c, 'rel').textContent; await panel(c); ok(g === rel.name && relShown(), `a release picked in the Grid for ${c} shows there and in its editor (#565)`); await shut(); $('#undo').click(); await settle()}
+        await typeIn(cell('M1', 'key'), 'UDM-77'); await panel('M1'); ok(cell('M1', 'key').textContent === 'UDM-77' && $('#dr #f-key').value === 'UDM-77', 'a ticket typed on a milestone\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
+        await typeIn(cell('X2', 'startBy'), '2020-03-02'); await panel('X2'); ok(cell('X2', 'startBy').textContent === 'Mar 2' && $('#dr #f-startBy').value === '2020-03-02', 'a target start typed on an external\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
+        const na = cell('M1', 'startBy').querySelector('.gna'); cell('M1', 'startBy').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
+        ok(na?.dataset.tip === 'Milestones have one date: Target end' && !$('#gridv td.editing'), 'a cell that doesn\'t apply to its kind says why and doesn\'t open (#565)')}
+      {await saved(); const x = (await mplan()).data.items.find(i => i.type === 'ext' && i.due && !i.xref), td = $$('#gridv td[data-k=startBy]').find(t => t.dataset.id === x.id), mk = () => $(`#ganttv .tmk[data-id="${x.id}"]`);
+        await typeIn(td, x.due); $('[data-view=gantt]').click(); await settle(); mk().focus(); press('ArrowLeft', mk()); await settle(); const say = $('#toast').textContent; await saved();
+        ok(/before target start/i.test(say) && (await mplan()).data.items.find(i => i.id === x.id).due === x.due, 'the Gantt refuses an external\'s target end before its target start, as the Grid does (#565): ' + say); $('[data-view=grid]').click(); await settle(); $('#undo').click(); await settle()}
+      // #565: a worked-out cell opens what it comes from; a change there shows in the cell and in the items' own rows
+      {const f = '1.2', at = (c, k) => cell(c, k), pop = () => $('#gsp'), openSrc = async (c, k) => {at(c, k).dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle()}, shut = async () => {press('Escape', w.document.activeElement); await settle()};
+        const kids = $$('#gridv td[data-k=name] .gcd').map(e => e.textContent).filter(c => c.startsWith(f + '.')), before = (await saved(), JSON.stringify((await mplan()).data.items));
+        const undoAll = async n => {for (let i = 0; i < n; i++) {$('#undo').click(); await settle()}}, sel = pick;
+        ok(at(f, 'status').classList.contains('src') && at(f, 'status').dataset.tip.startsWith('Worked out from its tasks'), 'a worked-out cell is marked and its tip says so (#565)');
+        await openSrc(f, 'status'); ok(kids.some(c => at(c, 'status').textContent !== 'Done') && pop()?.querySelectorAll('[data-src]').length === kids.length, 'a feature\'s Status lists its tasks');
+        await sel($('#gs-all'), 'done'); ok(pop() && at(f, 'status').textContent === `${kids.length} of ${kids.length} done` && kids.every(c => at(c, 'status').textContent === 'Done'), 'Set all open tasks to… changes each task and the cell, and stays open'); await shut();
+        ok(!pop() && w.document.activeElement === $('#gridv .gt') && at(f, 'status').getAttribute('aria-haspopup') === 'dialog' && !!$('#gridv td.gsel'), 'Esc closes it and goes back to the cell'); await undoAll(1);
+        await openSrc(f, 'sp'); for (const c of kids) {const i = pop().querySelector(`[data-src="${at(c, 'name').dataset.id}"]`); commit(i, '4.5'); await settle()}
+        ok(at(f, 'sp').textContent === String(4.5 * kids.length) && at(kids[0], 'sp').textContent === '4.5' && $('.gsp-t').textContent.includes(String(4.5 * kids.length)), 'story points set in a feature\'s popover add up in its cell'); await shut(); await undoAll(kids.length);
+        await openSrc(f, 'step'); const step = c => parseInt(at(c, 'step').textContent), was = kids.map(step); pop().querySelector('[data-shift="1"]').click(); await settle();
+        ok(kids.every((c, i) => step(c) === was[i] + 1), 'a feature\'s tasks move a step later together: ' + kids.map(step).join()); await shut(); await undoAll(1); ok(kids.every((c, i) => step(c) === was[i]), 'and one Undo puts them back');
+        await openSrc(kids[0], 'flags'); ok($('#gs-due') && pop().querySelector('[data-src]'), 'Flags opens the item\'s status and target end'); await sel(pop().querySelector('[data-src]'), 'blocked'); ok(/Blocked/.test(at(kids[0], 'flags').textContent) && $('#gs-blocker'), 'Blocked from there shows its flag and asks what blocks it'); await shut(); await undoAll(1);
+        await openSrc('M1', 'check'); typeTo($('#gs-ckadd'), 'Sign off'); press('Enter', $('#gs-ckadd')); await settle(); ok(at('M1', 'check').textContent === '0/1', 'a checklist step added from the Grid shows in its cell'); await shut(); await undoAll(1);
+        await openSrc(f, 'sp'); {const i = pop().querySelector('[data-src]'), v = i.value; commit(i, '-3'); await settle(); ok($('#toast').textContent.startsWith('Story points are a number from 0') && at(kids[0], 'sp').textContent === v, 'story points of -3 are refused there, not made 0'); await shut()}
+        await openSrc(f, 'startedOn'); {const i = pop().querySelector('.datef input'), v = i.value; commit(i, 'foo'); await settle(); ok($('#toast').textContent.startsWith('Not a date.') && at(kids[0], 'startedOn').textContent !== 'foo', 'a refused date there says why in a message, which stays when the popover goes'); await shut(); ok(v !== 'foo', 'and the date stays')}
+        // The row goes from under its popover: the Grid takes clicks and keys again
+        $(`#gridv tr.addr [data-add=task]`).click(); await settle(); await settle(); press('Enter', $('#gridv td.editing input')); await settle();
+        {const nw = $$('#gridv td[data-k=name]').find(t => t.textContent.includes('New task')), code = nw.querySelector('.gcd').textContent; await openSrc(code, 'flags'); const was = !!pop(); $('#undo').click(); await settle();
+          ok(was && !pop() && !cell(code, 'name')?.textContent.includes('New task') && $('#gridv').contains(d.activeElement), 'a popover goes with its row, and focus goes back to the Grid'); at('1.1.2', 'name').click(); await settle(); press('Enter', $('#gridv')); await settle();
+          ok($('#gridv td.editing input')?.getAttribute('aria-label').startsWith('Name, 1.1.2'), 'and the Grid still opens cells'); press('Escape', $('#gridv td.editing input')); await settle()}
+        await saved(); ok(JSON.stringify((await mplan()).data.items) === before, 'and Undo has put the plan back as it was')}
+      // #594: typing starts the edit in a date or list cell as in a text cell, and Priority refuses a decimal as Step does.
+      cell('1.1.3', 'due').click(); await settle(); key('2'); await settle();
+      {const i = cell('1.1.3', 'due').querySelector('input'); ok(i?.value === '2' && i.selectionStart === 1 && d.activeElement === i, 'typing 2 on a selected date cell opens it with 2 typed'); key('Escape'); await settle()}
+      {const td = () => cell('1.1.3', 'due'), v0 = td().textContent, away = async () => {td().querySelector('input').blur(); await settle()};
+        press('Escape', $('#gridv')); await settle(); td().click(); await settle(); key(' '); await settle(); const v = td().querySelector('input')?.value; await away();
+        ok(v0 && /^\d{4}-/.test(v) && td().textContent === v0, 'Space on a selected date cell opens it with its date, which stays');
+        press('Escape', $('#gridv')); await settle(); td().click(); await settle(); key('x'); await settle(); await away();
+        ok(td().textContent === v0 && $('#toast').textContent.startsWith('Not a date.'), 'one wrong character typed on a date cell keeps the date and says why: ' + $('#toast').textContent)}
+      cell('1.1.3', 'status').click(); await settle(); key('b'); await settle(); await settle();
+      ok($('.sel-m') && d.activeElement?.dataset.v === 'blocked', 'typing b on a selected Status cell opens its list at Blocked'); key('Escape'); await settle();
+      {const p0 = cell('1.1.3', 'prio').textContent; await typeIn(cell('1.1.3', 'prio'), '2.7');
+        ok(cell('1.1.3', 'prio').textContent === p0 && $('#toast').textContent.startsWith('Priority is a whole number from 1'), 'a priority of 2.7 is refused, not rounded')}
       // A month ahead: the sample's dates move with today, and the target end can't be before the target start.
       const soon = new Date(Date.now() + 30 * 864e5), soonTxt = dateTxt(soon.toLocaleDateString('sv')), soonIn = soon.toLocaleDateString('en-US', {year: '2-digit', month: 'numeric', day: 'numeric'});
       const dd = cell('1.1.3', 'due'); dd.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
@@ -201,7 +270,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     f = await feat();
     ok(f.startBy === '2027-03-08' && f.due === '2027-04-07', 'dragging a feature\'s Gantt bar a week later moves its Start and Due a week');
     $('#undo').click(); await settle(); $('#undo').click(); await settle(); $('#undo').click(); await settle(); await saved();
-    f = await feat(); ok(!f.startBy && !f.due && !gbar(), 'Undo takes the drag and both Grid edits back, one step each');
+    f = await feat(); ok(!f.startBy && !f.due && !$('#ganttv .tsband'), 'Undo takes the drag and both Grid edits back, one step each');
+    at(gbar(), 'pointerdown', 300, 5); at(w, 'pointermove', 363, 5); await settle(); at(w, 'pointerup', 363, 5); await settle(); await saved();
+    f = await feat(); ok(f.startBy && f.due > f.startBy && $('#ganttv .tsband'), 'dragging the bar of a feature without target dates sets them from its tasks\' span (#594)');
+    $('#undo').click(); await settle();
+    at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
+    ok(!drew, 'a press on the empty part of a feature\'s row draws no dates while its tasks have some');
     $('[data-view=grid]').click(); await settle()}
   // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
   // picked tasks' actual dates, one Undo each
@@ -231,6 +305,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(!$('#gridv').hidden, 'a row number opens the row (the grid stays)');
     $('[data-view=gantt]').click(); await settle();
     ok($('#ganttv').innerHTML.length > 1000 && $$('#ganttv .tll').length > 20 && $('#ganttv .tk[data-tdrag]') && $('#ganttv .tsum') && $('#ganttv .tmk'), 'gantt view renders rows, bars, summaries and markers');
+    {const k = () => $('#ganttv .tk[data-tdrag]'), x0 = k().style.left; k().focus(); k().dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
+      ok(k().style.left !== x0 && /target start/.test($('#toast').textContent), 'Right arrow on a focused task bar moves its target dates a day (#610)'); $('#undo').click(); await settle();
+      const mk = $('#ganttv .tmk[data-tdrag]'), x1 = mk.style.left; mk.focus(); const say = $('#toast').textContent; mk.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', altKey: true, bubbles: true, cancelable: true})); await settle();
+      ok($('#toast').textContent === say && $('#ganttv .tmk[data-tdrag]').style.left === x1, 'Alt + arrow on a milestone, which has no end of its own, changes and says nothing (#610)')}
     const t = codes('#ganttv .tll');
     ok(t.indexOf('X5') > t.indexOf('1.2.3') && t.indexOf('X5') < t.indexOf('1.3'), 'the Gantt shows it under the same feature');
     $('#ganttv [data-tl=z-months]').click(); await settle();
@@ -245,7 +323,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(btn().startsWith('Saved view:') && btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default saved view: every column and the breakdown');
     $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
     ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
-    $('#gvf [data-fs=done]').click(); await settle(); $('#gvf-btn').click(); await settle();
+    $('#gvf [data-gvf="type:task"]').click(); await settle();
+    const two = $('#gvf-btn .cnt')?.textContent; $('#gvf-clear').click(); await settle();
+    ok(two === '2' && !$('#gvf-btn .cnt') && $('#gvf-clear').disabled && $$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'Clear filters in Default clears the status filter too, so every row is back (#594)');
+    $('#gvf-btn').click(); await settle();
     $('[data-view=map]').click(); await settle(); const mapFlt = !$('#flt-btn').hidden; $('[data-view=grid]').click(); await settle();
     ok(mapFlt, 'the toolbar Filter is back on the map');
     $('#gvc-btn').click(); await settle(); $('#gvc [data-gvc=notes]').click(); await settle();
@@ -330,6 +411,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
     $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
     ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
+    {const days = () => $$('#met-cfd .met-day'), stops = () => days().filter(e => e.tabIndex === 0).length;
+      if (days().length) {const n0 = days().length; days()[0].focus(); await settle(); const one = stops() === 1 && days()[0].tabIndex === 0;
+        await pick($('#met-range'), '4'); await settle();
+        ok(one && days().length < n0 && stops() === 1, 'a chart keeps its one Tab stop when a shorter range drops the day it was on (#610)');
+        await pick($('#met-range'), '12'); await settle()}
+      else ok(false, 'the Metrics page has a cumulative flow chart to test')}
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
     $('#dr [data-act=close]').click(); await settle()}
@@ -1159,8 +1246,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(rowIds() === 'a,c,b,nph', 'one Undo puts it back');
     $('#dr [data-act=close]').click(); await settle();
     $('.tabs [data-view=grid]').click(); await settle();
-    const gp = () => $$('#gridv td[data-k=prio]').map(td => td.textContent).join();
-    ok(gp() === ',,1,3,2', 'the Grid has a Priority column');
+    const gp = () => $$('#gridv tr.task td[data-k=prio]').map(td => td.textContent).join();
+    ok(gp() === '1,3,2', 'the Grid has a Priority column');
     $('#gridv [data-sort=prio]').click(); await settle();
     ok(gp() === '1,2,3' && $$('#gridv td[data-k=name]').map(td => td.dataset.id).join() === 'a,c,b', 'clicking its header sorts the Grid by priority');
     $('#gridv [data-sort=prio]').click(); await settle(); $('#gridv [data-sort=prio]').click(); await settle();
@@ -1265,9 +1352,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(jd.name === 'relyk-chains-jira-export-jira.csv', 'More > Download for Jira (CSV) saves ' + jd.name);
     await drop(jd.text, 'jira-again.csv'); await toCur();
     ok($('#impsum').textContent === 'Nothing to add, nothing to update.', 'importing the Jira download into the same plan matches every item: ' + $('#impsum').textContent);
-    $('#impgo').click(); await saved();
-    const p2 = await plan();
-    ok(JSON.stringify(p2.items) === JSON.stringify(p.items) && p2.releases.length === 2, 'and changes nothing');
+    ok($('#impgo').disabled, 'and Import is off, with nothing to import');
+    $('#impclose').click(); await settle();
     $('#app-set').click(); await settle(); $('#ap-sample').click(); await saved();
     const sp = await plan(), sd = await grab('jira'), srows = parseCSV(sd.text), sh = srows[0], lab = srows.filter(r => r.some((v, i) => sh[i] === 'Labels' && v === 'relyk-milestone')).length;
     ok(lab === sp.items.filter(i => i.type === 'ms').length && srows.some(r => /-- Relyk Chains --\n[^]*\(SS/.test(r[sh.indexOf('Description')])), 'milestones go out labelled and SS links as description text');
@@ -1348,9 +1434,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // A link that would make a loop with the plan's own links (#659): C waits on B waits on A, then a file says A waits on C.
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,\nB,L-21,Story,L-1,L-11\nC,L-22,Story,L-1,L-21\n'); await pick($('#im-dest'), 'cur'); $('#impgo').click(); await saved();
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,L-22\nC,L-22,Story,L-1,\n'); await pick($('#im-dest'), 'cur');
-    ok(/^Nothing to add, nothing to update\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped\./.test($('#impnote').textContent), 'a link that would make a loop with the plan\'s links is counted as skipped, not as added: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
-    $('#impgo').click(); await saved();
-    ok((await plan()).items.find(i => i.key === 'L-11').deps.length === 0, 'and Import leaves it out');
+    ok(/^Nothing to add, nothing to update\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped: L-11 waits on L-22\./.test($('#impnote').textContent) && $('#impgo').disabled, 'a link that would make a loop with the plan\'s links is named as skipped, not added, and Import is off: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
     // Importing again (#663), with the fixtures in tests/imports: the counts are of what changes, Only new keeps a new
     // task's link to a task of the plan, and a key twice in the file or on another kind of item is flagged.
     await paste(again('again-plan.csv')); $('#impgo').click(); await saved();
@@ -1386,6 +1470,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await paste(long);
       const drawn = $$('#imprev tbody tr[data-imk]').length;
       ok(drawn < 100 && $('#imcount').textContent === '602 of 602 rows selected.' && /^Found 1 objective, 2 features, 600 tasks/.test($('#impsum').textContent), `a 602-row file draws only the rows in view (${drawn}) and counts them all: ` + $('#impsum').textContent);
+      ok($('#imprev').getAttribute('aria-rowcount') === '604' && $('#imprev tr[data-imk="r2"]').getAttribute('aria-rowindex') === '4', 'and the table gives its whole length, head included, and each row its place in it');
       const under = () => $('#imprev [aria-label="BG-3 Story 0 goes under"]');
       ok(under().textContent === 'BG-1 Big epic' && !$('.sel-m'), 'a row shows where it goes without its list of parents being made');
       await pick(under(), 'r:1');
@@ -1396,6 +1481,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('#imnone').click(); await settle();
       ok($('#imcount').textContent === '0 of 602 rows selected.' && $('#impgo').disabled, 'Select none unticks the rows that are not drawn too');
       $('#impclose').click(); await settle()}
+    // A workbook of several sheets (#662): the first with rows is read, and any other can be picked.
+    {const bytes = readFileSync(join(ROOT, 'tests', 'imports', 'three-sheets.xlsx')), imp = $('#impf'); $('#imp-file').click(); await settle();
+      const imp2 = $('#impf') ?? imp; Object.defineProperty(imp2, 'files', {configurable: true, value: [Object.assign(new w.File(['x'], 'three-sheets.xlsx'), {arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)})]}); imp2.dispatchEvent(new w.Event('change', {bubbles: true}));
+      await until(() => $('#im-sheet'), 'the sheet list');
+      ok($('#im-sheet').textContent === 'Notes' && /^1 row in sheet "Notes" of three-sheets\.xlsx\./.test($('#impmap .hint').textContent), 'a workbook says which sheet was read: ' + $('#impmap .hint').textContent.slice(0, 60));
+      await pick($('#im-sheet'), '2'); await until(() => /sheet "Plan"/.test($('#impmap .hint').textContent), 'the Plan sheet');
+      ok(/Design/.test($('#imprev').textContent) && $('#imcount').textContent === '2 of 2 rows selected.', 'and reads another one when picked');
+      await pick($('#im-sheet'), '0'); await until(() => $('#impmsg').textContent, 'the message');
+      ok($('#impmsg').textContent === 'Sheet "Cover" has no data rows.' && $('#im-sheet').textContent === 'Plan', 'a sheet with no rows says so and leaves the one on show');
+      // Name on no column: the dialog says what is missing, beside the field and over the button.
+      await pick($('#im-name'), '-1');
+      ok($('#ix-name').textContent === 'Choose a column' && /^Choose the column that holds each item's name/.test($('#impsum').textContent) && $('#imcount').textContent === "0 of 2 rows selected, 2 can't be imported." && $('#impgo').disabled, 'with no Name column the dialog says so: ' + $('#impsum').textContent);
+      await pick($('#im-name'), '0');
+      // A double click makes one plan (#662).
+      const n0 = (await api('plans')).length; $('#impgo').click(); $('#impgo')?.click(); await until(() => !$('#impgo'), 'the import to finish'); await saved();
+      ok((await api('plans')).length === n0 + 1, 'a double click on Import makes one plan')}
     // Damaged or wrong files (#652): a cut-off CSV says what it lost, a file that isn't text or isn't a plan file is
     // refused in plain words, and a plan file with items that lost their place is repaired and says so.
     {const pickFile = (t, n) => {const imp = $('#impf'); Object.defineProperty(imp, 'files', {configurable: true, value: [Object.assign(new w.File([t], n), {text: async () => t})]}); imp.dispatchEvent(new w.Event('change', {bubbles: true}))};

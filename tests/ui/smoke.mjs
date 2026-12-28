@@ -21,6 +21,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.tip')?.textContent.startsWith('Change log and saved versions') && hb.getAttribute('aria-label') === 'History' && !hb.hasAttribute('title'), 'focusing a toolbar button shows its tooltip; its name stays its aria-label');
     hb.blur(); await settle(); ok(!$('.tip'), 'the tooltip goes when focus leaves');
     ok(!$$('[title]').length, 'no element uses the browser\'s title tooltip');
+    ok($('#undo').getAttribute('aria-description') === '(Ctrl+Z)' && !$('#grid .b[data-tip]').hasAttribute('aria-description'), 'a hint is a control\'s description, less what its name says already (#934)');
     const bar = $('#grid .b'); bar.dispatchEvent(new w.PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}));
     ok(!$('.tip'), 'a map bar\'s tooltip waits a moment');
     await until(() => $('.tip'), 'the map bar\'s tooltip'); ok($('.tip')?.textContent.startsWith(bar.getAttribute('data-tip')) && bar.getAttribute('aria-label') === bar.getAttribute('data-tip'), 'hovering a map bar shows its hint, the same text as its accessible name');
@@ -258,7 +259,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const es = () => $$('#grid path.e'), n0 = es().length, g0 = $$('#grid line.g').length, linesOn = () => w.localStorage.getItem('planner.lines') !== '0';
     const vwState = async id => {$('#vw-btn').click(); await settle(); const b = $('#vwl ' + id), r = [b.getAttribute('aria-checked'), b.getAttribute('aria-disabled')]; press('Escape'); await settle(); return r};
     ok(n0 > 0 && linesOn() && !w.localStorage.getItem('planner.lines'), 'a fresh browser opens the map with dependency lines on');
-    press('l'); await settle();
+    // Focus is on the row Esc left it on, where L would link that row (below).
+    d.activeElement.blur(); press('l'); await settle();
     ok(!es().length && !$('#grid .tp.lk') && !$('#grid .lnh') && w.localStorage.getItem('planner.lines') === '0', 'L hides every dependency line, tag and nudge band, and remembers it');
     ok($$('#grid line.g').length === g0 && g0 > 0 && $$('#grid .rgl').length > 0, 'milestone, external and release gate lines stay');
     ok((await vwState('#tags')).join() === 'false,true', 'Link tags is disabled while lines are off');
@@ -275,7 +277,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('[data-view=map]').click(); await settle();
     {const ttl = $('#ttl'); ttl.focus(); press('l', ttl); await settle(); ok(!linesOn(), 'or while typing in a field'); ttl.blur()}
     press('L'); await settle();
-    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back')}
+    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back');
+    const r = $$('#grid .lr').find(x => x.querySelector('.cd')?.textContent === '2.1.3'); r.focus(); press('l', r); await until(() => $('#dr.open #f-pick')?.getAttribute('aria-expanded') === 'true', 'L on a focused row to open its dependency picker (#610)');
+    ok(linesOn() && $('#f-name').value === r.querySelector('.nm').textContent, 'L on a focused row, with nothing selected, adds a dependency to it and leaves the lines alone (#610)');
+    $('#dr [data-act=close]').click(); await settle(); press('Escape'); await settle(); d.activeElement.blur()}
   {const h0 = parseFloat($('#grid .b').style.height);
     $('#zm-in').click(); await settle();
     ok(parseFloat($('#grid .b').style.height) > h0 && $('#grid').style.getPropertyValue('--z') === '1.1', 'zoom in redraws the map larger');
@@ -575,6 +580,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const k = $('#ganttv .tk[data-id]'), id = k.dataset.id; k.focus(); k.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
     ok(k.tabIndex === 0 && isOpen() && $('#dr .panel-hd h2').textContent.length && $$('#ganttv .tsum[tabindex="0"], #ganttv .tmk[tabindex="0"]').length > 1, `Enter on a focused Gantt bar opens it (${id})`);
     $('#dr [data-act=close]').click(); await settle()}
+  // milestone and external lines (#564), drawn with nothing selected and before the bars, so those cover them
+  {const row = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c).dataset.id, line = (m, t) => $(`#ganttv .tlln[data-m="${row(m)}"][data-task="${row(t)}"]`);
+    ok(line('M2', '1.1.1') && line('M2', '1.1.3') && line('X3', '1.3.2')?.classList.contains('late') && !line('X1', '1.2.2').classList.contains('late'), 'the Gantt draws each milestone\'s and external\'s lines, a conflict in the late colour');
+    ok($$('#ganttv .tllh').some(l => l.dataset.tip.startsWith('Conflict: 1.3.2 is planned to start ')) && $('#ganttv .tlls').compareDocumentPosition($('#ganttv .tk')) & 4, 'a line\'s tooltip says why it conflicts, and bars are drawn over the lines')}
   // the Gantt's own collapse (#244): apart from the map's, not saved in the plan
   {const mrow = c => $$('#grid .labels > .lr').find(r => r.querySelector('.cd')?.textContent === c), grow = c => $$('#ganttv .tll').find(r => r.querySelector('.cd')?.textContent === c);
     const gcar = c => grow(c)?.querySelector('[data-gtog]'), has = c => !!grow(c);
@@ -829,9 +838,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#qe #q-name') && $('#qe-min').getAttribute('aria-expanded') === 'true', 'expanding quick edit brings its fields back');
     // The autosave after the two Undos re-renders the map; let it land before reading focus.
     await saved(); press('Escape', $('#q-name')); await settle();
-    ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and focus goes back to it');
+    ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and puts focus back on it (#610)');
+    {const r = rowOf('2.1.1'); r.focus(); press('Delete', r); await settle();
+      ok($('#del-h')?.textContent === 'Delete 2.1.1?', 'Delete on a focused row asks about that row, not the one left selected (#610)');
+      $('#del-no').click(); await settle(); rowOf('2.1.3').focus()}
     press('Escape', rowOf('2.1.3')); await settle();
-    ok(!$('#grid .b.on') && !isOpen(), 'Esc again clears the selection');
+    ok(!$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'a second Esc clears the selection');
     press('ArrowUp', rowOf('2.1.3')); await settle();
     ok(!isOpen() && d.activeElement === rowOf('2.1.2') && $('#grid .b.on')?.dataset.id === rowOf('2.1.2').dataset.id, 'an arrow on a focused row moves from that row with nothing selected, and the panel stays shut (#687)');
     press('Escape', rowOf('2.1.2')); await settle(); press('Escape', rowOf('2.1.2')); await settle();
