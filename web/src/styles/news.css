@@ -20,3 +20,5 @@ body:has(.ov) .news-card{display:none}
 .news-pic .btn{position:absolute;right:var(--s2);bottom:var(--s2);background:var(--raised)}
 @media(max-width:600px){.news-card{right:var(--s4);bottom:var(--s4)}}
 @media print{.news-card{display:none}}
+/* Where the page is too narrow for both side by side, messages sit above the card, clear of its buttons. */
+@media(max-width:1250px){body:has(.news-card):not(:has(.ov)) .toasts{bottom:calc(var(--s5) + var(--news-h,0px) + var(--s2))}}

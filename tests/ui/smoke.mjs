@@ -829,7 +829,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     pclick2(barOf('2.1.3')); await settle();
     press('k', d, {ctrlKey: true}); await settle(); pclick2($('#qf')); await settle();
     ok(isOpen() && $('#qf'), 'a click in a dialog on top leaves the editor open');
-    press('Escape', $('#qf-q')); await settle();
+    press('Escape', $('#qf .qf-q')); await settle();
     const n = $('#f-notes'), n0 = n.value; typeTo(n, 'Typed before clicking away');
     pclick2($('#rail .brand')); await settle();
     ok(!isOpen() && !$('#dr').contains(d.activeElement), 'clicking the sidebar closes the editor (from a map item)');

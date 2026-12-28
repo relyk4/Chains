@@ -3,14 +3,16 @@
 // page underneath doesn't act on them; Keys.tsx skips keys while any dialog is open.
 import { Fragment, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { isMac, kl } from '../state/platform';
+import { itemAddr } from '../model/itemAddr';
 import { SHEET } from '../state/shortcuts';
 import { setView } from '../state/store';
 import { useBack } from '../ui/back';
 import { PanelHeader } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
-import { keysOpen } from './commands';
+import { findItem, keysOpen, selItem } from './commands';
 
-export function openFind() { keysOpen.set(false); setView({ findOpen: true }) }
+/** Focus moves into the dialog, so the item the actions are for is noted first. */
+export function openFind() { findItem.set(selItem() ?? itemAddr(location.hash)?.item ?? null); keysOpen.set(false); setView({ findOpen: true }) }
 
 /** A shortcut's keys as caps: its text split at its separators (", or ", ", ", " + ", " then "), each key through kl().
  * The sheet draws them, and so does the legend on a poker round (#837). */
