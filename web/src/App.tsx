@@ -114,8 +114,9 @@ function SaveAlert() {
 
 function Toast() {
   const t = useStore(s => s.toast);
-  // The live region is always there, so a toast that appears is announced; only the box inside it hides.
-  return <div role="status"><div id="toast" className="toast" hidden={!t}>{t?.msg}
+  // The live region is always there, so a toast that appears is announced; only the box inside it hides. An open dialog
+  // hides the rest of the page from screen readers, but not what says aria-live (#599).
+  return <div role="status" aria-live="polite"><div id="toast" className="toast" hidden={!t}>{t?.msg}
     {t?.act ? <button className="btn sm toast-act" id="toast-act" onClick={() => { const run = t.act!.run; toastClear(); run() }}>{t.act.label}</button> : null}</div></div>;
 }
 
@@ -155,7 +156,7 @@ export function App() {
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
       {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
     </div>
-    <Editor openSettings={() => openSettings()} />
+    <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
     <PanelEdge pw="drw" controls="dr" label="Editor width" />
     {/* History and its width handle share one landmark while open (the handle must stay the panel's next sibling). */}
