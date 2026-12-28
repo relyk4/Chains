@@ -666,8 +666,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(mrow('1.2') && mrow('1.2').querySelector('[data-tog]').getAttribute('aria-expanded') === 'true', 'and 1.2 collapsed on the Gantt is still expanded on the map');
     $('[data-view=gantt]').click(); await settle(); await viewItem('#col');
     const shut = () => $$('#ganttv [data-gtog][aria-expanded=false]').length, s0 = shut();
-    $$('[data-rp]').find(b => b.dataset.rp).dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle();
+    // A release is picked from the Releases tab now that the sidebar lists none (#1067); it stays picked on the Gantt.
+    $('[data-view=rel]').click(); await settle();
+    $('#relv .rr[data-rel]').dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40})); await settle();
     $('#cm [data-cm=r-edit]').click(); await settle();
+    $('[data-view=gantt]').click(); await settle();
     ok(s0 > 0 && shut() < s0 && $('#ganttv').hidden === false, 'highlighting a release on the Gantt opens the Gantt rows holding its tasks');
     await viewItem('#exp')}
   $('[data-view=map]').click(); await settle();
@@ -737,21 +740,22 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   ok(!$('#add') && (await plan()).data.items.length === n0 + 1 && !$('#undo').disabled && isOpen() && d.activeElement === $('#f-name'), 'Add > Objective adds one and opens its editor, autosaves and can be undone');
   $('#undo').click(); await saved();
   ok((await plan()).data.items.length === n0, 'Undo takes it out again and saves');
-  $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
-  ok(!$('#board').hidden && $('#relv').hidden && isOpen() && $('#f-name').value === 'R3' && $('#rail-rel-n').textContent === '4', 'the map\'s Add > Release keeps the map in view and opens the new R3, the number after R2 (#615)');
+  $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await saved();
+  ok(!$('#board').hidden && $('#relv').hidden && isOpen() && $('#f-name').value === 'R3' && (await plan()).data.releases.length === 4, 'the map\'s Add > Release keeps the map in view and opens the new R3, the number after R2 (#615)');
   $('#undo').click(); await settle();
   $('[data-view=rel]').click(); await settle();
-  $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
-  ok(!$('#relv').hidden && $('#relv .relp h2')?.textContent === 'R3' && $('#rail-rel-n').textContent === '4' && $('#rail-rel-l .rli.on .rln').textContent === 'R3', 'Add > Release on Releases opens the new release page, shown in the sidebar');
+  $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await saved();
+  ok(!$('#relv').hidden && $('#relv .relp h2')?.textContent === 'R3' && (await plan()).data.releases.length === 4 && $('#tab-rel').getAttribute('aria-selected') === 'true', 'Add > Release on Releases opens the new release page');
   $('#undo').click(); await settle();
-  ok($('#relv .relp') === null && $$('#relv .rr').length === 3 && $('#rail-rel-n').textContent === '3' && $('#rail-rel-l .rli.on').dataset.rp === '', 'undoing it returns to the release list');
-  ok($$('[aria-current=page]').length === 1 && $('#plans .rli.cur') && !$('#plans .rli.on'), 'on Releases only All releases is the page; the open plan is marked current, quieter (#535)');
+  ok($('#relv .relp') === null && $$('#relv .rr').length === 3, 'undoing it returns to the release list');
+  ok($$('[aria-current=page]').length === 1 && $('#plans .rli.on[data-plan]') && !$('#rail-rel') && !$('#rail [data-rp]') && !/Releases/.test($('#rail').textContent), 'on Releases the open plan is the sidebar\'s one page, and the sidebar lists no releases (#1067)');
+  ok($('#pf-btn').compareDocumentPosition($('#rail-plans')) & 4 && $('#pf-btn').compareDocumentPosition($('#plan-q')) & 4 && !$('#rail-team'), 'Portfolio is the first entry of the sidebar\'s list, above the plans, without a sign-in too (#1067)');
   {const r0 = $('#relv .rr'), cells = [...r0.children];
     ok($('#relv .rl-hd')?.children.length === cells.length && r0.querySelector('.rn-t .chip.st.released.ok') && cells.filter(c => c.classList.contains('num')).length === 5, 'the release list has a header over its columns, the status chip inline with the name on the done tone and five number columns');}
   $('#relv .rr').click(); await settle();
   ok($('#relv .relp h2')?.textContent === 'R0 Foundations' && $$('#relv .relp-t tbody tr').length > 0, 'clicking a release opens its page with its tasks');
-  $$('#rail-rel-l [data-rp]')[2].click(); await settle();
-  ok($('#relv .relp h2')?.textContent === 'R1 Ingest MVP' && $('#rail-rel-l .on')?.dataset.rp === $$('#rail-rel-l [data-rp]')[2].dataset.rp && !$('#relv').hidden, 'a release in the sidebar opens its page');
+  $('#relv [data-act=rel-back]').click(); await settle(); $$('#relv .rr')[1].click(); await settle();
+  ok($('#relv .relp h2')?.textContent === 'R1 Ingest MVP' && !$('#relv').hidden, 'from one release\'s page, back to the list and another row opens that release\'s page (#1067)');
   $('#relv [data-act=rel-map]').click(); await settle();
   ok(!$('#board').hidden && $('#tab-map').getAttribute('aria-selected') === 'true' && isOpen() && $('#f-rdue'), 'Show on map focuses the release on the map');
   $('#dr [data-act=close]').click(); await settle();
@@ -1096,7 +1100,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await pick('#cm [data-cm=p-rename]'); await settle();
     ok(d.activeElement === $('#ttl'), 'Rename puts the cursor in the plan name');
     $('#ttl').blur();
-    cm($$('[data-rp]').find(b => b.dataset.rp)); await settle();
+    cm($('#grid [data-rmk]')); await settle();
     ok(['r-page', 'r-edit', 'r-map'].every(k => $(`#cm [data-cm=${k}]`)) && $('#cm [data-sub=del]'), 'right-click on a release offers its page, edit and delete');
     await pick('#cm [data-cm=r-page]');
     ok(!$('#relv').hidden && $('#relv .relp'), 'Open release page shows the release page');

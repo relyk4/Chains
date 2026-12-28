@@ -46,17 +46,14 @@
 @media(hover:hover){.rsec>summary:hover{color:var(--railstrong)}}
 .rsec>summary>span+span:last-child{margin-left:auto;font-weight:var(--w-regular);letter-spacing:0;font-variant-numeric:tabular-nums}
 .rsh .rsec>summary>span+span:last-child{margin-right:26px}
-/* The one scroll area between the actions and the footer: plans, releases, the plan's pages and the team tools. */
+/* The one scroll area between the actions and the footer: Portfolio, the plans and the team tools. */
 .rail-sc{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--s3);overflow:auto;margin:0 calc(-1*var(--s4));padding:0 var(--s4) var(--s3);scrollbar-width:thin}
-.plans,.rail-rel-l,.rail-grp{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s1)}
+.plans,.rail-grp{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s1)}
 .rli{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:var(--s3);min-height:var(--ctl-sm);padding:var(--s1) var(--s3);border:0;border-radius:var(--r-2);background:none;color:inherit;text-align:left;font-size:var(--t-sm);cursor:pointer}
 /* Rows sit in a scrolling list, which would clip a ring drawn outside them. */
 .rli:focus-visible{outline-offset:-2px}
 @media(hover:hover){.rli:hover{background:var(--railhi)}}
 .rli.on{background:var(--railon);box-shadow:var(--sel-bar)}
-/* The open plan while one of its own pages (Releases) is the page: marked, but quieter than the page itself (#535). */
-.rli.cur{color:var(--railstrong);font-weight:var(--w-medium)}
-.rli.cur .pdot{background:var(--railacc);opacity:1}
 .rln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rlt{font-size:var(--t-xs);color:var(--railmute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rail .cnt:not(.late){background:var(--brand);color:var(--railstrong)}
@@ -69,10 +66,6 @@
 .rgh:first-child{margin-top:0}
 .rail-noteam{display:flex;gap:var(--s2);align-items:flex-start}
 .rail-noteam .ico{flex:none;margin-top:2px}
-.rail-rel-d{width:8px;height:8px;border-radius:var(--r-full);border:1.5px solid var(--railmute)}
-.rail-rel-d.active{background:linear-gradient(90deg,var(--railmute) 50%,transparent 50%)}
-.rail-rel-d.released{background:var(--railmute)}
-.rail-rel-d.bad{border-color:var(--late);background:var(--late)}
 
 /* App bar: the open plan only (decision 34). Rail toggle (phones), plan title, quiet save state and As of; then History
    and More (Plan settings first). Every control is a --ctl-sm .btn.quiet so the right cluster shares one height and rhythm. */

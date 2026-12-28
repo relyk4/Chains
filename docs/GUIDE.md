@@ -1288,7 +1288,7 @@ reads.
 
 ## Portfolio
 
-*Portfolio*, at the foot of the sidebar, puts several plans on one timeline:
+*Portfolio*, at the top of the sidebar's list, puts several plans on one timeline:
 each plan's objectives, their features and its releases, with how many of
 their tasks are done and any late or at-risk flag. A plan's own row shows
 the share of its tasks done. A month is never narrower than its label: a

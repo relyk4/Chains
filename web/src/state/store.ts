@@ -292,8 +292,10 @@ export function soft(fn: (S: Plan) => void) {
 export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit(state.plan.S, state.v, { savePlan: true }) }
 /** View-only state. Never in Undo; saved with the plan only where S keeps it (S.view). */
 export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) }, { savePlan: false })
-  // Highlighting a release on the Gantt opens the Gantt rows holding its tasks and what they wait on (#244).
-  if (p.selRel && state.v.view === 'gantt') { const x = state.plan.C.rel.find(x => x.r.id === p.selRel); if (x) gReveal([...x.ids, ...x.need, ...x.up]) }
+  // Highlighting a release on the Gantt opens the Gantt rows holding its tasks and what they wait on (#244): one picked
+  // there, or one still picked as the Gantt opens (a release is picked on its own tab or the map, #1067).
+  const rid = state.v.view === 'gantt' && (p.selRel || p.view === 'gantt') ? state.v.selRel : null, x = rid ? state.plan.C.rel.find(x => x.r.id === rid) : undefined;
+  if (x) gReveal([...x.ids, ...x.need, ...x.up]);
 }
 
 // ------------------------------------------------------------------ toasts
