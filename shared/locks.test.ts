@@ -38,7 +38,7 @@ describe("field locks (#421)", () => {
     const all = ["dates", "links", "structure"], a = plan([t(), t({ id: "t2", due: "2030-01-01", deps: [{ id: "t1" }] })]);
     expect(lockedChange(a, plan([t({ id: "t2", due: "2030-01-01" })]), all)).toBe("Adding, removing and moving items");
     expect(lockedChange(plan([t()]), plan([t({ parent: "f2", due: "2030-01-01" })]), all)).toBe("Adding, removing and moving items");
-    expect(["Planned dates", "Status", "Adding, removing and moving items"].map(lockedSay)).toEqual([
+    expect(["Planned dates", "Status", "Adding, removing and moving items"].map(n => lockedSay(n))).toEqual([
       "Planned dates are locked on this plan: only its managers can change them", "Status is locked on this plan: only its managers can change it",
       "Adding, removing and moving items are locked on this plan: only its managers can do that"]);
   });
