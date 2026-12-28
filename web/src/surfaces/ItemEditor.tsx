@@ -7,7 +7,7 @@ import { today } from '../../../shared/dates';
 import { linksText } from '../model/textLinks';
 import { ownerOf } from '../../../shared/ownerout';
 import { MAX_SP } from '../../../shared/plan';
-import { downOf, featsOf, held, heldBy, inTop, linkBase, linkState, planTeams, prioPut, rkTxt, ROOT, tasksUnder } from '../model/compute';
+import { downOf, featsOf, held, heldBy, heldUp, inTop, linkBase, linkState, planTeams, prioPut, prioWhy, rkTxt, ROOT, stateSay, tasksUnder, taskState } from '../model/compute';
 import { markAt, markRows, placeMark } from '../model/items';
 import type { Computed, Item, Link, Plan } from '../model/types';
 import { api } from '../state/api';
@@ -46,6 +46,7 @@ import { Checklist } from './Checklist';
 import { DatesBox } from './DatesBox';
 import { openItem } from './QuickEdit';
 import { hrs, leftOf, MAX_HRS, parseHrs, sumTxt, TIME_KEYS, TIME_LBL, timeSum, type TimeKey } from '../model/time';
+import { ownerChoices, readOwner, sameText, type OutPerson } from '../model/ownerout';
 
 // ------------------------------------------------------------------ sections (decision 40)
 let edSec: Record<string, boolean> | null = null;
@@ -134,25 +135,28 @@ function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
   return <label className="field">Team<F it={it} f="team" id="f-team" placeholder={placeholder} list={teams.length ? 'f-team-list' : undefined} autoComplete="off" onBlur={trim} />
     {teams.length ? <datalist id="f-team-list">{teams.map(t => <option key={t.key} value={t.name} />)}</datalist> : null}</label>;
 }
-/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see). */
-export function putOwner(o: Item, v: string, ps: readonly { id: number; name: string }[] | undefined) {
-  o.owner = v;
-  const p = ps?.find(x => x.name === v.trim());
-  if (p) o.ownerId = p.id; else delete o.ownerId;
+/** Sets an item's owner by name, with the person's id when the name is one of `ps` (the people the user may see);
+ * `was` is the one linked before the typing, who keeps the link when several share the name. */
+export function putOwner(o: Item, v: string, ps: readonly OutPerson[] | undefined, was = o.ownerId) {
+  const r = readOwner(v, ps ?? [], was);
+  o.owner = r.owner;
+  if (r.id !== undefined) o.ownerId = r.id; else delete o.ownerId;
 }
 /** The people an owner box offers (#200), those from People & teams the user may see, when the owner-out flags are on:
  * `list` for the box's `list` attribute (none without people) and the datalist to render beside it. */
 export function usePeopleList(id: string) {
   const ps = useStore(s => s.ownerOut?.people), list = ps?.length ? id + '-people' : undefined;
-  return { ps, list, el: list ? <datalist id={list}>{ps!.map(p => <option key={p.id} value={p.name}>{p.login}</option>)}</datalist> : null };
+  return { ps, list, el: list ? <datalist id={list}>{ownerChoices(ps!).map(({ p, v }) => <option key={p.id} value={v}>{p.login}</option>)}</datalist> : null };
 }
 /** The owner field (#200): text, with the people from People & teams to pick from when the owner-out flags are on.
- * Typing or picking a person's exact name links the item to them (ownerId); other text unlinks it. */
+ * Typing or picking a person's name links the item to them (ownerId); other text unlinks it. The box keeps the text as
+ * typed while you are in it, the plan the name it means. */
 export function OwnerF({ it, id, ...rest }: { it: Item; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const { ps, list, el } = usePeopleList(id);
-  const onChange = (v: string) => soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps) });
+  const { ps, list, el } = usePeopleList(id), [typed, setTyped] = useState<string | null>(null), was = useRef<number>(undefined);
+  const shown = typed !== null && sameText(typed, it.owner) ? typed : it.owner;
+  const onChange = (v: string) => { setTyped(v); soft(S => { const o = itm(S, it.id); if (o) putOwner(o, v, ps, was.current) }) };
   return <>
-    <input id={id} data-f="owner" value={it.owner} list={list} autoComplete="off" onFocus={beginEdit} onChange={e => onChange(e.target.value)} {...rest} />
+    <input id={id} data-f="owner" value={shown} list={list} autoComplete="off" onFocus={() => { was.current = it.ownerId; beginEdit() }} onBlur={() => setTyped(null)} onChange={e => onChange(e.target.value)} {...rest} />
     {el}
   </>;
 }
@@ -280,6 +284,11 @@ export function setStatus(id: string, v: string) { mutate(S => stampStatus(itm(S
 export const relName = (S: Plan, id: string) => S.releases.find(r => r.id === id)?.name;
 export const relOpts = (S: Plan): Opt[] => S.releases.map(r => ({ v: r.id, l: r.name || 'Untitled release' }));
 
+/** The release of an objective, milestone or external (#565): its own only; the work under or before it keeps its own. */
+export function RelF({ S, it }: { S: Plan; it: Item }) {
+  return <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, it.id)!.rel = v })} options={[{ v: '', l: 'No release' }, ...relOpts(S)]} /></label>;
+}
+
 /** What every kind's body is drawn from: the item and the fields its editor shares across kinds. */
 type Parts = {
   S: Plan; C: Computed; it: Item; id: string; owner: ReactNode; key: ReactNode; kk: string; crit: ReactNode[];
@@ -287,7 +296,7 @@ type Parts = {
   dock: boolean;
   /** The custom ticket link with its hint; null for a kind without a ticket. */
   url: ReactNode;
-  status: (label: string, opts: [string, string][], val?: string) => ReactNode; due: (label: string) => ReactNode; date: (f: 'doneOn', label: string) => ReactNode;
+  status: (label: string, opts: [string, string][], val?: string) => ReactNode; due: (label: string) => ReactNode; date: (f: 'startBy' | 'doneOn', label: string) => ReactNode;
 };
 /** The fields every kind shares, for the panel and the item's page (#754). */
 export function partsOf(S: Plan, C: Computed, it: Item, dock = false): Parts {
@@ -298,7 +307,7 @@ export function partsOf(S: Plan, C: Computed, it: Item, dock = false): Parts {
     key: <label className="field">Ticket key<F it={it} f="key" id="f-key" placeholder="e.g. UDM-1031" /></label>, kk: String(it.key || '').trim(),
     url: it.type === 'ms' ? null : <><label className="field">Custom ticket link<input id="f-url" data-f="url" type="url" value={it.url} aria-invalid={urlBad(it) ? true : undefined} placeholder="Optional full https:// link" autoComplete="off" onFocus={beginEdit} onChange={e => { const v = e.target.value; soft(S => { itm(S, id)!.url = v }) }} /></label><p className="hint" id="f-tkl"><TkSay S={S} it={it} /></p></>,
     status: (label, opts, val = it.status) => <label className="field">{label}<Select id="f-status" data-f="status" value={val} onChange={v => setStatus(id, v)} options={opts.map(([v, l]) => ({ v, l }))} /></label>,
-    due: label => <DateIn label={label} id="f-due" data-f="due" value={it.due} set={(S, v) => { itm(S, id)!.due = v }} />,
+    due: label => <DateIn label={label} id="f-due" data-f="due" value={it.due} set={(S, v) => { itm(S, id)!.due = v }} check={v => itemDateWhy(it, 'due', v, today())} />,
     date: (f, label) => <DateIn label={label} id={'f-' + f} data-f={f} value={it[f]} set={(S, v) => { itm(S, id)![f] = v }} check={v => itemDateWhy(it, f, v, today())} />,
     crit: C.crit.has(id) ? [<br />, 'On the critical path.'] : [],
   };
@@ -314,15 +323,15 @@ const statusF = (p: Parts) => { const { opts, val } = statusOpts(p.S, p.it); ret
 // Each kind's own fields and its status line (.info), by name, so the panel and the page place the same controls.
 export function taskFields(p: Parts) {
   const { S, C, it, id, crit } = p;
-    const s = C.step[id], ef = C.eff[id]!, ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
+    const s = C.step[id], ef = taskState(C, it), said = stateSay(C, it), xb = it.blocker.trim(), ls = C.links(it), lt = (l: Link) => C.lbl[l.id] + ' ' + (C.isX(l.id) ? 'is delivered' : l.type[0] === 'S' ? 'starts' : 'finishes');
     const sw = ls.filter(l => l.type[1] === 'S' && !C.sat(l)), fw = ls.filter(l => l.type[1] === 'F' && !C.sat(l)), bl = ls.filter(l => l.st === 'blocked');
     const frn = relName(S, C.map[it.parent!]?.rel || ''), w = C.warn[id] || [], rk = C.rank[id];
   return {
     st: statusF(p),
     feat: <label className="field">Feature<Select id="f-parent" data-f="parent" value={it.parent || ''} onChange={p => mutate((S, C) => { placeItem(S, C, id, p, null); C.map[p]!.collapsed = false })} options={S.items.filter(f => f.type === 'feat' && C.lbl[f.id]).map(f => ({ v: f.id, l: `${C.lbl[f.id]} ${f.name}` }))} /></label>,
     rel: <label className="field">Release<Select id="f-rel" data-f="rel" value={it.rel} onChange={v => mutate(S => { itm(S, id)!.rel = v })} options={[{ v: '', l: `Same as feature (${frn || 'none'})` }, { v: '-', l: 'No release' }, ...relOpts(S)]} /></label>,
-    prio: <label className="field">Priority<NumberField id="f-prio" min={1} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
-        onCommit={val => { const t = val.trim(), n = Math.floor(+t), r = C.rank[id] || null; if (t ? !(n > 0) || n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>,
+    prio: <label className="field">Priority<NumberField id="f-prio" min={1} check={prioWhy} value={rk ? String(rk) : ''} placeholder="Not prioritized" aria-describedby="f-prioh"
+        onCommit={val => { const t = val.trim(), n = +t, r = C.rank[id] || null; if (t ? n === r : !r) return; mutate((S, C) => prioPut(S, C, id, t ? n - 1 : null)) }} /></label>,
     prioH: <p className="hint" id="f-prioh">{`${rk ? `${rk} of ${Object.keys(C.rank).length} prioritized. ` : ''}Priority 1 comes first; blank takes it off the list.`}</p>,
     sp: <SpField it={it} id="f-sp" />, blocker: <label className="field">External blocker<F it={it} f="blocker" id="f-blocker" placeholder="Outside this plan" /></label>,
     repeats: <label className="field">Repeats<Select id="f-repeat" data-f="repeat" value={it.repeat ?? ''} onChange={v => mutate(S => { const t = itm(S, id)!, r = REPEATS.find(x => x[0] === v)?.[0]; if (r) t.repeat = r; else delete t.repeat; delete t.repeatDay; delete t.repeatStartDay })} options={[{ v: '', l: "Doesn't repeat" }, ...REPEATS.map(([v, l]) => ({ v, l }))]} /></label>,
@@ -330,7 +339,7 @@ export function taskFields(p: Parts) {
     team: <TeamF it={it} placeholder="e.g. Data platform" />,
     timeH: <p className="hint">Hours. Remaining, left blank, is the estimate less what's logged; a done task has none left.</p>,
     info: <>
-      <div className={'info ' + ef}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + LBL[ef], ef === 'blocked' && it.blocker.trim() ? ': ' + it.blocker : '',
+      <div className={'info ' + (heldUp(C, it) ? 'blocked' : ef)}>{J(<b>{`Step ${s} of ${C.N}`}</b>, '. ' + said, !xb || ef === 'done' ? '' : (ef === 'blocked' || said.endsWith('held up') ? ': ' : '. External blocker: ') + xb,
         bl.length ? [<br />, `Blocked link${bl.length > 1 ? 's' : ''}: ` + bl.map(l => C.lbl[l.id] + (l.note ? ` (${l.note})` : '')).join(', ')] : null,
         sw.length && it.status !== 'done' ? [<br />, "Can't start until: " + sw.map(lt).join(', ')] : null,
         fw.length && it.status !== 'done' ? [<br />, "Can't finish until: " + fw.map(lt).join(', ')] : null,
@@ -350,7 +359,7 @@ export function extFields(p: Parts) {
   const { C, it, id, crit } = p, ef = C.eff[id]!, f = C.df[id] || {}, out = C.succ[id] || [];
   return {
     st: it.xref ? null : statusF(p), team: <TeamF it={it} placeholder="e.g. Platform team" />, ref: <label className="field">Their ticket or link<F it={it} f="ref" id="f-ref" placeholder="e.g. PLAT-412" /></label>,
-    doneOn: it.xref ? null : p.date('doneOn', 'Delivered on'),
+    startBy: p.date('startBy', 'Target start'), doneOn: it.xref ? null : p.date('doneOn', 'Delivered on'),
     info: <div className={'info' + (ef === 'blocked' ? ' blocked' : '')}>{J(<b>{LBL[ef]}</b>, (it.due ? `. Expected ${fd(dn(it.due)!)}` : '') + '.', ef !== 'delivered' ? [<br />, `${out.length} ${out.length === 1 ? 'item waits' : 'items wait'} on this until it is delivered.`] : null,
         f.od ? [<br />, <b className="ltc">{`Overdue by ${days(f.od)}`}</b>, '.'] : null, f.rk && !f.their ? [<br />, <b className="ltc">At risk:</b>, ` ${rkTxt(C, f)}.`] : null,
         ef === 'delivered' ? null : [heldTxt(C, heldBy(C, id)), lateTxt(C, id)], crit)}</div>,
@@ -422,24 +431,26 @@ function taskParts(p: Parts): [ReactNode, ReactNode[]] {
   return [body, side];
 }
 function msParts(p: Parts): [ReactNode, ReactNode[]] {
-  const { C, it, owner, due } = p, f = msFields(p);
+  const { S, C, it, owner, due, key, kk } = p, f = msFields(p);
   return [<>
       <div className="two">{f.st}{owner}</div>
       {f.info}
       <div className="two">{f.target}{due('Due date')}</div><DateSay C={C} it={it} />
       {psRow(it)}
       <DepBlock C={C} it={it} />
-    </>, [<EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>]];
+    </>, [<EdBox key="det" k="det" title="Details" say={[kk, relName(S, it.rel)].filter(Boolean).join(', ')}><div className="two">{key}<RelF S={S} it={it} /></div></EdBox>,
+      <EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>]];
 }
 function extParts(p: Parts): [ReactNode, ReactNode[]] {
-  const { C, it, owner, due } = p, f = extFields(p);
+  const { S, C, it, owner, due } = p, f = extFields(p);
   return [<>
       {it.xref ? <XrefFacts it={it} /> : <div className="two">{f.st}{due('Expected date')}</div>}
       {f.info}
       <div className="two">{f.team}{owner}</div>
       <DepBlock C={C} it={it} />
     </>, [
-    <EdBox key="det" k="det" title="Details" say={[it.ref, it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two">{f.ref}{f.doneOn}</div></EdBox>,
+    <EdBox key="det" k="det" title="Details" say={[it.ref, relName(S, it.rel), it.startBy && 'starts ' + fd(dn(it.startBy)!), it.doneOn && 'delivered ' + fd(dn(it.doneOn)!)].filter(Boolean).join(', ')}><div className="two">{f.ref}<RelF S={S} it={it} /></div>
+      <div className="two">{f.startBy}{f.doneOn}</div></EdBox>,
     <EdBox key="xref" k="xref" title="Another plan" say={it.xref ? 'following an item' : ''}><XrefPicker it={it} /></EdBox>,
     <EdBox key="step" k="step" title="Gate" say={it.gate ? 'pinned' : ''}><GateRow C={C} it={it} /></EdBox>]];
 }

@@ -4,7 +4,7 @@
 // already links to is left alone, which makes the same call the way to top a roadmap up as the plan grows.
 import { isoDay } from '../../../shared/dates';
 import { PAL } from '../styles/palette';
-import { dn, live, nid } from './core';
+import { dn, live, mk, nid } from './core';
 import { EXT_LANE, KEY_LANE, laneColor, MAX_ENTRIES, MAX_LANES } from './roadmap';
 import { barSpan } from './roadmapView';
 import type { Computed, Item, Plan, RmEntry, RmLane } from './types';
@@ -70,4 +70,13 @@ export function rmFromPlan(S: Plan, C: Computed, o: { keys: boolean; bars: RmBar
   }
   if (o.keys) { const lane = () => laneOf(EXT_LANE); for (const n of C.exts) mark(n, lane) }
   return { lanes, entries, undated, guessed };
+}
+
+/** The plan item Add to plan makes of a roadmap-only bar (an objective), milestone or external, at the entry's own dates:
+ * a bar's Start and End become the objective's Target start and Target end (#604). */
+export function rmItem(e: RmEntry, id: string, name: string): Item {
+  const it = mk(id, e.kind === 'bar' ? 'obj' : e.kind === 'ext' ? 'ext' : 'ms', null, name);
+  if (e.kind === 'bar') { it.startBy = e.start; it.due = e.end } else it.due = e.start;
+  if (e.kind === 'ext') { it.status = e.xs ?? 'pending'; it.team = e.team ?? ''; it.ref = e.ref ?? '' }
+  return it;
 }

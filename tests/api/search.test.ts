@@ -9,7 +9,10 @@ describe("SearchTest", () => {
     title,
     releases: [{ id: "r1", name: "R2 spring", status: "planned", notes: "" }],
     items: [
-      { id: "o1", type: "obj", parent: null, name: "Orders", deps: [] },
+      { id: "o1", type: "obj", parent: null, name: "Orders", rel: "r1", deps: [] },
+      // An objective's release is its own (#565): this feature's task isn't in it, as on the page.
+      { id: "f2", type: "feat", parent: "o1", name: "Returns", deps: [] },
+      { id: "t3", type: "task", parent: "f2", name: "Print slips", deps: [] },
       { id: "f1", type: "feat", parent: "o1", name: "Checkout", rel: "r1", deps: [] },
       { id: "t1", type: "task", parent: "f1", name: "Load orders", owner: "Jo Smith", status: "blocked", key: "UDM-7", due: "2029-05-01", notes: "Waits on the vendor's nightly export", deps: [] },
       { id: "t2", type: "task", parent: "f1", name: "Ship labels", owner: "Kim", status: "todo", labels: ["Backend"], deps: [] },
@@ -79,7 +82,7 @@ describe("SearchTest", () => {
   test("an empty query finds nothing; limit caps the items but not the count", async () => {
     expect(await q(MO, "  ")).toEqual({ plans: [], items: [], items_total: 0, people: [] });
     const r = await q(MO, "type:task", "&limit=1");
-    expect([r.items.length, r.items_total]).toEqual([1, 4]);
+    expect([r.items.length, r.items_total]).toEqual([1, 6]);
   });
 
   test("decisions (#330): found by a word in the reason; off, Search leaves them out and plans keep them", async () => {

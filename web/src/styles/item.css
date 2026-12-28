@@ -14,9 +14,13 @@
 .itp-h:focus{outline:none}
 .itp-h>:first-child{flex:none}
 .itp-name{flex:1;min-width:0;font:inherit;font-weight:var(--w-bold);overflow-wrap:anywhere}
-textarea.itp-name{field-sizing:content;height:auto;min-height:0;margin:0 0 0 calc(-1*var(--s2));padding:var(--s1) var(--s2);border-color:transparent;background:none;resize:none}
-@media(hover:hover){textarea.itp-name:hover{border-color:var(--line)}}
-textarea.itp-name:focus{border-color:var(--accent);background:var(--bg)}
+/* The field is as tall as its text: a hidden copy of the name under it sets the height. */
+span.itp-name[data-v]{display:grid;margin-left:calc(-1*var(--s2))}
+.itp-name[data-v]::after,.itp-name>textarea{grid-area:1/1;min-width:0;padding:var(--s1) var(--s2);border:1px solid transparent;font:inherit;line-height:inherit;overflow-wrap:anywhere}
+.itp-name[data-v]::after{content:attr(data-v);visibility:hidden;white-space:pre-wrap}
+.itp-name>textarea{height:auto;min-height:0;margin:0;overflow:hidden;background:none;resize:none}
+@media(hover:hover){.itp-name>textarea:hover{border-color:var(--line)}}
+.itp-name>textarea:focus{border-color:var(--accent);background:var(--bg)}
 .itp-btns{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .itp-btns .dot,.itp-btns .xq{margin:0}
 .itp-btns .dia{margin:0 var(--s1)}

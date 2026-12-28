@@ -4,6 +4,7 @@ import { allowTxt, delApply, delPlan, gateTxt, markAt, markRows, moveSib, placeI
 import { inTop } from '../model/compute';
 import { mk, nid } from '../model/core';
 import type { Computed, Item, ItemType, Plan } from '../model/types';
+import { whenView } from './itemRoute';
 import { editView, gReveal, mutate, setView, store, toast } from './store';
 
 export { gateTxt, allowTxt };
@@ -39,7 +40,12 @@ export function moveSteps(ids: readonly string[], tgt: number) {
     setPins(C, [[id, p]]);
     toast(`${C.lbl[id]} moved to ${C.isP(id) ? gateTxt(p.at) : 'step ' + p.at}, its earliest: ${C.whyMin(id)}.`); return;
   }
-  const ch = setPins(C, [...to]); if (!ch.length) return;
+  const ch = setPins(C, [...to]);
+  if (!ch.length) {
+    const early = [...to.values()].filter(p => p.snap).length;
+    if (early) toast(`Nothing moved: ${early === to.size ? `all ${early} are` : `${early} of ${to.size} ${early === 1 ? 'is' : 'are'}`} already on the earliest step their links allow.`);
+    return;
+  }
   // Counted by where each lands (#592): one pushed past tgt by another moved item changes step without a new pin.
   const got = new Set(ch.map(([id]) => id)), all = [...to].filter(([id, p]) => got.has(id) || C.step[id] !== p.at);
   const sn = all.filter(([, p]) => p.snap).length, mv = all.length - sn;
@@ -117,7 +123,7 @@ export function go(id: string, from?: string) {
   if (from) edLk.add(id + '>' + from);
   expandTo([id]);
   setView({ sel: id, selRel: null, calOpen: false, drShut: null, decisions: false, raid: false, report: false, roadmap: false, pio: false, portfolio: false });
-  requestAnimationFrame(() => {
+  whenView(() => {
     reveal(id);
     if (from) { const el = document.getElementById('dep-' + from); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash') } }
   });

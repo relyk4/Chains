@@ -7,11 +7,12 @@ import { downOf, tasksUnder } from '../model/compute';
 import { statuses, stOf } from '../model/statuses';
 import type { Computed, Item as PlanItem, Plan, View } from '../model/types';
 import { openRel } from '../state/actions';
+import { ApiError } from '../state/api';
 import { useDecOn } from '../state/decisions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { go, move } from '../state/items';
 import { actTab, closedSecs, openSec } from '../state/itemPage';
-import { cameFrom, leaveItemPage, useItemRoute } from '../state/itemRoute';
+import { cameFrom, leaveItemPage, leavingItem, useItemRoute } from '../state/itemRoute';
 import { useRaidOn } from '../state/raid';
 import { beginEdit, dtFmt, openPlan, setView, soft, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
@@ -23,7 +24,7 @@ import { FieldsHost } from './CustomFields';
 import { DatesBox } from './DatesBox';
 import { DateSay, EditOnly } from './edparts';
 import { WatchItem } from './ItemComments';
-import { AssignMe, extFields, featFields, itm, loadChanges, msFields, objFields, partsOf, setStatus, statusOpts, taskFields, type Change } from './ItemEditor';
+import { extFields, featFields, itm, loadChanges, msFields, objFields, partsOf, setStatus, statusOpts, taskFields, type Change } from './ItemEditor';
 import { ItemLink, PagePlan } from './itemLink';
 import { sectionsFor, type ItemSection, type PageItem } from './itemSections';
 import { AppBar, VNAME } from './Main';
@@ -34,20 +35,23 @@ import { ToolPage } from './ToolPage';
 
 /** The page's item: its plan opened first when the address names another one. */
 export function ItemPage() {
-  const at = useItemRoute(), cur = useStore(s => s.cur), { S, C } = usePlan(), [failed, setFailed] = useState('');
+  const at = useItemRoute(), cur = useStore(s => s.cur), { S, C } = usePlan(), [failed, setFailed] = useState<{ plan: string; gone: boolean } | null>(null), [n, setN] = useState(0);
   const plan = at?.plan ?? '', have = cur?.id === plan;
   useEffect(() => {
-    if (!plan || have) return;
+    // On the way out the address still names the plan just left: opening that would undo what the person did.
+    if (!plan || have || leavingItem()) return;
     let gone = false;
-    void openPlan(plan).then(ok => { if (!gone && !ok) setFailed(plan) });
+    void openPlan(plan, e => { if (!gone) setFailed({ plan, gone: e instanceof ApiError && e.status === 404 }) });
     return () => { gone = true };
-  }, [plan, have]);
+  }, [plan, have, n]);
   const it = at && have ? C.map[at.item] : undefined;
   if (it && cur) return <PagePlan value={cur.id}><Body key={it.id} S={S} C={C} it={it} pid={cur.id} rev={cur.rev} /></PagePlan>;
-  if (!have && failed !== plan) return <ToolPage id="itemp" icon="maximize" title="Item"><Skeleton size="fill" label="Loading the item" /></ToolPage>;
-  const back = cur ? <button className="btn pri" id="itp-plan" onClick={() => leaveItemPage()}><Ico n="chev-left" />{`Go to ${cur.name || 'the plan'}`}</button> : undefined;
+  if (!have && failed?.plan !== plan) return <ToolPage id="itemp" icon="maximize" title="Item"><Skeleton size="fill" label="Loading the item" /></ToolPage>;
+  const back = cur ? <button className="btn pri" id="itp-plan" onClick={() => leaveItemPage()}><Ico n="chev-left" />{`Go to ${cur.name || 'the plan'}`}</button>
+    : <button className="btn pri" id="itp-plan" onClick={() => leaveItemPage()}><Ico n="chev-left" />Go to your plans</button>;
   return <ToolPage id="itemp" icon="maximize" title="Item">
     {have ? <Empty icon="alert" title="This item isn't in the plan" action={back}>It may have been deleted, or the link may be cut short.</Empty>
+      : !failed?.gone ? <Empty icon="alert" title="This item can't be loaded" action={<span className="btns"><button className="btn pri" id="itp-retry" onClick={() => { setFailed(null); setN(n + 1) }}><Ico n="history" />Try again</button>{back}</span>}>The server can't be reached right now.</Empty>
       : <Empty icon="alert" title="You can't open this item" action={back}>Its plan was deleted, or isn't shared with you. Ask the person who sent the link to give you access.</Empty>}
   </ToolPage>;
 }
@@ -64,8 +68,8 @@ function Body({ S, C, it, pid, rev }: { S: Plan; C: Computed; it: PlanItem; pid:
       <ScenarioBar />
       <Crumbs S={S} C={C} it={it} />
       <h2 className="itp-h" id="itp-h" ref={h} tabIndex={-1}><Kind C={C} it={it} />
-        {edit ? <textarea id="f-name" data-f="name" className="itp-name" aria-label="Name" rows={1} value={it.name} onFocus={beginEdit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
-          onChange={e => { const v = unspace(e.target.value.replace(/\n/g, ' ')); soft(S => { const o = itm(S, id); if (o) o.name = v }) }} /> : <span className="itp-name">{it.name}</span>}</h2>
+        {edit ? <span className="itp-name" data-v={it.name + ' '}><textarea id="f-name" data-f="name" aria-label="Name" rows={1} value={it.name} onFocus={beginEdit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+          onChange={e => { const v = unspace(e.target.value.replace(/\n/g, ' ')); soft(S => { const o = itm(S, id); if (o) o.name = v }) }} /></span> : <span className="itp-name">{it.name}</span>}</h2>
       <Buttons S={S} C={C} it={it} signedIn={signedIn} edit={edit} />
       <StatusLine S={S} C={C} it={it} />
       <div className="itp-cols">
@@ -163,7 +167,7 @@ function Side({ id, title, children }: { id: string; title: string; children: Re
   return <section className="card itp-card" data-iside={id} aria-labelledby={'itp-' + id}><h3 id={'itp-' + id}>{title}</h3>{children}</section>;
 }
 function People({ S, C, it, signedIn }: { S: Plan; C: Computed; it: PlanItem; signedIn: boolean }) {
-  return <Side id="people" title="People"><EditOnly>{partsOf(S, C, it).owner}<AssignMe it={it} /></EditOnly>{signedIn ? <WatchItem id={it.id} label="Watch this ticket" /> : null}</Side>;
+  return <Side id="people" title="People"><EditOnly>{partsOf(S, C, it, true).owner}</EditOnly>{signedIn ? <WatchItem id={it.id} label="Watch this ticket" /> : null}</Side>;
 }
 function Fact({ name, children }: { name: string; children: ReactNode }) { return <><dt>{name}</dt><dd>{children}</dd></> }
 function Dates({ S, C, it, changes }: { S: Plan; C: Computed; it: PlanItem; changes: Change[] | string | null }) {
@@ -177,13 +181,13 @@ function Dates({ S, C, it, changes }: { S: Plan; C: Computed; it: PlanItem; chan
 }
 const FIND: readonly [View, string][] = [['map', 'Map'], ['gantt', 'Gantt'], ['board', 'Board'], ['grid', 'Grid']];
 function Planning({ C, it }: { C: Computed; it: PlanItem }) {
-  const id = it.id, rid = it.type === 'task' ? C.relOf[id] : it.type === 'feat' ? it.rel : '', x = rid ? C.rel.find(r => r.r.id === rid) : undefined;
+  const id = it.id, rid = it.type === 'task' ? C.relOf[id] : it.rel, x = rid ? C.rel.find(r => r.r.id === rid) : undefined;
   const ts = tasksUnder(C, it), gates = [...downOf(C, ts.length ? ts.map(t => t.id) : [id])].filter(d => C.isM(d));
   const due = x && dn(x.r.due || ''), none = <span className="muted">None</span>;
   return <Side id="planning" title="Planning">
     <dl className="itp-facts">
-      {it.type === 'task' || it.type === 'feat' ? <Fact name="Release">{x ? <><button className="lnk inl" id="itp-rel" onClick={() => leaveItemPage(false, () => openRel(x.r.id))}>{x.r.name || 'Untitled release'}</button>
-        {due ? ` · ${fd(due)}` : ''}{x.od ? <span className="chip late">Late</span> : x.rk ? <span className="chip late">At risk</span> : null}</> : none}</Fact> : null}
+      <Fact name="Release">{x ? <><button className="lnk inl" id="itp-rel" onClick={() => leaveItemPage(false, () => openRel(x.r.id))}>{x.r.name || 'Untitled release'}</button>
+        {due ? ` · ${fd(due)}` : ''}{x.od ? <span className="chip late">Late</span> : x.rk ? <span className="chip late">At risk</span> : null}</> : none}</Fact>
       {it.type !== 'ext' && it.type !== 'obj' ? <><Fact name="PI">{it.pi || none}</Fact><Fact name="Sprint">{it.sprint || none}</Fact></> : null}
       <Fact name="Milestones it holds">{gates.length ? <span className="itp-ms">{gates.map(d => <ItemLink key={d} className="lnk inl" d={d}>{`${C.lbl[d]} ${C.map[d]!.name}`}</ItemLink>)}</span> : none}</Fact>
     </dl>
