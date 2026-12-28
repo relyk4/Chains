@@ -3,7 +3,7 @@
 // mutate() on Save, so Undo, versions and History see both.
 import { normScore } from '../model/score';
 import { useState } from 'react';
-import { CF_NAME, CF_TYPES, cfOpts, cfParse, cfText, MAX_FIELDS, setCustom } from '../model/fields';
+import { CF_NAME, CF_TYPES, cfOpts, cfParse, cfText, cfWhy, MAX_FIELDS, setCustom } from '../model/fields';
 import { nid } from '../model/core';
 import type { CField, CFieldType, Item, Plan } from '../model/types';
 import { cell } from '../state/cell';
@@ -27,7 +27,7 @@ function Value({ f, it }: { f: CField; it: Item }) {
   }
   if (f.type === 'number') {
     return <label className="field">{f.name}<NumberField id={id} data-cf={f.id} value={v} placeholder="Not set" onCommit={x => {
-      if (cfParse(f, x) === null) { toast(`${f.name} takes a number.`); return }
+      if (cfParse(f, x) === null) { toast(cfWhy(f)); return }
       if (x.trim() !== v) mutate(S => put(S, x));
     }} /></label>;
   }

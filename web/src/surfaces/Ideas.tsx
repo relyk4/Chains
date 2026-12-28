@@ -102,7 +102,7 @@ function IdeaCard({ i, onPromote, onScore }: { i: Idea; onPromote: () => void; o
       <button className={'btn sm id-vote' + (i.voted ? ' on' : '')} data-vote={i.id} aria-pressed={i.voted} aria-label={`${i.voted ? 'Take back your vote for' : 'Vote for'} ${i.title}, ${i.votes} ${i.votes === 1 ? 'vote' : 'votes'}`}
         onClick={() => void voteIdea(i.id, !i.voted)}><Ico n="arrow-up" />{String(i.votes)}</button>
       <span className="card-t">{i.title}</span>
-      {i.score ? <span className="chip" data-score={i.id} title={i.score.value === null ? 'Set every factor to get a score' : undefined}>{`${i.score.model === 'rice' ? 'RICE' : 'WSJF'} ${i.score.value ?? '–'}`}</span> : null}
+      {i.score ? <span className="chip" data-score={i.id} data-tip={i.score.value === null ? 'Set every factor to get a score' : undefined}>{`${i.score.model === 'rice' ? 'RICE' : 'WSJF'} ${i.score.value ?? '–'}`}</span> : null}
       {i.can_edit ? <Select className="id-st" aria-label={`Status of ${i.title}`} data-status={i.id} value={i.status} onChange={v => void editIdea(i.id, { status: v as IdeaStatus })} options={STATUSES.map(s => ({ v: s, l: STATUS_LABEL[s] }))} />
         : <span className="chip" data-status={i.id}>{STATUS_LABEL[i.status]}</span>}
       {i.can_edit ? <RowMenu id={`id-menu-${i.id}`} label={`Actions for ${i.title}`} data-more={i.id}>

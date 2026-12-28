@@ -21,6 +21,8 @@ export function parseHrs(text: string): number | '' | null {
   const n = Number(t);
   return okHrs(n) ? roundHrs(n) : null;
 }
+/** Why typed text can't be hours for k; '' when it can, blank included. */
+export const hrsWhy = (k: TimeKey, text: string) => parseHrs(text) === null ? `${TIME_LBL[k]} is a number of hours from 0 to ${MAX_HRS}, or blank for none.` : '';
 /** Hours as shown: 6h, 1.5h, 0h. */
 export const hrs = (n: number) => `${roundHrs(n)}h`;
 /** Remaining time: as set, else the estimate less what's logged (never below 0); 0 once done; undefined with neither. */

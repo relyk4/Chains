@@ -351,6 +351,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 /* An open dialog turns the pointer off for the page under it; a toast lies over the dialog, so its Undo stays clickable (#599). */
 .toast{pointer-events:auto;position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);z-index:var(--z-toast);max-width:min(560px,92vw);overflow-wrap:anywhere;padding:var(--s3) var(--s5);border-radius:var(--r-2);background:var(--mark);color:var(--bg);box-shadow:var(--e2)}
 .toast[hidden]{display:none}
+/* Above the bulk bar while it shows (#594); it sets its own height, since it wraps on a narrow window. */
+body:has(#bulk) .toast{bottom:calc(var(--s5) + var(--bulk-h,0px) + var(--s2))}
 .toast-act{margin-left:var(--s3)}
 /* Saving failed (#618): a lasting toast at the top, over the panels that cover the save dot. */
 .savealert{top:var(--s3);bottom:auto;display:flex;align-items:flex-start;gap:var(--s2)}
