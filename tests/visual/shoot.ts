@@ -47,6 +47,9 @@ async function fullSample(url: string, who?: string): Promise<string> {
     try {
       if (who) await ctx.addInitScript(w => localStorage.setItem('planner.demo', w), who);
       const p = await ctx.newPage();
+      // The sample's dates count from the page's today, so it is made on the day the states are shot on: made on the real
+      // day, it has nothing late then.
+      await p.clock.setFixedTime(NOW);
       await p.goto(url); await p.waitForSelector('#noplans, #tal .ptx');
       if (!await has()) { await p.click('#app-set'); await p.click('#ap-sample'); await p.waitForFunction(() => document.querySelector<HTMLInputElement>('#ttl')?.value === 'Sample plan') }
     } finally { await ctx.close() }
@@ -96,6 +99,19 @@ const teamPlan: Prep = async c => {
   await api(c.url, 'plans/' + id, 'PATCH', { team }, PAT);
   c.undo.push(() => api(c.url, 'plans/' + id, 'PATCH', { team: null }, PAT));
   c.init['planner.demo'] = PAT; c.init['planner.last'] = id;
+};
+/** teamPlan with the team's sprints started and closed by hand (#745), its current one as is, past its end, or closed.
+ * A server from before #745 has no such state: it shows the plan as teamPlan leaves it. */
+const byHand = (how: 'active' | 'past' | 'closed'): Prep => async c => {
+  await teamPlan(c);
+  type S = { id: number; state?: string; start: string; end: string };
+  const l = await api<{ by_hand?: boolean; sprints: S[] }>(c.url, 'sprints', 'GET', undefined, PAT), s = l.sprints.find(x => x.state === 'active');
+  if (l.by_hand === undefined || !s) return;
+  const act = (path: string, m: string, b: unknown) => api(c.url, 'sprints/' + path, m, b, PAT);
+  await act('mode', 'PUT', { by_hand: true });
+  c.undo.push(async () => { if (how === 'closed') await act(s.id + '/reopen', 'POST', {}); await act(String(s.id), 'PATCH', { start: s.start, end: s.end }); await act('mode', 'PUT', { by_hand: false }) });
+  if (how === 'past') { const y = new Date(Date.now() - 864e5).toLocaleDateString('en-CA'); await act(String(s.id), 'PATCH', { end: y > s.start ? y : s.start }) }
+  if (how === 'closed') await act(s.id + '/close', 'POST', {});
 };
 const openPeople = async (p: Page) => { await p.evaluate(() => { location.hash = '#settings/people' }); await p.waitForSelector('#pt-tab-teams') };
 const openTeam = async (p: Page) => { await openPeople(p); await press('#pt-tab-teams')(p); await press('#pt-teams [data-team] .pt-mo')(p); await p.waitForSelector('#pt-mem-list') };
@@ -174,6 +190,8 @@ const STATES: State[] = [
   // #564: the connection lines on the map's timeline, and on the Gantt with two features collapsed (their tasks' ends as labels).
   { name: 'map-timeline', run: async p => { await press('#grid .tlh [data-tl=toggle]')(p); await p.waitForSelector('#grid .tlb') } },
   { name: 'gantt-hidden-ends', run: async p => { await view('gantt')(p); for (const c of ['1.1', '2.2']) await p.evaluate(x => [...document.querySelectorAll('#ganttv .tll')].find(r => r.querySelector('.cd')?.textContent === x)!.querySelector<HTMLElement>('.car')!.click(), c); await p.waitForTimeout(150) } },
+  // The task pickers (#564): a milestone's, and an external's with its Start and Finish.
+  ...[['ms', 'M3'], ['ext', 'X3']].map(([k, c]) => ({ name: 'gantt-pick-' + k, run: async (p: Page) => { await view('gantt')(p); await p.evaluate(s => document.querySelector<HTMLElement>(`#ganttv .tmk[aria-label^="${s} "]`)!.click(), c!); await p.waitForTimeout(250) } })),
   { name: 'rel-list', run: view('rel') },
   // The Backlog (#742): the current sprint, the ones after it (one empty) and the Backlog section.
   { name: 'backlog', run: view('backlog') },
@@ -182,6 +200,11 @@ const STATES: State[] = [
   { name: 'backlog-team', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now') } },
   // Quick filters on (#744): an owner's chip and Active work.
   { name: 'backlog-filtered', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); await press('.bk-qc[data-qf-own]')(p); await press('[data-qf=active]')(p); await p.waitForSelector('#qf-clear') } },
+  // Sprints started and closed by hand (#745): the current one with Close sprint, past its end date, and closed.
+  ...(['active', 'past', 'closed'] as const).map((k): State => ({ name: 'backlog-sprint-' + k, team: true, prep: byHand(k), run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-sec'); await p.waitForTimeout(150) } })),
+  // Managing sprints there (#746): Create sprint and the current sprint's menu. A page from before shows the Backlog.
+  { name: 'backlog-sprint-new', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); if (await p.$('#bk-sp-new')) { await press('#bk-sp-new')(p); await p.waitForSelector('#sp-dlg') } } },
+  { name: 'backlog-sprint-menu', team: true, prep: teamPlan, run: async p => { await view('backlog')(p); await p.waitForSelector('.bk-now'); const m = p.locator('.bk-sec:has(.bk-now) .bk-shr [aria-haspopup=menu]'); if (await m.count()) await m.click(); await p.waitForTimeout(200) } },
   // The High-level roadmap (#397): the sample plan's chart, its zoom (days too, #554), an entry's editor (a symbol's
   // with its Look) and the Lanes dialog. Its entries are SVG, which has no click(), so they get a click event.
   ed('roadmap', press('#rm-btn'), async p => { await p.waitForSelector('#rm-in .rm-bar') }),
@@ -297,7 +320,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
       p.on('pageerror', e => errors.push(String(e)));
       await p.clock.setFixedTime(NOW);
       await p.goto(url + c.hash);
-      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx') }
+      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]', { state: 'attached' }); await p.waitForSelector('#tal .ptx') }
       await p.addStyleTag({ content: MASK });
       await st.run?.(p);
       await p.evaluate(() => document.fonts.ready);

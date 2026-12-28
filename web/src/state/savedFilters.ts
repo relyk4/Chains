@@ -32,6 +32,8 @@ export function saveFilter(name: string, q: string, share: boolean) {
     putMine([...l, { id: nid(), name: n, q: x }]);
   }
 }
+/** Changes this browser's saved filters in place; fn says whether it changed any (#746). */
+export function renameSaved(fn: (list: SFilter[]) => boolean) { const l = structuredClone(mine.get().list); if (fn(l)) putMine(l) }
 /** Deletes a saved filter, shared or this browser's. */
 export function dropFilter(id: string, shared: boolean) {
   if (shared) mutate(S => { const l = (S.filters ?? []).filter(f => f.id !== id); if (l.length) S.filters = l; else delete S.filters });

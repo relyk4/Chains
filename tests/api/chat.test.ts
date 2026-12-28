@@ -168,6 +168,13 @@ describe("ChatTest", () => {
       const sprint = (await as(MO, "GET", `/api/sprints?team=${team}`)).sprints[0].id as number;
       await as(MO, "POST", `/api/chat/objectives:${team}:sprint:${sprint}`, { text: "One room" });
       expect((await as(MO, "GET", `/api/chat/objectives:${team}:sprint:00${sprint}`)).messages[0].text).toBe("One room");
+      // The room is the sprint's by its id: a new name keeps it, and deleting the sprint ends it.
+      const room = `/api/chat/objectives:${team}:sprint`, made = await as(PAT, "POST", "/api/sprints", { name: "Chatty", start: "2039-01-03", end: "2039-01-14" });
+      await as(MO, "POST", `${room}:${made.id}`, { text: "Hello" });
+      await as(PAT, "PATCH", `/api/sprints/${made.id}`, { name: "Quiet" });
+      expect((await as(MO, "GET", `${room}:${made.id}`)).messages[0].text).toBe("Hello");
+      await as(PAT, "DELETE", `/api/sprints/${made.id}`, {});
+      expect((await call(MO, "GET", `${room}:${made.id}`))[0]).toBe(400);
       await as(PAT, "PUT", "/api/objectives/level", { team_id: team, level: "pi" });
       // One that isn't the team's is refused as the page's own question is.
       for (const period of ["pi:99999", "someday"]) expect(await call(MO, "GET", `/api/chat/objectives:${team}:${period}`)).toEqual(await call(MO, "GET", `/api/objectives?team=${team}&period=${period}`));
