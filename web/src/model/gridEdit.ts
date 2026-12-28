@@ -23,6 +23,11 @@ export const cellMode = (t: ItemType, k: string): CellMode => k.startsWith(CF) ?
  * dates and step come from the item it follows (#380, #506). */
 export const cellEditable = (it: Item | undefined, k: string, ro: boolean) => !ro && !!it && !(it.xref && (k === 'step' || FOLLOWED_KEYS.includes(k))) && cellMode(it.type, k) === 'edit';
 
+/** Whether the cell opens what its value is worked out from (surfaces/GridSource.tsx). */
+export const cellOpens = (it: Item | undefined, k: string, ro: boolean) => !ro && !!it && cellMode(it.type, k) === 'src';
+/** The tip of a worked-out cell; '' for a list of its own (Checklist) and for flags, whose chips say it. */
+export const srcTip = (t: ItemType, k: string) => cellMode(t, k) !== 'src' || k === 'check' || k === 'flags' ? '' : k === 'score' ? 'Worked out from this task\'s fields. Enter opens them' : 'Worked out from its tasks. Enter opens them';
+
 const KINDS: Record<ItemType, string> = { obj: 'Objectives', feat: 'Features', task: 'Tasks', ms: 'Milestones', ext: 'External dependencies' };
 /** Why column k doesn't apply to an item of this type; '' when it does. */
 export function whyNone(t: ItemType, k: string): string {

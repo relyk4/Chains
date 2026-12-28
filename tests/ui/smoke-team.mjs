@@ -791,6 +791,7 @@ try {
     const to = () => B.$$('#to-table tbody tr'), cellOf = (pid, i) => B.$(`#to-table tbody tr[data-person="${pid}"]`).children[i];
     ok(to().length === 4 && /^\d+ of 24 pay days so far/.test(B.$('#to-pays').textContent) && B.$('#to-table tfoot')?.textContent.startsWith('Team4'), 'Time off has a row per person and a team total: ' + B.$('#to-pays').textContent);
     ok([...B.$(`#to-table tbody tr[data-person="${ids[MO]}"]`).children].slice(1).map(c => c.dataset.l).join() === 'Start,Rate,Accrued,Taken,Balance,Booked,Dec 31,Paid out,Carries over,Hol. used,Hol. left', 'every figure carries its label, shown beside it on a phone (#265)');
+    ok(B.$('#to-table td[data-l="Hol. left"]').getAttribute('aria-description') === 'Holidays left in the bank', 'a hint on a table cell is its description for a screen reader (#934)');
     ok(today.slice(5, 7) === '12' ? /^Year end in \d+ days?: /.test(B.$('#to-banner')?.textContent) : !B.$('#to-banner'), 'in December a banner says who will be paid out');
     B.$(`#to-table tr[data-person="${ids[MO]}"] .to-pick`).click(); await settle();
     ok(B.$('#to-ledger-h')?.textContent === `Mo M · PTO ${today.slice(0, 4)}` && B.$$(`#to-ledger [data-kind=${today.slice(5) < '01-15' ? 'to_accrue' : 'accrual'}]`).some(l => /pay days? × 6\.67 h/.test(l.textContent)), 'clicking a person shows their ledger');
@@ -1082,6 +1083,7 @@ try {
   ok(D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after time off/.test(D.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + D.$('#vel-next').textContent);
   D.$('#vel-table-btn').click(); await settle();
   ok(!D.$('#vel-chart') && D.$$('#vel-table tbody tr').length === 8 && D.$('#vel-table-btn').getAttribute('aria-pressed') === 'true', 'Table shows the same numbers as a table');
+  ok(D.$$('#vel-table td').every(c => c.getAttribute('aria-description') === `${c.dataset.l} SP`), 'cells drawn later get theirs too (#934)');
   D.$('#vel-chart-btn').click(); await settle();
   ok(D.$$('#vel-people tbody tr').length === 4, 'the PM sees per-person velocity');
   // a sprint that ended without completed SP entered shows as not entered yet and stays out of the average
@@ -1893,6 +1895,8 @@ try {
     const V = await page(SAM, html), N = await page(NIA, html);
     V.$(`#plans [data-plan="${pl.id}"]`).click(); await until(() => V.$('#ro-badge'), 'the View only badge');
     ok(V.$('#ro-badge') && !V.$('#add-btn') && !V.$('#undo') && V.$('#ttl').readOnly, 'a viewer sees View only, with no Add or Undo and a read-only plan name');
+    {const r = V.$('#grid .lr[data-id]'); r.focus(); r.dispatchEvent(new V.w.KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true})); await settle();
+      ok(!V.$('#del-h') && /only view this plan/.test(V.$('#toast').textContent), 'Delete on a row tells a viewer they can only view, without asking first (#610)')}
     // The Backlog's panel (#743) shows a viewer the task, with nothing to press that would do nothing.
     V.$('[data-view=backlog]').click(); await settle(); V.$('#bkv .bk-name').click(); await settle();
     ok(V.$('.bk-dock #f-name') && V.$('.bk-dock #f-name').matches(':disabled') && !V.$('[data-act=assign-me]') && !V.$('#bkv .drag-handle'), 'a viewer reads a task in the Backlog\'s panel, its fields off');
@@ -1957,8 +1961,8 @@ try {
     E.close()}
 
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
-  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05'}];
-    const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items}});
+  {const items = [{id: 'o1', type: 'obj', name: 'Goal'}, {id: 'f1', type: 'feat', parent: 'o1', name: 'Work'}, {id: 't1', type: 'task', parent: 'f1', name: 'Wire validation', startBy: '2027-03-01', due: '2027-03-05', custom: {n1: 5}}];
+    const pl = await api(MO, 'POST', 'plans', {name: 'Status locked', data: {title: 'Status locked', items, fields: [{id: 'n1', name: 'Reach', type: 'number'}], score: {model: 'custom', w: {n1: 2}}}});
     await api(MO, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: ids[SAM], level: 'edit'}]});
     await api(MO, 'PUT', `plans/${pl.id}/locks`, {locks: ['status', 'dates']});
     const E = await page(SAM, html), card = () => E.$('#kanv .kn-card[data-id="t1"]'), say = () => E.$('#toast')?.textContent ?? '';
@@ -1970,6 +1974,12 @@ try {
     E.ptr(bar(), 'pointerdown', {clientX: 300, clientY: 5}); E.ptr(E.w, 'pointermove', {clientX: 400, clientY: 5}); await settle(); E.ptr(E.w, 'pointerup', {clientX: 400, clientY: 5}); await settle();
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.find(i => i.id === 't1');
     ok(/^Planned dates are locked on this plan/.test(say()) && !/target start/.test(say()) && P.startBy === '2027-03-01' && P.due === '2027-03-05', 'a Gantt drag the Planned dates lock refuses says the lock, not the new dates: ' + say());
+    // #565: so does moving a feature's tasks from its Step in the Grid
+    const cell = (c, k) => E.$$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c), open = async (c, k) => {cell(c, k).dispatchEvent(new E.w.MouseEvent('dblclick', {bubbles: true})); await settle()};
+    E.$('[data-view=grid]').click(); await until(() => cell('1.1', 'step'), 'the Grid'); await open('1.1', 'step'); E.$('#gsp [data-shift="1"]').click(); await settle();
+    ok(/^Planned dates are locked on this plan/.test(say()), 'moving a feature\'s Step the Planned dates lock refuses says the lock: ' + say()); E.d.activeElement.dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
+    const s0 = cell('1.1.1', 'score').textContent; await open('1.1.1', 'score'); E.commit(E.$('#gsp [data-src=n1]'), 'abc'); await settle();
+    ok(s0 === '10' && say() === 'Reach takes a number.' && cell('1.1.1', 'score').textContent === s0, 'a Score input that isn\'t a number says so: ' + say() + ' ' + s0);
     E.close()}
 
   // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made
