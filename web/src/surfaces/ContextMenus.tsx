@@ -26,6 +26,8 @@ import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } fr
 import { isGrp } from '../model/grpDates';
 import { statuses, stOf } from '../model/statuses';
 import { planDelAsk } from './DeletePlan';
+import { mayDelete } from '../model/mayDelete';
+import { people } from '../state/team';
 import { openCal } from './Editor';
 import { setStatus } from './ItemEditor';
 import { addLine, lineLink } from './mapDrag';
@@ -298,7 +300,7 @@ function PlanMenu({ id }: { id: string }) {
     <I data-cm="p-json" onSelect={() => void onPlan(id, json)()}><Ico n="download" />Export plan file (JSON)</I>
     {!manage ? null : arch === p && arch ? <><Sep />
       <I data-cm="p-unarch" onSelect={() => void restorePlan(id)}><Ico n="undo" />Restore</I>
-      <I data-cm="p-del" onSelect={() => later(() => planDelAsk.set({ id, name }))}><Ico n="trash" />Delete for good…</I></>
+      {mayDelete({ ...arch, my: arch.my_access }, people.get()?.me) ? <I data-cm="p-del" onSelect={() => later(() => planDelAsk.set({ id, name }))}><Ico n="trash" />Delete for good…</I> : null}</>
       : <><Sep /><I data-cm="p-arch" onSelect={() => void onPlan(id, archivePlan)()}><Ico n="archive" />Archive</I></>}
   </>;
 }

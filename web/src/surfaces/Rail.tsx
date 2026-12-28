@@ -22,6 +22,7 @@ import { Tip } from '../ui/Tip';
 import { leaveSettings, useSettingsRoute } from '../state/route';
 import { usePage, type Page } from '../state/page';
 import { moduleOn, people } from '../state/team';
+import { mayDelete } from '../model/mayDelete';
 import { NO_TEAM } from './People';
 import { CalendarButton } from './Calendar';
 import { showDecisions, useDecOn } from '../state/decisions';
@@ -106,7 +107,7 @@ function NoTeam() {
 
 function Plans({ page }: { page: Page }) {
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), unloaded = useStore(s => s.bootErr !== null), loading = useStore(s => s.loading);
-  const myTeam = people.use()?.me.team_id ?? null, view = useStore(s => s.v.view);
+  const me = people.use()?.me, myTeam = me?.team_id ?? null, view = useStore(s => s.v.view);
   // The open plan is the page, or (quieter) what the page is about: its releases, its log, its report (#535, #642).
   const isCur = (p: PlanMeta) => p.id === cur?.id, own = page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
   const [q, setQ] = useState('');
@@ -120,7 +121,7 @@ function Plans({ page }: { page: Page }) {
   const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && page === 'plan' && view !== 'rel'} cur={isCur(p) && (own || page === 'plan' && view === 'rel')} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(p.id) } }}
     extra={showArch ? <span className="pa"><button className="btn sm" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button>
-      {!p.my_access || p.my_access === 'manage' ? <IconButton icon="trash" className="sm" data-delplan={p.id} label="Delete for good…" onClick={e => { e.stopPropagation(); planDelAsk.set({ id: p.id, name: p.name || 'Untitled plan' }) }} /> : null}</span> : null} />;
+      {mayDelete({ ...p, my: p.my_access }, me) ? <IconButton icon="trash" className="sm" data-delplan={p.id} label="Delete for good…" onClick={e => { e.stopPropagation(); planDelAsk.set({ id: p.id, name: p.name || 'Untitled plan' }) }} /> : null}</span> : null} />;
   return <>
     <label className="rqw"><Ico n="search" /><input id="plan-q" className="rq" type="search" placeholder="Search plans" aria-label="Search plans" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); showList() }} /></label>
     <div className="rsh"><RailSec id="rail-plans" ls={K.plansRail} summary={<><span id="plans-h">{showArch ? 'Archived plans' : 'Plans'}</span><span id="plans-n">{all.length}</span></>}>

@@ -11,13 +11,14 @@ import { Ico } from '../ui/Icon';
 export const planDelAsk = cell<{ id: string; name: string } | null>(null);
 
 export function DeletePlan() {
-  const p = planDelAsk.use(), no = useRef<HTMLButtonElement>(null), back = useBack(() => no.current), [busy, setBusy] = useState(false);
-  const close = () => planDelAsk.set(null);
-  const del = async () => { if (!p) return; setBusy(true); await deletePlan(p.id, p.name); setBusy(false); close() };
+  const p = planDelAsk.use(), no = useRef<HTMLButtonElement>(null), back = useBack(() => no.current), [busy, setBusy] = useState(false), [bad, setBad] = useState('');
+  const close = () => { setBad(''); planDelAsk.set(null) };
+  const del = async () => { if (!p) return; setBusy(true); setBad(''); const no = await deletePlan(p.id, p.name); setBusy(false); if (no) setBad(no); else close() };
   return <DialogShell open={!!p} onClose={close} id="pdel-dlg" labelledBy="pdel-h" describedBy="pdel-p" dismiss="backdrop" className="sm"
     onOpenAutoFocus={back.onOpenAutoFocus} onCloseAutoFocus={back.onCloseAutoFocus}>
     <h2 id="pdel-h">{`Delete “${p?.name ?? ''}” for good?`}</h2>
-    <p id="pdel-p">Its versions, history and scenarios go with it, and so do its comments and files. This can't be undone.</p>
+    <p id="pdel-p">Its versions, history, scenarios and saved status reports go with it, and so do its comments, files, followers and Inbox entries. This can't be undone.</p>
+    {bad ? <p className="ferr" id="pdel-err" role="alert">{bad}</p> : null}
     <div className="btns">
       <button className="btn danger" id="pdel-yes" disabled={busy} onClick={() => void del()}><Ico n="trash" />Delete for good</button>
       <button className="btn" id="pdel-no" ref={no} onClick={close}>Cancel</button>

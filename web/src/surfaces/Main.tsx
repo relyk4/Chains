@@ -25,6 +25,7 @@ import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
 import { people, type Team } from '../state/team';
+import { mayDelete } from '../model/mayDelete';
 import { addHome, addItem, addRel, collapseFeatures, expandAll, setFull, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
 import { download, fileSafe } from '../state/api';
 import { exportPdf, exportPng } from '../state/mapExport';
@@ -73,7 +74,7 @@ function WatchPlan() {
 }
 function AppBar() {
   const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
-  const manage = useStore(canManage), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
+  const manage = useStore(canManage), ppl = people.use(), del = mayDelete(cur, ppl?.me), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
   const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
@@ -89,7 +90,7 @@ function AppBar() {
       onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
       onBlur={e => { setLong(false); const t = e.target.value.trim() || 'Untitled plan'; if (t !== e.target.value) soft(S => { S.title = t }) }} />
     <ViewOnlyBadge />
-    {cur?.archived ? <Tip tip="Out of the plan list and search. More has Restore and Delete."><span className="chip ro-badge" id="arch-badge" role="status" tabIndex={0}><Ico n="archive" />Archived</span></Tip> : null}
+    {cur?.archived ? <Tip tip={'Out of the plan list and search.' + (manage ? (del ? ' More has Restore and Delete.' : ' More has Restore.') : '')}><span className="chip ro-badge" id="arch-badge" role="status" tabIndex={0}><Ico n="archive" />Archived</span></Tip> : null}
     <Tip tip={asTip}><button className="btn quiet asof" id="asof-btn" data-cal="0" onClick={openPlanSettings}><Ico n="calendar" />{asTx}</button></Tip>
     <span className="grow"></span>
     <Presence />
@@ -114,7 +115,7 @@ function AppBar() {
       </> : null}
       {!manage || !cur || cur.scenario ? null : cur.archived ? <><Sep />
         <Item data-m="unarch" onSelect={() => void restorePlan(cur.id)}><Ico n="undo" />Restore plan</Item>
-        <Item data-m="del" onSelect={() => planDelAsk.set({ id: cur.id, name: S.title || 'Untitled plan' })}><Ico n="trash" />Delete for good…</Item></>
+        {del ? <Item data-m="del" onSelect={() => planDelAsk.set({ id: cur.id, name: S.title || 'Untitled plan' })}><Ico n="trash" />Delete for good…</Item> : null}</>
         : <><Sep /><Item data-m="arch" onSelect={archivePlan}><Ico n="archive" />Archive plan</Item></>}
     </Menu>
     {acc ? <AccessDialog onClose={() => setAcc(false)} /> : null}
