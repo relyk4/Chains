@@ -593,7 +593,14 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   instead.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
   release, dates, delete).
-- The *Filter* (status, owner, team, My work) applies here too.
+- **Quick filters** above the list narrow it in one click: a search box (words
+  or a query, as in *Query*), a chip per person who owns a task in it and
+  *Unassigned*, *Active work* (hides done tasks), and *Release*, *Feature* and
+  *Label* lists. They combine, and several people can be on. They set the
+  toolbar's *Filter*, so the other views follow and it survives a reload. While
+  a filter is on, each section says how many of its tasks and points are shown;
+  its points against capacity always count the whole sprint.
+- The rest of the *Filter* (status, team, sprint, My work) applies here too.
 
 ## Capacity
 

@@ -4,7 +4,7 @@ import { backlogPlace, backlogSame, backlogTasks, UNPLANNED, type BkSection } fr
 import { cell } from '../state/cell';
 import { usePlan } from '../state/hooks';
 import { calNames, type CalNames, sprintLbl } from '../state/planCal';
-import { mutate, store } from '../state/store';
+import { filterHides, mutate, store, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
 
 export const secName = (s: string, cal: CalNames | null) => s === UNPLANNED ? 'Backlog' : sprintLbl(cal, s);
@@ -29,14 +29,21 @@ export function afterPress(f: () => void) {
   const over = new AbortController(), run = () => { over.abort(); setTimeout(f) };
   for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, run, { signal: over.signal });
 }
+/** The move as one plan edit; a row that was shown and that the filter hides where it went says so (#744), even while it
+ * is open in the panel, which keeps it listed only until that closes. */
+function put({ id, to, before }: Move, shown: boolean) {
+  const all = everyTask(), hid = filterHides(id);
+  mutate((S, C) => backlogPlace(S, C, all, id, to, before));
+  const { C } = store.get().plan, t = C.map[id];
+  if (shown && !hid && t && filterHides(id)) toast(`${C.lbl[id] ?? ''} ${t.name || 'Untitled'} moved to ${secName(to, calNames.get())}, but the filter hides it. Clear the filter to see it.`);
+}
 /** Moves a task to section `to`, before task `before` (null: its end), and keeps focus on it unless told not to. */
 export function bkMove(id: string, to: string, before: string | null, focus = true) {
   // A task the list leaves out (done in another sprint, or filtered) can still be open in the panel, and moves too.
   const list = listed(), shown = list.some(x => x.id === id), t = store.get().plan.C.map[id];
   if (!t || (shown ? backlogSame(list, id, to, before) : (t.sprint || UNPLANNED) === to)) return;
   if (shown && t.status === 'done' && (t.sprint || UNPLANNED) !== to) { asking.set({ id, to, before }); return }
-  const all = everyTask();
-  mutate((S, C) => backlogPlace(S, C, all, id, to, before));
+  put({ id, to, before }, shown);
   if (focus) focusRow(id);
 }
 
@@ -56,8 +63,7 @@ export function MoveDoneAsk() {
   const go = () => {
     // The row leaves the list, so focus goes to the one after it, or before it, or else its section's header.
     const row = document.querySelector(`#bkv .bk-row[data-id="${m.id}"]`), sec = row?.closest('.bk-sec'), rows = [...sec?.querySelectorAll<HTMLElement>('.bk-row') ?? []], i = rows.findIndex(r => r === row), near = rows[i + 1] ?? rows[i - 1];
-    const all = everyTask();
-    mutate((S, C) => backlogPlace(S, C, all, m.id, m.to, m.before));
+    put(m, true);
     asking.set(null);
     if (near?.dataset.id) focusRow(near.dataset.id); else requestAnimationFrame(() => sec?.querySelector<HTMLElement>('.bk-tog')?.focus());
   };

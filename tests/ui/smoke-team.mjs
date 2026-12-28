@@ -1357,6 +1357,17 @@ try {
       G.$('.bk-row[data-id=t1] .bk-name').click(); await settle(); G.$('.bk-dock [data-act=assign-me]').click(); await settle();
       ok(G.$('.bk-dock #f-owner').value && !G.$('[data-act=assign-me]') && G.$('.bk-row[data-id=t1] .bk-own-n').textContent === G.$('#f-owner').value, 'Assign to me in the panel makes the task mine (#743)');
       G.$('.bk-dock [data-act=close]').click(); await settle();
+      // Quick filters (#744): a person's chip narrows the rows and the counts, not the sprint's points or its warning.
+      G.$('.bk-row[data-id=t1] .bk-pts').click(); await settle(); G.commit(G.$('#bk-pt-t1 input'), '900'); await settle();
+      const cap = () => {const e = G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cap`); return e.dataset.cap + e.textContent}, c0 = cap(), cnt = () => G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-cnt`).textContent;
+      ok(c0.startsWith('over900 of '), 'a sprint over its capacity says so');
+      G.$('[data-qf-own=""]').click(); await settle();
+      ok(!sec() && cnt() === '0 of 1 task' && cap() === c0 && G.$('#flt-btn .count, #flt-btn .cnt')?.textContent === '1', 'Unassigned hides the owned task; the header still reads the whole sprint, over capacity');
+      ok(/^No tasks match the filter\. Drag/.test(G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-empty`).textContent) && G.$(`.bk-sec[data-sprint="${names[i]}"] .bk-sum`).textContent === '0 of 1 task · 0 of 900 SP shown', 'an emptied section says why, and how much is shown');
+      G.$(`[data-qf-own="${G.$$('[data-qf-own]').map(e => e.dataset.qfOwn).find(o => o)}"]`).click(); await settle();
+      ok(sec() === names[i], 'a second person adds theirs');
+      G.$('[data-qf=active]').click(); await settle(); ok(!sec(), 'Active work hides the done task');
+      G.$('#qf-clear').click(); await settle(); ok(sec() === names[i] && !G.$('#qf-clear') && cnt() === '1 task', 'Clear filters shows everything again');
       await spr(''); ok(G.$('#bk-done-dlg') && sec() === names[i], 'moving a done task out asks first');
       G.$('#bk-done-go').click(); await settle(); ok(!sec(), 'out of the current sprint a done task isn\'t listed')}
     G.close()}

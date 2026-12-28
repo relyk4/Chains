@@ -303,6 +303,14 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-add{display:flex;align-items:center;gap:var(--s2);flex:1 1 20em;max-width:36em}
 .bk-add input{--fh:var(--ctl-sm);flex:1;min-width:0}
 .bk-n{margin-left:auto;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+/* Quick filters (#744): the shared filter as a search box and chips; a pressed chip is on. */
+.bk-qf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.bk-qf input{--fh:var(--ctl-sm);flex:0 1 16em;min-width:10em}
+.bk-qc{display:inline-flex;align-items:center;gap:var(--s1);max-width:14em;min-height:var(--ctl-xs);border-color:var(--hair);border-radius:var(--r-full);cursor:pointer}
+.bk-qc:hover{border-color:var(--accent)}
+.bk-qc[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.bk-qc .ico{margin:0;color:inherit}
+.bk-clr{min-height:0;height:var(--ctl-xs);padding:0 var(--s2)}
 .bk-sec{border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg);overflow:clip;transition:border-color var(--dur),box-shadow var(--dur)}
 .bk-sec.over{border-color:var(--accent-line);box-shadow:0 0 0 1px var(--accent-line)}
 .bk-sh{display:flex;align-items:center;gap:var(--s2) var(--s4);padding:var(--s2) var(--s3) var(--s2) var(--s1);background:var(--pane);font-size:var(--t-md)}

@@ -9,6 +9,7 @@ import { addHome } from '../state/actions';
 import { cell } from '../state/cell';
 import { useStore } from '../state/hooks';
 import type { CalNames } from '../state/planCal';
+import { clearFlt } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { SortableGroup } from '../ui/dnd';
 import { Ico } from '../ui/Icon';
@@ -25,29 +26,29 @@ import { goCalendar } from './commands';
 export const shut = cell<ReadonlySet<string>>(new Set());
 /** A section's drag container id: '' (the Backlog) can't be one, and a prefix keeps it apart from task ids. */
 export const SEC = 'sec:';
-const tasksN = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
+export const tasksN = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 
 interface SecP { s: BkSection; secs: BkSection[]; S: Plan; C: Computed; cal: CalNames | null; edit: boolean; open: boolean; owners: readonly string[] }
 export function Section({ s, secs, S, C, cal, edit, open, owners }: SecP) {
   const name = secName(s.sprint, cal), hid = 'bk-h-' + secs.indexOf(s);
   return <SortableGroup id={SEC + s.sprint}>{(ids, dropRef, isOver) =>
     <section ref={dropRef} className={'bk-sec' + (isOver ? ' over' : '') + (open ? '' : ' shut')} data-sprint={s.sprint} aria-labelledby={hid}>
-      <Header s={s} name={name} hid={hid} cal={cal} open={open} />
+      <Header s={s} name={name} hid={hid} cal={cal} open={open} C={C} />
       {open
         ? <><ol className="bk-list" aria-label={name}>
           {ids.map(id => { const t = C.map[id]; return t ? <Row key={id} t={t} S={S} C={C} cal={cal} secs={secs} edit={edit} owners={owners} /> : null })}
-          {ids.length ? null : <li><Empty className="bk-empty">{edit ? (s.sprint === UNPLANNED ? 'Nothing here. Drag a task here to take it out of its sprint.' : 'Nothing planned yet. Drag tasks here to plan them for this sprint.') : 'No tasks.'}</Empty></li>}
+          {ids.length ? null : <li><Empty className="bk-empty">{C.fs && s.n ? 'No tasks match the filter.' + (!edit ? '' : s.sprint === UNPLANNED ? ' Drag a task here to take it out of its sprint.' : ' Drag tasks here to plan them for this sprint.') : edit ? (s.sprint === UNPLANNED ? 'Nothing here. Drag a task here to take it out of its sprint.' : 'Nothing planned yet. Drag tasks here to plan them for this sprint.') : 'No tasks.'}</Empty></li>}
         </ol>
         <footer className="bk-ft">
           {edit ? <CreateTask C={C} sprint={s.sprint} name={name} /> : null}
-          <span className="bk-sum">{`${tasksN(s.tasks.length)} · ${s.sp} SP${s.unest ? ` · ${s.unest} not estimated` : ''}`}</span>
+          <span className="bk-sum">{C.fs ? `${s.tasks.length} of ${tasksN(s.n)} · ${s.shownSp} of ${s.sp} SP shown` : `${tasksN(s.n)} · ${s.sp} SP${s.unest ? ` · ${s.unest} not estimated` : ''}`}</span>
         </footer></>
         : null}
     </section>}
   </SortableGroup>;
 }
 
-function Header({ s, name, hid, cal, open }: { s: BkSection; name: string; hid: string; cal: CalNames | null; open: boolean }) {
+function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; name: string; hid: string; cal: CalNames | null; open: boolean }) {
   const plain = s.sprint === UNPLANNED, over = s.cap !== null && s.sp > s.cap, span = cal?.spans[s.sprint], goal = cal?.goals[s.sprint];
   const who = useMemo(() => planOwners({ order: s.tasks }), [s.tasks]);
   const toggle = () => { const x = new Set(shut.get()); if (open) x.add(s.sprint); else x.delete(s.sprint); shut.set(x) };
@@ -58,7 +59,8 @@ function Header({ s, name, hid, cal, open }: { s: BkSection; name: string; hid: 
           <Ico n={open ? 'chev-down' : 'chev-right'} /><span className="bk-st">{name}</span>
         </button></h3>
         {!plain && cal?.now === s.sprint ? <span className="chip bk-now">Current</span> : null}
-        <span className="bk-cnt">{tasksN(s.tasks.length)}</span>
+        <span className="bk-cnt">{C.fs ? `${s.tasks.length} of ${tasksN(s.n)}` : tasksN(s.n)}</span>
+        {C.fs ? <button type="button" className="btn sm quiet bk-clr" data-bk-clear={s.sprint} aria-label="Clear filters" onClick={clearFlt}>Clear filters</button> : null}
       </div>
       <div className="bk-sh2">
         {plain ? <span>Tasks not in a sprint, in priority order</span> : <>
