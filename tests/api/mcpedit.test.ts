@@ -57,6 +57,10 @@ describe("McpEditTest", () => {
       expect((await byName("Parse files")).due).toBe("2031-01-17");
       const done = await tool(PAT, "plan_change_item", { plan: pid, item: "1.1.2", status: "done" });
       expect(done.caused.map((c: Json) => c.text)).toEqual(expect.arrayContaining(["1.1.2 is now done", "1.1.1 is no longer held up"]));
+      // An external blocker holds a task up; it isn't Blocked (#816).
+      const held = await tool(PAT, "plan_change_item", { plan: pid, item: "1.1.1", blocker: "Waiting on the vendor" });
+      expect([held.caused.map((c: Json) => c.text), held.changed[0].status, held.changed[0].held_up]).toEqual([["1.1.1 is now to do, held up"], "To do, held up", true]);
+      expect((await tool(PAT, "plan_change_item", { plan: pid, item: "1.1.1", blocker: "" })).caused.map((c: Json) => c.text)).toEqual(["1.1.1 is now ready to start", "1.1.1 is no longer held up"]);
       // History shows the change under the person, with the token.
       const h = await as(PAT, "GET", `/api/plans/${pid}/changes?limit=5`);
       expect(h[0].user).toBe('Pat Manager (via token "AI")');

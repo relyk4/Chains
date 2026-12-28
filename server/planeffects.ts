@@ -1,9 +1,8 @@
 // What a plan change caused (#717), worked out by the page's own compute() before and after: items whose state, step,
 // held-up chain or date flags changed, and releases newly at risk or overdue. Words are the server's own; the item's
 // outline number (or ticket key, as the plan shows it) names it, and its name is a separate field.
-import { LBL } from "../web/src/model/core";
-import { held } from "../web/src/model/compute";
-import type { Computed, Plan } from "../web/src/model/types";
+import { held, heldUp, itemState, stateSay } from "../web/src/model/compute";
+import type { Computed, Item, Plan } from "../web/src/model/types";
 
 export interface Effect { id: string; label: string; name: string; text: string }
 
@@ -11,12 +10,15 @@ export interface Effect { id: string; label: string; name: string; text: string 
 const MAX = 50;
 const dayWord = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
+/** What holds an item up: blocked work, or only its own external blocker. */
+const holds = (C: Computed, n: Item) => held(C, n.id) ? "work" : heldUp(C, n) ? "ext" : "";
+
 /** One line per thing that changed for an item that was there before and after. */
 function itemLines(C0: Computed, C1: Computed, id: string): string[] {
-  const out: string[] = [], a = C0.eff[id], b = C1.eff[id];
-  if (a !== b && b !== undefined) out.push(`is now ${(LBL[b] ?? b).toLowerCase()}`);
-  const h0 = held(C0, id), h1 = held(C1, id);
-  if (h0 !== h1) out.push(h1 ? "is now held up by blocked work" : "is no longer held up");
+  const out: string[] = [], n0 = C0.map[id]!, n1 = C1.map[id]!, said = stateSay(C1, n1);
+  if (itemState(C0, n0) !== itemState(C1, n1)) out.push(`is now ${said.toLowerCase()}`);
+  const h0 = holds(C0, n0), h1 = holds(C1, n1);
+  if (h0 !== h1 && !(h1 === "ext" && said.endsWith("held up"))) out.push(h1 === "work" ? "is now held up by blocked work" : h1 ? "is now held up by an external blocker" : "is no longer held up");
   const s0 = C0.step[id], s1 = C1.step[id];
   if (C1.isN(id) && s0 !== undefined && s1 !== undefined && s0 !== s1) out.push(`now lands in step ${s1} (was ${s0})`);
   const f0 = C0.df[id] ?? {}, f1 = C1.df[id] ?? {};

@@ -10,7 +10,7 @@ import type { Computed } from './types';
 export type Problem = [string, string, number, string, string, string, number];
 
 export interface Summary {
-  /** Tasks per state (C.eff). */
+  /** Tasks per state (taskState()). */
   c: Record<string, number>;
   /** Tasks, tasks done, percent done (99 until every one is). */
   n: number; nd: number; pct: number;
