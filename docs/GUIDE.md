@@ -659,7 +659,7 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   task* at the foot of a section, which puts it in that sprint, ranked last. It
   goes into the feature of the item you have selected (else the plan's last
   feature).
-- **Create sprint** (PMs), in the toolbar and the *Backlog* section's header,
+- **Create sprint** (PMs, and anyone they let manage sprints), in the toolbar and the *Backlog* section's header,
   suggests the next name and dates after the team's last sprint. It is the same
   sprint the Calendar shows.
 - **A sprint's ⋯**: *Edit sprint*, *Move all tasks to* another sprint or back to
@@ -740,6 +740,13 @@ points (SP) per person: planned, days off, available and completed.
   that come from Jira or GitLab start and close as they do there; one changed
   here is listed as a difference to accept, and Chains never closes the
   tracker's sprint.
+- **Letting someone else manage the sprints**: in *People & teams*, a PM opens
+  someone's *Edit* (or the ⋯ beside them in the team's *Members*) and ticks
+  *Manage sprints*. That person can then create, edit, delete, start, close and
+  complete the team's sprints, here and on the Backlog, and nothing else: story
+  points, PIs, repeating sprints and people stay with the PM. They get a
+  *Sprints* chip. An admin can tick it for another team too. It ends when the
+  person leaves the team.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
   less days off), so velocity history doesn't change. On the *Team* tab they

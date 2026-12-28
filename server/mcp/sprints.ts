@@ -62,12 +62,12 @@ export const SPRINTS: Tool[] = [
       const r = await call(ctx, "GET", `/api/sprints${q(a)}`); if (isOut(r)) return r;
       const c = r.cadence;
       return { summary: `${plural((r.sprints as unknown[]).length, "sprint")}${c ? `, repeating every ${plural(c.weeks as number, "week")}` : ""}.`,
-        data: { team_id: r.team_id, can_edit: r.can_edit, sprints: (r.sprints as JsonVal[]).map(sprintOut), ...(c ? { cadence: { weeks: c.weeks, first: c.first, pattern: c.pattern, ahead: c.ahead } } : {}),
+        data: { team_id: r.team_id, can_edit: r.can_edit, can_setup: r.can_setup, sprints: (r.sprints as JsonVal[]).map(sprintOut), ...(c ? { cadence: { weeks: c.weeks, first: c.first, pattern: c.pattern, ahead: c.ahead } } : {}),
           pis: ((r.pis ?? []) as JsonVal[]).map(p => ({ id: p.id, name: p.name })) } };
     },
   },
   {
-    name: "calendar_add_sprint", title: "Add a sprint", module: "calendar", role: "pm", writes: true,
+    name: "calendar_add_sprint", title: "Add a sprint", module: "calendar", role: "pm", priv: "sprints", writes: true,
     description: "Add a sprint to your team (it can't overlap another).",
     input: { type: "object", properties: { name: { type: "string" }, start: DAY, end: DAY, label: { type: "string", description: "shown after the name: \"Sprint 4 · Payments\"" },
       goal: { type: "string", description: "the sprint goal, a sentence" }, ...TEAM }, required: ["name", "start", "end"], additionalProperties: false },
@@ -78,7 +78,7 @@ export const SPRINTS: Tool[] = [
     },
   },
   {
-    name: "calendar_change_sprint", title: "Change a sprint", module: "calendar", role: "pm", writes: true,
+    name: "calendar_change_sprint", title: "Change a sprint", module: "calendar", role: "pm", priv: "sprints", writes: true,
     description: "Change a sprint's name, label, goal or dates. A repeating sprint with new dates or name stops following the cadence.",
     input: { type: "object", properties: { sprint: SPRINT, name: { type: "string" }, label: { type: "string" }, goal: { type: "string" }, start: DAY, end: DAY, ...TEAM }, required: ["sprint"], additionalProperties: false },
     covers: ["GET / PATCH / DELETE /api/sprints/{id}"],
@@ -90,7 +90,7 @@ export const SPRINTS: Tool[] = [
     },
   },
   {
-    name: "calendar_delete_sprint", title: "Delete a sprint", module: "calendar", role: "pm", writes: true, destructive: true,
+    name: "calendar_delete_sprint", title: "Delete a sprint", module: "calendar", role: "pm", priv: "sprints", writes: true, destructive: true,
     description: "Delete a sprint with its planned and completed SP.",
     input: { type: "object", properties: { sprint: { ...SPRINT, description: "the sprint, by name or id" }, ...TEAM }, required: ["sprint"], additionalProperties: false },
     covers: [],
@@ -101,7 +101,7 @@ export const SPRINTS: Tool[] = [
     },
   },
   {
-    name: "calendar_sprint_state", title: "Start, close or reopen a sprint", module: "calendar", role: "pm", writes: true,
+    name: "calendar_sprint_state", title: "Start, close or reopen a sprint", module: "calendar", role: "pm", priv: "sprints", writes: true,
     description: "Start, close or reopen a sprint, for a team that does so by hand or whose sprints come from Jira or GitLab (this never changes theirs). Closing before the end date ends the sprint today. Only one sprint is active at a time.",
     input: { type: "object", properties: { sprint: { ...SPRINT, description: "the sprint, by name or id" }, action: { type: "string", enum: ["start", "close", "reopen"] }, ...TEAM }, required: ["sprint", "action"], additionalProperties: false },
     covers: ["POST /api/sprints/{id}/start", "POST /api/sprints/{id}/close", "POST /api/sprints/{id}/reopen"],

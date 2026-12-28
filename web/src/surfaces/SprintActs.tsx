@@ -49,12 +49,12 @@ export function CompleteButton({ s, x, id }: { s: Sprint; x: SprintCtx; id?: str
   return go ? <button type="button" className="btn sm" id={id} data-sprint-act="complete" onClick={go}><Ico n="check" />Complete sprint…</button> : null;
 }
 /** The Backlog's: the button on the active sprint's header, with a way to the report in the dialog. */
-export function CompleteActive({ s, x, report }: { s: Sprint; x: SprintCtx; report: () => void }) {
+export function CompleteActive({ s, x, report }: { s: Sprint; x: SprintCtx; report?: (() => void) | undefined }) {
   const go = useComplete(s, x, report);
   return go && s.state === 'active' ? <button type="button" className="btn sm" data-sprint-act="complete" onClick={go}>Complete sprint</button> : null;
 }
 /** Complete sprint and Close sprint in a sprint's menu: closing alone leaves its tasks in it. */
-export function CompleteItems({ s, x, report }: { s: Sprint; x: SprintCtx; report: () => void }) {
+export function CompleteItems({ s, x, report }: { s: Sprint; x: SprintCtx; report?: (() => void) | undefined }) {
   const go = useComplete(s, x, report);
   return <>
     {go ? <MItem data-sprint-act="complete-menu" onSelect={go}><Ico n="check" />Complete sprint…</MItem> : null}

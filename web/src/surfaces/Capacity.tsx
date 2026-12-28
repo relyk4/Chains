@@ -60,11 +60,11 @@ export function Capacity() {
       {s ? <><StateChips s={s} x={ctx} /><StateButton s={s} x={ctx} /></> : null}
       <span className="grow"></span>
       {list.can_edit ? <button className="btn pri" id="cap-add" aria-label="Add sprint" onClick={() => setForm({ sprint: null })}><Ico n="plus" /><span className="bl">Add sprint</span></button> : null}
-      {list.can_edit && (s || team !== null) ? <CalMore tip="More: edit this sprint, repeat sprints">
+      {list.can_edit && (s || list.can_setup && team !== null) ? <CalMore tip={list.can_setup ? 'More: edit this sprint, repeat sprints' : 'More: edit this sprint'}>
         {s ? <Item id="cap-edit" data-m="edit" onSelect={() => setForm({ sprint: s })}><Ico n="pencil" />Edit sprint…</Item> : null}
-        {team !== null ? <Item id="cap-repeat" data-m="repeat" onSelect={() => setRepeat(true)}><Ico n="calendar" />{list.cadence ? 'Cadence…' : 'Repeat sprints…'}</Item> : null}
+        {list.can_setup && team !== null ? <Item id="cap-repeat" data-m="repeat" onSelect={() => setRepeat(true)}><Ico n="calendar" />{list.cadence ? 'Cadence…' : 'Repeat sprints…'}</Item> : null}
         {s ? <ReopenItem s={s} x={ctx} /> : null}
-        {team !== null ? <><Sep /><p className="fh" aria-hidden="true">Sprints start and close</p>
+        {list.can_setup && team !== null ? <><Sep /><p className="fh" aria-hidden="true">Sprints start and close</p>
           <Check id="cap-by-hand" checked={ctx.byHand} tip="A sprint is active from when you start it until you close it" onSelect={() => { if (!ctx.byHand) setByHand(team, true).catch(fail) }}>By hand</Check>
           <Check id="cap-by-dates" checked={!ctx.byHand} tip="A sprint is active on the days between its first and last" onSelect={() => { if (ctx.byHand) setByHand(team, false).catch(fail) }}>By dates</Check></> : null}
       </CalMore> : null}
@@ -78,7 +78,7 @@ export function Capacity() {
         {!ours ? <p className="cal-note" id="cap-other-plan"><Ico n="info" /><span>The open plan belongs to another team, so its tasks aren't counted in this team's sprints: no burndown or sprint report shows for it here.</span></p>
           : <><SprintBurn sprint={table.sprint} today={cal.today} />{table.sprint.state !== 'planned' ? <SprintReportView sprint={table.sprint} x={ctx} today={cal.today} /> : null}</>}
         <Velocity list={list} today={cal.today} /></> : null}
-    {!list.can_edit && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>Only your team's PM or an admin can change sprints and story points.</span></p> : null}
+    {!list.can_setup && team !== null ? <p className="cal-note" id="cap-ro"><Ico n="info" /><span>{list.can_edit ? 'You can manage this team\'s sprints. Only its PM or an admin can change story points.' : 'Only your team\'s PM or an admin can change sprints and story points.'}</span></p> : null}
     {repeat && team !== null ? <CadenceForm cadence={list.cadence} team={team} all={list.sprints} last={list.sprints[list.sprints.length - 1]} today={cal.today} onClose={() => setRepeat(false)} /> : null}
     {form && team !== null ? <SprintForm sprint={form.sprint} team={team} all={list.sprints} pis={list.pis} ours={ours} cadence={!!list.cadence} today={cal.today} onClose={() => setForm(null)} /> : null}
     <SprintAsk />

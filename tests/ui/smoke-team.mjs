@@ -1502,6 +1502,36 @@ try {
     ok(!M.$('#bk-sp-new') && !M.$('[data-sprint-act=edit]') && !M.$('[data-sprint-act=delete]'), 'a member has no Create, Edit or Delete sprint');
     await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
     G2.w.close?.(); M.w.close?.()}
+  // Manage sprints (#748): Pat lets Mo manage the team's sprints from Members; Mo then makes one on the Backlog. Sam can't.
+  {const ps = await api(PAT, 'GET', 'people'), {id: mo, team_id: team} = ps.find(p => p.login === MO), list = async () => (await api(PAT, 'GET', 'sprints')).sprints, n0 = (await list()).length, now = (await list()).find(s => s.state === 'active');
+    const pl = await api(PAT, 'POST', 'plans', {name: 'Let Mo', data: {title: 'Let Mo', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Work', sprint: now.name}]}});
+    await api(PAT, 'PATCH', 'plans/' + pl.id, {team});
+    const back = async g => {g.$(`#plans [data-plan="${pl.id}"]`).click(); await settle(); await until(() => g.$('#ttl')?.value === 'Let Mo', 'the plan'); g.$('[data-view=backlog]').click(); await settle(); await until(() => g.$('.bk-now'), 'its sprints')};
+    const E = await page(PAT, html);
+    const menu = async () => {E.$(`#pt-mem-list [data-member="${mo}"] [aria-haspopup=menu]`).click(); await settle(); E.$('#pt-mm-sp-' + mo).click()};
+    E.$('#app-set').click(); await settle(); E.$('#ap-people').click(); await settle(); E.$('#pt-tab-teams').click(); await settle();
+    E.$('#pt-teams [data-team] .pt-mo').click(); await until(() => E.$(`#pt-mem-list [data-member="${mo}"] [aria-haspopup=menu]`), 'Mo in Members');
+    await menu(); await until(() => E.$(`#pt-mem-list [data-priv="${mo}"]`), 'the Sprints chip'); ok(true, 'Pat lets Mo manage sprints from Members');
+    const M = await page(MO, html); await back(M);
+    M.$('#bk-sp-new').click(); await until(() => M.$('#sp-dlg'), 'Create sprint'); const name = M.$('#sp-name').value;
+    M.$('#sp-save').click(); await until(() => !M.$('#sp-dlg') && M.$(`.bk-sec[data-sprint="${name}"]`), 'its section');
+    ok((await list()).length === n0 + 1, 'Mo creates a sprint on the Backlog: ' + name);
+    // Mo edits the plan but doesn't manage it: with the sprint field locked, Complete sprint moves nothing, so it closes nothing.
+    await api(PAT, 'PUT', 'sprints/mode', {by_hand: true}); await M.refresh(); await until(() => M.$(`.bk-sec[data-sprint="${now.name}"] [data-sprint-act=complete]`), 'Complete sprint');
+    await api(PAT, 'PUT', `plans/${pl.id}/access`, {restricted: true, grants: [{person: mo, level: 'edit'}, {person: ps.find(p => p.login === SAM).id, level: 'view'}]});
+    await api(PAT, 'PUT', `plans/${pl.id}/locks`, {locks: ['sprint']});
+    M.$(`.bk-sec[data-sprint="${now.name}"] [data-sprint-act=complete]`).click(); await until(() => M.$('#sprep-go'), 'its dialog'); M.$('#sprep-go').click(); await until(() => M.$('#sprep-err'), 'the refusal');
+    ok(/^PI and sprint are locked on this plan/.test(M.$('#sprep-err').textContent) && (await list()).find(s => s.id === now.id).state === 'active' && !/ closed\./.test(M.$('#toast')?.textContent ?? ''), 'a locked sprint field stops Complete sprint before the sprint closes: ' + M.$('#sprep-err').textContent);
+    M.$('#sprep-cancel').click(); await settle();
+    await api(PAT, 'PUT', `plans/${pl.id}/locks`, {locks: []}); await api(PAT, 'PUT', 'sprints/mode', {by_hand: false}); await M.refresh();
+    M.$('#cal-btn').click(); await until(() => M.$('#cal-tab-cap'), 'the Calendar'); M.$('#cal-tab-cap').click(); await until(() => M.$('#cap-add') && M.$('#cap-ro'), 'the Capacity tab');
+    ok(!M.$('[data-m=planned_sp], .cap-t input') && M.$('#cap-ro').textContent.startsWith('You can manage this team\'s sprints.'), 'and on Capacity adds sprints but changes no story points');
+    const Z = await page(SAM, html); await back(Z);
+    ok(!Z.$('#bk-sp-new') && !Z.$('#bk-sp-new2'), 'Sam, without it, has no Create sprint');
+    await menu(); await until(() => !E.$(`#pt-mem-list [data-priv="${mo}"]`), 'the chip gone');
+    const s = (await list()).at(-1); await api(MO, 'DELETE', 'sprints/' + s.id); ok((await list()).length === n0 + 1, 'unticked, Mo is refused at once');
+    await api(PAT, 'DELETE', 'sprints/' + s.id); await api(PAT, 'PATCH', 'plans/' + pl.id, {archived: true}); await api(PAT, 'DELETE', 'plans/' + pl.id);
+    E.w.close?.(); M.w.close?.(); Z.w.close?.()}
   // PI and sprint (#336): in a team's plan, Sprint is a list of the team's Calendar sprints, and a pick saves.
   {const team = (await api(MO, 'GET', 'people')).find(p => p.login === MO).team_id, names = (await api(MO, 'GET', 'sprints?team=' + team)).sprints.map(s => s.name);
     const pl = await api(MO, 'POST', 'plans', {name: 'Sprint plan', data: {title: 'Sprint plan', items: [{id: 'o', type: 'obj', name: 'Obj'}, {id: 'f', type: 'feat', parent: 'o', name: 'Feat'}, {id: 't1', type: 'task', parent: 'f', name: 'Pick a sprint'}]}});

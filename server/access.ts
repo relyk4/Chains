@@ -45,6 +45,16 @@ export function canSee(me: Person, rec: Scope): boolean {
   return rec.person_id != null && rec.person_id === me.id;
 }
 
+/** What one person can be let do on a team beyond their role (#748). sprints: add, change, delete, start, close, reopen
+ * and complete its sprints; not its capacity, PIs, cadence or settings. */
+export const PRIVS = ["sprints"] as const;
+export type Priv = (typeof PRIVS)[number];
+export interface Grant { team_id: number; priv: Priv }
+
+/** May `me` do `priv` on `team`: as its PM or an admin, or by one of `grants`, theirs (server/privs.ts)? */
+export const canPriv = (me: Person, priv: Priv, team: number | null, grants: readonly Grant[]): boolean =>
+  can(me, "team", { team_id: team }) || grants.some(g => g.priv === priv && g.team_id === team);
+
 /** Moving a plan between teams (#102): an admin, or a PM of both the team it leaves and the team it joins (either may
  * be none). Members can't. */
 export function canSetPlanTeam(me: Person, from: number | null, to: number | null): boolean {
