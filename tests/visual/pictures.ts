@@ -2,7 +2,7 @@
 // moves. Run it when a place they show has changed:
 //   cd web && bun run pictures [-- --only grid-paste,item-page]
 // It starts its own server on an empty temp folder with the sample people, and a small made-up plan: nothing real is in a
-// picture. A moving one is a WebP that plays once (decision 280): a step at a time, a picture of each, and only the part that
+// picture. The chat has emoji in it, so the machine needs a colour emoji font (Noto Color Emoji). A moving one is a WebP that plays once (decision 280): a step at a time, a picture of each, and only the part that
 // changed kept, so it is as sharp and as fast on a slow computer. Needs headless Chromium, as shoot.ts does.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,8 +17,8 @@ import { animated, type Frame } from './webp';
 const ROOT = join(import.meta.dir, '..', '..'), OUT = join(ROOT, 'web', 'pictures');
 const { chromium } = createRequire(join(ROOT, 'web', 'package.json'))('playwright-core') as typeof PW;
 const { values: o } = parseArgs({ options: { only: { type: 'string', default: '' }, port: { type: 'string', default: '8739' }, out: { type: 'string', default: OUT } } });
-/** How much of the page a picture shows, and the dots a pixel gets: 960 by 600, sharp on any screen. */
-const W = 600, H = 375, PX = 1.6, PAT = 'pat@demo.example', URL0 = `http://127.0.0.1:${o.port}/`;
+/** A picture's size in dots: sharp on any screen at the 480 by 300 it is shown at. */
+const DOTS = [960, 600] as const, PAT = 'pat@demo.example', URL0 = `http://127.0.0.1:${o.port}/`;
 
 async function api<T>(path: string, method = 'GET', body?: unknown, who = PAT): Promise<T> {
   const r = await fetch(URL0 + 'api/' + path, { method, headers: { 'Content-Type': 'application/json', 'X-Demo-User': who }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -31,39 +31,46 @@ const day = (n: number) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.se
 const task = (id: string, name: string, parent: string, start: number, due: number, more: object = {}) => ({ id, type: 'task', name, parent, status: 'todo', startBy: day(start), due: day(due), ...more });
 /** What each item waits on. */
 const WAITS: Record<string, string[]> = { build: ['design'], card: ['build', 'pay'], mail: ['build'], phone: ['card', 'mail'], first: ['phone', 'help'] };
-const plan = () => ({
+/** The sample people under everyday names; the server's say what each may do. */
+const NAMES: Record<string, string> = { 'ada@demo.example': 'Nora Lind', [PAT]: 'Elena Ruiz', 'mo@demo.example': 'Tom Baker', 'sam@demo.example': 'Priya Shah', 'new@demo.example': 'Ben Okafor' };
+/** bare: only its objective, features and tasks. */
+const plan = (bare = false) => ({
   title: 'Booking app', subtitle: '', order: ['app', 'pay', 'call'],
   items: [
     { id: 'app', type: 'obj', name: 'Launch the booking app', parent: '' },
     { id: 'book', type: 'feat', name: 'Booking', parent: 'app', rel: 'r1', due: day(18) },
-    task('design', 'Design the pages', 'book', -7, -2, { status: 'done', owner: 'Ada Admin', sp: 3, sprint: 'Sprint 9' }),
-    task('build', 'Build the booking page', 'book', 0, 4, { status: 'doing', owner: 'Mo Member', sp: 5, sprint: 'Sprint 9', notes: 'Pick a day, then a time.\nWorks on a phone first.' }),
-    task('card', 'Take card payments', 'book', 7, 10, { sp: 5 }),
-    task('mail', 'Send confirmations', 'book', 7, 9, { sp: 2 }),
+    task('design', 'Design the pages', 'book', -7, -2, { status: 'done', owner: 'Nora Lind', sp: 3 }),
+    task('build', 'Build the pages', 'book', 0, 4, { status: 'doing', owner: 'Tom Baker', sp: 5, sprint: 'Sprint 9', notes: 'Pick a day, then a time.\nWorks on a phone first.' }),
+    task('card', 'Take payments', 'book', 7, 10, { sp: 5 }),
+    task('mail', 'Send receipts', 'book', 7, 9, { sp: 2 }),
     task('phone', 'Test on phones', 'book', 14, 16, { sp: 3 }),
     { id: 'go', type: 'feat', name: 'Launch', parent: 'app', due: day(24) },
-    task('help', 'Write the help pages', 'go', 9, 15, { sp: 2 }),
-    task('first', 'Invite the first users', 'go', 18, 23, { sp: 1 }),
+    task('help', 'Write the help', 'go', 9, 15, { sp: 2 }),
+    task('first', 'Invite first users', 'go', 18, 23, { sp: 1 }),
     { id: 'call', type: 'ms', name: 'Launch day', due: day(25) },
     { id: 'pay', type: 'ext', name: 'Payment contract', due: day(4), status: 'pending' },
-  ].map(x => ({ ...x, deps: (WAITS[x.id] ?? []).map(id => ({ id, type: 'FS', lag: 0, st: 'auto', note: '' })) })),
-  releases: [{ id: 'r1', name: 'First release', target: '', status: 'planned', notes: '', due: day(25) }],
+  ].filter(x => !bare || x.type !== 'ms' && x.type !== 'ext').map(x => ({ ...x, deps: (WAITS[x.id] ?? []).filter(id => !bare || id !== 'pay').map(id => ({ id, type: 'FS', lag: 0, st: 'auto', note: '' })) })),
+  stepW: bare ? Object.fromEntries([1, 2, 3, 4, 5].map(n => [n, 240])) : {},
+  releases: bare ? [] : [{ id: 'r1', name: 'First release', target: '', status: 'planned', notes: '', due: day(25) }],
   gridViews: [{ id: 'pics', name: 'Planning', cols: [{ k: 'name', w: 210 }, { k: 'owner', w: 120 }, { k: 'due', w: 105 }], sort: [], filt: { type: ['task'] }, group: 'none' }],
 });
 
 // ------------------------------------------------------------------ taking one
-/** What a scene works with. at: the picture's left and top on the page. */
+/** What a scene works with. at: the picture's left and top on the page; w: how much of the page's width it shows. */
 class Shot {
-  at = { x: 0, y: 0 }; frames: { png: Buffer; ms: number }[] = []; private mouse = { x: 0, y: 0 };
-  constructor(readonly p: Page) {}
+  at = { x: 0, y: 0 }; still = -1; frames: { png: Buffer; ms: number }[] = []; private mouse = { x: 0, y: 0 };
+  constructor(readonly p: Page, readonly w: number) {}
+  get h() { return this.w * DOTS[1] / DOTS[0] }
   /** Points the picture at an element: its left top corner, less dx and dy. */
   async aim(sel: string, dx = 12, dy = 12) {
     const b = await this.box(sel), v = this.p.viewportSize()!;
-    this.at = { x: Math.round(Math.max(0, Math.min(v.width - W, b.x - dx))), y: Math.round(Math.max(0, Math.min(v.height - H, b.y - dy))) };
+    this.at = { x: Math.round(Math.max(0, Math.min(v.width - this.w, b.x - dx))), y: Math.round(Math.max(0, Math.min(v.height - this.h, b.y - dy))) };
   }
   async box(sel: string) { const b = await this.p.locator(sel).first().boundingBox(); if (!b) throw new Error(`nothing to show at ${sel}`); return b }
   async mid(sel: string) { const b = await this.box(sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
-  async keep(ms: number) { await this.p.waitForTimeout(60); this.frames.push({ png: await this.p.screenshot({ clip: { ...this.at, width: W, height: H } }), ms }) }
+  async keep(ms: number) { await this.p.waitForTimeout(60); this.frames.push({ png: await this.p.screenshot({ clip: { ...this.at, width: this.w, height: this.h } }), ms }) }
+  /** The picture just kept is the one shown before Play. */
+  hold() { this.still = this.frames.length - 1 }
   /** Moves the pointer there in n pictures, slower at both ends. */
   async glide(to: { x: number; y: number }, n = 10) {
     const a = this.mouse;
@@ -73,7 +80,7 @@ class Shot {
   async start(x: number, y: number) { this.mouse = { x: this.at.x + x, y: this.at.y + y }; await this.p.mouse.move(this.mouse.x, this.mouse.y); await this.p.evaluate(() => document.documentElement.classList.add('pic-on')); await this.keep(700) }
   /** Says which keys are pressed, in the picture's corner. */
   async keys(label: string, press: string) {
-    await this.p.evaluate(([t, x, y]) => { const e = document.querySelector<HTMLElement>('#pic-k')!; e.textContent = t!; e.style.cssText = `left:${x}px;top:${y}px;display:block` }, [label, this.at.x + 16, this.at.y + H - 48] as const);
+    await this.p.evaluate(([t, x, y]) => { const e = document.querySelector<HTMLElement>('#pic-k')!; e.textContent = t!; e.style.cssText = `left:${x}px;top:${y}px;display:block` }, [label, this.at.x + 16, this.at.y + this.h - 48] as const);
     await this.keep(500); await this.p.keyboard.press(press); await this.p.waitForTimeout(150); await this.keep(900);
     await this.p.evaluate(() => { document.querySelector<HTMLElement>('#pic-k')!.style.display = 'none' });
   }
@@ -83,40 +90,46 @@ const size = async (p: Page, width: number, height: number) => { await p.setView
 /** Opens a view, then makes the window that size: on a narrow one the views' tabs fold into a menu. */
 const tab = async (p: Page, v: string, w = 1200, h = 760) => { await p.click('#tab-' + v); await size(p, w, h) };
 
-/** Each picture by its name in model/news.ts. A scene that moves keeps its own pictures; its last one is the still. */
-const SCENES: Record<string, (s: Shot) => Promise<void>> = {
-  async map(s) { await tab(s.p, 'map', 1440, 1100); await s.aim('#grid .b[data-id="design"]', 40, 60) },
-  async 'gantt-links'(s) {
-    await tab(s.p, 'gantt'); const bar = (id: string) => `.tk[data-id="${id}"]`;
-    await s.aim('.tmk[data-id="call"]', 420, 50); await s.start(60, 330);
-    await s.glide(await s.mid(bar('phone')), 8);
-    await s.glide(await s.mid(`${bar('phone')} .tlgrip`), 4); await s.keep(300); await s.p.mouse.down();
-    await s.glide(await s.mid('.tmk[data-id="call"]'), 14); await s.keep(400); await s.p.mouse.up(); await s.p.waitForTimeout(300); await s.keep(300);
-    await s.glide({ x: s.at.x + 540, y: s.at.y + 330 }, 6); await s.keep(1200);
-  },
-  async 'grid-paste'(s) {
+/** A picture shows the thing being done, from whole rows to whole rows, with no word cut at its top or left. w: how much
+ * of the page's width it shows (its height follows). bare: the plan without its milestones and external items. */
+interface Scene { w: number; bare?: boolean; run(s: Shot): Promise<void> }
+/** Each picture by its name in model/news.ts. A scene that moves keeps its own pictures. */
+const SCENES: Record<string, Scene> = {
+  map: { w: 740, bare: true, async run(s) { await tab(s.p, 'map', 1440, 900); const c = await s.box('#grid .corner'); s.at = { x: Math.round(c.x + c.width), y: Math.round(c.y) } } },
+  'gantt-links': { w: 738, async run(s) {
+    await tab(s.p, 'gantt', 1100, 900); const bar = '.tk[data-id="phone"]', to = '.tmk[data-id="call"]';
+    await s.aim('.tlc', 0, 0); await s.start(660, 400);
+    await s.glide(await s.mid(bar), 8); await s.glide(await s.mid(bar + ' .tlgrip'), 4); await s.keep(300); await s.p.mouse.down();
+    await s.glide(await s.mid(to), 14); await s.keep(500); s.hold(); await s.p.mouse.up(); await s.p.waitForTimeout(300); await s.keep(400);
+    await s.glide({ x: s.at.x + 680, y: s.at.y + 420 }, 6); await s.keep(1200);
+  } },
+  'grid-paste': { w: 600, async run(s) {
     await tab(s.p, 'grid', 930); await s.aim('#gridv', 0, 0); await s.start(330, 340);
     const click = async () => { await s.p.mouse.down(); await s.p.mouse.up() };
     await s.glide(await s.mid(cell('build', 'owner')), 8); await click(); await s.keep(500);
     await s.keys('Ctrl + C', 'Control+c');
     await s.glide(await s.mid(cell('card', 'owner')), 6); await click(); await s.keep(200);
     await s.p.keyboard.down('Shift'); await s.glide(await s.mid(cell('phone', 'owner')), 6); await click(); await s.p.keyboard.up('Shift'); await s.keep(400);
-    await s.keys('Ctrl + V', 'Control+v'); await s.keep(1200);
-  },
-  async 'item-page'(s) { await s.p.evaluate(() => { location.hash = `#item/${localStorage.getItem('planner.last')}/card` }); await s.p.waitForSelector('#itp-h'); await size(s.p, 1200, 760); await s.aim('#itp-h', 14, 50) },
-  async 'item-map'(s) { await SCENES['item-page']!(s); await s.p.locator('#itp-b-map .board').evaluate(e => e.scrollIntoView({ block: 'center' })); await s.p.waitForTimeout(300); await s.aim('[data-isec=map]', 8, 8) },
-  async 'backlog-sprints'(s) {
-    await tab(s.p, 'backlog', 930, 900); await s.aim('.bk-col', 0, -50); await s.start(520, 340);
-    const row = await s.mid('.bk-col >> text=Build the booking page');
+    await s.keys('Ctrl + V', 'Control+v'); s.hold(); await s.keep(1200);
+  } },
+  'item-page': { w: 600, async run(s) { await item(s) } },
+  'item-map': { w: 600, async run(s) { await item(s); await s.p.locator('#itp-b-map .board').evaluate(e => e.scrollIntoView({ block: 'center' })); await s.p.waitForTimeout(300); await s.aim('[data-isec=map]', 8, 8) } },
+  'backlog-sprints': { w: 600, async run(s) {
+    await tab(s.p, 'backlog', 930, 900); await s.aim('.bk-sec', 0, 0); await s.start(520, 340);
+    const row = await s.mid('.bk-col >> text=Build the pages');
     await s.glide({ x: s.at.x + 13, y: row.y }, 8); await s.keep(300); await s.p.mouse.down();
-    await s.glide(await s.mid('.bk-col >> text=Nothing planned yet'), 14); await s.keep(500); await s.p.mouse.up(); await s.p.waitForTimeout(500); await s.keep(1500);
-  },
-  async 'meeting-chat'(s) { await s.p.click('#su-btn'); await s.p.click('#chat-btn'); await size(s.p, 1200, 640); await s.aim('.chat', 230, 0) },
-  async 'roadmap-export'(s) {
+    await s.glide(await s.mid('.bk-col >> text=Nothing planned yet'), 14); await s.keep(500); s.hold(); await s.p.mouse.up(); await s.p.waitForTimeout(500); await s.keep(1200);
+  } },
+  'meeting-chat': { w: 600, async run(s) { await s.p.click('#su-btn'); await s.p.click('#chat-btn'); await size(s.p, 600, 375); await s.p.locator('#chat-btn[aria-expanded=false]').click({ timeout: 2000 }).catch(() => {}); await s.p.waitForTimeout(500) } },
+  'roadmap-export': { w: 680, async run(s) {
     await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
-    await size(s.p, 1200, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); await s.aim('#rm-exp-btn', 480, 40);
-  },
+    await size(s.p, 928, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); s.at = { x: 248, y: 0 };
+  } },
 };
+async function item(s: Shot) {
+  await s.p.evaluate(() => { location.hash = `#item/${localStorage.getItem('planner.last')}/card` }); await s.p.waitForSelector('#itp-h');
+  await size(s.p, 1200, 760); await s.aim('#itp-h', 14, 50);
+}
 
 // ------------------------------------------------------------------ writing them
 declare global { interface Window { /** The picture before, in the page that encodes them. */ prev?: ImageData } }
@@ -152,18 +165,23 @@ const data = mkdtempSync(join(tmpdir(), 'chains-pictures-'));
 const server = Bun.spawn(['bun', 'run', 'server/main.ts', '--port', o.port, '--data', data, '--demo-users'], { cwd: ROOT, stdout: 'ignore', stderr: 'ignore' });
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' });
 try {
-  for (let i = 0; ; i++) { try { await fetch(URL0); break } catch (e) { if (i > 50) throw e; await Bun.sleep(100) } }
+  for (let i = 0; ; i++) { try { await fetch(URL0); break } catch (e) { if (i > 600) throw e; await Bun.sleep(100) } }
   const teams = await api<{ id: number }[]>('teams'), team = teams[0]!.id;
-  for (const [who, text] of [['ada@demo.example', 'The contract is signed'], ['mo@demo.example', 'Then I can start on payments today'], [PAT, 'Great, I\'ll move the dates']] as const) await api('chat/standup:' + team, 'POST', { text }, who);
+  for (const x of await api<{ id: number; login: string; rev: number }[]>('people')) if (NAMES[x.login]) await api('people/' + x.id, 'PATCH', { name: NAMES[x.login], rev: x.rev }, 'ada@demo.example');
+  const room = 'chat/standup:' + team, ADA = 'ada@demo.example', MO = 'mo@demo.example', SAM = 'sam@demo.example';
+  for (const [who, text, ...likes] of [[ADA, 'The payment contract is signed 🎉', ['🎉', PAT, MO, SAM], ['👍', PAT]], [MO, 'Then I can start on payments today', ['👍', ADA, PAT]], [SAM, 'I can test it on my phone on Thursday 📱', ['❤️', MO]]] as [string, string, ...string[][]][]) {
+    const id = (await api<{ messages: { id: number }[] }>(room, 'POST', { text }, who)).messages.at(-1)!.id;
+    for (const [emoji, ...by] of likes) for (const x of by) await api(`${room}/${id}/reactions`, 'POST', { emoji, on: true }, x);
+  }
   const want = o.only ? o.only.split(',') : [...new Set(ENTRIES.flatMap(e => e.pictures.map(p => p.name)))];
   const moves = new Map(ENTRIES.flatMap(e => e.pictures.map(p => [p.name, p.moves ?? 0] as const)));
   mkdirSync(o.out, { recursive: true });
   const blank = await b.newPage();
   for (const name of want) for (const theme of ['light', 'dark'] as const) {
     const scene = SCENES[name]; if (!scene) throw new Error(`no scene called ${name}`);
-    const { id } = await api<{ id: string }>('plans', 'POST', { name: 'Booking app', data: plan() });
+    const { id } = await api<{ id: string }>('plans', 'POST', { name: 'Booking app', data: plan(scene.bare) });
     await api('plans/' + id, 'PATCH', { team });
-    const ctx = await b.newContext({ viewport: { width: 2000, height: 900 }, deviceScaleFactor: PX, reducedMotion: 'reduce', colorScheme: theme });
+    const ctx = await b.newContext({ viewport: { width: 2000, height: 900 }, deviceScaleFactor: DOTS[0] / scene.w, reducedMotion: 'reduce', colorScheme: theme });
     await ctx.addInitScript(([who, plan, today]) => {
       localStorage.setItem('planner.demo', who); localStorage.setItem('planner.last', plan);
       for (let p = 0; p < 10; p++) { const k = p ? p + '.' : ''; localStorage.setItem(`planner.gview.${k}${plan}`, 'pics'); localStorage.setItem(`planner.last.${p}`, plan); localStorage.setItem(`planner.newslater.${p}`, today) }
@@ -179,16 +197,17 @@ try {
         document.addEventListener('pointermove', e => { c.style.left = e.clientX - 2 + 'px'; c.style.top = e.clientY - 2 + 'px' }, true);
       });
     }, [PAT, id, day((new Date().getDay() + 6) % 7)] as const);
-    const p = await ctx.newPage(), s = new Shot(p);
+    const p = await ctx.newPage(), s = new Shot(p, scene.w);
     await p.goto(URL0); await p.waitForSelector('#tal .ptx'); await p.waitForTimeout(500);
-    await scene(s).catch(async (e: unknown) => { await p.screenshot({ path: join(o.out, `failed-${name}.png`) }); throw e });
+    await scene.run(s).catch(async (e: unknown) => { await p.screenshot({ path: join(o.out, `failed-${name}.png`) }); throw e });
     const move = s.frames.length > 0;
     if (move !== !!moves.get(name)) throw new Error(`${name} ${move ? 'moves' : 'is still'}, and model/news.ts says otherwise`);
-    if (!move) await s.keep(0);
-    const still = await encode(blank, [s.frames.at(-1)!]), file = join(o.out, `${name}-${theme}`);
+    if (!move) { await s.keep(0); s.hold() }
+    // A clip opens on its still, so pressing Play doesn't jump, and rests on what came of it.
+    const face = s.frames[s.still]!, still = await encode(blank, [face]), file = join(o.out, `${name}-${theme}`);
     writeFileSync(file + '.webp', still[0]!.webp);
     let said = `${name}-${theme}: ${Math.round(still[0]!.webp.length / 1024)} KB`;
-    if (move) { const f = await encode(blank, s.frames), clip = animated(W * PX, H * PX, f); writeFileSync(file + '-play.webp', clip); said += `, moving ${Math.round(clip.length / 1024)} KB, ${f.length} pictures, ${(f.reduce((n, x) => n + x.ms, 0) / 1000).toFixed(1)} s` }
+    if (move) { const f = await encode(blank, [{ ...face, ms: 500 }, ...s.frames]), clip = animated(...DOTS, f); writeFileSync(file + '-play.webp', clip); said += `, moving ${Math.round(clip.length / 1024)} KB, ${f.length} pictures, ${(f.reduce((n, x) => n + x.ms, 0) / 1000).toFixed(1)} s` }
     console.log(said);
     await ctx.close();
   }

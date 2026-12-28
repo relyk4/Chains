@@ -955,7 +955,8 @@ The page is a narrow `ToolPage` of `Card`s, newest first; an unread one carries 
 The corner card is a compact `Card` on `--raised` with one filled button and *Later*. It sits under every panel, menu
 and dialog, never comes back between one cell typed in and the next (`newsQuiet.ts`), and the page's end scrolls clear
 of it (`--news-h`). An entry's pictures (`.news-pic`) are stills in the page's theme; one that moves has a *Play* button
-in its corner and plays once. The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
+in its corner and plays once. A still shows the thing being done, from whole rows to whole rows, with no word cut at
+its top or left. The sidebar's button has a dot, not a number, while an update is unread. An entry's title says what
 you can now do, its sentence how; a change that explains itself gets none.
 
 ## Writing
