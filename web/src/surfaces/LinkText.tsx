@@ -6,7 +6,7 @@ import * as PO from '@radix-ui/react-popover';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { hasMd, parseMd, type Inline } from '../model/markdown';
 import { GONE } from '../../../shared/links';
-import { chipText, hasLinks, linkPool, linkToken, linkTrigger, mentionTrigger, parseLinks, rankLinks, splitMentions, type LinkHit, type LinkKind } from '../model/textLinks';
+import { chipText, hasLinks, linkPool, linkToken, linkTrigger, mentionTrigger, parseLinks, rankLinks, splitMentions, whoFits, type LinkHit, type LinkKind } from '../model/textLinks';
 import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
 import { go } from '../state/items';
@@ -52,17 +52,18 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
   const ta = useRef<HTMLTextAreaElement>(null), shut = useRef(-1), caret = useRef(-1), cls = usePopClass('menu lt-pop');
   const [trig, setTrig] = useState<{ start: number; q: string; who?: boolean } | null>(null), [at, setAt] = useState(0), [moved, setMoved] = useState(false), [pos, setPos] = useState({ x: 0, y: 0 }), [editing, setEditing] = useState(false);
   const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), decOn = useDecOn(), raidOn = useRaidOn(), on = !!trig, askWho = trig?.who ? trig.q : null;
-  // The people found, with the search they are for: until a new search answers, the last one's stay.
-  const [found, setFound] = useState<WhoHit[] | null>(null);
+  // The people found and the search they answer. Until the next answer, those of them whose name has what is typed now
+  // stay: a name that no longer fits must not be one Enter away from being told.
+  const [found, setFound] = useState<{ q: string; people: WhoHit[] } | null>(null), asking = askWho !== null && found?.q !== askWho;
   useEffect(() => {
     if (askWho === null || !who) return;
     let live = true;
-    who(askWho).then(p => { if (live) setFound(p) }, () => { if (live) setFound([]) });
+    who(askWho).then(people => { if (live) setFound({ q: askWho, people }) }, () => { if (live) setFound({ q: askWho, people: [] }) });
     return () => { live = false };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- who is the caller's function, new each render
   }, [askWho]);
   const pool = useMemo(() => (on && askWho === null ? linkPool(S, C, decOn, raidOn) : []), [on, askWho, S, C, decOn, raidOn]);
-  const hits = useMemo(() => (!trig ? [] : trig.who ? (found ?? []).map(whoHit) : rankLinks(pool, trig.q).map(linkHit)), [pool, trig, found]), sel = Math.min(at, hits.length - 1), lid = id + '-lt';
+  const hits = useMemo(() => (!trig ? [] : trig.who ? whoFits(found?.people ?? [], trig.q).map(whoHit) : rankLinks(pool, trig.q).map(linkHit)), [pool, trig, found]), sel = Math.min(at, hits.length - 1), lid = id + '-lt';
 
   const look = (el: HTMLTextAreaElement) => {
     const c = el.selectionStart === el.selectionEnd ? el.selectionStart : -1, m = who && c >= 0 ? mentionTrigger(el.value, c) : null;
@@ -96,6 +97,8 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { setMoved(true); setAt((sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length) } }
     // Enter right after a bare # is still a new line, unless the list was moved through.
     else if ((e.key === 'Tab' || (e.key === 'Enter' && (trig.q || moved))) && hits[sel] && !e.shiftKey) { e.preventDefault(); insert(hits[sel]) }
+    // Typed faster than the answer comes: Enter and Tab wait for it, rather than break the line or leave the field.
+    else if (asking && trig.q && (e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey) e.preventDefault();
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
   };
 
@@ -130,7 +133,7 @@ export function LinkTextArea({ value, onType, id, className, onFocus, onBlur, md
           {hits.length ? hits.map((h, i) => <div key={h.token} id={`${lid}-${i}`} role="option" aria-selected={i === sel} className={'lt-o' + (i === sel ? ' on' : '')}
             data-lto={h.key} onMouseEnter={() => setAt(i)} onClick={() => insert(h)}>
             {h.label}<span className="lt-nm">{h.name}</span>
-          </div>) : <p className="lt-none">{!trig?.who ? 'Nothing matches.' : found ? 'Nobody who can open this plan matches.' : 'Looking…'}</p>}
+          </div>) : <p className="lt-none">{!trig?.who ? 'Nothing matches.' : !asking ? 'Nobody who can open this plan matches.' : 'Looking…'}</p>}
         </div>
       </PO.Content>
     </PO.Portal>

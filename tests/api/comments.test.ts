@@ -1,7 +1,7 @@
 // CommentsTest: comments on plan items (#376): kept apart from the plan (no rev), counts per plan, edit and delete only
 // your own (a PM or admin deletes any), caps on length and number, and a sign-in needed.
 import { describe, expect, test } from "bun:test";
-import { ADA, demoServer, inOrder, MO, PAT, plan, SAM, removeDir, request, startServer, stopServer, tempDir, type Json } from "./helpers";
+import { ADA, demoServer, inOrder, MO, NIA, PAT, plan, SAM, removeDir, request, startServer, stopServer, tempDir, type Json } from "./helpers";
 
 describe("CommentsTest", () => {
   const { call, as } = demoServer();
@@ -116,6 +116,15 @@ describe("CommentsTest", () => {
     expect(await mine()).toEqual([["mention", "@Pat Manager see Feature"]]);
     await edit("@Pat Manager see [[item:gone]]");
     expect(await mine()).toEqual([["mention", "@Pat Manager see (item gone)"]]);
+    // Someone else with the same name who can't open it doesn't take the mention (Nia, renamed); once both can, the list
+    // gives the sign-in id.
+    const nia = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.id === id[NIA]);
+    const r1 = await as(ADA, "PATCH", `/api/people/${nia.id}`, { name: "Pat Manager", rev: nia.rev });
+    const two = await as(MO, "POST", `/api/plans/${q}/items/t1/comments`, { body: "@Pat Manager one of two" });
+    expect([two.mentions, (await mine())[0]]).toEqual([["pat manager"], ["mention", "@Pat Manager one of two"]]);
+    await as(MO, "PUT", `/api/plans/${q}/access`, { restricted: true, grants: [{ person: id[PAT], level: "view" }, { person: id[NIA], level: "view" }] });
+    expect((await names("pat")).sort()).toEqual([NIA, PAT].sort());
+    await as(ADA, "PATCH", `/api/people/${nia.id}`, { name: nia.name, rev: r1.rev });
   });
 
   test("a_pm_deletes_only_on_their_teams_plans", async () => {
