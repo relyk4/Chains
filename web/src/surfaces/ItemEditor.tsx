@@ -32,6 +32,7 @@ import { putCell } from '../state/cells';
 import { afterPress, bkMove } from './bkMove';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
+import { SearchField } from '../ui/SearchField';
 import { useDecOn } from '../state/decisions';
 import { ItemDecisions } from './decparts';
 import { useRaidOn } from '../state/raid';
@@ -202,7 +203,7 @@ export function DepBlock({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' 
     <div className="ilist">{ls.map(l => <DepCard key={l.id} C={C} n={it} l={l} bump={bump} />)}{!ls.length && !inh.length ? <p className="muted">None yet.</p> : null}</div>
     {inh.length ? <><p className="hint">{`Set on feature ${C.lbl[it.parent!]}. Change them there:`}</p><div className="ilist">{inh.map(l => <ItemChip key={l.id} C={C} d={l.id} all l={l} to={it.parent} />)}</div></> : null}
     <div className="btns"><button className="btn sm" id="f-pick" data-act="pick" ref={pickRef} aria-expanded={on} aria-controls={on ? 'pickw' : undefined} onClick={toggle}><Ico n={on ? 'chev-up' : 'plus'} />{on ? 'Close link search' : 'Add link'}</button></div>
-    {on ? <div id="pickw" className="pickw" onKeyDown={esc}><span className="srch"><Ico n="search" /><input id="f-q" ref={qRef} type="search" aria-label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} autoComplete="off" aria-controls="pick" onChange={e => setQ(e.target.value)} /></span><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
+    {on ? <div id="pickw" className="pickw" onKeyDown={esc}><SearchField id="f-q" ref={qRef} label="Find a task, milestone or external item to link" placeholder="Search tasks, milestones and external items" value={q} aria-controls="pick" onChange={setQ} /><div id="pick" className="pick" role="group" aria-label="Matching items"><PickList C={C} it={it} q={q} /></div><p className="hint">Check an item to link it; uncheck it to remove the link. New links start as finish to start.</p></div> : null}
     {it.type === 'feat' ? null : <><H>{'Waiting on this '}<span>{out.length}</span></H><div className="ilist">{out.length ? out.map(({ n, l }) => <ItemChip key={n.id} C={C} d={n.id} all l={l} to={n.id} />) : <p className="muted">Nothing waits on this yet.</p>}</div></>}
   </>;
 }
