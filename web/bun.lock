@@ -18,6 +18,7 @@
         "@radix-ui/react-popover": "^1.5.1",
         "@radix-ui/react-select": "^2.5.3",
         "@radix-ui/react-tooltip": "^1.5.3",
+        "@tanstack/hotkeys": "1.1.0",
         "cmdk": "1.1.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -120,6 +121,8 @@
     "@radix-ui/react-visually-hidden": ["@radix-ui/react-visually-hidden@1.2.19", "", { "dependencies": { "@radix-ui/react-primitive": "2.2.6" }, "peerDependencies": { "@types/react": "*", "@types/react-dom": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc", "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react", "@types/react-dom"] }, "sha512-ckUB5D/dK4DvxiLlcIkj7drehavSAwTdVGr8RYN+EJq1Twp7SUMsgJh6f7PAkIpe+oY0kOQX4ZsBGGthqgQ/Rw=="],
 
     "@radix-ui/utils": ["@radix-ui/utils@0.0.8", "", { "peerDependencies": { "@types/react": "*", "@types/react-dom": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc", "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react", "@types/react-dom", "react", "react-dom"] }, "sha512-gPR3zp3NHMuo43ZrcBil2u5m6VaA3FwA7adu+sX18ZWAiP0DXKq0ImYbgpkP8gD6483kWXXqRpr+ogMxLWjntA=="],
+
+    "@tanstack/hotkeys": ["@tanstack/hotkeys@1.1.0", "", {}, "sha512-p3/D+XIgHS3x3JVD6zD14z13INQsBoPAzIMkB8byrp1uLKxg5PIy2dLthC2foq6ZXTWHv3gRI6TTfVewJQA9Gw=="],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 

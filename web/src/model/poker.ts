@@ -23,8 +23,8 @@ export function cardKey(c: string, deck: readonly string[]): string {
   const i = numCards(deck).indexOf(c);
   return i >= 0 && i < 10 ? String((i + 1) % 10) : '';
 }
-/** The card a key votes, or null. */
-export const keyCard = (key: string, deck: readonly string[]) => deck.find(c => cardKey(c, deck) === key.toUpperCase()) ?? null;
+/** The card a key press votes, or null; is: whether the press is that key. */
+export const keyCard = (is: (key: string) => boolean, deck: readonly string[]) => deck.find(c => { const k = cardKey(c, deck); return k !== '' && is(k) }) ?? null;
 
 export interface Results {
   /** No average or median (#787): poker estimates are cards, and the room talks through the spread instead. */
