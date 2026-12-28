@@ -365,7 +365,7 @@ export function featFlow(C: Computed, it: Item) {
 export function FeatFlow({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' | 'h4' }) {
   const { waits, feeds } = featFlow(C, it);
   return <>
-    <H>{'Its tasks wait on '}<span>{waits.length}</span></H><div className="ilist">{waits.length ? waits.map(d => <ItemChip key={d} C={C} d={d} lk={`${d}>${it.id}`} />) : <p className="muted">No outside dependencies.</p>}</div>
+    <H>{'Its tasks wait on '}<span>{waits.length}</span></H><div className="ilist">{waits.length ? waits.map(d => <ItemChip key={d} C={C} d={d} lk={`${d}>${it.id}`} />) : <p className="muted">They wait on nothing outside this feature.</p>}</div>
     <H>{'Waiting on this '}<span>{feeds.length}</span></H><div className="ilist">{feeds.length ? feeds.map(d => <ItemChip key={d} C={C} d={d} lk={`${it.id}>${d}`} />) : <p className="muted">Nothing outside this feature waits on it.</p>}</div></>;
 }
 /** What the editor calls the links into an item of each kind. */

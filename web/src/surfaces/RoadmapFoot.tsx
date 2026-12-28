@@ -1,6 +1,6 @@
 // Under the High-level roadmap's chart (#571), inside the sheet that is exported and printed: the legend of what the
 // chart shows, then the key dates not yet met (the decisions still needed, the releases to cut, milestones and
-// external dependencies), each with its day and how far off it is. Worked out from what the chart draws
+// external items), each with its day and how far off it is. Worked out from what the chart draws
 // (model/roadmapKeys.ts), so a saved Status report lists what it showed when it was made.
 import { useMemo, type ReactNode } from 'react';
 import { symDefault } from '../model/roadmap';

@@ -12,7 +12,7 @@ import { Pop } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { DATE_LABELS } from '../../../shared/plan';
 
-/** A date's name by the item's type: milestones' and externals' dates keep their own words (#562). */
+/** A date's name by the item's type: milestones' and externals' dates say Due and Delivered (#562). */
 const dateL = (d: ItemDiff, k: DateKey): string => ((d.type === 'ms' || d.type === 'ext') && k === 'due' ? 'Due' : d.type === 'ext' && k === 'doneOn' ? 'Delivered' : DATE_LABELS[k]);
 const TASK_ST: Record<string, string> = { todo: 'Not started', doing: 'In progress', done: 'Done', blocked: 'Blocked' };
 const stTxt = (d: ItemDiff, s: string) => (d.type === 'ext' ? XSL[s] : d.type === 'ms' ? (s === 'done' ? 'Reached' : 'Open') : TASK_ST[s]) ?? s;
