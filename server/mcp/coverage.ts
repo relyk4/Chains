@@ -25,6 +25,8 @@ export const LEFT_OUT: Record<string, string> = {
   "GET /api/plans/{id}/mentions": "Fills the page's @ list; a tool's comment names people itself",
   "GET / PUT /api/dashboard/layout": "Your own dashboard layout in the page",
   "GET / DELETE /api/plans/{id}/files/{fid}": "Downloading files, and uploading them, are left out (epic decision 12)",
+  "GET / POST /api/chat/{room}": "Meeting chat is people talking to each other in the room (decision 242)", "DELETE /api/chat/{room}/{message}": "Meeting chat is people talking to each other in the room (decision 242)",
+  "POST /api/chat/{room}/{message}/reactions": "Meeting chat is people talking to each other in the room (decision 242)",
   "POST /api/poker/{id}/join": "Live meeting actions are for the people in the room (epic decision 12)",
   "GET / DELETE /api/retros/templates": "Templates are picked when a facilitator starts a board in the page",
   "PUT /api/integrations/{kind}": ADMIN_TOKEN, "POST /api/integrations/{kind}/test": ADMIN_TOKEN, "PUT /api/integrations/calendar": ADMIN_TOKEN,
