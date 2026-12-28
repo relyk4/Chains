@@ -14,19 +14,21 @@ const touch = () => setView({});
 
 export { place as placeItem };
 
+// A move says what it did only once mutate() went through: refused, what mutate() said (a field lock, view only) stays.
 /** Pins a task to step tgt (or unpins it at the earliest its links allow). also: a row change made in the same edit. */
 export function moveTo(id: string, tgt: number, also?: Also) {
   const { C } = st(), t = C.map[id]; if (!t || t.type !== 'task') return; const mn = C.minOf(id), rest = () => also ? mutate(also) : touch();
   if (tgt < mn) { toast(`${C.lbl[id]} can't move before step ${mn}: ${C.whyMin(id)}.`); rest(); return }
   if (tgt === C.step[id] && (t.earliest || 0) === (tgt > mn ? tgt : 0)) { rest(); return }
-  mutate((S, C) => { t.earliest = tgt > mn ? tgt : null; also?.(S, C) });
+  if (!mutate((S, C) => { t.earliest = tgt > mn ? tgt : null; also?.(S, C); return true })) return;
   toast(tgt > mn ? `${C.lbl[id]} pinned to step ${tgt}. Its links allow step ${mn}.` : `${C.lbl[id]} moved to step ${tgt}, the earliest its links allow.`);
 }
 /** Pins a milestone or external to the gate after step tgt; an earlier target snaps to the earliest its links allow. */
 export function moveGate(id: string, tgt: number, also?: Also) {
   const { C } = st(), n = C.map[id]; if (!n || !C.isP(id)) return; const mn = C.minOf(id), { at: g, pin } = stepPin(C, id, tgt);
   if (tgt === C.step[id] && (n.gate || null) === pin) { if (also) mutate(also); else touch(); return }
-  if ((n.gate || null) !== pin || also) mutate((S, C) => { if ((n.gate || null) !== pin) n.gate = pin; also?.(S, C) }); else touch();
+  if ((n.gate || null) === pin && !also) touch();
+  else if (!mutate((S, C) => { if ((n.gate || null) !== pin) n.gate = pin; also?.(S, C); return true })) return;
   toast(tgt < mn ? `${C.lbl[id]} snapped to ${gateTxt(mn)}, the earliest its links allow: ${C.whyMin(id)}.` : pin ? `${C.lbl[id]} pinned to ${gateTxt(g)}. ${allowTxt(mn)}.` : `${C.lbl[id]} moved to ${gateTxt(g)}, the earliest its links allow.`);
 }
 /** Moves several items to one typed step in one edit (#506): tasks to step tgt, milestones and externals to the gate
@@ -77,12 +79,12 @@ function setPins(C: Computed, to: [string, ReturnType<typeof stepPin>][]) {
 /** Pins a release's map triangle to the gate after step tgt; it can't sit before the step its last task lands in. */
 export function moveRelGate(id: string, tgt: number) {
   const { C } = st(), x = C.rel.find(x => x.r.id === id); if (!x || !x.land) return; const mn = x.land, g = Math.max(Math.min(tgt, C.N), mn), pin = g > mn ? g : null, nm = x.r.name || 'The release';
-  if ((x.r.gate || null) !== pin) mutate(() => { x.r.gate = pin }); else touch();
+  if ((x.r.gate || null) === pin) touch(); else if (!mutate(() => { x.r.gate = pin; return true })) return;
   toast(tgt < mn ? `${nm} snapped to ${gateTxt(mn)}: its last task lands in step ${mn}.` : pin ? `${nm} pinned to ${gateTxt(g)}. Its last task lands in step ${mn}.` : `${nm} moved to ${gateTxt(g)}, where its last task lands.`);
 }
 export function del(id: string) {
   const { S, C } = st(), { gone, back } = delPlan(S, id), ms = back.some(i => i.type === 'ms'), xs = back.some(i => i.type === 'ext'), names = back.map(i => C.lbl[i.id]).join(', ');
-  mutate(S => delApply(S, gone, back));
+  if (!mutate(S => { delApply(S, gone, back); return true })) return;
   setView({ sel: null });
   if (back.length) toast(`${names} ${back.length === 1 ? 'was' : 'were'} shown under it and ${back.length === 1 ? 'is' : 'are'} back in ${ms && xs ? 'their sections' : ms ? 'the Milestones section' : 'the External items section'} at the top.`);
 }

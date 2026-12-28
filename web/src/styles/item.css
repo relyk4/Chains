@@ -64,3 +64,22 @@ span.itp-name[data-v]{display:grid;margin-left:calc(-1*var(--s2))}
 .itp-find{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}
 .itp-act{display:flex;flex-direction:column;gap:var(--s3);margin-top:var(--s2)}
 .itp-act>.seg{align-self:flex-start}
+/* Its own map (surfaces/ItemMap.tsx): the map's drawing in a box that scrolls sideways by itself. */
+.itp-map{display:flex;flex-direction:column;gap:var(--s3);margin-top:var(--s2)}
+.itp-map>:is(p,.btns){margin:0}
+.itp-mapt{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.board.itm{overflow:auto hidden;touch-action:pan-x pan-y}
+.itm .hdr{position:relative;top:auto}
+.itm:not(.move) .grid :is(.mk,.xk){cursor:pointer;touch-action:auto}
+.xd.named{max-width:calc(232px*var(--z,1));overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.xd.named span{color:var(--mute)}
+.xd.named .late{color:var(--late)}
+/* Each line has a wide, clear twin over it for the pointer and the focus. */
+.mhits{z-index:3}
+.mhit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
+.mhit:focus-visible{outline:none;stroke:var(--accent-line)}
+.itm .e.lit{stroke-width:6;opacity:1}
+.itp :is(.dep,.irow).lit{border-color:var(--accent);background:var(--accent-soft)}
+.itp .irow.flash{animation:fl var(--dur-flash)}
+/* A drop spot's words stay over the names beside the markers. */
+.itm .ghost{z-index:7}

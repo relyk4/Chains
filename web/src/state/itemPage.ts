@@ -12,5 +12,15 @@ export function openSec(id: string, on: boolean) {
   closedSecs.set(l); LS.set(K.itemsec, JSON.stringify(l));
 }
 
+/** The Dependency map section shows the whole chain, not only the direct links. */
+export const mapWhole = cell(LS.get(K.itemmap) === '1');
+export function setMapWhole(on: boolean) { mapWhole.set(on); LS.set(K.itemmap, on ? '1' : '0') }
+/** That section's zoom, for this visit. */
+export const itemZ = cell(1);
+/** The link pointed at in it or in Linked tickets ("from>to"), lit in both. */
+export const litLink = cell<string | null>(null);
+/** Counts links opened from the map: Linked tickets draws its rows afresh, with that one open (edLk). */
+export const linkOpens = cell(0);
+
 export type ActTab = 'comments' | 'history' | 'all';
 export const actTab = cell<ActTab>('comments');

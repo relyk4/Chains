@@ -3,7 +3,7 @@
 import {settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
-await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, api}) => {
+await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}) => {
   const id = w.localStorage.getItem('planner.last'), plan = () => api('plans/' + id);
   const rowOf = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c), barOf = c => $$('#grid .b').find(b => b.querySelector('.cd').textContent === c);
   const leave = async sel => {$(sel).click(); await until(() => !$('#itemp'), 'the page to give way'); await settle()};
@@ -53,13 +53,62 @@ await smoke(async ({w, d, $, $$, pclick, press, isOpen, setVal, typeTo, pick, ap
   const secs = () => $$('[data-isec]').map(s => s.dataset.isec).join();
   const items = (await plan()).data.items, first = t => items.find(x => x.type === t).id, seen = {};
   for (const t of ['obj', 'feat', 'ms', 'ext']) {await go(`#item/${id}/${first(t)}`); seen[t] = secs()}
-  ok(seen.obj === 'details,notes,check,features,files,decs,raid,activity' && seen.feat === 'details,notes,check,links,tasks,files,decs,raid,activity' && seen.ms === 'details,notes,check,links,files,decs,raid,activity' && seen.ext === seen.ms, 'an objective, a feature, a milestone and an external each have a page, with their own sections');
+  ok(seen.obj === 'details,notes,check,map,features,files,decs,raid,activity' && seen.feat === 'details,notes,check,map,links,tasks,files,decs,raid,activity' && seen.ms === 'details,notes,check,map,links,files,decs,raid,activity' && seen.ext === seen.ms, 'an objective, a feature, a milestone and an external each have a page, with their own sections');
+  {await go(`#item/${id}/${items.find(x => x.id === it).parent}`); const chip = $$('#itp-b-links .irow[data-lkey]')[0]; chip.dispatchEvent(new w.MouseEvent('pointerover', {bubbles: true})); await settle();
+    const lines = $$('#itp-b-map .e.lit'); ok(lines.length && lines.length < $$('#itp-b-map .e').length && lines.every(e => e.dataset.lkf === chip.dataset.lkey), 'on a feature\'s page, pointing at something its tasks are linked to lights those lines');
+    lines[0].dispatchEvent(new w.MouseEvent('pointerover', {bubbles: true})); await settle();
+    ok(chip.classList.contains('lit') && $$('#itp-b-map .e.lit').length === 1, 'and pointing at one of the lines lights its row')}
   await go(`#item/${id}/${first('feat')}`);
   {const n = $$('#itp-b-tasks .irow').length; $('#itp-b-tasks [data-act=add-task]').click(); await settle();
     ok($$('#itp-b-tasks .irow').length === n + 1 && $('#itemp'), 'Add task on a feature\'s page adds it there, without leaving'); press('z', d, {ctrlKey: true}); await settle();
     ok($$('#itp-b-tasks .irow').length === n, 'and Undo takes it back')}
 
+  // Its own map (#754): the plan's map cut down to what the item is linked to.
+  await go(addr);
+  {const map = () => $('#itp-b-map .board'), codes = () => map() && $$('#itp-b-map :is(.b .cd, .xd.named b)').map(e => e.textContent).sort().join();
+    ok(codes() === '1.2.2,1.3.1,1.3.2,1.3.3,2.1.2,X3' && !$('#itp-b-map :is(.labels, .lk, .lnh)') && /upstream · \d+ downstream/.test($('[data-isec=map] h3').textContent), 'the Dependency map section draws the item and its direct links, with no Work breakdown column or link tags');
+    $('[data-imap=whole]').click(); await settle();
+    const n = $$('#itp-b-map .rbg').length; $('#itp-maprows').click(); await settle();
+    ok(n === 12 && $$('#itp-b-map .rbg').length > 12 && !$('#itp-maprows') && w.localStorage.getItem('planner.itemmap') === '1', 'Whole chain starts at 12 rows, Show all draws the rest, and the choice is remembered');
+    $('[data-imap=near]').click(); await settle();
+    // A line to something that waits on this item opens that item's page, where the link can be changed.
+    {const out = $$('#itp-b-map .mhit').find(e => e.dataset.lkey.startsWith(it + '>')), to = out.dataset.lkey.split('>')[1]; out.focus(); press('Enter', out); await until(() => w.location.hash.endsWith(to), 'the page of the item that waits'); await settle();
+      ok($('#dlk-' + it) && !$('#dlk-' + it).hidden && d.activeElement.id === 'dlo-' + it, 'a line to something that waits on it opens that link on the waiting item\'s page');
+      w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle();
+      const b = $(`#itp-b-map .b[data-id="${to}"]`); b.focus(); ok(d.activeElement === b, 'a bar takes the focus'); press('Enter', b); await until(() => w.location.hash.endsWith(to), 'its page'); await settle();
+      ok($('.itp-crumb [aria-current=page]').textContent === '1.3.3', 'and Enter opens its page'); w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle()}
+    const ln = $$('#itp-b-map .mhit').find(e => e.dataset.lkey === `${upId}>${it}`), dep = () => d.getElementById('dep-' + upId);
+    ln.dispatchEvent(new w.MouseEvent('pointerover', {bubbles: true})); await settle();
+    ok(/^1\.3\.2 starts after \S+ finishes\.$/.test(ln.dataset.tip) && dep().classList.contains('lit'), 'pointing at a line says the link in words and lights its row under Linked tickets');
+    dep().querySelector('a').focus(); await settle();
+    ok($$('#itp-b-map .e.lit').length === 1, 'and a row in focus lights its line');
+    ln.focus(); press('Enter', ln); await settle();
+    ok(!d.getElementById('dlk-' + upId).hidden && d.activeElement.id === 'dlo-' + upId, 'Enter or a click on a line opens that link in the list');
+    pclick($$('#itp-b-map .b').find(b => b.dataset.id === upId)); await settle();
+    ok(w.location.hash.endsWith(upId), 'a click on a bar opens that item\'s page');
+    w.history.back(); await until(() => w.location.hash === addr, 'the page before'); await settle();
+    // Dragging and drawing on it. jsdom lays nothing out, so a pointer's place in the chart is its clientX and Y.
+    const drag = async (el, x, y, x1, y1) => {fire(el, 'pointerdown', x, y); fire(w, 'pointermove', x + 9, y); await settle(); fire(w, 'pointermove', x1, y1); await settle(); fire(w, 'pointerup', x1, y1); el.dispatchEvent(new w.MouseEvent('click', {bubbles: true})); await settle()};
+    const item = async i => (await plan()).data.items.find(x => x.id === i), step = () => +$('#f-step').value, s0 = step(), mb = () => $$('#itp-b-map .b').find(b => b.dataset.id === it);
+    await drag(mb(), 0, 0, -400, 0);
+    ok(step() === s0 && /can't move before step \d+/.test($('#toast').textContent) && !mb().style.transform && w.location.hash === addr, 'a bar dragged too early goes back and says why');
+    await drag(mb(), 0, 0, 2000, 0); await saved();
+    ok(step() > s0 && (await item(it)).earliest === step(), 'a bar dragged to a later step is pinned there');
+    press('z', d, {ctrlKey: true}); await saved();
+    ok(step() === s0 && !(await item(it)).earliest, 'and one Undo puts it back');
+    // Row tops: rows are 42px high, and a bar's ends come from its own box.
+    const at = c => {const b = $$('#itp-b-map .b').find(b => b.querySelector('.cd').textContent === c); return {b, id: b.dataset.id, l: parseFloat(b.style.left), r: parseFloat(b.style.left) + parseFloat(b.style.width), y: parseFloat(b.style.top) + 14}};
+    const draw = async (from, to) => {const a = at(from), z = at(to); fire(a.b, 'pointerover'); await settle(); await drag($('#itp-b-map .lkh[data-side=F]'), a.r, a.y, z.l + 4, z.y); return [a.id, z.id]};
+    let [a, z] = await draw('1.3.2', '1.2.2'); await saved();
+    ok(!(await item(z)).deps.some(l => l.id === a) && /would make a loop/.test($('#toast').textContent), 'a link that would make a loop is refused, with the map\'s message');
+    await go(`#item/${id}/${at('1.3.3').id}`); $('[data-imap=whole]').click(); await settle(); if ($('#itp-maprows')) {$('#itp-maprows').click(); await settle()}
+    [a, z] = await draw('1.2.2', '1.3.3'); await saved();
+    ok((await item(z)).deps.some(l => l.id === a && l.type === 'FS') && d.getElementById('dep-' + a) && $('#itemp') && !isOpen(), 'a link drawn on the page is on the item and listed under Linked tickets, with the page still open');
+    press('z', d, {ctrlKey: true}); await saved(); ok(!d.getElementById('dep-' + a), 'and one Undo takes it off');
+    $('[data-imap=near]').click(); await settle()}
+
   // Leaving by the sidebar, and Settings over the page.
+  await go(`#item/${id}/${first('feat')}`);
   $('#app-set').click(); await until(() => !$('#itemp') && w.location.hash.startsWith('#settings'), 'Settings'); await settle();
   w.history.back(); await until(() => $('#itemp'), 'the page under Settings'); await settle();
   ok(w.location.hash.endsWith(first('feat')), 'Back from Settings is the item\'s page again');

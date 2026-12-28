@@ -6,10 +6,12 @@ import { featsOf, tasksUnder } from '../model/compute';
 import { linksText } from '../model/textLinks';
 import type { Computed, Decision, Item, ItemType, Plan, Raid } from '../model/types';
 import { addRow } from '../state/items';
+import { linkOpens } from '../state/itemPage';
 import { statuses, stOf } from '../model/statuses';
 import { Ico } from '../ui/Icon';
 import { Checklist } from './Checklist';
 import { Activity } from './ItemActivity';
+import { ItemMap, litOn, mapSay } from './ItemMap';
 import { Details } from './ItemDetails';
 import { DepBlock, featFlow, FeatFlow, FeatureList, NotesF, type Change } from './ItemEditor';
 import { ItemDecisions } from './decparts';
@@ -46,7 +48,8 @@ export interface ItemSection {
 function Notes({ it }: PageItem) { return <NotesF it={it} /> }
 function Check({ it }: PageItem) { return <Checklist it={it} /> }
 function Links({ C, it }: PageItem) {
-  return <div className="itp-links"><DepBlock key={it.id} C={C} it={it} H="h4" />{it.type === 'feat' ? <FeatFlow C={C} it={it} H="h4" /> : null}</div>;
+  const opens = linkOpens.use();
+  return <div className="itp-links" {...litOn}><DepBlock key={`${it.id}:${opens}`} C={C} it={it} H="h4" />{it.type === 'feat' ? <FeatFlow C={C} it={it} H="h4" /> : null}</div>;
 }
 function Tasks({ S, C, it }: PageItem) {
   const ts = tasksUnder(C, it), L = statuses(S);
@@ -80,6 +83,7 @@ export const SECTIONS: readonly ItemSection[] = [
   { id: 'details', title: 'Details', Body: Details },
   { id: 'notes', title: 'Description', say: ({ S, C, it }) => linksText(it.notes || '', S, C).trim() ? '' : 'none yet', Body: Notes },
   { id: 'check', title: 'Checklist', say: ({ it }) => checkTxt(it), Body: Check },
+  { id: 'map', title: 'Dependency map', say: mapSay, free: true, Body: ItemMap },
   { id: 'links', title: 'Linked tickets', kinds: ['task', 'feat', 'ms', 'ext'], say: linksSay, Body: Links },
   { id: 'tasks', title: 'Tasks', kinds: ['feat'], say: ({ C, it }) => `${tasksUnder(C, it).filter(t => t.status === 'done').length} of ${tasksUnder(C, it).length} done`, Body: Tasks },
   { id: 'features', title: 'Features', kinds: ['obj'], say: ({ C, it }) => String(featsOf(C, it).length), Body: Features },
