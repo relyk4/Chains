@@ -9,6 +9,7 @@ import { cell } from './cell';
 import { calendar, calPick } from './ooo';
 import { toast } from './store';
 import { moduleOn, people } from './team';
+import { useLoad } from './useLoad';
 
 /** workdays: Mon–Fri from start to end, minus the team's holidays. ext_id and board_id: a tracker's ids, for later.
  * pi_id: the PI it belongs to (#227), or null. goal: the sprint goal (#381), one sentence, or null. objectives: how many
@@ -120,6 +121,8 @@ async function send<T>(method: string, url: string, body: unknown, what: string)
 const change = async (method: string, url: string, body: unknown, what: string) => await send(method, url, body, what) !== null;
 /** A team's sprints as they are now, for a dialog that has been open a while. */
 export const sprintsNow = async (team: number) => (await api<Sprints>('GET', '/api/sprints?team=' + team)).sprints;
+/** The same, kept while it shows: null reads nothing. */
+export const useTeamSprints = (team: number | null) => useLoad(team === null ? null : String(team), () => api<Sprints>('GET', '/api/sprints?team=' + team));
 /** What a dialog left open after a 409 says. */
 export const CHANGED_SAY = 'Someone changed this sprint just now, so nothing was saved. Check it and try again.';
 /** One sprint as it is now, to try again after a 409. */
