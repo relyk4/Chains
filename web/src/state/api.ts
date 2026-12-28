@@ -2,6 +2,7 @@
 // app at /.
 import { K, LS } from './prefs';
 import type { Plan } from '../model/types';
+import { shortFile } from '../model/fileName';
 import { toast } from './store';
 
 /** A failed request: the HTTP status (0 when the server can't be reached) and the server's JSON body. */
@@ -91,6 +92,5 @@ export function download(name: string, text: string | Blob, type?: string) {
   const body = typeof text === 'string' && /csv/.test(type || '') ? '\ufeff' + text : text;
   const a = document.createElement('a'); a.href = URL.createObjectURL(body instanceof Blob ? body : new Blob([body], { type: type || 'application/json' })); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 500);
-  toast(`Downloaded ${name.length > 28 ? name.slice(0, 27) + '…' : name}`);
+  toast(`Downloaded ${shortFile(name)}`);
 }
-export const fileSafe = (s: string) => String(s || 'plan').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'plan';
