@@ -7,7 +7,7 @@ import { checkTxt, days, dn, fd, LBL, lagTxt, nzSig, RST, tag, tkKey, TYPES, typ
 import { extProgress, featsOf, focusSet, held, idk, inTop, lateHeld, linkState, lvlOf, msProgress, placedIn, rkTxt, rowsVisible, selChain, stepsShown, tasksUnder, whyHidden } from '../model/compute';
 import { fanOut, laneOut, poly, route, tagAt, type Port, type Pt, type Route, type RouteTask } from '../model/links';
 import { PtGrid } from '../model/ptgrid';
-import type { Computed, Flt, Item, Link, Nudge, Plan, RelStat } from '../model/types';
+import type { Computed, Item, Link, Nudge, Plan, RelStat, ViewCtx } from '../model/types';
 import { gateTxt } from '../model/items';
 import { grpFlagT, grpLate, grpRisk, grpSay, grpSet } from '../model/grpDates';
 import { viaPairs, type Via } from '../model/via';
@@ -27,7 +27,7 @@ import type { Comparison } from '../model/compare';
 import { cmpLayer } from './mapCompare';
 
 /** The view fields link routing and tag placement read: MapView memoizes mapStage() on them. */
-type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'>;
+type LinkV = Pick<ViewState, 'sel' | 'selRel' | 'focus' | 'flt' | 'prioRows' | 'linesOn' | 'tagsOn' | 'mapZ'> & Pick<ViewCtx, 'who'>;
 /** The view fields that only restyle the map: layoutMap() reads them on top of a stage. */
 /** What only restyles or labels rows, so never reroutes: critOn, msel, the RAID flags (#328) and the follow links (#621). */
 type StyleV = Pick<ViewState, 'critOn' | 'msel'> & { rf: ReadonlyMap<string, RaidFlagInfo>; xr?: Record<string, XrefInfo> };
@@ -312,7 +312,7 @@ function ghostRows({ C, v, zf, bL, bR, bx, step, map, occ, ri }: Base, gh: Ghost
   };
   for (const g of gh) { const n = map[g.id]!; at(ri[g.id]!, n, n.type === 'ext' || (g.out ? g.l.type[0] : g.l.type[1]) === 'F' ? 'R' : 'L').ends.push(g) }
   // Each ghost about as wide as its text ("1.2.3 · Sprint 6"), so tags keep off them.
-  const wide = (r: GhostRow) => r.ends.slice(0, GHOSTS + 1).reduce((s, g) => s + ghostW(C, v.flt, g.o) * zf, 0);
+  const wide = (r: GhostRow) => r.ends.slice(0, GHOSTS + 1).reduce((s, g) => s + ghostW(C, v, g.o) * zf, 0);
   // Ghosts with no room before the map's left edge go after the item, with any there.
   for (const r of [...by.values()]) if (r.side === 'L' && r.x - wide(r) < 0) { by.delete(r.row + 'L'); at(r.row, map[r.ends[0]!.id]!, 'R').ends.push(...r.ends) }
   for (const r of by.values()) {
@@ -322,9 +322,9 @@ function ghostRows({ C, v, zf, bL, bR, bx, step, map, occ, ri }: Base, gh: Ghost
   return [...by.values()];
 }
 /** A ghost's text: the hidden item's id and why the filter hides it. */
-const ghostTxt = (C: Computed, flt: Flt, id: string) => { const w = whyHidden(C, flt, C.map[id]!).word; return C.lbl[id]! + (w ? ' · ' + w : '') };
+const ghostTxt = (C: Computed, v: Pick<ViewCtx, 'flt' | 'who'>, id: string) => { const w = whyHidden(C, v, C.map[id]!).word; return C.lbl[id]! + (w ? ' · ' + w : '') };
 /** About how wide a ghost is at 100%, with its gap. */
-const ghostW = (C: Computed, flt: Flt, id: string) => ghostTxt(C, flt, id).length * 7 + 18;
+const ghostW = (C: Computed, v: Pick<ViewCtx, 'flt' | 'who'>, id: string) => ghostTxt(C, v, id).length * 7 + 18;
 type Links = ReturnType<typeof mapLinks>;
 /** Places tag li, w wide, on a line; cover scores what else a tag there would hide. */
 type Spot = (pts: Pt[], w: number, li: number, cover?: (x: number, y: number) => number) => [number, number];
@@ -368,7 +368,7 @@ function drawLinks(K: Base, lk: Links, gr: GhostRow[]) {
   };
   const keep = (p: [number, number], w: number, li: number) => { tgs.push([...p, w, li]); TG.add(p[0], p[1]); tw = Math.max(tw, w) };
   // The ghosts (#552) take their room first, so tags keep off them.
-  for (const r of gr) { let x = r.x; for (const g of r.ends.slice(0, GHOSTS + 1)) { const w = ghostW(C, v.flt, g.o) * zf, d = r.side === 'L' ? -w : w; keep([x + d / 2, K.cy(r.row)], w, -1e9); x += d } }
+  for (const r of gr) { let x = r.x; for (const g of r.ends.slice(0, GHOSTS + 1)) { const w = ghostW(C, v, g.o) * zf, d = r.side === 'L' ? -w : w; keep([x + d / 2, K.cy(r.row)], w, -1e9); x += d } }
   for (const { l, n, m, r, vis, draw, R, pa, pts } of SC ? ls.sort((x, y) => x.r - y.r) : ls) {
     const bk = l.st === 'blocked' || (!C.sat(l) && C.eff[l.id] === 'blocked'), sat = !bk && C.sat(l), ov = !bk && !sat && !!C.df[l.id]?.od, hd = lhid(l, m, r);
     const dim = hd ? ' hid' : !SC && F && !(inF(l.id) && inF(m.id)) ? ' dim' : '', cls = `${l.type}${bk ? ' bk' : ''}${sat ? ' sat' : ''}${ov ? ' ovd' : ''}${dim}${r > 0 ? ' cl' : ''}${r > 1 ? ' cl1' : ''}`;
@@ -398,7 +398,7 @@ function drawLinks(K: Base, lk: Links, gr: GhostRow[]) {
 /** The sprint filter's hidden work (#552): each via line with its "via" tag (in E and T, tags placed by spot and kept
  * with keep, as link tags are), and each row's ghosts, returned. */
 function drawHidden({ C, v, zf, RH, cy, occ }: Base, { vias, xvis }: Links, gr: GhostRow[], E: ReactNode[], T: ReactNode[], spot: Spot, keep: (p: [number, number], w: number, li: number) => void) {
-  const nm = (id: string) => `${C.lbl[id]} ${C.map[id]!.name || 'Untitled'}`, why = (id: string) => { const t = whyHidden(C, v.flt, C.map[id]!).tip; return t && t + ', ' };
+  const nm = (id: string) => `${C.lbl[id]} ${C.map[id]!.name || 'Untitled'}`, why = (id: string) => { const t = whyHidden(C, v, C.map[id]!).tip; return t && t + ', ' };
   /** How much of the bars, markers and date text (occ) a tag w wide centred on x, y would cover. */
   const cover = (x: number, y: number, w: number) => {
     let s = 0;
@@ -410,7 +410,7 @@ function drawHidden({ C, v, zf, RH, cy, occ }: Base, { vias, xvis }: Links, gr: 
   };
   vias.forEach((x, i) => {
     const c = xvis(x.a, x.b); if (c === null) return;
-    const tip = `${C.lbl[x.a]} → ${C.lbl[x.b]} through work the filter hides: ${x.via.slice(0, GHOSTS).map(id => { const w = whyHidden(C, v.flt, C.map[id]!).word; return nm(id) + (w ? ` (${w})` : '') }).join(', ')}${x.via.length > GHOSTS ? `, +${x.via.length - GHOSTS} more` : ''}`;
+    const tip = `${C.lbl[x.a]} → ${C.lbl[x.b]} through work the filter hides: ${x.via.slice(0, GHOSTS).map(id => { const w = whyHidden(C, v, C.map[id]!).word; return nm(id) + (w ? ` (${w})` : '') }).join(', ')}${x.via.length > GHOSTS ? `, +${x.via.length - GHOSTS} more` : ''}`;
     const tx = `via ${C.lbl[x.via[0]!]}${x.via.length > 1 ? ` +${x.via.length - 1}` : ''}`, w = (tx.length * 7 + 10) * zf, li = -1 - i, p = spot(x.pts!, w, li, (tx, ty) => cover(tx, ty, w));
     if (!c) keep(p, w, li);
     E.push(<path key={`v${x.a}>${x.b}`} className={`e via${c}`} d={x.pa} markerEnd="url(#mvia)"><title>{tip}</title></path>);
@@ -423,9 +423,9 @@ function drawHidden({ C, v, zf, RH, cy, occ }: Base, { vias, xvis }: Links, gr: 
     // The stub runs from the shown item to its ghosts, or from them into it; mixed, it has no arrowhead.
     E.push(<path key={`g${r.row}${r.side}`} className={`e ${t} gs${dim}`} d={ins ? `M${r.x},${y}H${r.sx}` : `M${r.sx},${y}H${r.x}`} markerEnd={one ? `url(#m${t})` : undefined} />);
     const tip = (g: GhostEnd) => `${nm(g.o)}: ${why(g.o)}hidden by the filter. ${g.out ? `It waits on ${C.lbl[g.id]}` : `${C.lbl[g.id]} waits on it`} (${TYPES[g.l.type]}). Click to open it`;
-    const more = ends.slice(GHOSTS).map(e => e.g.o), mt = `${more.length} more hidden by the filter: ${more.map(id => ghostTxt(C, v.flt, id)).join(', ')}`;
+    const more = ends.slice(GHOSTS).map(e => e.g.o), mt = `${more.length} more hidden by the filter: ${more.map(id => ghostTxt(C, v, id)).join(', ')}`;
     GS.push(<div key={`g${r.row}${r.side}`} className={`gcaps ${r.side}`} style={{ left: r.x, top: y }}>
-      {ends.slice(0, GHOSTS).map(({ g, c }) => <button key={g.o + (g.out ? '>' : '<')} type="button" className={`gcap${c}`} data-ghost={g.o} data-tip={tip(g)} aria-label={tip(g)}>{ghostTxt(C, v.flt, g.o)}</button>)}
+      {ends.slice(0, GHOSTS).map(({ g, c }) => <button key={g.o + (g.out ? '>' : '<')} type="button" className={`gcap${c}`} data-ghost={g.o} data-tip={tip(g)} aria-label={tip(g)}>{ghostTxt(C, v, g.o)}</button>)}
       {more.length ? <span className={`gcap more${dim}`} data-tip={mt} role="img" aria-label={mt}>{`+${more.length}`}</span> : null}
     </div>);
   }

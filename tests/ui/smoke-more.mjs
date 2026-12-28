@@ -74,7 +74,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // Five rows moved to step 6 (#592): the three that wait on the others land after them, and the toast says so.
     {const five = ['1.1.1', '1.1.2', '1.1.3', '1.2.1', '1.2.2'], rnOf = c => cell(c, 'step').parentNode.querySelector('td.rn');
       for (const c of ['1.1.1', '1.2.2']) rnOf(c).dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true, shiftKey: true}));
-      await settle(); await typeIn(cell('1.2.2', 'step'), '6'); await settle();
+      await settle();
+      // A Step cell left with nothing typed moves none of them (#832); Enter on it gives its step to all of them.
+      {const steps = () => five.map(c => cell(c, 'step').textContent).join(), was = steps(), open = async () => {cell('1.1.2', 'step').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); return cell('1.1.2', 'step').querySelector('input')};
+        (await open()).blur(); await settle();
+        ok(steps() === was && !$('#gridv td.editing'), 'with five rows selected, a Step cell opened and left without typing moves none of them (#832)');
+        (await open()).dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle();
+        const all = steps(); $('#undo').click(); await settle();
+        ok(all !== was && steps() === was, 'Enter in it still gives its step to every selected row, in one Undo: ' + all)}
+      await typeIn(cell('1.2.2', 'step'), '6'); await settle();
       ok(five.map(c => cell(c, 'step').textContent).join() === '6, pinned,7,7,6, pinned,8' && $('#toast').textContent.startsWith('2 moved to step 6; 3 snapped to their earliest step.'), 'five rows typed to step 6: two move there, the three that wait on them snap to 7 and 8, and the toast counts each (#592)');
       $('#undo').click(); await settle(); $('#bulk-x').click(); await settle()}
     {const g = $('#gridv'), lastK = $$('#gridv th[data-col]').at(-1).dataset.col, key = k => g.dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
@@ -318,10 +326,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const before = !!$('#met-team');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     const has = !!$('#f-team');
-    if (has) {typeTo($('#f-team'), 'Data platform'); await saved()}
+    if (has) {typeTo($('#f-team'), 'Data platform  '); $('#f-team').blur(); await saved()}
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
     $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
-    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved and brings up the Metrics Team picker (#608)');
+    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
     $('#dr [data-act=close]').click(); await settle()}
