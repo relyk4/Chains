@@ -829,9 +829,12 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#qe #q-name') && $('#qe-min').getAttribute('aria-expanded') === 'true', 'expanding quick edit brings its fields back');
     // The autosave after the two Undos re-renders the map; let it land before reading focus.
     await saved(); press('Escape', $('#q-name')); await settle();
-    ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and focus goes back to it');
+    ok(!qe() && !isOpen() && $('#grid .b.on')?.dataset.id === id && d.activeElement === rowOf('2.1.3'), 'Esc closes quick edit, keeps the item selected and puts focus back on it (#610)');
+    {const r = rowOf('2.1.1'); r.focus(); press('Delete', r); await settle();
+      ok($('#del-h')?.textContent === 'Delete 2.1.1?', 'Delete on a focused row asks about that row, not the one left selected (#610)');
+      $('#del-no').click(); await settle(); rowOf('2.1.3').focus()}
     press('Escape', rowOf('2.1.3')); await settle();
-    ok(!$('#grid .b.on') && !isOpen(), 'Esc again clears the selection');
+    ok(!$('#grid .b.on') && d.activeElement === rowOf('2.1.3'), 'a second Esc clears the selection');
     press('ArrowUp', rowOf('2.1.3')); await settle();
     ok(!isOpen() && d.activeElement === rowOf('2.1.2') && $('#grid .b.on')?.dataset.id === rowOf('2.1.2').dataset.id, 'an arrow on a focused row moves from that row with nothing selected, and the panel stays shut (#687)');
     press('Escape', rowOf('2.1.2')); await settle(); press('Escape', rowOf('2.1.2')); await settle();
