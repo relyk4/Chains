@@ -1192,7 +1192,8 @@ shape the golden tests pin against the classic model, which has no such dates.
 - Editor: primary fields first; link override, pinned step and *Show under* in
   `details#ed-more` (open state `planner.edmore`; decision 32).
 - **Search / Quick find** (`surfaces/Search.tsx`, `searchGroups.tsx`, decision 103):
-  the app bar's search box, Ctrl+K (⌘ on Mac) or `/` open a modal `.ov.top` dialog.
+  the app bar's search box, Ctrl+K (⌘ on Mac) or `/` open a modal `.ov.top` dialog,
+  a cmdk list (`web/src/ui/cmd.tsx`, decision 276).
   The open plan is matched in the page (`model/search.ts`, with computed states
   and dates); other plans, plans and people come from `GET /api/search`
   (`server/search.ts`). Both use `shared/search.ts` for the query language and

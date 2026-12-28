@@ -1,7 +1,8 @@
 // Search (#242): the app bar's search box, the search dialog it opens (also Ctrl/Cmd+K, / and View > Find an item,
-// state/shortcuts.ts), and Find on map. The dialog lists groups (searchGroups.tsx); arrows move, Enter opens, Page Down
-// and Page Up go between groups, Ctrl/Cmd+Enter shows every match in this plan on the map, Grid or Gantt.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+// state/shortcuts.ts), and Find on map. The dialog lists groups (searchGroups.tsx) in a cmdk list (ui/cmd.tsx); arrows
+// move, Enter opens, Page Down and Page Up go between groups, Ctrl/Cmd+Enter shows every match in this plan on the map,
+// Grid or Gantt.
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { isEmpty, parseQuery, tooLong } from '../../../shared/search';
 import { drawable, freshPicks, planPool, type Recent } from '../model/search';
 import { clearHits, hits, recent, searchRemote, showHits, stepHit, type Remote } from '../state/search';
@@ -18,16 +19,18 @@ import { KEY } from '../state/shortcuts';
 import { setView } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { useBack } from '../ui/back';
+import { Cmd, CmdAside, CmdGroup, CmdInput, CmdItem, CmdList } from '../ui/cmd';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { Empty } from '../ui/parts';
 import { openFind } from './Find';
-import { buildGroups, type Ctx, type Group, type Opt } from './searchGroups';
+import { buildGroups, PAGE, type Ctx, type Opt } from './searchGroups';
 
 /** Where focus was when the dialog opened: an action run from it starts there, so a dialog it opens returns there. */
 let findFrom: HTMLElement | null = null;
 const WAIT_MS = 120;
+const LABEL = 'Search items, releases, plans, people and sprints, or run an action. Filters: type:, status:, owner:, release:, plan:, label:, late, at-risk';
 
 /** Text with each matched word in a <mark>. */
 function hi(s: string | undefined, ws: string[]): ReactNode {
@@ -44,11 +47,11 @@ const CHIPS: [string, string, RegExp][] = [
   ['release:', 'Release', /(^|\s)release:("[^"]*"?|\S*)/i], ['plan:', 'Plan', /(^|\s)plan:("[^"]*"?|\S*)/i], ['label:', 'Label', /(^|\s)label:("[^"]*"?|\S*)/i], ['late', 'Late', /(^|\s)late(?=\s|$)/i], ['at-risk', 'At risk', /(^|\s)at-?risk(?=\s|$)/i],
 ];
 function Chips({ q, setQ }: { q: string; setQ: (s: string) => void }) {
-  return <div className="qf-chips" role="group" aria-label="Filters" onMouseDown={e => e.preventDefault()}>{CHIPS.map(([add, label, re]) => {
+  return <CmdAside className="qf-chips" role="group" aria-label="Filters" onMouseDown={e => e.preventDefault()}>{CHIPS.map(([add, label, re]) => {
     const m = re.exec(q);
     return m ? <button key={add} type="button" className="chip qf-chip on" aria-label={`Remove filter ${m[0].trim()}`} onClick={() => setQ((q.slice(0, m.index) + q.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trimStart())}>{m[0].trim()}<Ico n="x" /></button>
       : <button key={add} type="button" className="chip qf-chip" onClick={() => setQ(`${q.trimEnd()}${q.trim() ? ' ' : ''}${add}${add.endsWith(':') ? '' : ' '}`)}>{label}</button>;
-  })}</div>;
+  })}</CmdAside>;
 }
 
 /** What a recent pick of the open plan is called now; null once it is gone. */
@@ -60,9 +63,9 @@ function nameIn(S: Plan, C: Computed, p: Recent): string | null {
 }
 
 /** The server's answer for the query, debounced; dropped when a newer query replaced it. */
-function useRemote(open: boolean, q: string, cur: string | null): [Remote | null, string] {
+function useRemote(q: string, cur: string | null): [Remote | null, string] {
   const [st, setSt] = useState<{ q: string; r: Remote | null; err: string }>({ q: '', r: null, err: '' });
-  const pq = parseQuery(q), live = open && !isEmpty(pq) && !tooLong(q, pq);
+  const pq = parseQuery(q), live = !isEmpty(pq) && !tooLong(q, pq);
   useEffect(() => {
     if (!live) return;
     let gone = false;
@@ -76,61 +79,62 @@ function useRemote(open: boolean, q: string, cur: string | null): [Remote | null
   return live && st.q === q ? [st.r, st.err] : [null, ''];
 }
 
+/** How close to the end of a long group the list is scrolled before it draws more of it. */
+const NEAR = 400;
+function Row({ o, words, more }: { o: Opt; words: string[]; more?: boolean }) {
+  return <CmdItem k={o.key} className={'qf-o' + (more ? ' qf-more' : '')} aria-label={o.label} onPick={o.run}>
+    {o.icon}{o.code !== undefined ? <span className="qf-cd">{o.code}</span> : null}
+    <span className="qf-tx"><span className="qf-nm">{hi(o.name, words)}</span>{o.snip ? <span className="qf-sn">{hi(o.snip, words)}</span> : null}</span>
+    {o.sub ? <span className="qf-ow">{hi(o.sub, words)}</span> : null}{o.kbd ? <kbd className="vkb">{o.kbd}</kbd> : o.st ? <span className="qf-st">{o.st}</span> : null}
+  </CmdItem>;
+}
+
+const shut = () => setView({ findOpen: false });
 export function QuickFind() {
-  const open = useView().findOpen, { S, C } = usePlan(), cur = useStore(s => s.cur?.id ?? null), rec = recent.use(), sp = sprints.use(), ppl = people.use(), plans = useStore(s => s.plans);
-  const decOn = useDecOn(), raidOn = useRaidOn(), pool = useMemo(() => (open && cur ? planPool(S, C, decOn, raidOn, today()) : []), [open, cur, S, C, decOn, raidOn]);
-  const planNames = useMemo(() => plans.map(p => p.name), [plans]);
-  const [q, setQRaw] = useState(''), [at, setAt] = useState(0), [more, setMoreS] = useState<Set<string>>(new Set()), qref = useRef<HTMLInputElement>(null), back = useBack(() => qref.current);
-  // Opening starts a fresh search: adjust state while rendering rather than in an effect.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) { setWasOpen(open); if (open) { setQRaw(''); setAt(0); setMoreS(new Set()) } }
-  const setQ = (s: string) => { setQRaw(s); setAt(0); setMoreS(new Set()) };
-  const query = useMemo(() => parseQuery(q), [q]), [remote, remoteErr] = useRemote(open, q, cur);
-  const close = () => { back.stay(); setView({ findOpen: false }) };
-  const runCmd = (run: () => void) => { const from = findFrom; close(); setTimeout(() => { if (from?.isConnected) from.focus(); run() }) };
-  const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, q, query, S, cur, remote, remoteErr, more, close, setQ, setMore: k => setMoreS(new Set(more).add(k)), runCmd };
-  const { groups, planHits } = open ? buildGroups(ctx, { ...rec, picks: freshPicks(rec.picks, plans, cur, p => nameIn(S, C, p)) }) : { groups: [], planHits: [] };
-  const flat: { o: Opt; g: Group }[] = groups.flatMap(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => ({ o, g })));
-  const sel = Math.min(at, Math.max(0, flat.length - 1));
-  useEffect(() => { document.getElementById('qf-o' + sel)?.scrollIntoView?.({ block: 'nearest' }) }, [sel, flat.length]);
-  const onMap = () => { if (!planHits.length) return; close(); showHits(q, planHits.map(h => h.id)) };
-  const pick = (i: number) => { const x = flat[i]; if (x) x.o.run() };
-  const key = (e: KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return }
-    // The list keys belong to the search field; Tab moves on to the chips and buttons as usual.
-    if (e.target !== qref.current) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (flat.length) setAt((sel + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length); return }
-    if (e.key === 'Enter') { e.preventDefault(); if (e.ctrlKey || e.metaKey) onMap(); else pick(sel); return }
-    if (e.key === 'PageDown' || e.key === 'PageUp') {
-      e.preventDefault(); if (!flat.length) return;
-      // The first row of the next (Page Up: previous) group.
-      const gi = groups.indexOf(flat[sel]!.g), n = groups.length, step = e.key === 'PageUp' ? -1 : 1;
-      for (let k = 1; k <= n; k++) { const g = groups[(gi + step * k + n) % n]!, j = flat.findIndex(x => x.g === g); if (j >= 0) { setAt(j); return } }
-    }
-  };
-  let idx = 0;
-  return <DialogShell open={open} onClose={() => setView({ findOpen: false })} top className="flush qf-dlg" id="qf" label="Search" dismiss="any" onKeyDown={key}
-    // A pick moves focus to the editor; only a plain close goes back to where it was.
+  const open = useStore(s => s.v.findOpen), input = useRef<HTMLInputElement>(null), back = useBack(() => input.current);
+  // A pick moves focus to the editor; only a plain close goes back to where it was.
+  return <DialogShell open={open} onClose={shut} top className="flush qf-dlg" id="qf" label="Search" dismiss="any" onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') e.preventDefault() }}
     onOpenAutoFocus={e => { findFrom = document.activeElement as HTMLElement | null; back.onOpenAutoFocus(e) }} onCloseAutoFocus={back.onCloseAutoFocus}>
-    <input id="qf-q" ref={qref} className="qf-q" type="text" role="combobox" aria-expanded="true" aria-controls="qf-list" aria-autocomplete="list" autoComplete="off" spellCheck={false}
-      aria-label="Search items, releases, plans, people and sprints, or run an action. Filters: type:, status:, owner:, release:, plan:, label:, late, at-risk" placeholder="Search, or type a filter like owner:"
-      aria-activedescendant={flat.length ? 'qf-o' + sel : undefined} value={q} onChange={e => { setQRaw(e.target.value); setAt(0) }} />
-    <Chips q={q} setQ={setQ} />
-    <div id="qf-list" className="qf-list" role="listbox" aria-label="Results" onMouseDown={e => e.preventDefault()}>
-      {groups.map(g => <div key={g.key} role="group" className="qf-g" aria-labelledby={'qf-g-' + g.key}>
-        <div className="qf-gh" role="presentation"><span id={'qf-g-' + g.key}>{g.total ? `${g.title} · ${g.total}` : g.title}</span>
-          {g.key === 'tp' && planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>{KEY.onMap}</kbd></button> : null}</div>
-        {g.note ? <Empty className="qf-none" role="presentation">{g.note}</Empty> : null}
-        {[...g.rows, ...(g.more ? [g.more] : [])].map(o => { const i = idx++; return <div key={o.key} id={'qf-o' + i} className={'qf-o' + (i === sel ? ' on' : '') + (o === g.more ? ' qf-more' : '')} role="option" aria-selected={i === sel} aria-label={o.label}
-          onClick={() => pick(i)} onMouseMove={() => { if (i !== sel) setAt(i) }}>
-          {o.icon}{o.code !== undefined ? <span className="qf-cd">{o.code}</span> : null}
-          <span className="qf-tx"><span className="qf-nm">{hi(o.name, query.words)}</span>{o.snip ? <span className="qf-sn">{hi(o.snip, query.words)}</span> : null}</span>
-          {o.sub ? <span className="qf-ow">{hi(o.sub, query.words)}</span> : null}{o.kbd ? <kbd className="vkb">{o.kbd}</kbd> : o.st ? <span className="qf-st">{o.st}</span> : null}</div> })}
-      </div>)}
-      {!groups.length ? <Empty className="qf-none" role="presentation" icon="search">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</Empty> : null}
-    </div>
-    <p className="qf-foot"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' next group · '}</span><kbd>Enter</kbd>{' open · '}<span className="qf-fk"><kbd>{KEY.onMap}</kbd>{' show on map · '}</span><kbd>Esc</kbd>{' close'}</p>
+    <Palette input={input} close={() => { back.stay(); shut() }} />
   </DialogShell>;
+}
+
+/** The dialog's inside, drawn only while it is open, so each opening is a fresh search. */
+function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; close: () => void }) {
+  const { S, C } = usePlan(), cur = useStore(s => s.cur?.id ?? null), rec = recent.use(), sp = sprints.use(), ppl = people.use(), plans = useStore(s => s.plans);
+  const decOn = useDecOn(), raidOn = useRaidOn(), pool = useMemo(() => (cur ? planPool(S, C, decOn, raidOn, today()) : []), [cur, S, C, decOn, raidOn]);
+  const planNames = useMemo(() => plans.map(p => p.name), [plans]);
+  const [q, setQRaw] = useState(''), [more, setMore] = useState<ReadonlyMap<string, number>>(new Map()), list = useRef<HTMLDivElement>(null);
+  const setQ = (s: string) => { setQRaw(s); setMore(new Map()) };
+  const query = useMemo(() => parseQuery(q), [q]), [remote, remoteErr] = useRemote(q, cur);
+  const runCmd = (run: () => void) => { const from = findFrom; close(); setTimeout(() => { if (from?.isConnected) from.focus(); run() }) };
+  const grow = (k: string) => setMore(m => new Map(m).set(k, (m.get(k) ?? 0) + PAGE));
+  const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, q, query, S, cur, remote, remoteErr, more, close, setQ, grow, runCmd };
+  const { groups, planHits } = buildGroups(ctx, { ...rec, picks: freshPicks(rec.picks, plans, cur, p => nameIn(S, C, p)) });
+  const onMap = () => { if (!planHits.length) return; close(); showHits(q, planHits.map(h => h.id)) };
+  // A long group is drawn a part at a time: the next part as the list nears the end of this one.
+  const scrolled = () => {
+    const box = list.current, end = box?.querySelector<HTMLElement>('[data-grow]'); if (!box || !end) return;
+    if (end.getBoundingClientRect().top < box.getBoundingClientRect().bottom + NEAR) grow(end.dataset.grow!);
+  };
+  return <Cmd label={LABEL} groups={groups.map(g => [...g.rows, ...(g.more ? [g.more] : [])].map(o => o.key))} reset={q} className="qf-cmd"
+    onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onMap() } }}>
+    <CmdInput ref={input} className="qf-q" placeholder="Search, or type a filter like owner:" value={q} onValueChange={setQ} />
+    <Chips q={q} setQ={setQ} />
+    <div id="qf-list" className="qf-list" ref={list} onMouseDown={e => e.preventDefault()} onScroll={scrolled}>
+      <CmdList label="Results">
+        {groups.map(g => <CmdGroup key={g.key} data-g={g.key} id={'qf-g-' + g.key} title={g.total ? `${g.title} · ${g.total}` : g.title}>
+          {g.note ? <Empty className="qf-none" role="presentation">{g.note}</Empty> : null}
+          {g.rows.map(o => <Row key={o.key} o={o} words={query.words} />)}
+          {g.more ? <Row o={g.more} words={[]} more /> : null}
+          {g.grow ? <p className="qf-grow" role="presentation" data-grow={g.key}>{`${g.rows.length} of ${g.total} shown. Scroll for more.`}</p> : null}
+        </CmdGroup>)}
+        {!groups.length ? <Empty className="qf-none" role="presentation" icon="search">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</Empty> : null}
+      </CmdList>
+    </div>
+    <CmdAside className="qf-foot"><span className="qf-hint"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' group · '}</span><kbd>Enter</kbd>{' open · '}<kbd>Esc</kbd>{' close'}</span>
+      {planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>{KEY.onMap}</kbd></button> : null}</CmdAside>
+  </Cmd>;
 }
 
 /** The app bar's search box: a button that looks like a field and opens the dialog. Just the icon on narrow windows. */

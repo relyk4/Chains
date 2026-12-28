@@ -212,11 +212,12 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 
 /* ======================================================================= quick find and keyboard shortcuts (find.js) */
 .qf-dlg{width:min(640px,100%);max-height:70vh}
+.qf-cmd{display:flex;flex-direction:column;min-height:0;flex:1}
 .qf-dlg kbd,.pk-keys kbd{display:inline-block;min-width:1.4em;padding:1px var(--s2);margin:0 var(--s1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-1);background:var(--pane);color:var(--ink);font:inherit;font-size:var(--t-xs);text-align:center}
 .qf-q{font:inherit;font-size:var(--t-lg);padding:var(--s4) var(--s5);border:0;border-bottom:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none}
 .qf-list{list-style:none;margin:0;padding:var(--s2) 0;overflow:auto;flex:1}
 .qf-o{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);cursor:pointer;font-size:var(--t-md)}
-.qf-o.on{background:var(--accent-soft);box-shadow:var(--sel-bar)}
+.qf-o[aria-selected=true]{background:var(--accent-soft);box-shadow:var(--sel-bar)}
 .qf-ic{flex:none;width:18px;display:inline-flex;justify-content:center;color:var(--mute)}
 .qf-ic .dot,.qf-ic .dia,.qf-ic .xq{margin:0;--z:.85}
 .qf-cd{flex:none;min-width:3.5em;font-variant-numeric:tabular-nums;color:var(--mute);font-size:var(--t-sm)}
@@ -229,12 +230,14 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-chip{line-height:calc(var(--ctl-xs) - 2px);cursor:pointer;color:var(--mute);border-color:var(--hair)}
 .qf-chip:hover{color:var(--ink);border-color:var(--mute)}
 .qf-chip.on{display:inline-flex;align-items:center;gap:var(--s1);color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
-.qf-gh{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm);padding:var(--s2) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
-.qf-onmap{margin-left:auto;min-height:var(--ctl-xs);font-size:var(--t-xs)}
+.qf-list [cmdk-group-heading]{padding:var(--s3) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.qf-onmap{flex:none;margin:0 0 0 auto;min-height:var(--ctl-xs);font-size:var(--t-xs)}
 .qf-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .qf-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
 .qf-more{color:var(--accent);font-size:var(--t-sm)}
-.qf-foot{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
+.qf-grow{margin:0;padding:var(--s3) var(--s5);color:var(--mute);font-size:var(--t-sm)}
+.qf-foot{display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:var(--s2) var(--s4);border-top:1px solid var(--line);color:var(--mute);font-size:var(--t-xs)}
+.qf-hint{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qf-kg{overflow:auto;padding:0 var(--s4) var(--s4)}
 /* It has focus the whole time the dialog is open, only so the arrow keys scroll it: a ring would say nothing (#677). */
 .qf-kg:focus-visible{outline:none}
