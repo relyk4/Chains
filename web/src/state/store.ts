@@ -282,13 +282,14 @@ export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state
 export const TOAST_MS = 4200, TOAST_ACT_MS = 8000, TOASTS_MAX = 3;
 /** One button in a message. Its run may come after other changes, so it undoes only its own change, or says it can't. */
 export interface ToastAct { label: string; run: () => void }
-export interface ToastMsg { msg: string; n: number; act?: ToastAct }
+/** still: it took the place of a message that was showing, so it appears without motion. */
+export interface ToastMsg { msg: string; n: number; act?: ToastAct; still?: boolean }
 let toastN = 0;
 /** Show a message, in place of the one without a button that was showing; with `act`, a button too. A message with a
  * button leaves only when its time is up or it is closed: a full stack drops the one without, or the new one waits. */
 export function toast(msg: string, act?: ToastAct) {
   const xs = state.toasts;
-  set({ toasts: [...(!act || xs.length === TOASTS_MAX ? xs.filter(x => x.act) : xs), { msg, n: ++toastN, act }] });
+  set({ toasts: [...(!act || xs.length === TOASTS_MAX ? xs.filter(x => x.act) : xs), { msg, n: ++toastN, act, still: !act && xs.some(x => !x.act) }] });
 }
 export const newestToast = (xs: readonly ToastMsg[]) => xs.reduce<ToastMsg | undefined>((a, b) => (a && a.n > b.n ? a : b), undefined);
 export function toastShut(n: number) { set({ toasts: state.toasts.filter(t => t.n !== n) }) }

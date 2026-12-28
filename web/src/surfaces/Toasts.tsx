@@ -3,11 +3,29 @@
 // on one or the window is in the back, and closes one on a swipe.
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import * as T from '@radix-ui/react-toast';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { useStore } from '../state/hooks';
-import { newestToast, TOAST_ACT_MS, TOAST_MS, TOASTS_MAX, toastShut } from '../state/store';
+import { newestToast, store, TOAST_ACT_MS, TOAST_MS, TOASTS_MAX, toastShut, type ToastMsg } from '../state/store';
 import { IconButton } from '../ui/controls';
+
+/** Tells when a message closed by its time or a button has faded out and left the page. */
+function Gone({ n, closing }: { n: number; closing: RefObject<boolean> }) {
+  useEffect(() => () => { if (closing.current) toastShut(n) }, [n, closing]);
+  return null;
+}
+
+/** One message; last: the newest, which has the ids. Focus leaves as it starts to close, not once it has faded. */
+function Message({ t, last, still, leave }: { t: ToastMsg; last: boolean; still: boolean; leave: () => void }) {
+  const closing = useRef(false);
+  return <T.Root className={'toast' + (still ? ' still' : '')} id={last ? 'toast' : undefined} data-toast={t.n} duration={t.act ? TOAST_ACT_MS : TOAST_MS}
+    style={{ pointerEvents: undefined }} onOpenChange={() => { closing.current = true; leave() }}>
+    <Gone n={t.n} closing={closing} />
+    <T.Description className="toast-m">{t.msg}</T.Description>
+    {t.act ? <T.Action asChild altText={t.act.label} onClick={t.act.run}><button className="btn sm toast-act" id={last ? 'toast-act' : undefined}>{t.act.label}</button></T.Action> : null}
+    <T.Close asChild><IconButton icon="x" className="quiet toast-x" label="Close" /></T.Close>
+  </T.Root>;
+}
 
 export function Toasts() {
   const all = useStore(s => s.toasts), last = useStore(s => newestToast(s.toasts)), some = all.length > 0;
@@ -15,6 +33,8 @@ export function Toasts() {
   // Radix says each message once, as its box appears, so again whenever the boxes come back after an Esc (below). The
   // page's own status line says them instead, from the moment they are sent, and Radix speaks into nothing.
   const [mute] = useState(() => document.createElement('div')), [away, setAway] = useState(false);
+  // The newest message as the last Esc went through: those up to it come back without motion.
+  const [seen, setSeen] = useState(0);
   // F8 brought the focus here. A dialog keeps the focus to itself, and lets go while another focus scope is there.
   const [keys, setKeys] = useState(false);
   /** Focus goes back to where it was, or the other messages would wait for good. */
@@ -51,7 +71,7 @@ export function Toasts() {
       }
       // Esc belongs to the dialog, menu or selection the person is in. Radix gives it to the layer opened last, which a
       // message would be, so the messages step out while the key goes through.
-      flushSync(() => setAway(true));
+      flushSync(() => { setAway(true); setSeen(newestToast(store.get().toasts)?.n ?? 0) });
       clearTimeout(back); back = setTimeout(() => setAway(false));
     };
     window.addEventListener('keydown', key, true);
@@ -59,12 +79,7 @@ export function Toasts() {
   }, [some]);
   return <T.Provider label="Message" swipeDirection="right" announcerContainer={mute}>
     <div className="vh" role="status" aria-live="polite">{last ? <span key={last.n}>{last.msg}{last.act ? ` ${last.act.label}: press F8, then Tab.` : ''}</span> : null}</div>
-    {(away ? [] : all.slice(0, TOASTS_MAX)).map(t => <T.Root key={t.n} className="toast" id={t === last ? 'toast' : undefined} data-toast={t.n} duration={t.act ? TOAST_ACT_MS : TOAST_MS}
-      style={{ pointerEvents: undefined }} onOpenChange={() => { leave(); toastShut(t.n) }}>
-      <T.Description className="toast-m">{t.msg}</T.Description>
-      {t.act ? <T.Action asChild altText={t.act.label} onClick={t.act.run}><button className="btn sm toast-act" id={t === last ? 'toast-act' : undefined}>{t.act.label}</button></T.Action> : null}
-      <T.Close asChild><IconButton icon="x" className="quiet toast-x" label="Close" /></T.Close>
-    </T.Root>)}
+    {(away ? [] : all.slice(0, TOASTS_MAX)).map(t => <Message key={t.n} t={t} last={t === last} still={t.still || t.n <= seen} leave={leave} />)}
     <T.Viewport ref={box} className="toasts" label="Messages (F8)" hotkey={[]} />
     {keys && some ? <FocusScope className="vh" onMountAutoFocus={e => { e.preventDefault(); const ts = box.current?.querySelectorAll<HTMLElement>('[data-toast]'); ts?.[ts.length - 1]?.focus() }} onUnmountAutoFocus={e => e.preventDefault()} /> : null}
   </T.Provider>;

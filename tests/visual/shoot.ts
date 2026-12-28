@@ -342,7 +342,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
       await st.run?.(p);
       await p.evaluate(() => document.fonts.ready);
       await p.waitForTimeout(200);
-      const png = await p.screenshot();
+      const png = await p.screenshot({ animations: 'disabled' });
       failed = false;
       return { png, errors };
     } finally { await ctx.close() }

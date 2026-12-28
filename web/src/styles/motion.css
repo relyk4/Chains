@@ -1,0 +1,19 @@
+/* How things open (docs/DESIGN.md, Motion): a short fade and a small slide from where they came, on the data-state Radix sets.
+   --dur is 0s with reduced motion, so nothing moves then. Only opening is animated for what takes the focus: Radix keeps a
+   closing menu or dialog, and the focus in it, until its animation ends. */
+@keyframes come{from{opacity:0;translate:var(--come-x,0) var(--come-y,0)}}
+@keyframes go{to{opacity:0}}
+/* Quick edit and a Grid note open anew for each item or cell someone steps through, and are typed in at once: no motion. */
+.menu[data-state=open]:not(.qe,.gnote),.sel-m[data-state=open],.tip[data-state=delayed-open]{animation:come var(--dur) ease-out}
+[data-side=bottom]:is(.menu,.sel-m,.tip){--come-y:calc(-1*var(--s2))}
+[data-side=top]:is(.menu,.sel-m,.tip){--come-y:var(--s2)}
+[data-side=right]:is(.menu,.tip){--come-x:calc(-1*var(--s2))}
+[data-side=left]:is(.menu,.tip){--come-x:var(--s2)}
+.ov[data-state=open]{animation:come var(--dur) ease-out}
+.dlg[data-state=open]{--come-y:var(--s3);animation:come var(--dur) ease-out}
+/* A message that takes the place of another, or comes back after an Esc went through, is just there (Toasts.tsx). */
+.toast[data-state=open]:not(.still){--come-y:var(--s3);animation:come var(--dur) ease-out}
+.toast[data-state=closed]{pointer-events:none;animation:go var(--dur) ease-in forwards}
+/* A folded section's content fades in as it unfolds and is gone at once as it folds. Where the browser can't, it is just there. */
+details::details-content{opacity:0}
+details[open]::details-content{opacity:1;transition:opacity var(--dur) ease-out}
