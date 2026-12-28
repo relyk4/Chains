@@ -247,6 +247,16 @@ describe("TimeOffTest", () => {
       await as(PAT, "POST", "/api/timeoff/ledger", { person_id: id[MO], kind: "adjust", day: "2026-01-02", hours: 8, note: "comp time" });
     },
 
+    async test_8b_nor_on_a_january_1_whose_carryover_is_still_projected() {
+      // #830: next year's carryover is stored only at year end, but its January 1 is already spoken for.
+      const next = await row(PAT, PAT, Y + 1), adjust = (day: string) => ({ person_id: id[PAT], kind: "adjust", day, hours: 8, note: "comp time" });
+      expect(next.lines[0]).toMatchObject({ day: `${Y + 1}-01-01`, kind: "carry", note: "projected" });
+      expect(await refused(ADA, "POST", "/api/timeoff/ledger", adjust(`${Y + 1}-01-01`), 400)).toContain("set outright");
+      expect((await as(ADA, "GET", "/api/export")).team_data.pto_ledger.filter((l: Json) => l.login === PAT && l.day === `${Y + 1}-01-01`)).toEqual([]);
+      // The day after counts.
+      expect((await as(ADA, "POST", "/api/timeoff/ledger", adjust(`${Y + 1}-01-02`))).projected).toBe(Math.round((next.projected + 8) * 100) / 100);
+    },
+
     async test_9_no_federal_holidays_before_the_start_date() {
       // Sam started on 2026-03-01 (#585): New Year's Day, MLK Day and Presidents' Day that year aren't his, nor any before.
       await as(PAT, "PUT", `/api/timeoff/people/${id[SAM]}`, { joined: "2026-03-01" });
@@ -258,8 +268,36 @@ describe("TimeOffTest", () => {
       // The Calendar's Holiday bank agrees.
       const bank = (await as(PAT, "GET", "/api/ooo?from=2026-01-01&to=2026-01-31")).bank.people.find((b: Json) => b.person_id === id[SAM]);
       expect([bank.size, bank.federal.length]).toEqual([sam.holiday.size, fed.length]);
+      // Nor do its days (#828): each federal holiday before the start date is named, for Sam only, and can't be marked worked.
+      const cal = await as(MO, "GET", "/api/ooo?from=2025-12-01&to=2026-05-31");
+      expect(cal.before_start).toEqual(["2025-12-25", "2026-01-01", "2026-01-19", "2026-02-16"].map(day => ({ person_id: id[SAM], day })));
+      expect(await refused(SAM, "POST", "/api/ooo/worked", { day: "2026-02-16" }, 400)).toMatch(/^Washington's Birthday is before Sam Member's start date/);
+      expect((await as(SAM, "POST", "/api/ooo/worked", { day: "2026-05-25" })).worked).toBe(true);
+      await as(SAM, "DELETE", "/api/ooo/worked", { day: "2026-05-25" });
       const before = await row(PAT, SAM, 2025);
       expect([before.months.every((x: Json) => x.federal === 0 && !x.days.length), before.holiday.federal]).toEqual([true, []]);
     },
   }, test);
+});
+
+describe("TimeOffYearEndTest", () => {
+  const { call, as } = demoServer(), Y = +today().slice(0, 4), P = Y - 1;
+  test("an adjustment on this January 1 is refused before last year's end is recorded (#830)", async () => {
+    // Nia is tracked since last year, and nobody has opened Time off this year: the carryover isn't stored yet.
+    const nia = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === NIA).id;
+    await as(ADA, "PUT", "/api/timeoff/settings", { team: null, start: `${P}-01-01` });
+    await as(ADA, "PUT", `/api/timeoff/people/${nia}`, { start_balance: 24, year: P });
+    const adjust = (day: string) => call(ADA, "POST", "/api/timeoff/ledger", { person_id: nia, kind: "adjust", day, hours: 8, note: "comp time" });
+    const [code, r] = await adjust(`${Y}-01-01`);
+    expect([code, r.error]).toEqual([400, expect.stringContaining("set outright")]);
+    expect((await adjust(`${Y}-01-02`))[0]).toBe(200);
+  });
+
+  test("so is one on an earlier January 1 whose year end isn't recorded yet (#830)", async () => {
+    const sam = (await as(ADA, "GET", "/api/people")).find((p: Json) => p.login === "sam@demo.example");
+    await as(ADA, "PUT", "/api/timeoff/settings", { team: sam.team_id, start: `${P - 1}-01-01` });
+    await as(ADA, "PUT", `/api/timeoff/people/${sam.id}`, { start_balance: 24, year: P - 1 });
+    const [code, r] = await call(ADA, "POST", "/api/timeoff/ledger", { person_id: sam.id, kind: "adjust", day: `${P}-01-01`, hours: 8, note: "comp time" });
+    expect([code, r.error]).toEqual([400, expect.stringContaining("set outright")]);
+  });
 });
