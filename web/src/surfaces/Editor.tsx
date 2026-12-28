@@ -31,7 +31,8 @@ export function shutEditor() {
   const v = store.get().v, a = document.activeElement as HTMLElement | null, dr = document.getElementById('dr');
   if (a && dr && a !== dr && dr.contains(a)) a.blur();
   setView({ drShut: v.sel });
-  edBack(v, v.sel, null, false);
+  // On the Backlog a field left just now may have moved the row, so focus waits for it to be drawn in its new place.
+  if (v.view === 'backlog') requestAnimationFrame(() => edBack(v, v.sel, null, false)); else edBack(v, v.sel, null, false);
 }
 /** Focus goes back to where the editor was opened from (editor.js edBack). */
 export function edBack(v: ViewState, id: string | null, rid: string | null, cal: boolean) {

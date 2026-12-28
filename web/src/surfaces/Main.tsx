@@ -283,7 +283,7 @@ function Toolbar({ C }: { C: Computed }) {
         <p className="fh" aria-hidden="true">Work</p>
         <Item data-add="obj" onSelect={() => addItem('obj')}><KindMark k="obj" />Objective</Item>
         <Item data-add="feat" disabled={!home('feat')} onSelect={() => addItem('feat', home('feat')!.id)}><KindMark k="feat" />Feature<span className="msub">{addSub('feat', 'an objective')}</span></Item>
-        <Item data-add="task" disabled={!home('task')} onSelect={() => addItem('task', home('task')!.id)}><KindMark k="task" />Task<span className="msub">{addSub('task', 'a feature')}</span><kbd className="vkb">{KEY.newTask}</kbd></Item>
+        <Item data-add="task" disabled={!home('task')} onSelect={() => addItem('task', home('task')!.id)}><KindMark k="task" />Task<kbd className="vkb">{KEY.newTask}</kbd><span className="msub">{addSub('task', 'a feature')}</span></Item>
         <p className="fh" aria-hidden="true">Checkpoints</p>
         <Item data-add="ms" onSelect={() => addItem('ms')}><KindMark k="ms" />Milestone</Item>
         <Item data-add="ext" onSelect={() => addItem('ext')}><KindMark k="ext" />External dependency</Item>
