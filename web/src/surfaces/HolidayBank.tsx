@@ -4,6 +4,7 @@
 // their bank, or, once worked, *Took this day off after all*. The person, their PM or an admin may; the server checks.
 import { useState } from 'react';
 import { type Bank, type CalPerson, calendar, markWorked } from '../state/ooo';
+import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { DayPop, PopClose } from '../ui/menus';
 import { dayRange } from './Ooo';
@@ -30,13 +31,9 @@ export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day
 /** The day's chip and its pop-up; also over a time-off block that covers the day (`inside`, #589), where the server
  * refuses *Worked this day* until the time off changes, so the pop-up says that instead. */
 export function FedChip({ p, day, name, worked, bank, inside = false }: { p: CalPerson; day: string; name: string; worked: boolean; bank: Bank | undefined; inside?: boolean }) {
-  const [open, setOpen] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false), { busy, err, setErr, run } = useBusy();
   const first = p.name.split(' ')[0];
   const fd = bank?.federal.find(h => h.date === day);
-  const run = async (on: boolean) => {
-    setBusy(true); setErr('');
-    try { await markWorked(p.id, day, on); setOpen(false) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
-  };
   // The banking rule (#222): off hides *Worked this day*; "after" holds it until the day has passed.
   const cal = calendar.use(), mode = cal?.bank.banking ?? 'any', early = !worked && mode === 'after' && day >= (cal?.today ?? '');
   const offer = p.can_edit && !inside && (worked || mode !== 'off');
@@ -55,7 +52,7 @@ export function FedChip({ p, day, name, worked, bank, inside = false }: { p: Cal
       : <p className="hb-t">{`Booked as Holiday automatically (federal).${bank ? ` Uses 1 of ${first}'s ${bank.size} Holiday days.` : ''}`}</p>}
     {err ? <p className="ferr" role="alert">{err}</p> : null}
     <div className="btns">
-      {offer ? <button className="btn pri sm" id="hb-act" disabled={busy || early} onClick={() => void run(!worked)}><Ico n={worked ? 'undo' : 'check'} />{worked ? 'Took this day off after all' : 'Worked this day'}</button> : null}
+      {offer ? <button className="btn pri sm" id="hb-act" disabled={busy || early} onClick={() => void run(() => markWorked(p.id, day, !worked)).then(ok => { if (ok) setOpen(false) })}><Ico n={worked ? 'undo' : 'check'} />{worked ? 'Took this day off after all' : 'Worked this day'}</button> : null}
       <PopClose><button className="btn sm">Close</button></PopClose>
     </div>
     {why ? <p className="hint hb-t" id="hb-why">{why}</p>

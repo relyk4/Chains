@@ -18,6 +18,7 @@ import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
 import { DateField } from '../ui/DateField';
 import { Select } from '../ui/fields';
+import { FormFoot } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
@@ -178,10 +179,7 @@ function RaiseForm({ entry, blocker, onClose }: { entry: string; blocker: Blocke
     <h2 id="su-raise-h">Raise as an issue</h2>
     <p><LinkText text={blocker.text} frozen={blocker.links} /></p>
     <PlanField id="su-raise-plan" pick={p} />
-    <div className="btns">
-      <button className="btn pri" id="su-raise-ok" type="submit" disabled={busy || !p.plan}><Ico n="flag" />Add issue</button>
-      <button className="btn" type="button" onClick={onClose}>Cancel</button>
-    </div>
+    <FormFoot id="su-raise" okId="su-raise-ok" ok={<><Ico n="flag" />Add issue</>} off={busy || !p.plan} onCancel={onClose} />
   </form>;
 }
 
