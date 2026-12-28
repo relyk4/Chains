@@ -263,12 +263,16 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
 }
 /** Why the filter hides n, for its ghost on the map (#552, #616): a word or two and the same for a tip, both '' when the
  * reason has no short name. Only a task the Sprint filter hides names its sprint. */
-export function whyHidden(C: Computed, flt: Flt, n: Item): { word: string; tip: string } {
+export function whyHidden(C: Computed, v: Pick<ViewCtx, 'flt' | 'who'>, n: Item): { word: string; tip: string } {
+ const flt = v.flt, who = v.who ?? null;
  if (n.type === 'feat' || n.type === 'obj') return { word: KIND[n.type].toLowerCase(), tip: 'none of its tasks show' };
  if (n.type === 'task' && flt.sprints?.length && !flt.sprints.includes(n.sprint || '')) return { word: n.sprint || 'no sprint', tip: n.sprint ? 'in ' + n.sprint : 'no sprint' };
  const st = n.type === 'task' ? C.eff[n.id]! : 'done';
  if (n.type === 'task' ? flt.hide.includes(st) : flt.hide.includes('done') && C.done(n.id)) { const w = (n.type === 'ext' ? 'Delivered' : n.type === 'ms' ? 'Reached' : LBL[st]!.split(',')[0]!).toLowerCase(); return { word: w, tip: w } }
- if (n.type === 'task' && (flt.owners?.length || flt.teams?.length || flt.mine !== undefined)) return { word: n.owner.trim() || 'no owner', tip: n.owner.trim() ? 'owned by ' + n.owner.trim() : 'no owner' };
+ // Its owner only where a filter on people hides it: Owner, Team or My work.
+ const notTheirs = () => !!flt.owners?.length && !flt.owners.some(o => ownKey(o) === ownKey(n.owner)) || !!flt.teams?.length && !!who && !flt.teams.includes(ownerOf(n, who.people)?.team_id ?? -1)
+  || flt.mine !== undefined && mineOn(flt, who) && !mineSet(C, flt.mine, who).has(n.id);
+ if (n.type === 'task' && notTheirs()) return { word: n.owner.trim() || 'no owner', tip: n.owner.trim() ? 'owned by ' + n.owner.trim() : 'no owner' };
  return { word: '', tip: '' };
 }
 /** The steps the map shows: all, or with the filter's "Close up empty steps" only those holding a shown task. */

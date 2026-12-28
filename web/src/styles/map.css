@@ -422,5 +422,6 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 /* With an item's drawer open on a wide screen the map ends at the drawer's edge, so its whole width can be scrolled to
    (#515); narrower, the drawer covers the map as an overlay. */
 @media(min-width:900px){:root:has(#dr.open) .board{margin-right:var(--pw)}}
-/* So do the app bar and the toolbar while there's room, so Undo and Search stay in reach (#616). */
+/* So do the app bar and the toolbar while there's room, so Undo and Search stay in reach beside a drawer of its usual
+   width (#616); one dragged much wider covers them. */
 @media(min-width:1280px){:root:has(#dr.open) .toolbar{margin-right:var(--pw)}:root:has(#dr.open) .main>.appbar{padding-right:calc(var(--pw) + var(--s5))}}

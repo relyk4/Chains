@@ -811,9 +811,9 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
 - *Settings* > *Task box width* fixes the width of the map's
   task bars (they fill their step by default), and *Task box shows* >
   *Ticket key only* shows just each task's ticket key on them. Drag a step's
-  right edge on the map to resize just that step (Shift+drag resizes them
-  all; with the edge focused, the arrow keys do it, Shift for bigger steps, Alt
-  for all of them); step widths are saved with the plan, so a wide step leaves room for
+  right edge on the map to resize just that step (Shift+drag resizes every step
+  without its own width; with the edge focused, the arrow keys do it, Shift for
+  bigger steps, Alt for every step without its own width); step widths are saved with the plan, so a wide step leaves room for
   dependency lines after fixed-width bars.
 - The account menu's *Theme* picks System (follow your computer), Light or
   Dark. It is saved in your browser, not in the plan.
