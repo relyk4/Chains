@@ -274,6 +274,13 @@ describe('rmLayout packs entries clear of each other', () => {
     expect(P.far!.y).toBe(top + 300);
     expect(L.lanes[0]!.h).toBe(300 + RMS.BAR + RMS.PAD);
   });
+  test('a marker\'s name set in its symbol goes beside it when the symbol can\'t hold it (#603)', () => {
+    const P = lay(ent('m', 'ms', 'Go/no-go', 10, 10, { lp: 'in' }), ent('big', 'sym', 'Go', 30, 30, { lp: 'in', h: 60 }), ent('n', 'ms', 'Next', 13, 13, { lp: 'right' }));
+    expect(P.m!.lp).toBe('right');
+    // Its room is the room beside it, so the next marker's symbol doesn't lie on the name.
+    expect(P.n!.y).not.toBe(P.m!.y);
+    expect(P.big!.lp).toBe('in');
+  });
   test('a line runs between its days and heights; a note starts at its day', () => {
     const P = lay(ent('ln', 'line', '', 10, 30, { y: 5, y2: 60, h: 3 }), ent('t', 'text', 'Note', 40, 40, { h: 26 }));
     expect([P.ln!.x, P.ln!.y, P.ln!.x2, P.ln!.y2, P.ln!.h]).toEqual([105, top + 5, 305, top + 60, 3]);

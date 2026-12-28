@@ -319,12 +319,16 @@ function barBox(e: RmShown, c: Ctx): Box {
     at: top => ({ e, x: x0, w, y: top, h, lx: 0, cut, inside: lp === 'in', lp }) };
 }
 
+/** Does a label w wide and h tall fit in a symbol s wide? Its shape is narrower than its box. */
+export const markFits = (w: number, h: number, s: number) => w <= s * 0.7 && h <= s * 0.7;
+
 /** A marker's or symbol's room: its label (with a marker's second line and the dates) where it is set (under it in a
- * Status report saved before #571, which says nothing), moved to stay inside the chart and off the Time now line: one
+ * Status report saved before #571, which says nothing; beside it when set in a symbol too small to hold it, #603), moved to stay inside the chart and off the Time now line: one
  * above or below slides along, one beside goes to the left when the right has no room for it. */
 function markBox(e: RmShown, c: Ctx): Box {
-  const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, lp = e.lp ?? 'below', sub = subLine(e), n = 1 + (sub ? 1 : 0) + (e.dates ? 1 : 0);
+  const s = e.h ?? RM_SIZE.mk[2], cx = c.x(e.a!) + c.ppd / 2, sub = subLine(e), n = 1 + (sub ? 1 : 0) + (e.dates ? 1 : 0);
   const t = Math.max(c.tw(chartName(e)), sub ? c.tw(sub) : 0, e.dates ? c.tw(rmWhen(e)) : 0), block = n * RMS.LH + 4;
+  const lp: RmLabelAt = e.lp === 'in' && !markFits(t, n * RMS.LH, s) ? 'right' : e.lp ?? 'below';
   let lx = 0, left = cx - s / 2, right = cx + s / 2, flip = false, tall = 0;
   if (lp === 'above' || lp === 'below') {
     const half = Math.max(s / 2, t / 2 + 4);
@@ -342,7 +346,7 @@ function markBox(e: RmShown, c: Ctx): Box {
     if (flip) left = back - t; else right = from + t;
     // Lines taller than the shape take their room from the rows above and below.
     tall = Math.max(0, (n * RMS.LH - s) / 2);
-  } else if (lp === 'in') { left = Math.min(left, cx - t / 2); right = Math.max(right, cx + t / 2) }
+  }
   return { left, right, above: lp === 'above' ? block : tall, h: s, below: lp === 'below' ? block : tall,
     at: top => ({ e, x: cx, w: 0, y: top, h: s, lx, cut: false, inside: false, lp, ...(flip ? { flip: true as const } : {}) }) };
 }
