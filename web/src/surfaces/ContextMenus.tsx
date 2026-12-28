@@ -14,7 +14,8 @@ import { useGridView } from '../state/gridViews';
 import { askType, copyRows, duplicateAll, moveUnder, nameNext } from '../state/rowEdits';
 import { exportText } from '../model/export';
 import { tasksUnder } from '../model/compute';
-import { KIND, TYPES, XS } from '../model/core';
+import { KIND, TYPES } from '../model/core';
+import { statusChoices, statusNow } from '../model/choices';
 import type { Item, ItemType, LinkType } from '../model/types';
 import { download } from '../state/api';
 import { fileSafe } from '../model/fileName';
@@ -30,7 +31,7 @@ import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxSep as Sep, CtxSub as Sub, inFlow, POP_PAD } from '../ui/menus';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
-import { statuses, stOf } from '../model/statuses';
+import { statuses } from '../model/statuses';
 import { planDelAsk } from './DeletePlan';
 import { mayDelete } from '../model/mayDelete';
 import { people } from '../state/team';
@@ -167,7 +168,6 @@ const later = (f: () => void) => requestAnimationFrame(f);
 const fieldAt = (id: string, f: 'startBy' | 'due') => later(() => { openItem(id, { full: true, key: true }); later(() => document.querySelector<HTMLElement>(`#dr [data-f="${f}"]`)?.focus()) });
 /** A status mark (docs/DESIGN.md, Status glyphs) in a menu item's icon column. */
 const Mk = ({ c }: { c: string }) => <span className="cm-mk"><span className={c}></span></span>;
-const STMK: Record<string, (v: string) => string> = { ms: v => v === 'done' ? 'dia reached' : 'dia', ext: v => 'xq ' + v };
 /** Kind marks as Find draws them: objectives and features take icons, the rest their map glyph. */
 const KMK: Record<string, string> = { task: 'dot', ms: 'dia', ext: 'xq' };
 /** The kind's marker in Add menus: the map's own shape where it has one, else an icon. */
@@ -187,8 +187,7 @@ function ItemMenu({ id }: { id: string }) {
   // The menu stays mounted through its close animation, after Delete has removed the item.
   const { S, C } = usePlan(), view = useStore(s => s.v.view), gv = useGridView().V, tree = view === 'grid' && viewTree(gv), grid = view === 'grid', map = view === 'map', raidOn = useRaidOn(), edit = useCanEdit(), n = C.map[id]; if (!n) return null;
   const leaf = n.type === 'task' || n.type === 'ms' || n.type === 'ext', grp = n.type === 'obj' || n.type === 'feat';
-  const L = statuses(S), opts: [string, string][] = n.type === 'ms' ? [['todo', 'When links are met'], ['done', 'Reached']] : n.type === 'ext' ? XS : L.map(s => [s.id, s.name]);
-  const cur = n.type === 'ms' && n.status !== 'done' ? 'todo' : n.type === 'task' ? stOf(L, n).id : n.status, under = grp ? tasksUnder(C, n).length : 0;
+  const L = statuses(S), cur = statusNow(S, n), under = grp ? tasksUnder(C, n).length : 0;
   const fold = grp ? <I data-cm="fold" onSelect={() => editView((_, C) => { C.map[id]!.collapsed = !C.map[id]!.collapsed })}><Ico n={n.collapsed ? 'unfold' : 'fold'} />{n.collapsed ? 'Expand' : 'Collapse'}</I> : null;
   if (!edit) return <>
     <p className="cm-hd">{`${KIND[n.type]} ${C.lbl[id] || ''}`}</p>
@@ -203,7 +202,7 @@ function ItemMenu({ id }: { id: string }) {
     <I data-cm="page" onSelect={() => later(() => openItemPage(id))}><Ico n="maximize" />Open page</I>
     {view === 'board' && n.type === 'task' ? <Sub id="move" label="Move to" icon="board">{L.filter(s => s.id !== cur).map(s => <I key={s.id} data-mv={s.id} onSelect={() => moveCard(id, s.id)}><Mk c={'dot ' + s.cat} />{s.name}</I>)}</Sub>
       : view === 'story' && n.type === 'task' ? <StoryMove id={id} />
-      : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{opts.map(([v, l]) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={STMK[n.type]?.(v) ?? 'dot ' + (L.find(s => s.id === v)?.cat ?? v)} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
+      : leaf && !n.xref ? <Sub id="status" label="Status" icon="status">{statusChoices(S, n).map(({ v, l, mark }) => <I key={v} data-st={v} onSelect={() => setStatus(id, v)}><Mk c={mark} />{l}{v === cur ? <Ico n="check" c="cm-on" /> : null}</I>)}</Sub> : null}
     <Sep />
     <I data-cm="dep" onSelect={() => later(() => { openItem(id, { full: true }); later(() => document.getElementById('f-pick')?.click()) })}><Ico n="link" />Add link<kbd className="vkb">{KEY.link}</kbd></I>
     {raidOn ? <I data-cm="raid" onSelect={() => later(() => addRaid([id]))}><Ico n="alert" />New risk or issue</I> : null}

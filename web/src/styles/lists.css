@@ -231,7 +231,12 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .qf-chip:hover{color:var(--ink);border-color:var(--mute)}
 .qf-chip.on{display:inline-flex;align-items:center;gap:var(--s1);color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
 .qf-list [cmdk-group-heading]{padding:var(--s3) var(--s4) var(--s1);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
-.qf-onmap{flex:none;margin:0 0 0 auto;min-height:var(--ctl-xs);font-size:var(--t-xs)}
+.qf-step{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s4) 0}
+.qf-step-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
+.qf-nx,.qf-now{flex:none;color:var(--mute)}
+.qf-now{color:var(--accent)}
+.qf-hint{flex:1}
+.qf-onmap{flex:none;margin:0;min-height:var(--ctl-xs);font-size:var(--t-xs)}
 .qf-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .qf-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:var(--t-sm)}
 .qf-more{color:var(--accent);font-size:var(--t-sm)}

@@ -20,10 +20,14 @@ import { showDecisions } from '../state/decisions';
 import { showRaid } from '../state/raid';
 import { people, type Team } from '../state/team';
 import { Ico } from '../ui/Icon';
-import { COMMANDS, goCalendar } from './commands';
+import { CMD_GROUPS, COMMANDS, goCalendar } from './commands';
 
 /** One row. A run that doesn't close the dialog leaves it open (a suggestion, Show all). */
-export interface Opt { key: string; icon: ReactNode; code?: string; name: string; sub?: string; st?: string; kbd?: string; snip?: string; label: string; run: () => void }
+export interface Opt { key: string; icon: ReactNode; code?: string; name: string; sub?: string; st?: string; kbd?: string; snip?: string; label: string; run: () => void;
+  /** The open plan's item it stands for: Ctrl/Cmd+K offers its actions. */
+  item?: string | undefined;
+  /** The value the item has now; picking goes on to another step. */
+  on?: boolean; next?: boolean }
 export interface Group { key: string; title: string; total: number; rows: Opt[]; more?: Opt; note?: string;
   /** Rows are left to draw as the list is scrolled (Show all). */
   grow?: boolean }
@@ -31,8 +35,8 @@ const CAP = 8;
 /** How many rows Show all, and then each scroll near their end, draws: thousands at once would hold up every key. */
 export const PAGE = 200;
 
-const kindIcon = (type: string | undefined, eff = '') => <span className="qf-ic">{type === 'rel' ? <Ico n="flag" /> : type === 'dec' ? <Ico n="scale" /> : type === 'raid' ? <Ico n="alert" /> : GLYPH[type!] ? <span className={`${GLYPH[type!]} ${eff}`}></span> : <Ico n={type === 'obj' ? 'tree' : 'gantt'} />}</span>;
-const ico = (n: string) => <span className="qf-ic"><Ico n={n} /></span>;
+export const kindIcon = (type: string | undefined, eff = '') => <span className="qf-ic">{type === 'rel' ? <Ico n="flag" /> : type === 'dec' ? <Ico n="scale" /> : type === 'raid' ? <Ico n="alert" /> : GLYPH[type!] ? <span className={`${GLYPH[type!]} ${eff}`}></span> : <Ico n={type === 'obj' ? 'tree' : 'gantt'} />}</span>;
+export const ico = (n: string) => <span className="qf-ic"><Ico n={n} /></span>;
 const TYPE_WORD: Record<string, string> = { obj: 'Objective', feat: 'Feature', task: 'Task', ms: 'Milestone', ext: 'External', rel: 'Release', dec: 'Decision', raid: 'RAID entry' };
 /** Open a release on its page, a decision in the Decision log (#330), a RAID entry in its log (#328) or an item in the editor, in the open plan. */
 function openHere(kind: 'item' | 'rel' | 'dec' | 'raid', id: string) {
@@ -40,7 +44,7 @@ function openHere(kind: 'item' | 'rel' | 'dec' | 'raid', id: string) {
 }
 
 /** Close, leave Settings if it allows, then go. */
-function leave(close: () => void, f: () => void) { close(); if (leaveSettings()) f() }
+export function leave(close: () => void, f: () => void) { close(); if (leaveSettings()) f() }
 /** Bring a Calendar row or the plan into view once it has drawn (it loads after the switch). */
 export function whenShown(sel: string, tries = 60) {
   const el = document.querySelector(sel);
@@ -69,18 +73,20 @@ function suggestions(q: string, S: Plan, planNames: string[], setQ: (s: string) 
   return rows.length ? { key: 'sg', title: 'Suggestions', total: rows.length, rows } : null;
 }
 
-export interface Ctx { pool: PlanHit[]; sprints: Sprints | null; teams: Team[]; planNames: string[]; q: string; query: Query; S: Plan; cur: string | null; remote: Remote | null; remoteErr: string; more: ReadonlyMap<string, number>; close: () => void; setQ: (s: string) => void; grow: (k: string) => void; runCmd: (run: () => void) => void }
+export interface Ctx { pool: PlanHit[]; sprints: Sprints | null; teams: Team[]; planNames: string[]; q: string; query: Query; S: Plan; cur: string | null; remote: Remote | null; remoteErr: string; more: ReadonlyMap<string, number>; close: () => void; setQ: (s: string) => void; grow: (k: string) => void; runCmd: (run: () => void) => void;
+  /** The selected item's own steps (change status…), and what it is called. */
+  sel: { name: string; steps: Opt[] } | null }
 
 /** all's first rows as a group; only those drawn are built, since every key typed comes through here. */
-function capped<T>(key: string, title: string, all: readonly T[], opt: (x: T) => Opt, ctx: Ctx, total = all.length): Group {
+export function capped<T>(key: string, title: string, all: readonly T[], opt: (x: T) => Opt, ctx: Ctx, total = all.length): Group {
   const n = ctx.more.get(key) ?? 0, rows = all.slice(0, n || CAP).map(opt);
   const more = !n && total > CAP ? { key: 'more' + key, icon: ico('chev-down'), name: `Show all ${total}`, label: `Show all ${total} in ${title}`, run: () => ctx.grow(key) } : undefined;
   return { key, title, total, rows, more, grow: n > 0 && rows.length < all.length };
 }
 
-function planOpt(h: PlanHit, ctx: Ctx): Opt {
+export function planOpt(h: PlanHit, ctx: Ctx): Opt {
   const r: Recent = { kind: h.kind, id: h.id, plan: ctx.cur ?? undefined, name: h.name, sub: h.code };
-  return { key: h.kind + h.id, icon: kindIcon(h.kind === 'rel' ? 'rel' : h.type, h.eff), code: h.code, name: h.name, sub: h.owner, st: h.st, snip: hitSnippet(h, ctx.query),
+  return { key: h.kind + h.id, item: h.kind === 'item' ? h.id : undefined, icon: kindIcon(h.kind === 'rel' ? 'rel' : h.type, h.eff), code: h.code, name: h.name, sub: h.owner, st: h.st, snip: hitSnippet(h, ctx.query),
     label: `${TYPE_WORD[h.kind === 'rel' ? 'rel' : h.type!]} ${h.code} ${h.name}${h.owner ? ', ' + h.owner : ''}${h.st ? ', ' + h.st : ''}`,
     run: () => { rememberPick(r, ctx.q); leave(ctx.close, () => {
       if (h.kind !== 'item') { openHere(h.kind, h.id); return }
@@ -135,7 +141,7 @@ function recentGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): Group[]
   const out: Group[] = [];
   if (rec.picks.length) out.push({ key: 'rc', title: 'Recent', total: rec.picks.length, rows: rec.picks.map(p => ({
     key: `rc${p.kind}${p.plan ?? ''}:${p.id}`, icon: p.kind === 'plan' ? ico('gantt') : p.kind === 'person' ? ico('user') : p.kind === 'sprint' || p.kind === 'pi' ? ico('calendar') : kindIcon(p.kind === 'item' ? 'task' : p.kind),
-    name: p.name || 'Untitled', sub: p.sub, label: `Recent: ${p.name}`,
+    name: p.name || 'Untitled', sub: p.sub, label: `Recent: ${p.name}`, item: p.kind === 'item' && p.plan === ctx.cur ? p.id : undefined,
     run: () => leave(ctx.close, () => {
       if (p.kind === 'plan') void openPlan(p.id);
       else if (p.kind === 'person') openPerson(Number(p.id), p.team ?? null);
@@ -159,18 +165,25 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
   if (sg) groups.push(sg);
   if (empty) groups.push(...recentGroups(ctx, rec));
   // Actions follow the plan's items, unless the query asks for one: it starts with ">" or names one exactly.
-  let acts: Group | null = null, actsFirst = false;
+  let acts: Group[] = [], actsFirst = false;
   if (!only && !f.plan) {
     const raw = ctx.q.trim().toLowerCase(), gt = raw.startsWith('>'), ws = gt ? raw.slice(1).split(/\s+/).filter(Boolean) : query.words;
-    const cs = COMMANDS.filter(c => c.on() && ws.every(w => c.name.toLowerCase().includes(w)));
+    const hit = (s: string) => { const t = s.toLowerCase(); return ws.every(w => t.includes(w)) };
+    const cs = COMMANDS.filter(c => c.on() && hit(`${c.name} ${c.words ?? ''}`)), steps = (ctx.sel?.steps ?? []).filter(o => hit(o.name));
     actsFirst = gt || cs.some(c => c.name.toLowerCase() === raw);
-    if (cs.length) acts = capped('cmd', 'Actions', cs, c => ({ key: 'cmd' + c.id, icon: ico(c.icon), name: c.name, kbd: c.key, label: c.name, run: () => ctx.runCmd(c.run) }), ctx);
+    const opt = (c: (typeof COMMANDS)[number]): Opt => ({ key: 'cmd' + c.id, icon: ico(c.icon), name: c.name, kbd: c.key, label: c.name, run: () => ctx.runCmd(c.run) });
+    acts = CMD_GROUPS.flatMap(([g, title]) => {
+      const of = cs.filter(c => c.g === g), at = of.findIndex(c => c.id === 'del'), rows = of.map(opt);
+      // The selected item's own steps come before Delete.
+      if (g === 'sel') rows.splice(at < 0 ? rows.length : at, 0, ...steps);
+      return rows.length ? [capped('cmd-' + g, g === 'sel' && ctx.sel ? `Selected: ${ctx.sel.name}` : title, rows, o => o, ctx)] : [];
+    });
   }
-  if (acts && actsFirst) groups.push(acts);
+  if (actsFirst) groups.push(...acts);
   const planHits = ctx.cur && !empty && (!f.plan || (S.title || '').toLowerCase().includes(f.plan)) ? rankHits(ctx.pool, query) : [];
   if (planHits.length) groups.push(capped('tp', 'This plan', planHits, h => planOpt(h, ctx), ctx));
-  else if (ctx.cur && !empty && !sg && !(acts && actsFirst)) groups.push({ key: 'tp', title: 'This plan', total: 0, rows: [], note: 'Nothing matches in this plan.' });
-  if (acts && !actsFirst) groups.push(acts);
+  else if (ctx.cur && !empty && !sg && !(acts.length && actsFirst)) groups.push({ key: 'tp', title: 'This plan', total: 0, rows: [], note: 'Nothing matches in this plan.' });
+  if (!actsFirst) groups.push(...acts);
   if (!empty && tooLong(ctx.q, query)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: `${TOO_LONG}, so other plans aren't searched. Shorten it to search them too.` });
   else if (!empty && (query.late || query.risk)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: 'Late and at risk only apply to the open plan: other plans work out their dates when opened.' });
   else if (!empty) groups.push(...remoteGroups(ctx));
