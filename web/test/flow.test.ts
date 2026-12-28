@@ -1,6 +1,6 @@
 // Flow metrics (#383): task times from the change log, cumulative flow by status, percentiles and weekly throughput.
 import { describe, expect, test } from 'bun:test';
-import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, throughput } from '../src/model/flow';
+import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, perWeek, throughput } from '../src/model/flow';
 import type { LogRow } from '../src/model/history';
 import type { Item } from '../src/model/types';
 
@@ -43,7 +43,15 @@ describe('flow metrics', () => {
 
   test('percentiles by nearest rank, and throughput per whole Monday-first week', () => {
     expect([percentile([5, 1, 3, 2, 4], 50), percentile([5, 1, 3, 2, 4], 85), percentile([], 50)]).toEqual([3, 5, null]);
-    expect(throughput(['2027-03-05', '2027-03-10', '2027-03-11', '2027-02-01'], '2027-03-03', '2027-03-16'))
-      .toEqual([{ week: '2027-03-08', n: 2 }, { week: '2027-03-15', n: 0 }]);
+    expect(throughput(['2027-03-05', '2027-03-10', '2027-03-11', '2027-02-01'], '2027-03-03', '2027-03-16', '2027-03-16'))
+      .toEqual([{ week: '2027-03-08', n: 2 }, { week: '2027-03-15', n: 0, part: true }]);
+  });
+
+  test('a week counts as whole once its Friday is over and in the range; the average leaves the rest out (#609)', () => {
+    const w = (to: string, day: string) => throughput(['2027-03-08', '2027-03-09', '2027-03-15'], '2027-03-08', to, day);
+    expect(w('2027-03-19', '2027-03-19').map(x => !!x.part)).toEqual([false, true]);
+    expect(w('2027-03-19', '2027-03-20').map(x => !!x.part)).toEqual([false, false]);
+    expect(w('2027-03-16', '2027-04-30').map(x => !!x.part)).toEqual([false, true]);
+    expect([perWeek(w('2027-03-16', '2027-03-16')), perWeek(w('2027-03-19', '2027-04-30')), perWeek(w('2027-03-09', '2027-03-09'))]).toEqual([2, 1.5, null]);
   });
 });

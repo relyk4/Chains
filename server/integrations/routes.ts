@@ -15,7 +15,7 @@ import { needLevel } from "../planaccess";
 import { recentSay, refKey, type Provider } from "./common";
 import { IntError } from "./http";
 import { INT_INTERVALS, INT_KINDS, intCfg, intEffective, intPublic, intRow, intSettings } from "./registry";
-import { INT_SCOPES, intLinks, intPrune, intPull, intState } from "./sync";
+import { INT_SCOPES, intLinks, intPrune, intPull, intState, planState } from "./sync";
 import { jiraBoards, routeJiraSprints, setJiraBoards } from "./jirasprints";
 import { gitlabIterations, routeGitlabSprints, setGitlabIterations } from "./gitlabsprints";
 import { fieldMapOf } from "./fieldmap";
@@ -173,7 +173,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
   if (typeof kind !== "string" || !INT_KINDS.has(kind)) return err(400, "This plan isn't linked to an integration. Link it in Plan settings.");
   const prov = INT_KINDS.get(kind)!;
   if (p[2] === "sync" && p[3] === "mrs" && method === "GET") return kind === "gitlab" ? mrs(scope, q.get("key") ?? "") : err(404, "Unknown endpoint");
-  if (p[2] === "sync" && p.length === 3 && method === "GET") return [tx(con => intState(con, kind, scope)), 200];
+  if (p[2] === "sync" && p.length === 3 && method === "GET") return [tx(con => planState(con, r, kind, scope)), 200];
   if (p[2] === "sync" && method === "POST") {
     if (!strip(scope)) return err(400, "Enter which issues to follow in Plan settings > Live sync.");
     // Archived plans don't count toward the scopes pulled (intLinks), so say why instead of "too many scopes".
@@ -191,9 +191,9 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
       how = await intPull(kind, scope, true);
     } catch (e) {
       if (!(e instanceof IntError)) throw e;
-      return [{ ...tx(con => intState(con, kind, scope)), error: e.message }, 502];
+      return [{ ...tx(con => planState(con, r, kind, scope)), error: e.message }, 502];
     }
-    const st = tx(con => intState(con, kind, scope));
+    const st = tx(con => planState(con, r, kind, scope));
     if (how === "running") return [{ ...st, running: true }, 202];
     if (how === "recent") return [{ ...st, error: recentSay() }, 429];
     return [st, 200];

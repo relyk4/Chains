@@ -6,7 +6,7 @@
 // the row as it is now, and every change is logged in team_changes in the request's transaction. Only behind a
 // sign-in, like people and teams.
 import type { Database } from "bun:sqlite";
-import { dayNum, holidays, isoDay, monDay, today, workdays } from "../shared/dates";
+import { dayNum, holidays, isoDay, today, workdays, yearDay, yearPair } from "../shared/dates";
 import { spans, workWindow } from "../shared/whosout";
 import { can, canSee, type Person } from "./access";
 import { logTeamChange } from "./changes";
@@ -20,6 +20,8 @@ import { outRuns } from "../shared/ownerout";
 import { badDays, cleanDays, entryDays, shiftDays, workingDays, type DaySpec, type DayType } from "../shared/timeoff";
 import { head, now, strip, type Dict } from "./compat";
 import { dateArg, err, type Reply } from "./routes";
+import type { SprintRow } from "./sprints";
+import { sprintState } from "./sprintstate";
 import { applyCal } from "./calimport";
 
 // "end" is an SQL keyword, so it is quoted wherever it is named.
@@ -106,7 +108,7 @@ function fields(con: Database, b: Dict, was: OooRow | null, person: number): Fie
  * from their calendar (#358) don't count: they give way to what is typed in (applyCal). */
 function overlap(con: Database, person: number, start: string, end: string, skip: number): Reply | null {
   const r = con.query('SELECT start, "end" FROM ooo WHERE person_id=? AND start<=? AND "end">=? AND id!=? AND source IS NULL LIMIT 1').get(person, end, start, skip) as { start: string; end: string } | null;
-  return r ? err(400, `That overlaps time off already booked, ${r.start === r.end ? "" : `${monDay(r.start)} to `}${monDay(r.end)}, ${r.end.slice(0, 4)}`) : null;
+  return r ? err(400, `That overlaps time off already booked, ${r.start === r.end ? yearDay(r.end) : yearPair(r.start, r.end).join(" to ")}`) : null;
 }
 
 /** 400 when, under "after" banking (#222), the entry would cover a federal holiday the person banked as worked: a
@@ -298,8 +300,9 @@ function ownersOut(con: Database, me: Person): Reply {
   const ps = (con.query(`SELECT * FROM people ORDER BY ${BY_NAME}`).all() as Person[]).filter(x => canSee(me, { team_id: x.team_id, person_id: x.id }));
   const ids = ps.map(x => x.id), to = isoDay(dayNum(day)! + MAX_DAYS - 1);
   const list = ids.length ? con.query(`SELECT * FROM ooo WHERE person_id IN (${ids.map(() => "?").join(",")}) AND start<=? AND "end">=? ORDER BY start, id`).all(...ids, to, day) as OooRow[] : [];
-  const sprint = me.team_id === null ? null
-    : con.query('SELECT name, start, "end" FROM sprints WHERE team_id=? AND start<=? AND "end">=? ORDER BY start LIMIT 1').get(me.team_id, day, day) as { name: string; start: string; end: string } | null;
+  const cur = me.team_id === null ? undefined : (con.query("SELECT * FROM sprints WHERE team_id=? ORDER BY start").all(me.team_id) as SprintRow[]).find(s => sprintState(con, s) === "active");
+  // Active past its end (#745), it runs until today at least: its undated tasks are still being worked on.
+  const sprint = cur ? { name: cur.name, start: cur.start, end: cur.end < day ? day : cur.end } : null;
   return [{
     on, today: day, sprint,
     people: ps.map(x => ({ id: x.id, name: display(x), login: x.login })),

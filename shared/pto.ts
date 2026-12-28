@@ -6,7 +6,7 @@
 //   from HR or a carryover sets the balance outright, after anything else that day.
 // The balance starts the year at 0 until one of those sets it. At year end anything over the carryover limit is paid
 // out and the rest, negative too, is next year's starting balance (the server records both once). Pure functions.
-import { dayNum, isoDay, monDay, payDays } from "./dates";
+import { dayNum, dayPair, isoDay, monDay, payDays } from "./dates";
 
 const PTO_DAY_HOURS = 8;
 export const DEFAULT_RATE = 6.67;
@@ -175,4 +175,4 @@ export function ptoCheck(inp: PtoInput, days: readonly string[], skip = 0, half:
 }
 
 /** "Dec 21", "Jan 15 – Nov 30". */
-export const lineDays = (l: Pick<LedgerLine, "day" | "to">) => (l.to ? `${monDay(l.day)} – ${monDay(l.to)}` : monDay(l.day));
+export const lineDays = (l: Pick<LedgerLine, "day" | "to">) => (l.to ? dayPair(l.day, l.to).join(' – ') : monDay(l.day));
