@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
 import { boot, conflictKeep, conflictLoad, setView, store, toastClear } from './state/store';
-import { download, fileSafe } from './state/api';
+import { download } from './state/api';
+import { fileSafe } from './model/fileName';
 import { exportText } from './model/export';
 import type { Delta } from './model/conflict';
 import { openSettings, useSettingsRoute } from './state/route';
@@ -23,6 +24,7 @@ import { Dashboard } from './surfaces/Dashboard';
 import { ObjectivesPage } from './surfaces/ObjectivesPage';
 import { Portfolio } from './surfaces/Portfolio';
 import { Editor } from './surfaces/Editor';
+import { TimelinePick } from './surfaces/TimelinePick';
 import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
 import { ContextMenus } from './surfaces/ContextMenus';
@@ -175,6 +177,7 @@ export function App() {
     </div>
     <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
+    <TimelinePick />
     <PanelEdge pw="drw" controls="dr" label="Editor width" />
     {/* History and its width handle share one landmark while open (the handle must stay the panel's next sibling). */}
     <div role={histOpen ? 'complementary' : undefined} aria-label={histOpen ? 'History' : undefined}>

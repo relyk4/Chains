@@ -159,9 +159,10 @@ function relStats(S: Plan, C: Computed): RelStat[] {
   return { r, ts, ids: set, todo, up, ms, xt, need: new Set([...todo, ...up, ...ms, ...xt]), done: ts.length - todo.length, blk: ts.filter(t => C.eff[t.id] === 'blocked' || held(C, t.id)).length, land, at: land && Math.max(land, r.gate || 0), feats: [...new Set(ts.map(t => t.parent!))] };
  });
 }
-export const rkTxt = (C: Computed, f: DateFlags) => (f.rkBy || []).map(o => `${C.lbl[o.id]} is ${C.isX(o.id) ? 'expected' : 'due'} ${fd(o.pd)}, ${days(o.d)} after this ${o.kind === 'start' ? 'should start' : 'is due'}`).join('; ');
-/** An item's date flag in words, as the Grid download's Date flag column and the Status report (#332) write it; '' for none. */
-export const flagT = (C: Computed, f: DateFlags) => f.od ? `Overdue ${days(f.od)}` : f.ls ? `Late start ${days(f.ls)}` : f.their ? 'At risk (their call)' : f.rk ? `At risk: ${rkTxt(C, f)}` : '';
+export const rkTxt = (C: Computed, f: DateFlags, day = fd) => (f.rkBy || []).map(o => `${C.lbl[o.id]} is ${C.isX(o.id) ? 'expected' : 'due'} ${day(o.pd)}, ${days(o.d)} after this ${o.kind === 'start' ? 'should start' : 'is due'}`).join('; ');
+/** An item's date flag in words, as the Grid download's Date flag column and the Status report (#332) write it; '' for none.
+ * day: how it writes a date. */
+export const flagT = (C: Computed, f: DateFlags, day = fd) => f.od ? `Overdue ${days(f.od)}` : f.ls ? `Late start ${days(f.ls)}` : f.their ? 'At risk (their call)' : f.rk ? `At risk: ${rkTxt(C, f, day)}` : '';
 
 /** Dates: late starts, overdue, at risk and held up by overdue work, as of the plan's status date (or today); and the
  * objectives' and features' dates (#557). Fills C. An objective's or feature's end is its own Due. */

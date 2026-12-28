@@ -85,7 +85,7 @@ them.
 | Health check | `--hc-round` the most width of a round's name in the trend's table before it wraps, so the pinned Round column keeps the round's ⋯ in view | #815 |
 | Roadmap | `--rm-kc` the least width of a key dates column before the columns stack, `--rm-kday` its date column, `--rm-tips` the most width of the *More tips* popover, `--rm-halo` the halo that keeps a name legible over arrows and lines | the High-level roadmap's sheet (#571) |
 | Settings | `--set-col` the column, `--set-wide` the People & teams page, `--set-lbl` the label column, `--set-field` the most a text field grows, `--set-idx` the section index's width | the Settings page (#250) |
-| Import | `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
+| Import | `--imp-w` the dialog's width once rows are listed, `--imp-h` the preview's most height, `--imp-ind` a tree level's indent, `--imp-paste-h` the paste box's height | Import's preview (#186) |
 | Grid notes | `--note-w` the notes box and long-note tooltip, `--note-wrap-w` / `--note-wrap-min` the Notes column wrapped | #184 |
 | Find on map | `--hit-ring` / `--hit-ring-at` the ring round each match and round the one stepped to, `--hit-bg` / `--hit-bg-at` their grounds, `--hit-dim` how far the rest fades, `--hit-clear` the scroll margin that keeps a match clear of the find bar | #242 |
 | Scrum poker | `--pk-card-w` / `--pk-card-h` a card of a phone's deck, `--pk-pick-w` / `--pk-pick-h` / `--pk-pick-t` a card of the deck to pick from on a wider page and its figure, `--pk-seat-w` / `--pk-seat-h` the card in a person's row (#795), `--pk-list` the story list, `--pk-lobby` the round column, `--pk-tile` / `--pk-tile-h` a picker's least width and a loading block's height, `--pk-start` the start buttons' row, `--pk-hero-t` the hero heading, `--pk-opts-w` the options panel, `--pk-avl-h` / `--pk-tasks-h` / `--pk-text-h` most heights of the session list, task list and text boxes, `--pk-stripe` a face-down card's stripes, `--pk-chart-sm` the vote chart's zoom on a phone, `--pk-chart-base` the chart's baseline, `--pk-count` / `--pk-count-t` the 3, 2, 1 countdown's disc and its figure (#819), `--pk-bar` / `--pk-bar-line` / `--pk-hi` its bars, their border and the highest vote | #157 |
@@ -415,6 +415,15 @@ collapse (`i-chev-up`, `i-chev-down` to expand; `.qe.min` is the header
 alone), *Open in panel* (`i-panel`) and close, and drags the popover (`grab`
 cursor). No links, notes or actions: those stay in the drawer, one click away.
 
+### Timeline task picker `#tlpk`
+`surfaces/TimelinePick.tsx` (decision 240). A click on a milestone or external
+on the Gantt or the map's timeline opens a `.menu.qe.tlpk` popover under it: the
+question as its heading, the item and its count, a search box past 12 tasks,
+then `.pick` rows (`CheckRow`) under a `.fh` per feature. A ticked task of an
+external has a `Segmented` *Start* / *Finish*. A row that can't change is off and
+says why; when none can, a `.hint` under the count says so once. The handle that
+starts a drag (`.tlgrip`) is a small accent circle, shown on hover.
+
 ### Bulk bar `#bulk`
 `surfaces/Bulk.tsx` (decision 54). Floats at the foot of the window while items
 are picked: "N selected", then Status, Owner, Release and Dates (menus and
@@ -639,11 +648,14 @@ bars, Grid and release rows) have hundreds of hinted elements, so they carry
 `data-tip` instead and share the one tooltip of `<TipLayer>` (mounted once in
 `App`), which follows the pointer or keyboard focus to them with the same
 look and timing, and shows nothing while a drag is under way. Esc hides an open tip and still reaches the dialog, menu or
-shortcut it was meant for. Touch screens show no tooltips: anything a tip says must
+shortcut it was meant for. A screen reader gets every text tip, `Tip` or `data-tip`, as the element's
+description (`aria-description`, kept by `TipLayer`; with `wrap`, on the button inside),
+less what its name already says. Touch screens show no tooltips: anything a tip says must
 be optional or also said elsewhere. The page uses no `title` attribute, with
 two exceptions where a tooltip can't attach: the `<title>` inside the map's SVG
 dependency lines and their drag handles, and the link handles and line tags the
-map's drag layer builds outside React (`mapDrag.ts`, `mapLayout.tsx`).
+map's drag layer builds outside React (`mapDrag.ts`, `mapLayout.tsx`). Lint
+stops a `title` on any HTML element in JSX.
 
 ### Colour picker `.swp`
 `<SwatchPicker value onPick onHex onFocus>` in the feature editor: a `.btn`
@@ -760,7 +772,9 @@ as the Quick find marks (status glyph or sprite icon). A ticked row waiting on
 an unticked one gets an `.imw` line under it in `--late` with *Also select it*.
 A task or feature row's *Goes under* cell (`.imun`) is a `Select` of the
 parents it may have; a row that can't be placed shows *Pick a feature* there
-and a disabled box.
+and a disabled box. While the rows are listed the dialog is `--imp-w` wide, so
+its columns fit; past that (long cells, a narrower window) the table scrolls and
+*Result* stays at its right edge (not under 900px).
 
 ### Integration card `.icard` / lock bar `.ilock`
 *Settings* > *Integrations* (`surfaces/Integrations.tsx`, decision 41). The admin lock is one

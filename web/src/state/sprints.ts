@@ -118,6 +118,8 @@ async function send<T>(method: string, url: string, body: unknown, what: string)
 }
 /** send(), as whether it saved. */
 const change = async (method: string, url: string, body: unknown, what: string) => await send(method, url, body, what) !== null;
+/** A team's sprints as they are now, for a dialog that has been open a while. */
+export const sprintsNow = async (team: number) => (await api<Sprints>('GET', '/api/sprints?team=' + team)).sprints;
 /** What a dialog left open after a 409 says. */
 export const CHANGED_SAY = 'Someone changed this sprint just now, so nothing was saved. Check it and try again.';
 /** One sprint as it is now, to try again after a 409. */

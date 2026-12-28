@@ -47,6 +47,9 @@ async function fullSample(url: string, who?: string): Promise<string> {
     try {
       if (who) await ctx.addInitScript(w => localStorage.setItem('planner.demo', w), who);
       const p = await ctx.newPage();
+      // The sample's dates count from the page's today, so it is made on the day the states are shot on: made on the real
+      // day, it has nothing late then.
+      await p.clock.setFixedTime(NOW);
       await p.goto(url); await p.waitForSelector('#noplans, #tal .ptx');
       if (!await has()) { await p.click('#app-set'); await p.click('#ap-sample'); await p.waitForFunction(() => document.querySelector<HTMLInputElement>('#ttl')?.value === 'Sample plan') }
     } finally { await ctx.close() }
@@ -187,6 +190,8 @@ const STATES: State[] = [
   // #564: the connection lines on the map's timeline, and on the Gantt with two features collapsed (their tasks' ends as labels).
   { name: 'map-timeline', run: async p => { await press('#grid .tlh [data-tl=toggle]')(p); await p.waitForSelector('#grid .tlb') } },
   { name: 'gantt-hidden-ends', run: async p => { await view('gantt')(p); for (const c of ['1.1', '2.2']) await p.evaluate(x => [...document.querySelectorAll('#ganttv .tll')].find(r => r.querySelector('.cd')?.textContent === x)!.querySelector<HTMLElement>('.car')!.click(), c); await p.waitForTimeout(150) } },
+  // The task pickers (#564): a milestone's, and an external's with its Start and Finish.
+  ...[['ms', 'M3'], ['ext', 'X3']].map(([k, c]) => ({ name: 'gantt-pick-' + k, run: async (p: Page) => { await view('gantt')(p); await p.evaluate(s => document.querySelector<HTMLElement>(`#ganttv .tmk[aria-label^="${s} "]`)!.click(), c!); await p.waitForTimeout(250) } })),
   { name: 'rel-list', run: view('rel') },
   // The Backlog (#742): the current sprint, the ones after it (one empty) and the Backlog section.
   { name: 'backlog', run: view('backlog') },
@@ -318,7 +323,7 @@ async function shoot(b: Browser, url: string, st: State, theme: string, [w, h]: 
       p.on('pageerror', e => errors.push(String(e)));
       await p.clock.setFixedTime(NOW);
       await p.goto(url + c.hash);
-      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]'); await p.waitForSelector('#tal .ptx') }
+      if (c.hash) await p.waitForSelector('#cal-btn'); else { await p.waitForSelector('#plans .rli.on[data-plan]', { state: 'attached' }); await p.waitForSelector('#tal .ptx') }
       await p.addStyleTag({ content: MASK });
       await st.run?.(p);
       await p.evaluate(() => document.fonts.ready);

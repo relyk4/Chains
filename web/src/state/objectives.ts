@@ -93,7 +93,8 @@ const body = (s: PiSection) => ({ team_id: s.team_id, period: s.period });
 
 export async function addObjective(s: PiSection, f: ObjectiveFields) {
   const o = await api<Objective>('POST', '/api/objectives', { ...body(s), ...f });
-  void poll();
+  // The list first: the page's first objective moves Add objective, where focus goes back as the form closes (#648).
+  await poll();
   return o;
 }
 /** Change an objective. Every error reaches the form, which stays open; a 409 (someone saved first) says who, and the

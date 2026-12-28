@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { eq } from '../../../shared/eq';
 import { okUrl, tkUrl } from '../model/core';
-import { heldSay, onceSay, ownsSay, sentSay, syncApply, syncGone, syncKeep, syncKept, syncPending, syncUpdated, type Change, type SyncKept, type SyncOnce, type SyncState } from '../model/sync';
+import { onceSay, ownsSay, sentSay, syncApply, syncGone, syncKeep, syncKept, syncPending, syncUpdated, type Change, type SyncKept, type SyncOnce, type SyncState } from '../model/sync';
 import type { Plan } from '../model/types';
 import { api, ApiError } from '../state/api';
 import { cell } from '../state/cell';
@@ -40,7 +40,7 @@ function keptDrop(pid: string, kind: keyof SyncOnce, shown: string[]) {
 /** A pull or push asked for here is under way: its button says so, and a second press does nothing. */
 const going = cell<'now' | 'push' | null>(null);
 /** Send changes: what goes out, while the dialog is open. */
-const out = cell<{ label: string; changes: Change[]; create: { item_id: string }[]; say: string[]; held: string[] } | null>(null);
+const out = cell<{ label: string; changes: Change[]; create: { item_id: string }[]; say: string[]; left: string } | null>(null);
 let openSettings = () => {};
 
 const tok = () => SS.get(K.intAdmin);
@@ -98,7 +98,7 @@ function pushOpen() {
   const p = intg.get()?.items.find(x => x.kind === st.int);
   if (!p?.can_write) { toast(`${st.label} is read only. An admin can allow writing in Settings > Integrations.`); return }
   const o = syncPending(store.get().plan.S, st as Pulled, p.can_create);
-  if (!o.say.length) { toast(`Nothing to send: ${st.label} already matches this plan.${o.held.length ? ' ' + heldSay(o.held, st.label) : ''}`); return }
+  if (!o.say.length) { toast(`Nothing to send: ${st.label} already matches this plan.${o.left && ' ' + o.left}`); return }
   out.set({ label: st.label, ...o });
 }
 async function send() {
@@ -120,7 +120,7 @@ function SendChanges() {
             {/* A read-only summary of the changes to send, built once per opening. */}
             {/* eslint-disable-next-line @eslint-react/no-array-index-key */}
             <ul id="syd-l" className="hint">{o.say.map((s, i) => <li key={i}>{s}</li>)}</ul>
-            {o.held.length ? <p id="syd-held" className="hint">{heldSay(o.held, o.label)}</p> : null}</> : null}
+            {o.left ? <p id="syd-held" className="hint">{o.left}</p> : null}</> : null}
           <div className="btns"><button className="btn pri" id="syd-go" onClick={send}>Send</button><button className="btn" id="syd-x" onClick={() => out.set(null)}>Cancel</button></div>
   </DialogShell>;
 }

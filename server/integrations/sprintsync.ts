@@ -14,7 +14,8 @@ import { logTeamChange } from "../changes";
 import { CFG } from "../config";
 import { tx } from "../db";
 import { display, personById } from "../people";
-import { capRow, overlap, ownSprint, setCap, sprintById, sprintRec, type SprintRow } from "../sprints";
+import { capRow, overlap, ownSprint, setCap, sprintById, sprintRec, taken, type SprintRow } from "../sprints";
+import { sameName } from "../../web/src/model/core";
 import { dayTs, handState } from "../sprintstate";
 import { err, type Reply } from "../routes";
 import { dayNum, isoDay, weekday } from "../../shared/dates";
@@ -90,6 +91,28 @@ const lastWeekday = (d: string) => { const n = dayNum(d)!; return n - Math.max(0
  * when it is the last in the list, with no next one to show it. */
 const lastDay = (j: { start: string; end: string }) => { const a = dayNum(j.start)!, z = dayNum(j.end)!; return z > a && (z - a) % 7 === 0 ? isoDay(z - 1) : j.end };
 
+/** The names a sync may give the team's sprints: each one's name once it is through, and the sprints that take the
+ * tracker's. One another sprint would then have too is left as it is, for the PM: tasks name their sprint (#746). */
+function follows(con: Database, team: number, list: ExtSprint[]): { names: Map<number, string>; take: Map<number, string> } {
+  const names = new Map(sprintNames(con, team).map(s => [s.id, s.name])), was = new Map(names), take = new Map<number, string>();
+  for (const j of list) {
+    const s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as SprintRow | null;
+    if (s?.synced && s.name !== j.name && (loads(s.synced) as Dict).name === s.name) { take.set(s.id, j.name); names.set(s.id, j.name) }
+  }
+  for (let more = true; more;) {
+    more = false;
+    for (const [id, name] of take) if ([...names].some(([x, n]) => x !== id && sameName(n, name))) { take.delete(id); names.set(id, was.get(id)!); more = true }
+  }
+  return { names, take };
+}
+/** A new sprint's name: the tracker's, numbered when another of the team's sprints has it. */
+function freeName(names: Map<number, string>, name: string): string {
+  const has = (n: string) => [...names.values()].some(x => sameName(x, n));
+  let out = name;
+  for (let k = 2; has(out); k++) { const end = ` (${k})`; out = Array.from(name).slice(0, 80 - end.length).join("") + end }
+  return out;
+}
+
 /** Write a sync into the team's sprints and capacity, in one transaction; `by` is who asked (null: the background poll). */
 function apply(con: Database, src: SprintSrc, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
   const ts = now(), out: Result = { created: 0, updated: 0, filled: 0, unmatched: [], skipped: [], trimmed: [], jira: [] };
@@ -102,7 +125,7 @@ function apply(con: Database, src: SprintSrc, team: number, board: string, list:
       out.trimmed.push({ sprint: j.name, end: j.end });
     }
   });
-  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[], names = sprintNames(con, team);
+  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[], before = sprintNames(con, team), { names, take } = follows(con, team, list);
   const match = (d: Done) => people.find(p => (d.email && lower(p.login) === lower(d.email)) || (d.name && lower(display(p)) === lower(d.name)));
   for (const j of list) {
     let s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as SprintRow | null;
@@ -127,7 +150,8 @@ function apply(con: Database, src: SprintSrc, team: number, board: string, list:
         logTeamChange(con, by, "sprint", id, team, sprintRec(hit[0]!), sprintRec(sprintById(con, id)!), ts);
       } else {
         id = Number(con.query('INSERT INTO sprints(team_id, name, start, "end", ext_id, board_id, created, updated, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .run(team, j.name, j.start, j.end, j.id, board, ts, ts, sent(j)).lastInsertRowid);
+          .run(team, freeName(names, j.name), j.start, j.end, j.id, board, ts, ts, sent(j)).lastInsertRowid);
+        names.set(id, sprintById(con, id)!.name);
         if (j.state) setState(con, id, j);
         out.created++;
         logTeamChange(con, by, "sprint", id, team, null, sprintRec(sprintById(con, id)!), ts);
@@ -137,7 +161,7 @@ function apply(con: Database, src: SprintSrc, team: number, board: string, list:
     // Each field follows the tracker while it still holds what the tracker sent last time; a hand-typed one waits for the PM.
     const was: Dict = s.synced ? (loads(s.synced) as Dict) : {};
     const next = { name: s.name, start: s.start, end: s.end };
-    for (const f of FIELDS) if (s[f] !== j[f] && was[f] === s[f]) next[f] = j[f];
+    for (const f of FIELDS) if (s[f] !== j[f] && was[f] === s[f] && (f !== "name" || take.has(s.id))) next[f] = j[f];
     if ((next.start !== s.start || next.end !== s.end) && overlap(con, team, next.start, next.end, s.id)) [next.start, next.end] = [s.start, s.end];
     // Its state too (#745): followed while nobody here started or closed it since the tracker last said.
     const have = handState(s), follow = j.state !== undefined && j.state !== have && (was.state === undefined ? s.started === null && s.closed === null : was.state === have);
@@ -170,7 +194,7 @@ function apply(con: Database, src: SprintSrc, team: number, board: string, list:
     }
   }
   // Together, once every sprint has its name: in a renumbering each new name was still the next sprint's.
-  renameSprints(con, by, team, names, src.label);
+  renameSprints(con, by, team, before, src.label);
   return out;
 }
 
@@ -282,6 +306,8 @@ function accept(con: Database, src: SprintSrc, team: number, me: Person, b: Dict
   const clash = overlap(con, team, next.start, next.end, s.id);
   if (clash) return clash;
   if (next[f] === s[f]) return null;
+  const dup = f === "name" ? taken(con, team, next.name, s.id) : null;
+  if (dup) return dup;
   const names = sprintNames(con, team);
   con.query('UPDATE sprints SET name=?, start=?, "end"=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, ts, s.id);
   renameSprints(con, me, team, names);

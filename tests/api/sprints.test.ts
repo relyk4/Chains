@@ -339,6 +339,23 @@ describe("SprintRenameTest", () => {
       await as(ADA, "DELETE", `/api/plans/${p.id}`);
     },
 
+    async test_2d_a_close_stamped_later_today_leaves_saves_merging() {
+      const t = (await as(ADA, "POST", "/api/teams", { name: "Morning" })).id, s = await as(ADA, "POST", "/api/sprints", { team_id: t, name: "M", start: "2027-01-04", end: "2027-01-15" });
+      const p = await as(ADA, "POST", "/api/plans", { name: "M", data: { title: "M", items: [] } });
+      await as(ADA, "PATCH", `/api/plans/${p.id}`, { team: t });
+      // As a tracker's sync writes it: noon of the day, which is still to come.
+      const con = new Database(join(tmp, "planner.db"));
+      con.query("UPDATE sprints SET started=1, closed=? WHERE id=?").run(Date.now() / 1000 + 3600, s.id);
+      con.close();
+      const count = async () => (await as(ADA, "GET", `/api/plans/${p.id}/versions?limit=50`)).length;
+      let rev = (await get(p.id)).rev;
+      const save = async (n: number) => { rev = (await as(ADA, "PUT", `/api/plans/${p.id}`, { base_rev: rev, data: { title: `M${n}`, items: [] } })).rev };
+      await save(0);
+      const was = await count();
+      for (const n of [1, 2, 3]) await save(n);
+      expect(await count()).toBe(was);
+    },
+
     async test_3_one_plan_that_cant_be_saved_rolls_everything_back() {
       const s = await sprint("27.3.1"), was = [await get(a), await get(b)];
       const con = new Database(join(tmp, "planner.db"));

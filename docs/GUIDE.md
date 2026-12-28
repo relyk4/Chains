@@ -100,6 +100,8 @@ Jira. The [README](../README.md) has the short tour.
   with a done box each. Its progress (such as 2/5) shows on the Board card,
   in the Grid's *Checklist* column and in the map's tip. Steps are not plan
   rows: they never change steps or dates.
+- **Dates** are written "Mar 7" in the current year and "Mar 7, 2028" in any
+  other. A range over New Year shows both years.
 - **Task dates**: a task has two pairs of dates. *Target start* and *Target
   end* are the plan; *Actual start* and *Actual end* are what happened. The
   editor shows them in one *Dates* box, Target and Actual side by side by
@@ -130,6 +132,19 @@ Jira. The [README](../README.md) has the short tour.
   end has no dates, or a filter or collapsed row hides it, a short line ends in
   its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
   drawn here; the map shows them.
+- **Choosing the tasks on the timeline**: click a milestone's diamond there for
+  a list of the plan's tasks, by feature, and tick the ones it is achieved by.
+  Click an external for the tasks it holds up; each ticked one says whether it
+  can't *Start* or can't *Finish* until the external is delivered. Or drag:
+  point at a task's bar and drag the round handle at its end onto a milestone,
+  or drag the handle under an external onto a bar (its first half for *Start*,
+  its second for *Finish*); Esc cancels. These are the same links as *Requires*
+  and *Depends on* in the editor, one Undo step each, and a task that would
+  make a loop can't be picked. A link set on a feature is changed on the
+  feature. An external that follows another plan's item shows its tasks but
+  can't be changed here. The diamond's or square's own fields are one click
+  away: *Open in the side panel* in the list, Ctrl+click (⌘ on a Mac), or its
+  row's name.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
   its bar, or its ends; before it has its own, the bar shows its tasks' span and
@@ -440,7 +455,7 @@ can type in.
 - In the Grid's *Filter*, *PI* and *Sprint* narrow the rows (*No PI* and
   *No sprint* find the items without one), and *Group* > *PI* or *Sprint*
   puts a heading over each one. Both work in saved Grid views.
-- The toolbar's *Filter* has *Sprint* too, for the map, Gantt, Releases,
+- The toolbar's *Filter* has *Sprint* too, for the map, Gantt,
   Board and Backlog: tick one or more sprints (*No sprint* finds the tasks
   without one). With the plan's team on the Calendar, *Current sprint* and
   *Current + next* pick for you. A task counts by its own Sprint, not its
@@ -468,7 +483,12 @@ things:
   *Release* of their own, a milestone a *Ticket*, and an external a *Target
   start*; their editors show the same fields. A release on an objective is for
   the objective only: a task takes its release from itself or its feature.
-- **A value worked out from other items**, such as a feature's hours, is muted.
+- **A value worked out from other items or fields** is marked with a small
+  corner. Opening it lists what it comes from, each with its own field: a
+  feature's *Status*, *Actual start* and *end*, *Story points* and hours list
+  its tasks, *Score* its inputs, *Checklist* its steps, and *Flags* what raised
+  them. *Status* can set all open tasks at once, and a feature's *Step* moves
+  its tasks together, one step earlier or later.
 - **A field that kind of item doesn't have** shows a dash. Point at it to see
   why ("Milestones have one date: Target end").
 
@@ -517,7 +537,7 @@ The search box and every view's *Filter* share one query language.
   (owner:jo OR owner:kim) AND NOT status:done`. Terms side by side are joined
   by AND.
 - In the toolbar's *Filter* (and the Grid's Default view), *Query* narrows the
-  map, Grid, Gantt, Releases and Board to the tasks, milestones and external
+  map, Grid, Gantt and Board to the tasks, milestones and external
   items that match; objectives and features stay while anything under them
   shows. A saved Grid view keeps its own query in its *Filter*.
 - **Saved filters:** type a name under the query and *Save*. Tick *Share* to
@@ -561,7 +581,7 @@ everywhere.
 - The Grid has a *Labels* column you can type in (labels separated by
   commas). Its *Filter* has *Label*, and *Group* > *Label* puts a heading over
   each one; an item with several labels goes under its first.
-- The toolbar's *Filter* has *Label* too, so the map, Gantt, Releases and
+- The toolbar's *Filter* has *Label* too, so the map, Gantt and
   Board show only the tasks with the labels you tick (*No label* finds the
   tasks without one).
 - Search takes `label:backend`. The Board shows labels on its cards and has
@@ -788,8 +808,9 @@ happened since History began.
   and 95th percentiles. A task that skipped *In progress*, or that existed
   before History began, has no dot. Tasks the plan was created or imported
   with have no creation time, so they have no lead time.
-- **Throughput** shows how many tasks were finished each whole week, from
-  the first Monday in the range.
+- **Throughput** shows how many tasks were finished each week, from the first
+  Monday in the range. A week that isn't over, or that the range cuts short,
+  has a dashed bar and is left out of the average.
 
 ## Custom fields
 
@@ -813,6 +834,11 @@ a list you set.
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
+- The first sync gives the items you made by hand their ticket keys, by name:
+  a task under its own feature, a feature under its objective. Where the
+  tracker or the plan has two of a name in one place, nothing is guessed: the
+  issues come in as new items, the sync says which of yours it left without a
+  key, and *Send changes* makes no issue for those or the tasks under them.
 
 ## Audit log
 
@@ -915,10 +941,16 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   columns to fields: name, ticket key, type, epic/feature, owner, status, dates,
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
-  or row numbers (Smartsheet "Predecessors"). A field is guessed from a column
+  or row numbers (Smartsheet "Predecessors"); *Blocks* and *Successors* give the
+  same links from the other end. A field is guessed from a column
   whose heading is the field's name or holds it as a whole word ("Planned
   start"; `StartDate`, `start_date` and `duedate` count as two words), never from letters inside another word; a date field also needs a
-  column that holds dates. A field with no such column says *Not in file*.
+  column that holds dates. A field with no such column says *Not in file*; only
+  *Name* must have one. A heading the file has more than once says which one is
+  read ("Labels (1 of 3)") or that all are.
+- An Excel workbook of several sheets opens on the first one that has rows, and *Sheet* picks another.
+- What a plan can't hold is left out and the notes say so: a dependency's lag in days (`2FS +2d`; a plan counts lag in
+  steps), a value that isn't one of a custom field's choices, and a number field's value that isn't a number.
 - Dates are read one way round per column: if any date in a column starts with
   a number over 12 (`25/03/2027`), the whole column is day first; dates with
   dots (`05.03.2027`) are always day first. A date the import can't be sure of
@@ -941,13 +973,15 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   list's *Type* shows the file's own word (an Azure DevOps Epic is "Objective ·
   Epic"), and "Not imported" names only the columns the import doesn't read.
 - A long file opens in about a second: 20,000 rows is fine. The list draws the rows in view and the rest as you scroll;
-  the counts, *Find*, the filters and *Select all* always cover every row. A plan itself gets slow to open from about
+  the counts, *Find*, the filters and *Select all* always cover every row. *Page Down* and *Page Up* move through the
+  list a screen at a time with the focus on a row in view, and a screen reader hears each row's place in the whole list. A plan itself gets slow to open from about
   10,000 items, and the notes say so before you import; one that would have more than 40,000 items can't open, so
   *Import* stays off until fewer rows are ticked (*Hide done*, a type, or *Find* and *Unselect shown*).
 - A CSV is read by what its bytes are, in every browser the same: UTF-8 (with or without a byte-order mark), UTF-16
   (Excel's "Unicode Text") and, when the file is not UTF-8, Windows-1252, which is what Excel on Windows writes for
   plain "CSV (Comma delimited)". So Zoë, José and Müller keep their letters. The line above the column choices says
   how the file was read; if a Windows-1252 reading shows wrong letters, save the file as "CSV UTF-8" and choose it again.
+  A UTF-8 file with a few damaged characters is still read as UTF-8: those show as � and the notes count them.
 - A file that isn't what it says is refused in plain words, and nothing is imported: an image or other file that
   isn't text under a `.csv` name, an `.xlsx` that isn't a workbook, a `.json` that isn't a plan file. A CSV that ends
   inside a quoted cell (an export that was cut off) keeps the rows above it, and the notes say how many lines could
@@ -963,7 +997,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   `relyk-chains-backup-YYYY-MM-DD.json`. Importing that file lists its plans first, each with a box: plans already in
   your list start unticked (restoring one makes a second copy), and plans that can't be read are greyed out. *Restore*
   brings back the ticked ones as new plans and says how many came back and which couldn't be read. Plan exports (*Download plan (JSON)*,
-  *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`.
+  *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`, with the name's letters in any alphabet.
 - *Settings* (Plan settings, shared by everyone) > *Item IDs* switches features and tasks from outline
   numbers (`1.2.3`) to their ticket keys (`UDM-123`) everywhere, CSV export
   included. Items without a key keep their number.
@@ -1036,19 +1070,35 @@ items take the file's names, owners, dates, status and release, and gain any
 new links. They are not moved to another feature or objective, and items that
 are not in the file are left alone. A link that would make a loop with the
 links already in the plan (A waits on B, B on C, C on A) is left out, and the
-notes under the preview count it: "1 link would make a loop and will be skipped."
+notes under the preview name it: "1 link would make a loop and will be skipped:
+UDM-11 waits on UDM-22." So is a task that waits on itself.
 Into this plan, each row says *New*, *Updates 1.2.3* or *No change*, and *Only
 new* unticks and hides the rows already in the plan, so nothing there changes.
 A new row whose feature is already in the plan still goes under it, and a new
-task that waits on a task already in the plan keeps that link. The summary and
+task that waits on a task already in the plan keeps that link, whether that task
+is another row of the file or not in the file at all: a ticket key in *Depends
+on* or *Blocks* that no row has is looked up in the plan. One that is in neither
+is skipped and counted. The summary and
 the message after Import count the items that change, not the ones that only
 match ("Nothing to add, nothing to update." when the plan already has the file
-as it is). A ticket key matched in another case (`udm-11` for UDM-11) stays as
+as it is; *Import* is then off). A ticket key matched in another case (`udm-11` for UDM-11) stays as
 the plan writes it. A task the file moves out of Done loses its actual end, and
 one moved back to not started its actual start too, as when you change the
-status yourself. A row whose ticket key is on another kind of item in the plan
+status yourself; an empty Status cell leaves the status as it is. A row whose ticket key is on another kind of item in the plan
 (an epic in the file, a task in the plan) says *New: key in use (task)*: it
 comes in as a new item unless you untick it.
+
+**Items with the same name.** Into this plan, a ticket key says which item a row
+is. Without one, a name does, when the file and the plan each have it once: for a
+task or feature in the same place, for a milestone, external or objective
+anywhere. When either has more of that name, a row from the plan's own CSV
+download is matched by its outline number (`1.2.3`, `M2`), if the file has as many
+as the plan and no row now reads the same as another of them; a row with no number
+only by being the same as exactly one of them. Any other row says *Several
+match*: nothing is changed or added for it or for new rows under it (*Skipped*),
+and a note counts them. To import them, give the items different names, or each
+the same ticket key in the plan and in the file. Rows under such an objective or
+feature can also be given a place in *Goes under*.
 
 **Adding to a plan.** Into this plan, a feature or objective the file names
 goes into the plan's one with the same ticket key, or the same name when only
@@ -1119,7 +1169,8 @@ finish-to-start links. It does not hold, and the dialog's notes say so: an
 external's state (committed, at risk, blocked), team and ticket; a milestone's
 target; where milestones and externals sit under a feature; each release's
 target, status, date and notes; link types other than finish-to-start, lag,
-link notes and blocked links; the External blocker text; feature colours, pins
+link notes and blocked links; the External blocker text; a space in a label
+(it comes back as a dash); feature colours, pins
 and the priority order; and statuses of your own and custom field values when
 the plan you import into doesn't have them. To copy a whole plan, use *More* >
 *Download* > *Plan file (JSON)*.
@@ -1134,7 +1185,13 @@ hold the whole plan either: statuses of your own and custom fields the plan you
 import into doesn't have, where milestones and externals sit under a feature,
 feature colours, pins, the priority order, earliest steps, the Decision log,
 Risks & issues, the roadmap and the plan's settings are not in it, and the
-dialog's notes say so.
+dialog's notes say so. Imported into the plan it came from (*This plan*), it
+changes only what you changed in the sheet: a milestone or external under a
+feature is found by its name and stays where it is. An import doesn't
+change a release the plan has: when one differs in the sheet, a note says which.
+*Target text or team* is a milestone's or release's own words for when, or an
+external's team; a CSV from before, where that column is headed *Target*, still
+reads.
 
 ## Portfolio
 
