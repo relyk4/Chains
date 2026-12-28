@@ -307,7 +307,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       if (!v) return err(404, "Version not found");
       const lk = needFields(me, r, loads(r.data), loads(v.data));
       if (lk) return lk;
-      const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
+      // The page says when in its own time zone and style; without it, the server's.
+      const when = get(b, "when");
+      const note = `Restored version from ${typeof when === "string" && strip(when) ? head(strip(when), 40) : strftime("%b %e %I:%M %p", v.ts)}`;
       const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];
     }

@@ -86,7 +86,7 @@
    settings). Its header (.panel-hd, from panelHd()) stays in view while the panel scrolls. Width is a per-viewer preference
    set by dragging the panel's left edge (.drh, sizes.js): --drw / --hpw on <html>, kept between the default --dr-min (440px, state/sizes.ts) and
    70% of the window, and never wider than the window. */
-.panel,.drh,.board,.pk-body{--pw:min(100%,max(var(--dr-min),min(var(--drw,var(--dr-min)),70vw)))}
+.panel,.drh,.board,.pk-body,.toolbar,.appbar{--pw:min(100%,max(var(--dr-min),min(var(--drw,var(--dr-min)),70vw)))}
 .panel.aux,.panel.aux+.drh{--pw:min(100%,max(var(--dr-min),min(var(--hpw,var(--dr-min)),70vw)))}
 .panel{position:fixed;top:0;right:0;bottom:0;z-index:var(--z-panel);width:var(--pw);overflow:auto;padding:0 var(--s5) 40px;background:var(--bg);border-left:1px solid var(--rim);transform:translateX(105%);visibility:hidden;transition:transform var(--dur) ease-out,visibility 0s var(--dur);container-type:inline-size}
 .panel.aux{z-index:var(--z-panel-aux)}
@@ -129,6 +129,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .btn.dlg-x{position:absolute;top:var(--s3);right:var(--s3)}
 .dlg:has(>.dlg-x) :is(:not(.hol-hd)>h2:first-child,.hol-hd){padding-right:var(--ctl)}
 .dlg>p{margin:0 0 var(--s3);color:var(--mute)}
+/* A dialog's own error line keeps the error colour (#847). */
+.dlg>.ferr{color:var(--red)}
 .dlg textarea{height:min(46vh,360px);font:var(--t-sm)/1.4 var(--mono);background:var(--pane)}
 .dlg .panel-hd{position:static;margin:0;padding-left:var(--s5)}
 .dlg .panel-hd h2{color:var(--ink);font-size:var(--t-xl);font-weight:var(--w-bold)}
@@ -163,6 +165,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .chip.lab{max-width:12em;border-color:var(--lc);background:color-mix(in srgb,var(--lc) 12%,var(--bg));color:var(--ink)}
 .labed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
 .labed .chip.lab{display:inline-flex;align-items:center;gap:var(--s1)}
+.labed .chip.lab>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .labed input{flex:1;min-width:8em}
 .chip.dir{border-color:var(--mark-quiet);font-weight:var(--w-bold)}
 .chip.dir.fdn{background:var(--mark-quiet);color:var(--bg)}
@@ -223,6 +226,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 @media(hover:hover){.lt-view:hover{border-color:var(--mute)}}
 .lt-chip{max-width:var(--lt-chip-w);cursor:pointer;font:inherit;font-size:var(--t-xs);font-weight:var(--w-medium)}
 @media(hover:hover){button.lt-chip:hover{border-color:var(--accent);color:var(--accent)}}
+/* A saved report's link: its name as text, since it opens nothing. */
+.lt-was{font-weight:var(--w-medium)}
 .lt-chip.gone{border-color:var(--line);background:var(--pane);color:var(--mute);cursor:default}
 .lt-pop{min-width:var(--lt-pop-min);max-width:min(var(--lt-pop-w),calc(100vw - var(--s4)*2));padding:var(--s1) 0}
 .lt-o{display:flex;align-items:baseline;gap:var(--s3);padding:var(--s2) var(--s3);cursor:pointer;font-size:var(--t-sm)}
@@ -340,7 +345,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .kpi.bad b{color:var(--red)}
 
 /* Toast: a short message at the bottom, gone after a few seconds. */
-.toast{position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);z-index:var(--z-toast);max-width:min(560px,92vw);padding:var(--s3) var(--s5);border-radius:var(--r-2);background:var(--mark);color:var(--bg);box-shadow:var(--e2)}
+.toast{position:fixed;left:50%;bottom:var(--s6);transform:translateX(-50%);z-index:var(--z-toast);max-width:min(560px,92vw);overflow-wrap:anywhere;padding:var(--s3) var(--s5);border-radius:var(--r-2);background:var(--mark);color:var(--bg);box-shadow:var(--e2)}
 .toast[hidden]{display:none}
 .toast-act{margin-left:var(--s3)}
 /* Saving failed (#618): a lasting toast at the top, over the panels that cover the save dot. */
@@ -373,6 +378,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .bulk-n{padding:0 var(--s2);font-weight:var(--w-medium);white-space:nowrap}
 .bulk-f{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s2)}
 .bulk-f .field{margin-top:0}
+.bulk-set{display:contents}
 /* Context menus (surfaces/ContextMenus.tsx): the .menu shell at the pointer, opened through a zero-size anchor. */
 .cm-anchor{position:fixed;top:0;left:0;width:0;height:0;overflow:hidden}
 .menu .cm-hd{margin:0;padding:var(--s2) var(--s3);font-size:var(--t-xs);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -418,6 +424,7 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .tok-can{display:flex;align-items:flex-start;gap:var(--s2)}
 .tok-can .ico{flex:none;color:var(--mute);margin-top:var(--s1)}
 .tok-exp{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+.tok-exp>.ferr{flex-basis:100%}
 .acc-own{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3)}
 .acc-own .ico{color:var(--mute)}
 .acc-own .btn{margin-left:auto}
