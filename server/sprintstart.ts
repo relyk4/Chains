@@ -9,7 +9,8 @@ import { CFG } from "./config";
 import { stale } from "./people";
 import { err, type Reply } from "./routes";
 import { mayPriv, seesSprints } from "./privs";
-import { NOT_ALLOWED, NOT_SPRINTS, overlap, ownSprint, saveSprint, sprintById, sprintFields, sprintJson, sprintList, sprintRec, teamArg, type SprintRow } from "./sprints";
+import { NOT_ALLOWED, NOT_SPRINTS, overlap, ownSprint, saveSprint, sprintById, sprintFields, sprintJson, sprintList, sprintRec, type SprintRow } from "./sprints";
+import { teamForChange } from "./teamscope";
 import { byHand, sprintState, stated, takeOver } from "./sprintstate";
 
 const BY_DATES = "This team's sprints start and close by their dates. Switch the team to By hand first";
@@ -74,10 +75,8 @@ function reopen(con: Database, me: Person, s: SprintRow): Reply {
 /** PUT /api/sprints/mode {team_id, by_hand}: whether the team starts and closes its sprints by hand. */
 function modeRoute(method: string, b: Dict, con: Database, me: Person): Reply {
   if (method !== "PUT") return err(404, "Unknown endpoint");
-  const team = teamArg(b.team_id, me);
-  if (Array.isArray(team)) return team;
-  if (team === null) return err(400, "You are not on a team, so there are no sprints to set");
-  if (!con.query("SELECT 1 FROM teams WHERE id=?").get(team)) return err(404, "Team not found");
+  const team = teamForChange(con, me, b.team_id, "there are no sprints to set");
+  if (typeof team !== "number") return team;
   if (!can(me, "team", { team_id: team })) return err(403, NOT_ALLOWED);
   if (typeof b.by_hand !== "boolean") return err(400, "by_hand must be true or false");
   if (byHand(con, team) !== b.by_hand) {
