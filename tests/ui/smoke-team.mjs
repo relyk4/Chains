@@ -1663,6 +1663,13 @@ try {
     const P = (await api(MO, 'GET', 'plans/' + pl.id)).data, it = id => P.items.find(i => i.id === id);
     ok(it('t1').owner === 'Sam Member' && it('t1').ownerId === ids[SAM] && it('t2').owner === 'Zed' && it('t2').ownerId === undefined, 'a person\'s name typed in the Grid links the task to them; other text stays text: ' + JSON.stringify([it('t1').ownerId, it('t2').ownerId]));
     ok((await api(SAM, 'GET', 'inbox')).entries.some(e => e.kind === 'assign' && e.plan.id === pl.id && e.items.some(i => i.id === 't1')), 'the person typed in the Grid\'s Owner cell gets the assignment in their Inbox');
+    // #825: the selection bar's Owner box does the same, for a task that was another person's too
+    for (const c of ['1.1.1', '1.1.2']) cell(c, 'owner').parentNode.querySelector('td.rn').dispatchEvent(new E.w.MouseEvent('click', {bubbles: true, cancelable: true, shiftKey: true}));
+    await settle(); E.$('#bulk-ow-btn').click(); await settle();
+    const offers = [...E.d.getElementById(E.$('#bulk-ow-in').getAttribute('list'))?.options ?? []].some(o => o.value === 'Pat Manager');
+    E.typeTo(E.$('#bulk-ow-in'), 'Pat Manager'); await settle(); E.$('#bulk-ow-go').click(); await saved();
+    const P2 = (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
+    ok(offers && P2.length === 2 && P2.every(i => i.owner === 'Pat Manager' && i.ownerId === ids[PAT]), 'the selection bar\'s Owner box offers the people and links every selected task to the one typed (#825): ' + JSON.stringify(P2.map(i => i.ownerId)));
     E.close()}
 
   // field locks (#629): a Board move or Gantt drag a lock refuses says the lock's message, never that it moved
