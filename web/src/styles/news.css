@@ -19,4 +19,12 @@ body:has(.ov) .news-card{display:none}
 .news-pic img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-md);background:var(--wash)}
 .news-pic .btn{position:absolute;right:var(--s2);bottom:var(--s2);background:var(--raised)}
 @media(max-width:600px){.news-card{right:var(--s4);bottom:var(--s4)}}
-@media print{.news-card{display:none}}
+.tour-ring{position:fixed;z-index:var(--z-lift);pointer-events:none;border-radius:var(--r-md);outline:2px solid var(--accent);outline-offset:3px;box-shadow:0 0 0 7px var(--accent-soft)}
+.tour-ring.none{left:50%;top:15vh;width:0;height:0;outline:0;box-shadow:none}
+.menu.tour{gap:var(--s2);width:min(var(--news-w),calc(100vw - 2*var(--s4)));min-width:0;padding:var(--s4)}
+.tour-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s2)}
+.tour-hd>h2{margin:0;font-size:var(--t-lg)}
+.tour>p{margin:0;overflow-wrap:anywhere}
+.tour>.btns{align-items:center;margin-top:var(--s1)}
+body:has(.ov) :is(.tour,.tour-ring){display:none}
+@media print{.news-card,.tour,.tour-ring{display:none}}
