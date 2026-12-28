@@ -25,6 +25,7 @@ import { CAL_SCHEMA } from "./calimport";
 import { COMMENTS_SCHEMA } from "./comments";
 import { SESSIONS_SCHEMA } from "./accounts";
 import { INBOX_SCHEMA } from "./inbox";
+import { initNews } from "./news";
 import { FILES_SCHEMA } from "./attachments";
 import { TOKENS_SCHEMA } from "./tokens";
 import { dumps, truthy, type Dict } from "./compat";
@@ -296,6 +297,7 @@ export function initDb(): boolean {
     // A kept flag's available SP when it was kept (#587), so a team holiday that lowers it re-raises the flag; null:
     // kept before this, which holds on the OOO day count alone.
     addColumn(c, "capacity_ack", "ack_available_sp", "REAL");
+    initNews(c); // reads people.last_seen, added above
     old = {};
     for (const r of c.query("SELECT id,token FROM integrations WHERE token!=''").all() as { id: string; token: string }[]) {
       old[r.id] = r.token;

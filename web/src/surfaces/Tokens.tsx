@@ -2,13 +2,14 @@
 // only while the module is on and you may use it. The secret shows once, in the dialog that made it, as the calendar
 // feed's address does (Subscribe.tsx): the server keeps only its hash.
 import { useEffect, useState, type FormEvent } from 'react';
-import { dayNum, isoDay, today } from '../../../shared/dates';
+import { dayNum, isoDay, today, yearDay } from '../../../shared/dates';
 import { ago, toast } from '../state/store';
 import { people, type Role } from '../state/team';
 import { allTokens, makeToken, myTokens, revokeToken, type OwnedToken, type Token } from '../state/tokens';
 import { Field, Form, FormError, Submit, Text, useSend, val } from '../ui/authForm';
 import { Confirm } from '../ui/Confirm';
 import { Segmented } from '../ui/controls';
+import { CopyField } from './CopyField';
 import { DateField } from '../ui/DateField';
 import { DialogShell } from '../ui/Dialog';
 import { Ico } from '../ui/Icon';
@@ -16,26 +17,14 @@ import { Empty, Skeleton } from '../ui/parts';
 
 const ROLE_AS: Record<Role, string> = { admin: 'an admin', pm: 'a PM', member: 'a member' };
 const ROLE_NAME: Record<Role, string> = { admin: 'Admin', pm: 'PM', member: 'Member' };
-/** A YYYY-MM-DD day as "Mar 21, 2027". */
-const longDay = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 /** How long a new token lasts unless you pick another day. */
 const DEFAULT_DAYS = 90;
 
 /** The secret, once: Copy, the warning that it won't be shown again, and where a program sends it. */
 function Secret({ secret }: { secret: string }) {
-  const [copied, setCopied] = useState(false), [err, setErr] = useState('');
-  const copy = () => {
-    // navigator.clipboard is missing on plain-http pages reached by IP, so a missing API fails like a refusal.
-    Promise.resolve().then(() => navigator.clipboard.writeText(secret)).then(() => { setCopied(true); setErr('') }, () => setErr('Copy didn\'t work here: select the token and copy it yourself.'));
-  };
   const mcp = location.origin + '/ext/mcp', base = location.origin + '/ext/api/';
   return <>
-    <label className="field">Your token<span className="feed-row">
-      <input id="tok-secret" readOnly value={secret} onFocus={e => e.currentTarget.select()} />
-      <button type="button" className="btn" id="tok-copy" onClick={copy}><Ico n={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}</button>
-    </span></label>
-    <p className="hint" id="tok-once">Copy it now; for safety it won't be shown again. Anyone who has it can act as you until it expires or you revoke it.</p>
-    {err ? <p className="ferr" role="alert">{err}</p> : null}
+    <CopyField id="tok-secret" btnId="tok-copy" label="Your token" what="token" value={secret}><p className="hint" id="tok-once">Copy it now; for safety it won't be shown again. Anyone who has it can act as you until it expires or you revoke it.</p></CopyField>
     <label className="field">Address for an AI app (MCP)<input id="tok-mcp" readOnly value={mcp} onFocus={e => e.currentTarget.select()} /></label>
     <label className="field">Address for scripts (the API)<input id="tok-base" readOnly value={base} onFocus={e => e.currentTarget.select()} /></label>
     <p className="hint">The app or script sends the token as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
@@ -101,7 +90,7 @@ function Table({ id, list, onRevoke }: { id: string; list: (Token | OwnedToken)[
       {'person' in t ? <><td>{t.person.name}</td><td className="tok-opt">{t.person.role ? ROLE_NAME[t.person.role] : ''}</td></> : null}
       <td>{t.name}</td>
       <td className="tok-opt">{ago(t.created)}</td>
-      <td>{t.expires === null ? 'Never' : t.expired ? `Expired ${longDay(t.expires)}` : longDay(t.expires)}</td>
+      <td>{t.expires === null ? 'Never' : t.expired ? `Expired ${yearDay(t.expires)}` : yearDay(t.expires)}</td>
       <td className="tok-opt">{t.last_used === null ? 'Not yet' : ago(t.last_used)}</td>
       <td><button className="btn sm quiet danger" data-tok-revoke={t.id} aria-label={`Revoke ${t.name}${'person' in t ? `, ${t.person.name}'s` : ''}`} onClick={() => onRevoke(t)}>Revoke</button></td>
     </tr>)}</tbody>
