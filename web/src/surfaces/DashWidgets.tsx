@@ -12,7 +12,7 @@ import { useTeamSprints } from '../state/sprints';
 import { moduleOn, people } from '../state/team';
 import { useLoad } from '../state/useLoad';
 import { Ico } from '../ui/Icon';
-import { Empty, LoadState, Skeleton } from '../ui/parts';
+import { Empty, LoadState } from '../ui/parts';
 import { BurnView, useBurn } from './Burndown';
 import { PinnedFlow } from './Metrics';
 import { Velocity } from './Velocity';
@@ -61,10 +61,11 @@ function Burn({ id, name, rev, items, team, unit }: { id: string; name: string; 
   const sp = useTeamSprints(team), l = sp.data, day = todayOf();
   const s = l ? activeSprint(l.sprints, day) ?? l.sprints.filter(x => stateOf(x, day) !== 'planned').at(-1) ?? null : null;
   const ref = useMemo(() => ({ id, rev, items }), [id, rev, items]);
-  const b = useBurn(s, day, unit, ref);
-  if (sp.err) return <LoadState of={sp} what="the team's sprints" />;
-  if (l && !s) return <Empty icon="calendar">The team has no sprint that has started yet. Plan one in the Calendar.</Empty>;
-  return b ? <BurnView b={b} mode="down" plan={name} /> : b === null ? <Empty icon="calendar">The burndown starts on the sprint's first day.</Empty> : <Skeleton size="fill" label="Loading the sprint" />;
+  const { b, log } = useBurn(s, day, unit, ref);
+  if (!l) return <LoadState of={sp} what="the team's sprints" size="fill" />;
+  if (!s) return <Empty icon="calendar">The team has no sprint that has started yet. Plan one in the Calendar.</Empty>;
+  return b === null ? <Empty icon="calendar">The burndown starts on the sprint's first day.</Empty>
+    : <><LoadState of={log} what="the plan's history" size="fill" />{b ? <BurnView b={b} mode="down" plan={name} /> : null}</>;
 }
 
 /** The plan's tasks by status, as the plan summary's bar, with what's done, blocked and late. */

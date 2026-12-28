@@ -93,7 +93,7 @@ export function Skeleton({ label, size = 'block', className, ...rest }: Pass & {
 
 /** Waiting for `of` (state/useLoad.ts), or why it failed with Try again, over what an earlier read brought; nothing once it
  *  is in. what: as in "Couldn't load the workload". */
-export function LoadState({ of, what, size, ...rest }: Pass & { of: { data: unknown; err: string; busy: boolean; retry: () => void }; what: string; size?: 'block' | 'fill' }) {
+export function LoadState({ of, what, size, ...rest }: Pass & { retryId?: string; of: { data: unknown; err: string; busy: boolean; retry: () => void }; what: string; size?: 'block' | 'fill' }) {
   return of.err ? <ErrorRetry {...rest} busy={of.busy} onRetry={of.retry}>{`Couldn't load ${what}: ${of.err}`}</ErrorRetry>
     : of.data === null ? <Skeleton label={`Loading ${what}`} size={size} /> : null;
 }
