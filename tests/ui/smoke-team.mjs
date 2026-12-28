@@ -113,9 +113,18 @@ try {
     const N = await page(NIA, html);
     ok(none(N) && (await plans(NIA)).length === 0 && (await plans(ADA)).map(p => p.id).join() === sp.id, 'someone who has had their starter plan and has no plans gets the empty state; no plan is made for them');
     // Given a plan, it opens at the page's next check. Taken away again (her last), the page says why and makes none.
+    const team = (await api(MO, 'GET', 'people')).find(p => p.id === ids[MO]).team_id, from = asked.length;
+    await api(ADA, 'PATCH', `plans/${sp.id}`, {team});
     await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: [{person: ids[NIA], level: 'edit'}]});
     await N.refresh(); await until(() => N.$(`#plans .rli.on[data-plan="${sp.id}"]`) && N.$('#ttl')?.value === 'Sample plan', 'the plan shared with Nia to open'); await saved();
     ok(!N.$('#noplans') && N.$('#rail-rel'), 'a plan shared with someone who had none opens by itself');
+    // In a team's plan, on no team: the page knows she can't see that team's sprints and doesn't ask (#968).
+    const askedFor = () => asked.slice(from).some(u => u.includes(`/api/sprints?team=${team}`)), setNia = b => api(ADA, 'PATCH', `people/${ids[NIA]}`, b);
+    await settle();
+    ok(!askedFor(), 'someone on no team has a team\'s plan open without the page asking for sprints it would be refused');
+    await setNia({privs: [{team_id: team, priv: 'sprints'}]}); await N.refresh();
+    ok(await until(askedFor, 'the team\'s sprints'), 'given that team\'s sprints to manage, she gets them');
+    await setNia({privs: []}); await api(ADA, 'PATCH', `plans/${sp.id}`, {team: sp.team ?? null}); await N.refresh();
     await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: []});
     await N.refresh(); await until(() => none(N), 'the page to leave Nia\'s last plan');
     ok(/^Sample plan was deleted, or you no longer have access to it/.test(N.$('#toast')?.textContent ?? '') && (await plans(ADA)).map(p => p.id).join() === sp.id, 'losing her last plan shows the empty state and says why; no Untitled plan is made');

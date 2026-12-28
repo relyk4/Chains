@@ -2,7 +2,7 @@
 // change log (model/forecast.ts), and a dashed projection to the day it finishes at the pace of its last 6 whole weeks,
 // against the release's due date, and the features due after it (#557). Plain SVG (no chart library, AGENTS.md rule 1).
 import { useId, useMemo, useState } from 'react';
-import { dayNum, isoDay, labelRoom, monDay, weekday } from '../../../shared/dates';
+import { dayNum, isoDay, monDay, weekday } from '../../../shared/dates';
 import { localStart } from '../model/burndown';
 import { fd } from '../model/core';
 import { grpFlagT, grpLate } from '../model/grpDates';
@@ -12,7 +12,7 @@ import type { Computed, RelStat } from '../model/types';
 import { round1 } from '../model/velocity';
 import { usePlanHistory } from '../state/burndown';
 import { usePlan } from '../state/hooks';
-import { Axis, FRAME, scale } from '../ui/chartAxis';
+import { Axis, FRAME, scale, textW } from '../ui/chartAxis';
 import { useChartWidth } from '../ui/chartWidth';
 import { Segmented } from '../ui/controls';
 import { Empty, SectionHead, Skeleton } from '../ui/parts';
@@ -72,22 +72,21 @@ function say(left: number, pace: number, finish: string | null, due: number | nu
 
 /** The chart of `shown`, the weeks of f with work in the release (at least two), and the projection to `fin`. */
 function FcChart({ f, shown, fin, due, T }: { f: Forecast; shown: readonly FcPoint[]; fin: number; due: number | null; T: number }) {
-  const id = useId(), [fig, w] = useChartWidth(W, LEFT * 8), skip = f.points.length - shown.length;
+  const id = useId(), [fig, w] = useChartWidth(W, LEFT * 8);
   const a = dayNum(shown[0]!.at)!, b = Math.max(T, fin, due ?? T) + 3;
   const { ticks, y } = scale(Math.max(...shown.map(p => p.remaining))), x = (d: number) => LEFT + (w - LEFT - RIGHT) * (d - a) / (b - a);
   const pts = shown.map(p => [dayNum(p.at)!, p.remaining] as const), now = pts[pts.length - 1]!;
-  const every = Math.max(1, Math.ceil(labelRoom(64, ...shown.map(p => p.at)) / ((w - LEFT - RIGHT) * 7 / (b - a))));
-  const labels = shown.slice(0, -1).filter((_, i) => (FC_WEEKS - 1 - i - skip) % every === 0);
+  const labels = shown.slice(0, -1).map(p => ({ x: x(dayNum(p.at)!), t: monDay(p.at) }));
+  // Where the finish date has no room beside its point it goes along the foot with the other dates, clear of the projection.
+  const finT = monDay(isoDay(fin)), foot = !!now[1] && x(fin) + 4 + textW(finT) > w;
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Remaining ${UNIT_NAME[f.unit]} per week, with the projected finish`}>
-      <Axis w={w} ticks={ticks} y={y} labels={labels.map(p => ({ x: x(dayNum(p.at)!), t: monDay(p.at) }))} />
+      <Axis w={w} ticks={ticks} y={y} labels={labels} keep={foot ? { x: x(fin), t: finT } : undefined} />
       {due !== null ? <g><line className="relfc-due" x1={x(due)} x2={x(due)} y1={TOP} y2={H - BOTTOM} /><text className="vel-ax" x={x(due) + (x(due) < LEFT * 4 ? 4 : -4)} y={TOP - 4} textAnchor={x(due) < LEFT * 4 ? 'start' : 'end'}>{`Due ${monDay(isoDay(due))}`}</text></g> : null}
       <path className="burn-left" d={pts.map(([d, v], k) => `${k ? 'L' : 'M'}${x(d)},${y(v)}`).join('')} data-tip="Remaining" data-tipat="" />
       {now[1] ? <g><path className="burn-ideal" d={`M${x(now[0])},${y(now[1])}L${x(fin)},${y(0)}`} data-tip="Projection" data-tipat="" />
         <circle className="relfc-fin" cx={x(fin)} cy={y(0)} r="4" />
-        {/* Near the right edge the finish date moves down to the date row and reads leftwards, clear of the projection. */}
-        {x(fin) > w - LEFT * 2 ? <text className="vel-ax" x={x(fin) + 4} y={H - 8} textAnchor="end">{monDay(isoDay(fin))}</text>
-          : <text className="vel-ax" x={x(fin) + 4} y={y(0) - 6}>{monDay(isoDay(fin))}</text>}</g> : null}
+        {foot ? null : <text className="vel-ax" x={x(fin) + 4} y={y(0) - 6}>{finT}</text>}</g> : null}
     </svg>
     <figcaption className="vel-key"><span><svg className="vel-sw" viewBox="0 0 10 10" aria-hidden="true"><line className="burn-left" x1="0" y1="5" x2="10" y2="5" /></svg>Remaining</span>
       <span><svg className="vel-sw" viewBox="0 0 10 10" aria-hidden="true"><line className="burn-ideal" x1="0" y1="5" x2="10" y2="5" /></svg>Projected at the recent pace</span>

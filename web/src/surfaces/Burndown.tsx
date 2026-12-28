@@ -7,7 +7,7 @@ import { burndown, idealLine, localStart, UNIT_NAME, type Burn, type BurnUnit } 
 import type { LogRow } from '../model/history';
 import type { Item } from '../model/types';
 import { round1 } from '../model/velocity';
-import { labelRoom, monDay } from '../../../shared/dates';
+import { monDay } from '../../../shared/dates';
 import type { Closed } from '../../../shared/sprintstate';
 import { historySince, type PlanRef } from '../state/burndown';
 import { usePlan, useStore } from '../state/hooks';
@@ -77,7 +77,7 @@ function BurnChart({ b, mode, id }: { b: Burn; mode: BurnMode; id: string }) {
   const n = b.days.length, { ticks, y } = scale(Math.max(...b.points.map(p => p.scope)), F);
   const x = (k: number) => LEFT + (w - LEFT - RIGHT) * (n > 1 ? k / (n - 1) : 0.5);
   const line = (vs: number[]) => vs.map((v, k) => `${k ? 'L' : 'M'}${x(k)},${y(v)}`).join('');
-  const every = Math.max(1, Math.ceil(labelRoom(56, ...b.days) / ((w - LEFT - RIGHT) / Math.max(1, n - 1)))), u = UNIT_NAME[b.unit];
+  const u = UNIT_NAME[b.unit];
   const series = mode === 'down'
     ? [{ c: 'burn-ideal', l: 'Ideal', d: line(idealLine(b)) }, { c: 'burn-left', l: 'Remaining', d: line(b.points.map(p => p.remaining)) }]
     : [{ c: 'burn-scope', l: 'Scope', d: line(b.points.map(p => p.scope)) }, { c: 'burn-done', l: 'Done', d: line(b.points.map(p => p.done)) }];
@@ -86,7 +86,7 @@ function BurnChart({ b, mode, id }: { b: Burn; mode: BurnMode; id: string }) {
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg burn-chart" id={id} width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img"
       aria-label={`${mode === 'down' ? 'Remaining' : 'Scope and done'} ${u} per working day of ${b.sprint}`}>
-      <Axis w={w} ticks={ticks} y={y} f={F} labels={b.days.flatMap((d, i) => (n - 1 - i) % every === 0 ? [{ x: x(i), t: monDay(d), anchor: i === n - 1 ? 'end' as const : i === 0 ? 'start' as const : undefined }] : [])} />
+      <Axis w={w} ticks={ticks} y={y} f={F} labels={b.days.map((d, i) => ({ x: x(i), t: monDay(d) }))} />
       {series.map(s => <path key={s.c} className={s.c} d={s.d} data-k={s.c} data-tip={s.l} data-tipat="" />)}
       {b.points.map((p, k) => addedAt.has(p.day) ? <circle key={p.day} className="burn-add" cx={x(k)} cy={y(mode === 'down' ? p.remaining : p.scope)} r="4" data-day={p.day}
         data-tip={`${monDay(p.day)}: ${round1(addedAt.get(p.day)!)} ${u} added`} /> : null)}

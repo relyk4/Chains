@@ -56,6 +56,9 @@ export const teamSeq = cell(0);
 /** Is the module on, for you? Off while its access level (#429) keeps it from you; never without a sign-in, where
  * modules don't apply. */
 export const moduleOn = (p: People | null, id: string) => { const m = p?.modules.find(x => x.id === id); return !!m?.on && m.can.includes('view') };
+/** May you see this team's sprints and PIs? Yours, any for an admin, and one whose sprints you may manage (#748): the
+ * server's seesSprints(), so a page needn't ask only to be refused. */
+export const seesSprints = (p: People | null, team: number) => !!p && (p.me.role === 'admin' || p.me.team_id === team || !!p.me.privs?.some(g => g.priv === 'sprints' && g.team_id === team));
 /** May you change the module's data (#429)? */
 export const moduleCan = (p: People | null, id: string) => !!p?.modules.find(m => m.id === id)?.can.includes('change');
 

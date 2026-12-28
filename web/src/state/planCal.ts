@@ -7,7 +7,7 @@ import { api, ApiError } from './api';
 import { cell } from './cell';
 import { sprints, sprintTitle, type Pi, type Sprint, type Sprints } from './sprints';
 import { store, toast } from './store';
-import { moduleOn, people } from './team';
+import { moduleOn, people, seesSprints } from './team';
 
 /** The team's PI and sprint names, in date order; titles: a sprint's name with its label (#359), shown in pickers; now:
  * the active sprint, which the Board opens on (#374), null between sprints; upcoming: the sprints not closed (#745),
@@ -20,7 +20,8 @@ export const calNames = cell<CalNames | null>(null);
 
 const byStart = <T extends { start: string | null }>(a: T, b: T) => (a.start ?? '\uffff').localeCompare(b.start ?? '\uffff');
 
-const teamNow = () => { const s = store.get(); return moduleOn(people.get(), 'calendar') ? s.plans.find(p => p.id === s.cur?.id)?.team ?? null : null };
+/** The open plan's team, when you may see its Calendar; without it the fields stay free text, as without a team. */
+const teamNow = () => { const s = store.get(), p = people.get(), team = moduleOn(p, 'calendar') ? s.plans.find(x => x.id === s.cur?.id)?.team ?? null : null; return team !== null && seesSprints(p, team) ? team : null };
 // last: the team loaded or being loaded; undefined after a failed request, so the next store change tries again.
 let asked = 0, last: number | null | undefined = null;
 async function load(team: number | null) {
@@ -37,8 +38,8 @@ async function load(team: number | null) {
       spans: Object.fromEntries(l.sprints.map(s => [s.name, { start: s.start, end: s.end }])), goals: Object.fromEntries(l.sprints.flatMap(s => s.goal ? [[s.name, s.goal]] : [])), list: ss, canEdit: l.can_edit, byHand: !!l.by_hand, piList: l.pis, cadence: !!l.cadence });
   } catch (e) {
     if (n !== asked) return;
-    // Not allowed to see that team's Calendar: the fields stay free text, as without a team. Anything else says so
-    // and is tried again on the next change.
+    // Taken off the team meanwhile, or the team deleted: free text again. Anything else says so and is tried again on
+    // the next change.
     if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return;
     last = undefined;
     toast('Couldn\'t load the plan team\'s PIs and sprints: ' + (e as Error).message);

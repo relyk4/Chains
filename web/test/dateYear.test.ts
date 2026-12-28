@@ -1,6 +1,6 @@
 // Dates show their year when it isn't the current one (#611), and a range over New Year shows both.
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { bareDay, dayPair, labelRoom, monDay, yearOpt, yearPair } from '../../shared/dates';
+import { bareDay, dayPair, monDay, yearOpt, yearPair } from '../../shared/dates';
 import { dn, fd, fdPair, fr, frYear } from '../src/model/core';
 
 const at = (y: number, m = 6, d = 15) => setSystemTime(new Date(y, m - 1, d, 12)), n = (s: string) => dn(s)!;
@@ -31,8 +31,7 @@ test('where the year is always said, it is said once', () => {
     expect([frYear(n('2027-03-02'), n('2027-03-20')), frYear(n('2027-03-02'), n('2027-03-02'))]).toEqual(['Mar 2–20, 2027', 'Mar 2, 2027']);
   }
 });
-test('an instant follows the same rule, and a chart leaves more room for labels with years', () => {
+test('an instant follows the same rule', () => {
   at(2026); const s = (y: number) => new Date(y, 2, 4, 9).getTime() / 1000;
   expect([yearOpt(s(2026)), yearOpt(s(2025))]).toEqual([{}, { year: 'numeric' }]);
-  expect([labelRoom(50, '2026-03-04'), labelRoom(50, '2026-12-28', '2027-01-04')]).toEqual([50, expect.closeTo(110)]);
 });
