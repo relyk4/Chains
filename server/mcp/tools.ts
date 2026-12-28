@@ -22,6 +22,7 @@ import { PLAN_ADMIN } from "./planadmin";
 import { PLAN_EDIT } from "./planedit";
 import { PLAN_LOGS } from "./planlogs";
 import { PLAN_NOTES } from "./plannotes";
+import { grantsOf } from "../privs";
 import { PLANS } from "./plans";
 import { PLAN_VIEWS } from "./planviews";
 import { TEAM_TOOLS } from "./team";
@@ -36,8 +37,9 @@ export const TOOLS: readonly Tool[] = [WHOAMI, ...CALENDAR, ...HOLIDAYS, ...SPRI
 
 /** The tools `me` may use now: their role, and the modules that are on and open to them. */
 export function toolsFor(con: Database, me: Person): Tool[] {
-  return TOOLS.filter(t => RANK[me.role] >= RANK[t.role ?? "member"]
-    && (!t.module || (moduleOn(con, t.module) && mayView(con, me, t.module) && (!t.writes || t.viewerWrites || mayChange(con, me, t.module))))
+  const grants = grantsOf(con, me.id), allowed = (t: Tool) => !!t.priv && grants.some(g => g.priv === t.priv);
+  return TOOLS.filter(t => (RANK[me.role] >= RANK[t.role ?? "member"] || allowed(t))
+    && (!t.module || (moduleOn(con, t.module) && mayView(con, me, t.module) && (!t.writes || t.viewerWrites || allowed(t) || mayChange(con, me, t.module))))
     && (!t.offered || t.offered(con)));
 }
 

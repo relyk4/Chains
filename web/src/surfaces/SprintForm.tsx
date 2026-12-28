@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { holidayDates, monDay, workdays } from '../../../shared/dates';
 import { nextSprint } from '../model/nextSprint';
 import { pl, sameName } from '../model/core';
-import { api } from '../state/api';
+import { api, ApiError } from '../state/api';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { useStore } from '../state/hooks';
 import { reloadCal } from '../state/planCal';
@@ -18,8 +18,12 @@ import { dayRange } from './Ooo';
 /** What is around the team's sprints on the page: all of them in date order, its PIs, whether the open plan is this
  * team's (or no team's), and today. */
 export interface Team { all: readonly Sprint[]; pis: readonly Pi[]; ours: boolean; today: string }
-/** A sprint's capacity table as it is now. */
-export const capOf = (s: Sprint) => api<CapTable>('GET', '/api/capacity?sprint=' + s.id);
+/** A sprint's capacity table as it is now; without rows for someone who manages another team's sprints (#748), as they
+ * may not read its capacity. */
+export const capOf = (s: Sprint) => api<CapTable>('GET', '/api/capacity?sprint=' + s.id).catch((e: unknown) => {
+  if (!(e instanceof ApiError) || e.status !== 404) throw e;
+  return { sprint: s, ended: s.state === 'closed', can_edit: false, rows: [], totals: { planned_sp: 0, available_sp: 0, completed_sp: 0, flagged: 0, completed_n: 0, not_counted: 0 } } satisfies CapTable;
+});
 
 /** What Delete's question says around a sprint. Plans keep a sprint as a name on each task, so the server can't count
  * them: the page counts the plan it has open, unless that is another team's plan (ours, #849). */

@@ -28,7 +28,9 @@ export interface Pi { id: number; team_id: number; name: string; ext_id: string 
 export interface Totals { planned_sp: number; available_sp: number; completed_sp: number; flagged: number; completed_n: number; not_counted: number }
 /** The team's sprint cadence (#203): the server keeps the running sprint and the next `ahead` made. */
 export interface SprintCadence extends Cadence { team_id: number; rev: number }
-export interface Sprints { team_id: number | null; can_edit: boolean; cadence: SprintCadence | null;
+/** can_edit: change the sprints, by role or privilege (#748); can_setup: also capacity, PIs, the cadence and how sprints
+ * start, by role alone. */
+export interface Sprints { team_id: number | null; can_edit: boolean; can_setup: boolean; cadence: SprintCadence | null;
   /** The team starts and closes its sprints by hand (#745); missing with no team. */
   by_hand?: boolean; sprints: (Sprint & { totals: Totals })[]; pis: Pi[] }
 /** One person's SP in a sprint; rev 0 until anything is set. ooo_days: their OOO working days in the sprint. From the
@@ -91,7 +93,7 @@ async function loadSprints(): Promise<void> {
   sprints.set(list);
   const pick = capPick.get(), s = list.sprints.find(x => x.id === pick) ?? currentSprint(list.sprints, today());
   const [t, v, j] = await Promise.all([s ? api<CapTable>('GET', '/api/capacity?sprint=' + s.id) : null,
-    list.can_edit && list.team_id !== null ? api<TeamVelocity>('GET', '/api/velocity?team=' + list.team_id) : null,
+    list.can_setup && list.team_id !== null ? api<TeamVelocity>('GET', '/api/velocity?team=' + list.team_id) : null,
     list.team_id !== null ? jiraFor(list.team_id) : null]);
   if (n === asked) { capTable.set(t); perPerson.set(v); jiraSync.set(j?.board_id ? j : null) }
 }

@@ -8,7 +8,7 @@ import type { Database } from "bun:sqlite";
 import { dayNum, today } from "../shared/dates";
 import { DEFAULT_CARRY } from "../shared/pto";
 import { badDays, cleanDays, workingDays, type DaySpec } from "../shared/timeoff";
-import { ROLES, type Person } from "./access";
+import { PRIVS, ROLES, type Person } from "./access";
 import { banking, BANKINGS, defaultAllowance, setBanking, setDefaultAllowance } from "./bank";
 import { logTeamChange } from "./changes";
 import { head, now, strip, type Dict } from "./compat";
@@ -18,6 +18,7 @@ import { optionValue, setOption } from "./modules";
 import { LEVELS, type Level } from "../shared/objectives";
 import { restoreObjectives, restoreVotes } from "./objrestore";
 import { brokenBy, piById, piRec, setMembers, type PiRow } from "./pis";
+import { dropGrants, grantsOf, sameGrants, setGrants } from "./privs";
 import { dateOrNull as day, err, type Reply } from "./routes";
 import { keepEndedCounted, setAck, sprintById } from "./sprints";
 import { exportRetros, restoreRetros } from "./retroBackup";
@@ -36,9 +37,9 @@ export function exportTeamData(con: Database): Dict | null {
   const all = <T>(sql: string) => con.query(sql).all() as T[];
   const ballots = con.query("SELECT x.login, b.value, b.reason FROM pi_ballots b JOIN people x ON x.id=b.person_id WHERE b.pi_id=? ORDER BY x.id");
   const periodBallots = con.query("SELECT x.login, b.value, b.reason FROM period_ballots b JOIN people x ON x.id=b.person_id WHERE b.team_id=? AND b.period=? ORDER BY x.id");
-  // cap_counted (#556): an older reader ignores it, an older file has none.
-  const people = all<Dict>("SELECT p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance, p.cap_counted FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id")
-    .map(p => ({ ...p, cap_counted: p.cap_counted === 1 }));
+  // cap_counted (#556) and privs (#748): an older reader ignores them, an older file has none.
+  const people = all<Dict>("SELECT p.id, p.login, p.name, t.name team, p.role, p.ext_id, p.floating_allowance, p.cap_counted FROM people p LEFT JOIN teams t ON t.id=p.team_id ORDER BY p.id")
+    .map(({ id, ...p }) => ({ ...p, cap_counted: p.cap_counted === 1, privs: all<Dict>(`SELECT t.name team, v.priv FROM person_privs v JOIN teams t ON t.id=v.team_id WHERE v.person_id=${Number(id)} ORDER BY t.id, v.priv`) }));
   // group, pm_group and source (#212): an older reader ignores them, an older file has none.
   // sprint_mode (#745) only for a team that starts and closes its sprints by hand.
   const teams = all<Dict>("SELECT name, ext_id, grp AS \"group\", pm_grp AS pm_group, source, obj_level AS objectives_level, sprint_mode FROM teams ORDER BY id")
@@ -191,10 +192,17 @@ function restorePeople(ctx: Restore): void {
       bump("people", true);
     } else {
       if (own !== undefined && con.query("UPDATE people SET floating_allowance=?, rev=rev+1 WHERE id=? AND floating_allowance IS NOT ?").run(own, id, own).changes) bump("floating", false);
+      const from = (con.query("SELECT team_id FROM people WHERE id=?").get(id) as { team_id: number | null }).team_id;
+      if (from !== team) dropGrants(con, id, from);
       // The admin restoring keeps their own role, so a restore can't lock them out halfway.
       const r = id === me.id ? me.role : role;
       if (con.query("UPDATE people SET name=?, team_id=?, role=?, ext_id=?, rev=rev+1 WHERE id=? AND (name IS NOT ? OR team_id IS NOT ? OR role IS NOT ? OR ext_id IS NOT ?)")
         .run(name, team, r, opt(p.ext_id), id, name, team, r, opt(p.ext_id)).changes) bump("people", false);
+    }
+    // Privileges (#748), as the file has them; an older file has none, so they keep theirs.
+    if (Array.isArray(p.privs)) {
+      const who = personId(login)!, privs = list(p.privs).flatMap(g => { const t = teamId(g.team), priv = PRIVS.find(k => k === g.priv); return t === null || !priv ? [] : [{ team_id: t, priv }] });
+      if (!sameGrants(grantsOf(con, who), privs)) { setGrants(con, who, privs, me.id, ts); if (id !== null) bump("people", false) }
     }
     // Counted toward capacity (#556); an older file has none, so they keep what they have here. Ended sprints keep
     // counting them as before, as on an edit (the file's capacity rows, restored next, say their own).
