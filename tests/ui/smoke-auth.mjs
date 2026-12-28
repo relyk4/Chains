@@ -43,8 +43,24 @@ try {
   ok(A.$('.auth-brand h1')?.textContent === 'Relyk Chains', 'it names the product');
   const cells = [...A.d.querySelectorAll('.otp input:not([type=hidden])')];
   ok(cells.length === 8, 'the setup code has 8 cells');
+  // Everything empty: the code is marked with the other fields, in plain sentences (#693).
+  A.$('#au-go').click(); await settle();
+  ok([...A.d.querySelectorAll('#au-setup .ferr')].map(e => e.textContent).join('|') === 'Enter the setup code|Enter your name|Enter a username|Enter a password|Type the password again', 'an empty setup form says what each field needs: ' + [...A.d.querySelectorAll('#au-setup .ferr')].map(e => e.textContent).join('|'));
   // A wrong code first: the field says so.
   cells.forEach((c, i) => A.typeTo(c, 'ZZZZZZZZ'[i])); await settle();
+  // Backspace empties the box it is pressed in and stays; the arrows move between boxes (#693).
+  const press = async (key) => {A.d.activeElement.dispatchEvent(new A.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})); await settle()};
+  const filled = () => cells.map(c => c.value || '_').join('');
+  cells[3].focus(); await press('Backspace');
+  ok(filled() === 'ZZZZZZZ_' && A.d.activeElement === cells[3], 'Backspace in a setup code box stays in the box: ' + filled());
+  await press('Backspace');
+  ok(filled() === 'ZZZZZZZ_' && A.d.activeElement === cells[2], 'a second one moves back and deletes nothing: ' + filled());
+  cells[3].focus(); await press('Backspace');
+  await press('q');
+  ok(filled() === 'ZZZQZZZ_' && A.d.activeElement === cells[4], 'and the next character goes in there: ' + filled());
+  await press('ArrowLeft');
+  ok(A.d.activeElement === cells[3], 'the left arrow moves a box back');
+  A.typeTo(cells[7], 'Z'); await settle();
   A.typeTo(A.$('#au-setup [name=name]'), 'Ada Admin');
   A.typeTo(A.$('#au-setup [name=login]'), 'ada');
   A.typeTo(A.$('#au-setup [name=password]'), 'correct horse');

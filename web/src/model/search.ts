@@ -64,3 +64,20 @@ export function drawable(S: Plan, C: Computed, view: string, prioRows: boolean, 
   return new Set(rowsVisible(S, C, { prio: view === 'map' && prioRows, col: new Set() })
     .flatMap(r => isItem(r) && !(only && !tlItemDates(C, r).length) ? [r.id] : []));
 }
+
+/** A pick to come back to: an item, release, decision or RAID entry of a plan, a plan, a person or a sprint. */
+export interface Recent { kind: 'item' | 'rel' | 'dec' | 'raid' | 'plan' | 'person' | 'sprint' | 'pi'; id: string; plan?: string; name: string; sub: string; team?: number | null }
+/** The picks as things are now (#687): a plan under its current name, and nothing of a plan that is archived, deleted or
+ * closed to this person (none of those are in plans). nameHere: what an entry of the open plan (cur) is called; null
+ * when it is gone. An item of another plan keeps the name it had: only that plan knows better. */
+export function freshPicks(picks: readonly Recent[], plans: readonly { id: string; name: string }[], cur: string | null, nameHere: (p: Recent) => string | null): Recent[] {
+  const byId = new Map(plans.map(p => [p.id, p.name]));
+  return picks.flatMap((p): Recent[] => {
+    const id = p.kind === 'plan' ? p.id : p.plan;
+    if (id === undefined) return [p];
+    const plan = byId.get(id);
+    if (p.kind !== 'plan' && id === cur) { const name = nameHere(p); return name === null ? [] : [{ ...p, name }] }
+    if (plan === undefined) return [];
+    return [p.kind === 'plan' ? { ...p, name: plan } : { ...p, sub: plan }];
+  });
+}
