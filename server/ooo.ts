@@ -14,7 +14,7 @@ import { CFG } from "./config";
 import { federal, overrides, personHolidays, teamHolidays, workedDays } from "./holidays";
 import { BY_NAME, display, personById, stale } from "./people";
 import { availableIn } from "./sprints";
-import { bank, banking, defaultAllowance, overBank } from "./bank";
+import { bank, banking, defaultAllowance, joinedOf, overBank } from "./bank";
 import { halfDays, optionOn } from "./modules";
 import { outRuns } from "../shared/ownerout";
 import { badDays, cleanDays, entryDays, shiftDays, workingDays, type DaySpec, type DayType } from "../shared/timeoff";
@@ -186,12 +186,15 @@ export function routeOoo(method: string, p: string[], q: Map<string, string>, b:
       .filter(o => daysOf(con, o).some(d => d.day === day && d.type !== "ooo")).map(o => o.person_id)).size;
     // Who worked which federal holidays in the range (#208): working days for them, a plain cell on their row.
     const worked = ps.flatMap(x => [...workedDays(con, x.id, from, to)].map(d => ({ person_id: x.id, day: d })));
+    // The federal holidays in the range from before someone started (#828): not booked as Holiday for them.
+    const feds = [...new Set([from.slice(0, 4), to.slice(0, 4)])].flatMap(x => federal(con, +x)).map(h => h.date).filter(d => d >= from && d <= to);
+    const before = ps.flatMap(x => { const j = joinedOf(con, x.id); return j ? feds.filter(d => d < j).map(d => ({ person_id: x.id, day: d })) : [] });
     return [{
       team_id: team, today: day, tz: CFG.timezone, from, to, out_today: out, out_soon: outSoon(con, own === ids ? ps : rows(con, me, me.team_id), day),
       people: ps.map(x => ({ id: x.id, name: display(x), role: x.role, can_edit: mayEdit(me, x) })),
       // Each entry's working days: weekends and the person's holidays (#104, #208) don't count.
       ooo: list.map(o => ({ ...oooJson(con, o), workdays: workdays(o.start, o.end, personHolidays(con, o.person_id, o.start, o.end)) })),
-      worked, bank: bankView(con, me, ps, year, day), half_days: halfDays(con),
+      worked, before_start: before, bank: bankView(con, me, ps, year, day), half_days: halfDays(con),
     }, 200];
   }
   if (p.length === 1 && method === "POST") {
@@ -261,6 +264,8 @@ function worked(con: Database, me: Person, b: Dict, on: boolean): Reply {
   if (typeof day !== "string") return day;
   const h = federal(con, +day.slice(0, 4)).find(x => x.date === day);
   if (!h) return err(400, "That day isn't a federal holiday");
+  // A day before their start date isn't in their bank (#585), so there is nothing to put back (#828).
+  if (on && day < (joinedOf(con, person.id) ?? "")) return err(400, `${h.name} is before ${display(person)}'s start date, so it isn't one of their Holiday days`);
   // The banking rule (#222) limits marking a day worked; taking one back is always allowed.
   const mode = banking(con);
   if (on && mode === "off") return err(400, `Federal holidays can't be banked on this server, so ${h.name} can't be marked worked.`);

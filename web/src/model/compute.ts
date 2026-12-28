@@ -208,7 +208,7 @@ export function fltN(flt: Flt, ooOn = false, who: Who | null = null) {
 export const fltOn = (flt: Flt, ooOn = false, who: Who | null = null) => fltN(flt, ooOn, who) > 0;
 const mineOn = (flt: Flt, who: Who | null) => flt.mine === true ? !!who : typeof flt.mine === 'string';
 /** Is this item the viewer's for My work: owned by the signed-in person, or by the owner text picked without one? */
-/** Owner text as the Owner filter and My work compare it: trimmed, in any case. */
+/** Owner text, and a task's Team, as they are compared: trimmed, in any case. */
 export const ownKey = (o: string) => o.trim().toLowerCase();
 /** A name's initials for an avatar: the first letter of its first two words (a login splits at @ . _ -). */
 /** Every owner the plan's tasks name, then `extra` (people, saved filter picks), once each in any case as first
@@ -217,6 +217,12 @@ export function planOwners(C: Pick<Computed, 'order'>, extra: readonly string[] 
   const m = new Map<string, string>();
   for (const n of [...C.order.map(t => t.owner), ...extra]) { const k = ownKey(n); if (k && !m.has(k)) m.set(k, n.trim()) }
   return [...m.values()].sort((a, b) => a.localeCompare(b));
+}
+/** Every team the items name, once each in any case as first written (as the Gantt's By team), by name. */
+export function planTeams(items: readonly Pick<Item, 'team'>[]): { key: string; name: string }[] {
+  const m = new Map<string, string>();
+  for (const n of items) { const k = ownKey(n.team); if (k && !m.has(k)) m.set(k, n.team.trim()) }
+  return [...m].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 export const initials = (s: string) => s.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
