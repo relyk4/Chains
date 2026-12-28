@@ -82,7 +82,7 @@ export function Board({ list }: { list: Idea[] }) {
     <div className="id-board" id="id-board">{COLS.map(c => <SortableGroup key={c.k} id={c.k}>{(ids, dropRef, isOver) =>
       <section ref={dropRef} className={'id-col' + (isOver ? ' over' : '')} data-col={c.k} aria-label={c.l}>
         <SectionHead title={c.l} count={ids.length} countLabel={ideasSay(ids.length)} />
-        {ids.length ? <ul className="id-cards">{ids.map(id => { const i = by.get(id); return i ? <BoardCard key={id} i={i} /> : null })}</ul> : <Empty>None</Empty>}
+        {ids.length ? <ul className="cards">{ids.map(id => { const i = by.get(id); return i ? <BoardCard key={id} i={i} /> : null })}</ul> : <Empty>None</Empty>}
       </section>}
     </SortableGroup>)}</div>
   </SortableGroups>;

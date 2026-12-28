@@ -9,24 +9,24 @@ import { applyScenario, compareLive, discardScenario, forkScenario, listScenario
 import { dtFmt, openPlan } from '../state/store';
 import { Confirm } from '../ui/Confirm';
 import { DialogShell } from '../ui/Dialog';
+import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Empty, Skeleton } from '../ui/parts';
 import { BaselineBar } from './Baseline';
 
 export function ScenariosDialog({ onClose }: { onClose: () => void }) {
   const id = useStore(s => s.cur?.id), edit = useCanEdit();
-  const [list, setList] = useState<{ id: string; rows: PlanMeta[] } | null>(null), [name, setName] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [list, setList] = useState<{ id: string; rows: PlanMeta[] } | null>(null), [name, setName] = useState(''), { busy, err, setErr, run } = useBusy();
   useEffect(() => {
     if (!id) return;
     let live = true;
     listScenarios(id).then(rows => { if (live) setList({ id, rows }) }).catch((e: Error) => { if (live) setErr(e.message) });
     return () => { live = false };
-  }, [id]);
+  }, [id, setErr]);
   const rows = list && list.id === id ? list.rows : null;
   const fork = (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true); setErr('');
-    forkScenario(name.trim()).then(onClose, (x: Error) => { setErr(x.message); setBusy(false) });
+    void run(() => forkScenario(name.trim()).then(onClose));
   };
   const open = (sid: string) => { void openPlan(sid).then(ok => { if (ok) onClose() }) };
   return <DialogShell open onClose={onClose} className="sc-dlg" id="sc-dlg" labelledBy="sc-h" dismiss="form" dirty={!!name.trim()}>
