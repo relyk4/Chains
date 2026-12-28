@@ -9,7 +9,7 @@ import { useItemRoute } from './itemRoute';
 import { useSettingsRoute } from './route';
 import { moduleOn, people } from './team';
 
-export type Page = 'settings' | 'item' | 'poker' | 'retro' | 'standup' | 'health' | 'ideas' | 'dashboard' | 'pio' | 'calendar' | 'decisions' | 'raid' | 'report' | 'roadmap' | 'portfolio' | 'plan';
+export type Page = 'settings' | 'item' | 'poker' | 'retro' | 'standup' | 'health' | 'ideas' | 'dashboard' | 'news' | 'pio' | 'calendar' | 'decisions' | 'raid' | 'report' | 'roadmap' | 'portfolio' | 'plan';
 
 export function usePage(): Page {
   const set = useSettingsRoute(), item = useItemRoute() !== null, p = people.use(), decOn = useDecOn(), raidOn = useRaidOn(), repOn = useRepOn(), rmOn = useRmOn();
@@ -24,6 +24,7 @@ export function usePage(): Page {
   if (tool === 'health' && moduleOn(p, 'health')) return 'health';
   if (tool === 'ideas' && moduleOn(p, 'ideas')) return 'ideas';
   if (tool === 'dashboard' && p) return 'dashboard';
+  if (tool === 'news') return 'news';
   if (pio && calOn && moduleOn(p, 'objectives')) return 'pio';
   if (cal && calOn) return 'calendar';
   if (cur && dec && decOn) return 'decisions';
