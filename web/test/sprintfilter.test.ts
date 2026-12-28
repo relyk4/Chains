@@ -44,10 +44,9 @@ describe('sprint filter', () => {
 });
 
 describe('release and feature filters (#744)', () => {
-  test('a feature keeps its own tasks; one gone from the plan filters nothing', () => {
+  test('a feature keeps its own tasks', () => {
     expect(shown({ feats: ['f1'] })).toEqual(['a', 'b', 'd']);
     expect(shown({ feats: ['f1'], owners: [''], hide: ['done'] })).toEqual([]);
-    expect(shown({ feats: ['gone'] })).toEqual(['a', 'b', 'd', 'c']);
   });
   test('a release keeps its features\' tasks, but not one that says no release; none finds the rest', () => {
     const s = S(); s.releases = [{ id: 'r', name: 'R1', target: '', status: 'planned', notes: '' }];

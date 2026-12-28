@@ -19,7 +19,7 @@ import { Metrics } from './Metrics';
 import { tl } from './Timeline';
 import { SaveDot } from './History';
 import { fd } from '../model/core';
-import { FST, fltN, initials } from '../model/compute';
+import { FST, fltN, liveFlt, initials } from '../model/compute';
 import { planSummary } from '../model/summary';
 import { SprintFilter, WhoFilter } from './WhoFilter';
 import { csv, exportText, jiraCsv } from '../model/export';
@@ -199,7 +199,8 @@ function Tabs({ view }: { view: View }) {
 }
 
 function Filter({ C }: { C: Computed }) {
-  const flt = useStore(s => s.v.flt), view = useStore(s => s.v.view);
+  const { S } = usePlan();
+  const flt = liveFlt(S, useStore(s => s.v.flt)), view = useStore(s => s.v.view);
   const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0, c: Record<string, number> = {}; C.order.forEach(t => { c[C.eff[t.id]!] = (c[C.eff[t.id]!] || 0) + 1 });
   const hideSet = (k: string, show: boolean) => { const h = new Set(flt.hide); if (show) h.delete(k); else h.add(k); setFlt({ ...flt, hide: FST.map(f => f[0]).filter(x => h.has(x)) }) };
   const pick = (p: string) => { if (p === 'all') clearFlt(); else setFlt({ ...flt, hide: p === 'done' ? ['done'] : ['ready', 'doing', 'done'] }) };
@@ -320,7 +321,7 @@ function whoSum(S: Plan, C: Computed, flt: Flt, who: Who | null, teams: readonly
   return p.length ? ': ' + p.join(', ') : '';
 }
 export function Main() {
-  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = useStore(s => s.v.flt), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
+  const { S, C } = usePlan(), view = useStore(s => s.v.view), flt = liveFlt(S, useStore(s => s.v.flt)), noteX = useStore(s => s.noteX), who = useStore(s => s.who), teams = people.use()?.teams;
   const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   return <main className="main">
     <AppBar />

@@ -1,7 +1,8 @@
 // The Backlog's quick filters (#744): a search box and one-click chips above the list. They set the filter every view
 // shares (v.flt), so the toolbar's Filter count, the other views and a reload agree with them.
 import { useMemo, type ReactNode } from 'react';
-import { ownKey, planOwners } from '../model/compute';
+import { liveFlt, ownKey, planOwners } from '../model/compute';
+import { parseQuery } from '../../../shared/search';
 import type { Computed, Flt, Item, Plan } from '../model/types';
 import { SF_Q } from '../model/query';
 import { flip, putFlt } from '../state/flt';
@@ -15,7 +16,7 @@ import { FeaturePicks, LabelPicks, ReleasePicks } from './FilterPicks';
 
 /** all: the tasks the Backlog would list with no filter, whose owners get a chip each. */
 export function QuickFilters({ S, C, all }: { S: Plan; C: Computed; all: readonly Item[] }) {
-  const flt = useStore(s => s.v.flt), on = !!C.fs;
+  const flt = liveFlt(S, useStore(s => s.v.flt)), on = !!C.fs;
   // People the filter names stay, so they can be turned off.
   const owners = useMemo(() => planOwners({ order: all }, flt.owners), [all, flt.owners]);
   const picked = new Set((flt.owners ?? []).map(ownKey)), active = flt.hide.includes('done');
@@ -31,9 +32,11 @@ export function QuickFilters({ S, C, all }: { S: Plan; C: Computed; all: readonl
 }
 
 function Search({ flt }: { flt: Flt }) {
-  const { txt, type, now } = useTyped(flt.q ?? '', q => putFlt({ ...flt, q }));
-  return <input id="qf-q" type="search" value={txt} maxLength={SF_Q} autoComplete="off" spellCheck={false} aria-label="Search the backlog" placeholder="Search by ID or name"
-    onChange={e => type(e.target.value)} onBlur={now} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); now() } }} />;
+  const { txt, type, now } = useTyped(flt.q ?? '', q => putFlt({ ...flt, q })), err = txt ? parseQuery(txt).err : '';
+  // The query language of the Filter menu, so what it can't read is said here too.
+  return <><input id="qf-q" aria-invalid={err ? true : undefined} aria-describedby={err ? 'qf-q-err' : undefined} type="search" value={txt} maxLength={SF_Q} autoComplete="off" spellCheck={false} aria-label="Search the backlog" placeholder="Search by ID or name"
+    onChange={e => type(e.target.value)} onBlur={now} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); now() } }} />
+    {err ? <span className="ferr" id="qf-q-err" role="alert">{err}</span> : null}</>;
 }
 
 function Chip({ on, data, tip, onClick, children }: { on: boolean; data: Partial<Record<`data-${string}`, string>>; tip?: string; onClick: (on: boolean) => void; children: ReactNode }) {

@@ -1,7 +1,6 @@
 // Moving a Backlog row (#377, #742): one move for a drag, Shift+Up and Down, the row's Move menu and its Sprint field, as
 // one plan edit, one Undo step. A done task shows only in the current sprint, so taking one out of it asks first.
 import { backlogPlace, backlogSame, backlogTasks, UNPLANNED, type BkSection } from '../model/backlog';
-import type { Item } from '../model/types';
 import { cell } from '../state/cell';
 import { usePlan } from '../state/hooks';
 import { calNames, type CalNames } from '../state/planCal';
