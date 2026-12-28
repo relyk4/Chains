@@ -63,7 +63,11 @@ export const deleteRound = (id: string) => act('DELETE', round(id), {}, 'delete 
 export const saveQuestions = (team: number, questions: string[]) => act('PUT', '/api/pulse/questions', { team_id: team, questions }, 'save the questions');
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
+// Someone else signed in (a demo switch): the list, with its picked scores, is theirs to load (#816).
+let whose: number | undefined;
 people.subscribe(() => {
+  const me = people.get()?.me.id;
+  if (me !== whose) { whose = me; pulseTeam.set(''); if (pulse.get()) { pulse.set(null); if (shown()) void poll(true) } }
   if (on()) return;
   clearTimeout(pollT); pulse.set(null);
   if (shown()) { setView({ tool: null }); if (people.get()) toast('Health check was turned off.') }

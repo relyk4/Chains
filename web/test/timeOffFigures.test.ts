@@ -24,13 +24,13 @@ test('a cell is one PTO + Holiday figure, split into PTO over Holiday while fede
 
 test('the average divides the team total by everyone listed: whole hours, days to one decimal place', () => {
   const dec = m(45, 6, 11); // 51 days = 408 h as PTO, 11 days = 88 h as Holiday (#569's December example)
-  expect(average(dec, true, 'h', 8, 11)).toEqual({ text: '45 h', sum: '(408 h PTO + 88 h Holiday) ÷ 11 people = 45 h' });
-  expect(average(dec, true, 'd', 8, 11)).toEqual({ text: '5.6 d', sum: '(51 d PTO + 11 d Holiday) ÷ 11 people = 5.6 d' });
-  expect(average(dec, false, 'h', 8, 11)).toEqual({ text: '37 h', sum: '408 h PTO ÷ 11 people = 37 h' });
+  expect(average(dec, true, 'h', 8, 11)).toEqual({ text: '45 h', sum: '(408 h PTO and Holiday + 88 h federal) ÷ 11 people = 45 h' });
+  expect(average(dec, true, 'd', 8, 11)).toEqual({ text: '5.6 d', sum: '(51 d PTO and Holiday + 11 d federal) ÷ 11 people = 5.6 d' });
+  expect(average(dec, false, 'h', 8, 11)).toEqual({ text: '37 h', sum: '408 h PTO and Holiday ÷ 11 people = 37 h' });
 });
 
 test('a person with no time off still counts in the divisor; one person says "person"', () => {
   expect(average(m(3), false, 'h', 8, 2).text).toBe('12 h');
-  expect(average(m(1), false, 'h', 8, 1).sum).toBe('8 h PTO ÷ 1 person = 8 h');
+  expect(average(m(1), false, 'h', 8, 1).sum).toBe('8 h PTO and Holiday ÷ 1 person = 8 h');
   expect(average(m(0), true, 'd', 8, 0).text).toBe('0 d');
 });
