@@ -5,7 +5,7 @@
 import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
-import { POLL_MS, setView, store, toast } from './store';
+import { orToast, POLL_MS, setView, store, toast } from './store';
 import { moduleOn, people } from './team';
 
 export interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
@@ -75,20 +75,20 @@ async function poll() {
 export const retryPoker = () => { pokerErr.set(''); void poll() };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 
-/** A change in the session: the reply is the session as it is now. Errors are shown here; false when it failed. */
-async function act(path: string, body?: unknown, method = 'POST'): Promise<boolean> {
-  const cur = pokerSession.get(); if (!cur) return false;
+/** A change in the session: the reply is the session as it is now. Throws why it failed, as the page says it. */
+async function send(path: string, body?: unknown, method = 'POST') {
+  const cur = pokerSession.get(); if (!cur) throw new Error('That Scrum poker session isn\'t open any more.');
   try {
     const s = await api<Session>(method, base(cur.s.id) + path, body ?? {});
     if (pokerSession.get()?.s.id === cur.s.id) pokerSession.set({ s, at: performance.now() });
-    return true;
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404 && e.body.error === 'Session not found') { gone(); toast('That Scrum poker session has ended.') }
-    else if (e instanceof ApiError && e.body.session) { pokerSession.set({ s: e.body.session as Session, at: performance.now() }); toast(e.message) }
-    else toast('Couldn\'t update the session: ' + (e as Error).message);
-    return false;
+    if (e instanceof ApiError && e.status === 404 && e.body.error === 'Session not found') { gone(); throw new Error('That Scrum poker session has ended.', { cause: e }) }
+    if (e instanceof ApiError && e.body.session) { pokerSession.set({ s: e.body.session as Session, at: performance.now() }); throw e }
+    throw new Error('Couldn\'t update the session: ' + (e as Error).message, { cause: e });
   }
 }
+/** send, with a failure in a toast; false when it failed. */
+const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 
 export function showPoker() {
   setView({ poker: true, calendar: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
@@ -117,7 +117,9 @@ export async function leaveSession() {
 }
 export async function endSession() {
   const cur = pokerSession.get(); if (!cur) return;
-  try { await api('POST', base(cur.s.id) + '/end', {}); gone(); toast('Session ended. It\'s in the archive.') } catch (e) { toast('Couldn\'t end the session: ' + (e as Error).message) }
+  try { await api('POST', base(cur.s.id) + '/end', {}) } catch (e) { throw new Error('Couldn\'t end the session: ' + (e as Error).message, { cause: e }) }
+  gone();
+  toast('Session ended. It\'s in the archive.');
   void poll();
 }
 const inviteLink = (id: string) => `${location.origin}${location.pathname}#poker=${id}`;
@@ -131,7 +133,7 @@ export function copyInvite(id: string) {
 const current = () => pokerSession.get()?.s.current ?? null;
 export const addStories = (stories: NewStory[]) => act('/stories', { stories });
 export const moveStories = (order: string[]) => act('/stories', { order }, 'PUT');
-export const removeStories = (ids: string[]) => act('/stories/remove', { ids });
+export const removeStories = (ids: string[]) => send('/stories/remove', { ids });
 export const getArchived = (id: string) => api<Archived>('GET', '/api/poker/archive/' + encodeURIComponent(id));
 export const pickStory = (story: string) => act('/current', { story });
 export const vote = (card: string | null) => act('/vote', { card, story: current() });
