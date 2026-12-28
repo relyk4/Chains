@@ -41,6 +41,43 @@ describe("RetrosTest", () => {
       expect(await call(MO, "GET", "/api/retros/nope")).toEqual([404, { error: "Retro not found" }]);
     },
 
+    // #671, decisions 100 and 219: a team board's link is for the team's people and admins, whoever started it; anyone
+    // else, a PM of another team included, gets on every path what a link to no board at all gets.
+    async test_1a_a_team_boards_link_is_for_the_team_and_admins() {
+      const gone: [number, Json] = [404, { error: "Retro not found" }], nia = (await as(ADA, "GET", "/api/people")).find((x: Json) => x.login === NIA);
+      const card = (await as(MO, "POST", url("/cards"), { col: "well", text: "Team words" })).cards[0].id;
+      const shut = async () => {
+        for (const [m, path, body] of [["GET", ""], ["POST", "/join"], ["POST", "/leave"], ["POST", "/cards", { col: "well", text: "x" }], ["PATCH", `/cards/${card}`, { col: "improve" }],
+          ["POST", `/cards/${card}/vote`, { on: true }], ["PUT", "/columns/well", { name: "x" }], ["POST", "/reveal"], ["POST", "/finish"], ["POST", "/template", { name: "x" }], ["DELETE", ""]] as [string, string, Json?][]) {
+          expect([m, path, await call(NIA, m, url(path), body)]).toEqual([m, path, gone]);
+        }
+        expect(await call(NIA, "POST", "/api/retros", { clone: rid })).toEqual(gone);
+        expect((await as(NIA, "GET", "/api/retros")).boards.map((x: Json) => x.id)).not.toContain(rid);
+      };
+      await shut();
+      const other = await as(ADA, "POST", "/api/teams", { name: "Elsewhere" });
+      await as(ADA, "PATCH", `/api/people/${nia.id}`, { team_id: other.id, role: "pm" });
+      await shut();
+      // The team's PM, a member and an admin (on whatever team) get in by the same link.
+      for (const who of [PAT, SAM, ADA]) expect([who, (await call(who, "POST", url("/join")))[0]]).toEqual([who, 200]);
+      for (const who of [PAT, ADA]) await as(who, "POST", url("/leave"));
+      // Added to the team, Nia gets in as a member, not as its facilitator.
+      await as(ADA, "PATCH", `/api/people/${nia.id}`, { team_id: (await as(MO, "GET", url())).team_id, role: "member" });
+      expect(await call(NIA, "POST", url("/join"))).toMatchObject([200, { id: rid, can_facilitate: false }]);
+      expect(await call(NIA, "POST", url("/reveal"))).toEqual([403, { error: "Only the facilitator can do that" }]);
+      await as(NIA, "POST", url("/leave"));
+      await as(ADA, "PATCH", `/api/people/${nia.id}`, { team_id: null });
+      await shut();
+      await as(ADA, "DELETE", `/api/teams/${other.id}`);
+      await as(MO, "DELETE", url(`/cards/${card}`));
+      // A board for anyone signed in lets the same person in by its link, but only its facilitator or an admin runs it.
+      const open = await as(MO, "POST", "/api/retros", { name: "Open to all", team_id: null });
+      expect((await call(NIA, "POST", `/api/retros/${open.id}/join`))[0]).toBe(200);
+      expect(await call(NIA, "POST", `/api/retros/${open.id}/finish`)).toEqual([403, { error: "Only the facilitator can do that" }]);
+      await as(MO, "POST", `/api/retros/${open.id}/finish`);
+      await as(MO, "DELETE", `/api/retros/${open.id}`);
+    },
+
     async test_2_cards_stay_hidden_until_the_reveal() {
       expect(await call(MO, "POST", url("/cards"), { col: "nope", text: "x" })).toEqual([400, { error: "col must be one of well, improve, actions" }]);
       expect(await call(MO, "POST", url("/cards"), { col: "well", text: "" })).toEqual([400, { error: "A card needs some words" }]);
