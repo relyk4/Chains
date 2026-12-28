@@ -235,6 +235,8 @@ html.drdrag,html.drdrag *{cursor:col-resize!important;user-select:none}
 .lt-o.on{background:var(--accent-soft);box-shadow:var(--sel-bar)}
 .lt-cd,.lt-ty{flex:none;color:var(--mute);font-size:var(--t-xs)}
 .lt-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lt-o>.ico{align-self:center;color:var(--mute)}
+.lt-who{color:var(--accent);font-weight:var(--w-medium)}
 .lt-none{margin:0;padding:var(--s2) var(--s3);color:var(--mute);font-size:var(--t-sm)}
 :where(.sel){display:flex;align-items:center;padding-right:calc(var(--s3) + var(--ico-md) + var(--s2));background:var(--chev) no-repeat right var(--s3) center/var(--ico-md) var(--bg);text-align:left;white-space:nowrap;cursor:pointer}
 :where(.sel)>span{overflow:hidden;text-overflow:ellipsis}

@@ -6,6 +6,10 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+  The button beside *Plans* lists the archived ones, each with *Restore* and
+  a bin that deletes the plan for good, after asking. Behind a sign-in, only
+  the plan's owner, its team's PM and admins see the bin. An archived plan can
+  still be opened and edited; it is marked *Archived* at the top.
   The name at the top of the page is trimmed of spaces when you leave it and
   takes up to 200 characters; typing past that is refused with a message.
   The first time you open the app with no plans, you get a small *starter
@@ -169,7 +173,8 @@ Jira. The [README](../README.md) has the short tour.
   http:// or https://; anything else stays text. The Grid and downloads keep the
   text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
-  a thread with the newest at the end. Type `#` to link an item, as in Notes.
+  a thread with the newest at the end. Type `#` to link an item, as in Notes, or
+  `@` to mention someone: a list offers the people who can open the plan, by name.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
   copied plan starts with no comments. A
   comment holds up to 2000 characters, an item up to 500 comments. The Grid
@@ -178,7 +183,8 @@ Jira. The [README](../README.md) has the short tour.
   download, and never cause a conflict. The server's daily backups keep them.
   Comments on a deleted item stay hidden, and come back if you undo the delete.
 - **Names**: set *Your name* in the account menu (the round button at the foot
-  of the sidebar) or in *Settings*. It is sent with each save and shown in history.
+  of the sidebar) or in *Settings*. It is sent with each save and shown in history
+  (up to 80 characters).
 - **Decision log**: under the releases in the sidebar, each plan's decisions:
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
@@ -228,8 +234,8 @@ Jira. The [README](../README.md) has the short tour.
     instead ("Retention policy" for "Approve the data retention policy").
     The whole name stays in the list under the chart and in the tooltip.
     Hover for its date and details, or tick *Show its date and details under
-    the name* in its *Look*, where *Name* also puts it above, below or in the
-    symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
+    the name* in its *Look*, where *Name position* also puts it above, below or
+    in the symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
     *Milestones and dependencies*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
@@ -283,12 +289,15 @@ Jira. The [README](../README.md) has the short tour.
     style (solid, dashed or dotted) and arrowheads.
   - **Keyboard:** the arrow keys move a focused entry (left and right a week,
     Shift a day; up and down a few pixels, Shift one), Alt with them a bar's
-    end or its size; Enter opens it and Delete removes it; the entry's editor
-    has its dates. *More tips* under the chart lists all of this.
+    end or its size (down makes it taller); Enter opens it and Delete removes
+    it; the entry's editor has its dates. *More tips* under the chart lists all
+    of this.
   - **Time:** pick days, weeks, months, quarters or years; set the *Time
     frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
-    months) or two dates. *Export* a PNG or SVG, or print, on white: the
-    picture carries the plan's name, the day and the overall status, then the
+    months) or two dates. A roadmap wider than the window opens at *Time now*.
+    *Export* a PNG or SVG, or print, on white (the SVG
+    is made of plain shapes and text, so slides and drawing programs can place,
+    scale and edit it): the picture carries the plan's name, the day and the overall status, then the
     chart, the legend and the key dates. *Present* (beside *Export*) hides the
     sidebar, the header and everything for editing, for sharing your screen;
     *Exit* or Esc brings them back. To share it read only, tick *High-level
@@ -383,7 +392,9 @@ to work you follow, with a count of what you haven't read:
   *Watch* above its comments. When someone saves a change to it, you get an
   entry; a run of saves by one person is one entry until you read it.
 - **Comments** on what you watch, and any comment that **@mentions** you by
-  name or sign-in id, wherever it is.
+  name or sign-in id, wherever it is. A mention added when a comment is edited
+  counts too. In the comment, people it reached are highlighted; if an `@name`
+  reached nobody, the page says so when you post.
 - **Assignments**: a task whose owner is set to you (your name picked from the
   people list or typed, in the item's Owner box or the Grid's Owner cell).
 
@@ -841,7 +852,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
   or row numbers (Smartsheet "Predecessors"). A field is guessed from a column
   whose heading is the field's name or holds it as a whole word ("Planned
-  start"), never from letters inside another word; a date field also needs a
+  start"; `StartDate`, `start_date` and `duedate` count as two words), never from letters inside another word; a date field also needs a
   column that holds dates. A field with no such column says *Not in file*.
 - Dates are read one way round per column: if any date in a column starts with
   a number over 12 (`25/03/2027`), the whole column is day first; dates with

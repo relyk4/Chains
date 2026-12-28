@@ -3,10 +3,10 @@
 // and the layout in pixels: entries stacked clear of each other unless placed by hand (#554), lines, and the arrows
 // between entries. surfaces/RoadmapChart.tsx draws from these.
 import { isoDay } from '../../../shared/dates';
-import { dn, fd, fr, RST, uNext, uStart, XSL } from './core';
+import { dn, dObj, fd, fr, RST, uNext, uStart, XSL } from './core';
 import { lateHeld, tasksUnder, tlDates } from './compute';
 import { grpOrderOk, grpSet, isGrp } from './grpDates';
-import { isKey, isMark, MIN_LANE, RM_SIZE } from './roadmap';
+import { isKey, isMark, MIN_LANE, RM_LINE_Y, RM_SIZE } from './roadmap';
 import { tlUnits, type TlUnit } from './timeline';
 import type { Rag } from './report';
 import type { Computed, Item, Plan, RmArrow, RmBarShape, RmDash, RmEnds, RmEntry, RmFill, RmKind, RmLabelAt, RmSymShape, RmView, RmZoom, Roadmap } from './types';
@@ -319,6 +319,35 @@ function barBox(e: RmShown, c: Ctx): Box {
     at: top => ({ e, x: x0, w, y: top, h, lx: 0, cut, inside: lp === 'in', lp }) };
 }
 
+/** How much room a bar's name has: in the bar, after its RAG dot and before its point; else to the chart's right end
+ * (span) from where it starts. */
+export function nameRoom(lp: RmLabelAt, b: { x: number; w: number; h: number; shape: RmShown['shape'] }, span: number): number {
+  const room = lp === 'in' ? b.w - 24 - Math.max(6, barTip(b.shape, b.h, b.w) - 4) : lp === 'right' ? span - b.x - b.w - LBL_OUT : span - b.x - 2;
+  return room / labelScale(b.h);
+}
+/** Splits text by what a reader sees as one character, so an emoji is never cut in half. */
+const CHARS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** A name w wide cut to its room, with an ellipsis; nothing when not even a letter fits. */
+export function fitName(s: string, w: number, room: number): string {
+  if (w <= room) return s;
+  const cs = [...CHARS.segment(s)], n = Math.floor(cs.length * room / w) - 1;
+  return n < 1 ? '' : s.slice(0, cs[n]!.index).trimEnd() + '…';
+}
+/** A time frame in words, always with its year: "Jan 1 – Jun 30, 2027", "Dec 17, 2026 – Dec 17, 2027". */
+export function frameSay(a: number, b: number): string {
+  const y = dObj(a).getUTCFullYear(), z = dObj(b).getUTCFullYear();
+  return y === z ? `${fr(a, b)}, ${y}` : `${fd(a)}, ${y} – ${fd(b)}, ${z}`;
+}
+/** Where a chart that scrolls sideways goes when its scale or first day changes, or null to stay: opened or rescaled, to
+ * Time now (tx) when that lies out of sight; with only the first day moved, it keeps the days in view. view: the
+ * visible width of the time axis. */
+export function chartScroll(was: { lo: number; ppd: number } | null, now: { lo: number; ppd: number }, left: number, view: number, tx: number | null): number | null {
+  if (was?.ppd === now.ppd) return was.lo === now.lo ? null : left + (was.lo - now.lo) * now.ppd;
+  return tx === null || tx <= view ? 0 : tx - view / 3;
+}
+/** A new line's height in its lane: under everything there, so it isn't drawn on a bar. */
+export const lineSpot = (l: RmLaneLaid) => l.placed.length ? l.auto - RMS.PAD + RMS.GAP : RM_LINE_Y;
+
 /** Does a label w wide and h tall fit in a symbol s wide? Its shape is narrower than its box. */
 export const markFits = (w: number, h: number, s: number) => w <= s * 0.7 && h <= s * 0.7;
 
@@ -379,7 +408,7 @@ function layLane(lane: RmLaneShown, y: number, c: Ctx, FOLD: number): RmLaneLaid
   let bottom = 0;
   for (const e of [...inR].sort((a, b) => a.a! - b.a!)) {
     if (e.kind === 'line') {
-      const y1 = e.y ?? 12, y2 = e.y2 ?? y1, w = e.h ?? RM_SIZE.line[2];
+      const y1 = e.y ?? RM_LINE_Y, y2 = e.y2 ?? y1, w = e.h ?? RM_SIZE.line[2];
       placed.push({ e, x: c.x(e.a!) + c.ppd / 2, w: 0, y: y + y1, h: w, lx: 0, cut: false, inside: false, lp: 'none', x2: c.x(e.b ?? e.a!) + c.ppd / 2, y2: y + y2 });
       bottom = Math.max(bottom, y1 + w, y2 + w);
       continue;
@@ -476,13 +505,13 @@ function shapeOf(p: RmPlaced): [number, number, number, number] {
 const meet = (a: readonly number[], b: readonly number[]) => a[0]! < b[2]! && b[0]! < a[2]! && a[1]! < b[3]! && b[1]! < a[3]!;
 
 /** The arrows whose ends are both drawn (not folded, out of range or lines); a leg moved by hand stands mid-day on its
- * day. */
-function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[], c: Pick<Ctx, 'x' | 'ppd'>): RmArrowLaid[] {
+ * day, or on the first or last day shown when its own is outside the time frame, where it can still be dragged. */
+function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLaneLaid[], c: Pick<Ctx, 'x' | 'ppd' | 'lo' | 'hi'>): RmArrowLaid[] {
   if (!arrows?.length) return [];
   const at = new Map(lanes.flatMap(l => l.placed.map(p => [p.e.id, p] as const))), out: RmArrowLaid[] = [];
   for (const a of arrows) {
     const p = at.get(a.from), q = at.get(a.to), leg = a.leg ? dn(a.leg) : null;
-    if (p && q && p.e.kind !== 'line' && q.e.kind !== 'line') out.push({ a, ...arrowPath(p, q, a.route ?? 'elbow', leg === null ? undefined : c.x(leg) + c.ppd / 2) });
+    if (p && q && p.e.kind !== 'line' && q.e.kind !== 'line') out.push({ a, ...arrowPath(p, q, a.route ?? 'elbow', leg === null ? undefined : c.x(Math.max(c.lo, Math.min(c.hi - 1, leg))) + c.ppd / 2) });
   }
   return out;
 }

@@ -1,5 +1,6 @@
 // Small pieces used by more than one surface.
 import type { Ref } from 'react';
+import { USER_NAME_MAX } from '../../../shared/plan';
 import { useStore } from '../state/hooks';
 import type { Theme } from '../state/prefs';
 import { saveMe, typeMe } from '../state/store';
@@ -26,7 +27,7 @@ export function NameInput({ id, placeholder }: { id: string; placeholder: string
   // React's onChange is the input event; fields save on the native change event (on blur after an edit).
   const ref: Ref<HTMLInputElement> = el => { if (el) el.onchange = saveMe };
   // Behind a sign-in proxy the server's name shows, read only.
-  return <Tip tip={si ? 'From your sign-in. The server records your changes under this name.' : undefined}><input id={id} ref={ref} placeholder={placeholder} autoComplete="name" value={me} readOnly={si} onChange={e => typeMe(e.target.value)} /></Tip>;
+  return <Tip tip={si ? 'From your sign-in. The server records your changes under this name.' : undefined}><input id={id} ref={ref} placeholder={placeholder} autoComplete="name" maxLength={USER_NAME_MAX} value={me} readOnly={si} onChange={e => typeMe(e.target.value)} /></Tip>;
 }
 /** The hint under Your name (wiring.js meLoad). */
 export function MeHint({ id }: { id?: string }) {
