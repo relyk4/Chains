@@ -1,5 +1,7 @@
-// The two popover patterns (web/ARCHITECTURE.md, Radix): Menu for role=menu lists (More, View, Add), Pop for popovers
-// holding fields (account, Filter, Legend). Both render the classic markup's ids and classes on Radix parts:
+// The popover patterns (web/ARCHITECTURE.md, Radix): Menu for role=menu lists (More, View, Add), Pop for popovers
+// holding fields (account, Filter, Legend), PopAt for one opened at a place rather than by its own button (quick edit,
+// a Grid cell), and Ctx* for right-click menus. Pages import these, never Radix (a lint rule). Menu and Pop render the
+// classic markup's ids and classes on Radix parts:
 // - the trigger is your own <button> with its id and classes; it toggles on click (as
 //   tests/ui/smoke.mjs drives it), and Enter, Space or ArrowDown open a Menu on its first item;
 // - the content is portalled into <body>, carries the classic id, class (.menu) and aria-label, sits 6px under its
@@ -8,7 +10,7 @@
 import * as CM from '@radix-ui/react-context-menu';
 import * as DM from '@radix-ui/react-dropdown-menu';
 import * as PO from '@radix-ui/react-popover';
-import { createContext, useContext, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, isValidElement, useContext, useRef, useState, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { Ico } from './Icon';
 import { Tip } from './Tip';
 
@@ -54,26 +56,65 @@ export function Check({ id, checked, onSelect, disabled, tip, children }: { id: 
 }
 export const Sep = () => <DM.Separator asChild><hr /></DM.Separator>;
 
-/** A popover; labelledBy names its heading instead of label, data its data-* attributes (the Legend's data-view). */
-/** back: takes the focus as it closes, in place of its button, unless a click put it elsewhere (the emoji picker, #863). */
-/** side 'right' opens beside its trigger (the sidebar's Inbox, so it covers the page rather than the sidebar's buttons). */
-export function Pop(p: Common & { role?: string; labelledBy?: string; side?: 'right'; back?: () => void; data?: Partial<Record<`data-${string}`, string>> }) {
-  const [open, setOpen] = useOpen(p), cls = usePopClass(p.className ?? 'menu');
+type Body = Omit<ComponentProps<typeof PO.Content>, 'className' | 'style'>;
+/** The box of every popover: portalled into <body>, in flow, over a dialog it was opened from and inside the window.
+ * Placement, names and focus are the caller's, on Radix's own props. */
+export function PopBody({ className = 'menu', ...p }: Body & { className?: string }) {
+  return <PO.Portal><PO.Content side="bottom" align="start" collisionPadding={POP_PAD} {...p} className={usePopClass(className)} style={inFlow('popover')} /></PO.Portal>;
+}
+
+/** A popover under its button; labelledBy names its heading instead of label, data its data-* attributes (the Legend's
+ * data-view). back takes the focus as it closes, in place of its button, unless a click put it elsewhere (the emoji
+ * picker, #863). at changes its place: the sidebar's Inbox opens beside its button, over the page. */
+export function Pop(p: Common & { labelledBy?: string; at?: Pick<Body, 'side' | 'sideOffset'>; back?: () => void; data?: Partial<Record<`data-${string}`, string>> }) {
+  const [open, setOpen] = useOpen(p);
   return <PO.Root open={open} onOpenChange={setOpen}>
     <PO.Trigger asChild aria-controls={p.id}>{p.trigger}</PO.Trigger>
-    <PO.Portal>
-      <PO.Content {...p.data} id={p.id} className={cls} aria-label={p.label} aria-labelledby={p.labelledBy} role={p.role ?? 'dialog'} tabIndex={-1} {...place} {...(p.side ? { side: p.side, sideOffset: 12 } : {})}
-        style={inFlow('popover')}
-        onCloseAutoFocus={p.back && (e => { e.preventDefault(); if (!document.activeElement || document.activeElement === document.body) p.back!() })}
-        // Popovers focus themselves, not their first field.
-        onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}>
-        {p.children}
-      </PO.Content>
-    </PO.Portal>
+    <PopBody {...p.data} id={p.id} className={p.className} aria-label={p.label} aria-labelledby={p.labelledBy} role="dialog" tabIndex={-1} {...place} {...p.at}
+      onCloseAutoFocus={p.back && (e => { e.preventDefault(); if (!document.activeElement || document.activeElement === document.body) p.back!() })}
+      // Popovers focus themselves, not their first field.
+      onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}>
+      {p.children}
+    </PopBody>
+  </PO.Root>;
+}
+
+/** A small popover on a day of a calendar: 4px under its button and moving with it, with focus on its first control. */
+export function DayPop({ trigger, label, className, align, open, onOpenChange, children }: Omit<Common, 'id'> & { align?: 'center' }) {
+  return <PO.Root open={open} onOpenChange={onOpenChange}>
+    <PO.Trigger asChild>{trigger}</PO.Trigger>
+    <PopBody className={className} role="dialog" aria-label={label} align={align ?? 'start'} sideOffset={4}>{children}</PopBody>
+  </PO.Root>;
+}
+/** A button in a popover that also closes it. */
+export const PopClose = ({ children }: { children: ReactElement }) => <PO.Close asChild>{children}</PO.Close>;
+
+/** A popover with no button of its own, open while it's drawn unless `open` says otherwise. at: the element it opens
+ * under, drawn where PopAt stands, or a box measured as it opens (an item drawn by another view). onClose runs for Esc
+ * and an outside press that the handlers passed on didn't prevent. */
+export function PopAt({ at, open = true, onClose, ...body }: Body & { className?: string; at: ReactElement | RefObject<{ getBoundingClientRect: () => DOMRect }>; open?: boolean; onClose?: () => void }) {
+  return <PO.Root open={open} onOpenChange={o => { if (!o) onClose?.() }}>
+    {isValidElement(at) ? <PO.Anchor asChild>{at}</PO.Anchor> : <PO.Anchor virtualRef={at} />}
+    <PopBody {...body} />
   </PO.Root>;
 }
 
 // ------------------------------------------------------------------ context menus (surfaces/ContextMenus.tsx)
+/** The page's right-click menu, #cm. A contextmenu event sent to `trigger` opens it at that point. */
+export function CtxMenu({ trigger, onClose, onCloseAutoFocus, children }: { trigger: ReactElement; onClose: () => void; onCloseAutoFocus: (e: Event) => void; children: ReactNode }) {
+  return <CM.Root modal={false} onOpenChange={o => { if (!o) onClose() }}>
+    <CM.Trigger asChild>{trigger}</CM.Trigger>
+    <CM.Portal>
+      <CM.Content id="cm" className="menu" aria-label="Actions" collisionPadding={POP_PAD} loop style={inFlow('context-menu')} onCloseAutoFocus={onCloseAutoFocus}>{children}</CM.Content>
+    </CM.Portal>
+  </CM.Root>;
+}
+/** One of a few choices, side by side in a context menu, which stays open. */
+export function CtxPick<K extends string>({ label, value, choices, attr, onPick }: { label: string; value: K; choices: { v: K; label: string; icon: string }[]; attr: `data-${string}`; onPick: (v: K) => void }) {
+  return <CM.RadioGroup className="seg cm-seg" value={value} aria-label={label}>
+    {choices.map(c => <CM.RadioItem key={c.v} asChild value={c.v} onSelect={e => { e.preventDefault(); onPick(c.v) }}><button {...{ [attr]: c.v }}><Ico n={c.icon} />{c.label}</button></CM.RadioItem>)}
+  </CM.RadioGroup>;
+}
 /** A context menu item, as Item: a <button role=menuitem>; onSelect runs as the menu closes. onFocus and onBlur follow
  * its highlight, by pointer or keys. */
 export function CtxItem({ onSelect, disabled, children, ...rest }: { onSelect?: () => void; disabled?: boolean; children: ReactNode; onFocus?: () => void; onBlur?: () => void } & Partial<Record<`data-${string}` | 'id' | 'className' | 'title' | 'aria-label', string>>) {

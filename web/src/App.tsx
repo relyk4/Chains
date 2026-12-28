@@ -32,6 +32,7 @@ import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
 import { ContextMenus } from './surfaces/ContextMenus';
 import { Main } from './surfaces/Main';
+import { NewsCard, NewsPage } from './surfaces/News';
 import { PanelEdge } from './surfaces/PanelEdge';
 import { Rail, startPlan } from './surfaces/Rail';
 import { Settings } from './surfaces/Settings';
@@ -147,7 +148,7 @@ function SkipLink() {
 }
 
 /** Each page in the browser tab's words; the plan's own views are just the plan. */
-const PAGE_NAME: Record<Page, string> = { plan: '', item: 'Item', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard',
+const PAGE_NAME: Record<Page, string> = { plan: '', item: 'Item', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard', news: 'What\'s new',
   pio: 'Objectives', calendar: 'Calendar', decisions: 'Decision log', raid: 'Risks & issues', report: 'Status report', roadmap: 'High-level roadmap', portfolio: 'Portfolio' };
 /** The browser tab, its bookmarks and history say which plan and page this is (#642): "Decision log · Q1 · Relyk Chains". */
 function useTabTitle(page: Page, gated: boolean) {
@@ -173,7 +174,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'item' ? <ItemPage /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'item' ? <ItemPage /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'news' ? <NewsPage /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
@@ -186,6 +187,7 @@ export function App() {
     </div>
     <BulkBar />
     <HitBar />
+    {bootErr !== null || loading ? null : <NewsCard page={page} />}
     <ContextMenus />
     <Import />
     <SaveVersion />

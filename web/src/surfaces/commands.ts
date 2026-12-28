@@ -11,6 +11,7 @@ import { addDecision, showDecisions } from '../state/decisions';
 import { showRoadmap } from '../state/roadmap';
 import { showReport } from '../state/report';
 import { showObjectives } from '../state/objectives';
+import { showNews } from '../state/news';
 import { addRaid, showRaid } from '../state/raid';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
@@ -145,6 +146,7 @@ export const COMMANDS: Cmd[] = [
   { id: 'new-raid', name: 'New risk or issue', icon: 'plus', on: () => can() && !!document.getElementById('raid-btn'), run: () => { if (leaveSettings()) addRaid() } },
   { id: 'go-roadmap', name: 'Go to the High-level roadmap', icon: 'gantt', on: () => !!document.getElementById('rm-btn'), run: () => { if (leaveSettings()) showRoadmap() } },
   { id: 'go-report', name: 'Go to the Status report', icon: 'list-checks', on: () => !!document.getElementById('rpt-btn'), run: () => { if (leaveSettings()) showReport() } },
+  { id: 'go-news', name: 'Go to What\'s new', icon: 'megaphone', on: () => true, run: () => { if (leaveSettings()) showNews() } },
   { id: 'go-set', name: 'Go to Settings', icon: 'settings', key: KEY.settings, on: () => !inSettings(), run: goSettings },
   { id: 'undo', name: 'Undo', icon: 'undo', key: KEY.undo, on: () => can() && canUndo(), run: undo },
   { id: 'redo', name: 'Redo', icon: 'redo', key: KEY.redo, on: () => can() && canRedo(), run: redo },
