@@ -616,7 +616,8 @@ points (SP) per person: planned, days off, available and completed.
   off"). It follows time off: add two days of PTO and the plan drops by 2,
   with no flag.
 - **Set it by hand** by typing a number, using −/+, *Suggest* or *Copy last
-  sprint* (which copies only the numbers set by hand). That number stays as
+  sprint* (which copies only the numbers set by hand, says how many people's
+  changed, and has an *Undo*). That number stays as
   typed when time off changes. *Reset to auto* (the arrow next to the field)
   goes back to following the days. Clearing the field does the same. A 0
   means the person isn't working on the sprint.
@@ -636,7 +637,8 @@ points (SP) per person: planned, days off, available and completed.
   counted.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
-  less days off), so velocity history doesn't change.
+  less days off), so velocity history doesn't change. On the *Team* tab they
+  say *Ended* in place of free or over, and *Over capacity* leaves them out.
 - **Sprints from Jira or GitLab**: with integrations on, an admin can pick,
   per team, a Jira board (Jira card, *Sprints for the Calendar*) or a GitLab
   group (GitLab card, the same heading) the team's sprints come from. For
