@@ -52,6 +52,7 @@
 .qe .panel-hd{position:static;gap:var(--s1);margin:0 calc(-1*var(--s4));padding-left:var(--s4);cursor:grab;touch-action:none}
 .qe.min .panel-hd{border-bottom:0}
 .qe .panel-hd h2{flex:1}
+#ed-page{margin-left:auto}
 .qe .field{margin-top:var(--s3)}
 .qe .hint{margin:var(--s3) 0 0}
 /* Custom fields (#360): the dialog's rows, name and type side by side with Remove, a select field's choices under them. */
