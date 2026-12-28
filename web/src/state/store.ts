@@ -629,11 +629,11 @@ function pullIn(p: PlanDoc) {
   const keep = <K extends (typeof VIEW_KEYS)[number]>(k: K) => { if (k in mine) n[k] = mine[k]; else Reflect.deleteProperty(n, k) };
   for (const k of VIEW_KEYS) keep(k);
   for (const i of n.items) if (col.has(i.id)) i.collapsed = col.get(i.id)!;
-  const same = unview(n) === unview(mine), syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
+  const syncChanged = JSON.stringify(n.sync) !== JSON.stringify(mine.sync);
   lastSaved = theirs; histClear(); behind = false;
   set({ cur: { ...state.cur!, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, xrefs: p.xrefs }, save: savedSay(p), ...(syncChanged ? { pulled: state.pulled + 1 } : {}) });
   commit(n);
-  const say = pulledSay(mine, n, p.updated_by, same, tmFmt(p.updated || Date.now() / 1000));
+  const say = pulledSay(mine, n, p.updated_by, tmFmt(p.updated || Date.now() / 1000));
   if (say) toast(say);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
