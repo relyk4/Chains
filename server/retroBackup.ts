@@ -2,9 +2,10 @@
 // dates, and people (who started it, who wrote each card and comment, who put each dot and hole) by sign-in id, so a restore on another
 // server finds them. A restore only adds boards whose id isn't there; it never changes one.
 import type { Database } from "bun:sqlite";
+import { ID } from "../shared/dashboard";
 import { PROMPT_LEN } from "../shared/retro";
-import { isDict, loads, type Dict } from "./compat";
-import { COLS, COMMENT_LEN, DOTS, DOWNS, MAX_CARDS, MAX_COLS, MAX_COMMENTS, TONES, txt, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
+import { isDict, loads, txt, type Dict } from "./compat";
+import { COLS, COMMENT_LEN, DOTS, DOWNS, MAX_CARDS, MAX_COLS, MAX_COMMENTS, TONES, type Card, type Carried, type ColId, type Data, type TaskRef } from "./retroCards";
 
 /** Every board for the export. */
 export function exportRetros(con: Database): Dict[] {
@@ -22,7 +23,6 @@ export function exportRetros(con: Database): Dict[] {
   });
 }
 
-const ID = /^[\w-]{1,64}$/;
 const MADE = ["parent", "name", "owner", "status", "notes"] as const;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const task = (v: unknown): TaskRef | null => {

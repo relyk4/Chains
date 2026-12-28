@@ -38,11 +38,11 @@ page's folders, state, Radix, surfaces), `docs/DECISIONS.md` (choices made; don'
 1. **One binary, nothing to install.** One compiled file per platform
    (`bun run build`): the Bun server in `server/` with the React page from
    `web/` embedded. The server uses only Bun's built-ins (`Bun.serve`,
-   `bun:sqlite`, `node:*`); the page bundles react, react-dom and the Radix
-   primitives, nothing else. No new runtime package without asking. No CDN,
-   web fonts, outside assets or outside calls (integrations excepted, see
-   *Working style*). Node and `devDependencies` are dev tools only
-   (decisions 46 to 50).
+   `bun:sqlite`, `node:*`); the page bundles react, react-dom, the Radix
+   primitives and dnd-kit, nothing else. No new runtime package without
+   asking. No CDN, web fonts, outside assets or outside calls (integrations
+   excepted, see *Working style*). Node and `devDependencies` are dev tools
+   only (decisions 46 to 50 and 166).
 2. **Never touch real data.** `data/` holds the owner's live `planner.db`.
    Don't read, change or commit it. Use your own folder (`--data .data-dev`).
 3. **Old plans and data folders keep working.** Plan JSON is stored as is, in

@@ -3,7 +3,7 @@
 // from its board. Offered only with --integrations; no tool takes or shows a tracker token.
 import { describe, expect, test } from "bun:test";
 import { ADM, ARGS, Base, linkedPlan, TOKEN } from "./fakes";
-import { http, inOrder, type Json } from "./helpers";
+import { inOrder, mcpTool, type Json } from "./helpers";
 
 describe("McpTrackerTest", () => {
   const b = new Base({ args: [...ARGS, "--trust-user-header", "Remote-User", "--admins", "admin"], headers: { "Remote-User": "admin" } });
@@ -13,14 +13,7 @@ describe("McpTrackerTest", () => {
     expect([code < 300, j?.error]).toEqual([true, undefined]);
     return j;
   };
-  const tool = async (name: string, args: Json = {}): Promise<Json> => {
-    const r = await http(b.port, "POST", "/ext/mcp", {
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25", Authorization: `Bearer ${tok}` },
-    });
-    expect(r.body.error).toBeUndefined();
-    return { ...r.body.result.structuredContent, isError: r.body.result.isError };
-  };
+  const tool = (name: string, args?: Json) => mcpTool(b.port, tok, name, args);
 
   inOrder({
     async test_1_connected_trackers_without_their_tokens() {

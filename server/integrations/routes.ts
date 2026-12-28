@@ -45,6 +45,12 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
   // Surrounding spaces are a copy-and-paste slip, never part of a token (main() strips the server's copy too).
   // Behind a reverse proxy every client shares the proxy's address, so a lockout there locks out everyone.
   const adminState = () => adminCheck(client, strip(adminTok));
+  /** null with the right admin token, else the refusal. */
+  const needAdmin = (): Reply | null => {
+    const st = adminState();
+    if (st === "locked") return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
+    return st === "ok" ? null : err(403, "Changing integrations needs the admin token", { admin: true });
+  };
 
   if (p.length === 1 && p[0] === "integrations" && method === "GET") {
     const items = CFG.integrations ? tx(con => [...INT_KINDS.keys()].map(k => withBoards(con, k, intPublic(k, intRow(con, k))))) : [];
@@ -60,31 +66,22 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
     // Calendar sync (#358): the admin's allowed hosts, and each person's own calendar.
     if (p[1] === "calendar" && p[2] === "me") return routeCalendar(method, p, b, me);
     if (p[1] === "calendar" && p.length === 2 && method === "PUT") {
-      const st = adminState();
-      if (st === "locked") {
-        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
-      }
-      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
+      const no = needAdmin();
+      if (no) return no;
       return [tx(con => { const out = putCalAdmin(con, b); audit(con, me ?? user, "integration", "Calendar sync", "", "Settings saved"); return out }), 200];
     }
     // Chat and webhook posts (#415): the admin's address and switch, and a test message.
     if (p[1] === "webhook" && (p.length === 2 && method === "PUT" || p.length === 3 && p[2] === "test" && method === "POST")) {
-      const st = adminState();
-      if (st === "locked") {
-        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
-      }
-      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
+      const no = needAdmin();
+      if (no) return no;
       return p.length === 2 ? [tx(con => putHook(con, b)), 200] : [await testHook(), 200];
     }
     const prov = p.length > 1 ? INT_KINDS.get(p[1]!) : undefined;
     if (!prov || p.length > 3) return err(404, "Unknown integration");
     const kind = p[1]!;
     if (p.length === 2 && method === "PUT") {
-      const st = adminState();
-      if (st === "locked") {
-        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
-      }
-      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
+      const no = needAdmin();
+      if (no) return no;
       return [tx(con => {
         const r = intRow(con, kind);
         const old = r ? (loads(r.cfg) as Dict) : {}, [cfg, tok, moved] = intSettings(kind, old, b);
@@ -133,11 +130,8 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
     }
     if (p.length === 3 && p[2] === "test" && method === "POST") {
       // A test calls the tracker with the saved token, so it is the admin's, like the webhook's test message (#668).
-      const st = adminState();
-      if (st === "locked") {
-        return err(429, `Too many wrong admin tokens from this computer. Try again in ${ADMIN_WINDOW / 60} minutes.`, { admin: true, locked: true });
-      }
-      if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
+      const no = needAdmin();
+      if (no) return no;
       const r = tx(con => intRow(con, kind));
       // Off means no calls at all, a test included; the settings stay saved.
       if (!r || !r.enabled) return err(409, `Turn ${prov.label} on first: the server makes no calls for an integration that is off.`);

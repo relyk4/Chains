@@ -10,8 +10,8 @@ import { STATUSES, TYPES_F } from '../model/gridView';
 import { planLabels } from '../model/labels';
 import type { Computed, GridView, GVFilt, Plan } from '../model/types';
 import { useCanEdit, usePlan, useStore, useView } from '../state/hooks';
-import { setFlt, setHide } from '../state/store';
-import { FST, fltN, liveFlt, taskState } from '../model/compute';
+import { fltN, liveFlt } from '../model/compute';
+import { StatusFilter } from './FilterPicks';
 import { WhoFilter } from './WhoFilter';
 import { clearGridFilters, deleteGridView, discardGridView, duplicateGridView, editGridView, pickGridView, renameGridView, saveGridView, saveGridViewAs, shareGridView, useGridView, type GridViewNow } from '../state/gridViews';
 import { CheckRow, Count, IconButton } from '../ui/controls';
@@ -77,19 +77,6 @@ function filterOpts(S: Plan, C: Computed): Record<ArrK, [string, string][]> {
 }
 const F_NAMES: Record<ArrK, string> = { status: 'Status', st: 'Task status', type: 'Type', owner: 'Owner', rel: 'Release', pi: 'PI', sprint: 'Sprint', label: 'Label', under: 'Objective / Feature', flags: 'Flags' };
 
-/** Default's status section: the toolbar's status filter (the same state the map, Gantt and Releases use). */
-function StatusFilter() {
-  const { C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), c: Record<string, number> = {};
-  C.order.forEach(t => { const k = taskState(C, t); c[k] = (c[k] || 0) + 1 });
-  return <>
-    <p className="fh">Show tasks that are</p>
-    {FST.map(([k, l]) => <CheckRow key={k} cls="fo" data-fs={k} checked={!flt.hide.includes(k)} onChange={on => setHide(k, on)} inner={<><span className={'dot ' + k}></span><span className="fl1">{l}</span><span className="fc">{c[k] || 0}</span></>} />)}
-    {ooOn ? <CheckRow cls="fo" data-fs="owner" checked={!!flt.owner} onChange={on => setFlt({ ...flt, owner: on })} inner={<span className="fl1">Owner out</span>} /> : null}
-    <WhoFilter C={C} flt={flt} />
-    <p className="fn">Except the text box at the top, everything above also filters the map, Gantt and Releases.</p>
-  </>;
-}
-
 function Filter({ V }: { V: GridView }) {
   const { S, C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), def = V.id === DEFAULT_ID;
   const f = V.filt, n = filtCount(f) + (def ? fltN(liveFlt(S, flt), ooOn, who) : 0), opts = filterOpts(S, C);
@@ -99,7 +86,9 @@ function Filter({ V }: { V: GridView }) {
     <label className="field gvf-q">Name, ticket or notes contain<input id="gvf-text" type="search" value={f.text || ''} maxLength={200} onChange={e => setF('text', e.target.value)} /></label>
     {/* In Default the toolbar's filter is the one Status and Owner list (decision 107). */}
     {def ? null : <QueryFilter id="gvf-q" value={f.q ?? ''} onChange={q => setF('q', q.trim() ? q : undefined)} />}
-    {def ? <StatusFilter /> : list('status')}{def || !S.statuses ? null : list('st')}{list('type')}
+    {/* Default's status section: the toolbar's status filter (the same state the map, Gantt and Releases use). */}
+    {def ? <><StatusFilter C={C} flt={flt} /><WhoFilter C={C} flt={flt} />
+      <p className="fn">Except the text box at the top, everything above also filters the map, Gantt and Releases.</p></> : list('status')}{def || !S.statuses ? null : list('st')}{list('type')}
     <p className="fh">Target end</p>
     {DUES.map(([k, l]) => <CheckRow key={k} cls="fo" data-gvf={'due:' + k} checked={f.due === k} onChange={on => setF('due', on ? k : undefined)} inner={<span className="fl1">{l}</span>} />)}
     {f.due === 'range' ? <div className="gvf-dates"><DateField id="gvf-from" label="From" value={f.from || ''} max={f.to || undefined} onChange={d => setF('from', d || undefined)} /><DateField id="gvf-to" label="To" value={f.to || ''} min={f.from || undefined} onChange={d => setF('to', d || undefined)} /></div> : null}
