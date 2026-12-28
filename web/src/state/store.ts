@@ -35,6 +35,8 @@ export interface ViewState extends ViewCtx {
   qeMin: boolean;
   /** The drawer was closed with Escape while sel stays selected: equal to sel then. A second Escape clears sel. */
   drShut: string | null;
+  /** The item opened in the full drawer on the Backlog, where others open docked beside the list (#743): equal to sel then. */
+  drFull: string | null;
   /** Items picked with Shift+click or Ctrl/Cmd+A for the bulk bar (surfaces/Bulk.tsx), in the order picked. Never saved. */
   msel: string[];
   critOn: boolean; linesOn: boolean; tagsOn: boolean;
@@ -127,7 +129,7 @@ export interface AppState {
 
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
-  prioRows: false, gCol: [], bdSprint: null, qe: null, qePos: null, qeMin: false, drShut: null, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
+  prioRows: false, gCol: [], bdSprint: null, qe: null, qePos: null, qeMin: false, drShut: null, drFull: null, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
   calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -141,6 +143,12 @@ function computeAll(S: Plan, v: ViewState, d: OwnerOutData | null = state.ownerO
   const oo = keep ? keep.oo : ownerOutTips(S, d), R = viewCalc(S, keep ? keep.C : planCalc(S), { ...v, oo, ooOn: !!d?.on && S.ownerOut !== false, who: w });
   const reuse = keep && same && setEq(R.C.fs, keep.C.fs) && setEq(R.C.hr, keep.C.hr);
   return { plan: reuse ? keep : { S, C: R.C, oo }, v: { ...v, sel: R.sel, selRel: R.selRel, relPage: R.relPage, relHide: R.relHide } };
+}
+/** Whether the filter leaves item id out by itself: the open item always shows, but only while it is open. */
+export function filterHides(id: string): boolean {
+  if (!state.plan.C.fs) return false;
+  const { C: { fs } } = computeAll(state.plan.S, { ...state.v, sel: null, selRel: null }, state.ownerOut, state.plan).plan;
+  return !!fs && !fs.has(id);
 }
 const setEq = (a: ReadonlySet<string> | null, b: ReadonlySet<string> | null) => a === b || !!a && !!b && a.size === b.size && [...a].every(x => b.has(x));
 
@@ -165,6 +173,7 @@ function commit(S: Plan = state.plan.S, v: ViewState = state.v, view?: { savePla
   let nv = v;
   if (nv.sel || nv.selRel) nv = { ...nv, calOpen: false };
   if (nv.drShut && nv.drShut !== nv.sel) nv = { ...nv, drShut: null };
+  if (nv.drFull && nv.drFull !== nv.sel) nv = { ...nv, drFull: null };
   // The drawer and History share the right edge; an item in quick edit (qe === sel) leaves History open.
   if ((nv.sel && nv.qe !== nv.sel && nv.drShut !== nv.sel || nv.selRel || nv.calOpen) && nv.histOpen) nv = { ...nv, histOpen: false };
   // Quick edit's position and collapse last while it shows the same item: the next one opens placed and expanded.
@@ -321,9 +330,10 @@ const strs = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typ
 const nums = (v: unknown) => Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
 function fltLoad(id: string, S: Plan): Flt {
   let v: Partial<Flt> | null = null; try { v = JSON.parse(LS.get(K.flt(id)) || 'null') as Partial<Flt> | null } catch { /* corrupt: defaults */ }
+  const rels = strs(v?.rels).filter(x => !x || S.releases.some(r => r.id === x)), feats = strs(v?.feats).filter(x => S.items.some(i => i.id === x));
   return { hide: Array.isArray(v?.hide) ? FST.map(f => f[0]).filter(k => v.hide!.includes(k)) : [], compact: !(v && v.compact === false), ...(v?.stuck === true ? { stuck: true } : {}), ...(v?.owner === true ? { owner: true } : {}),
     ...strs(v?.owners).length ? { owners: strs(v?.owners) } : {}, ...nums(v?.teams).length ? { teams: nums(v?.teams) } : {}, ...strs(v?.labels).length ? { labels: strs(v?.labels) } : {}, ...strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)).length ? { sts: strs(v?.sts).filter(x => S.statuses?.some(s => s.id === x)) } : {}, ...typeof v?.q === 'string' && v.q.trim() ? { q: v.q.slice(0, 200) } : {},
-    ...v?.mine === true || typeof v?.mine === 'string' && v.mine.trim() ? { mine: v.mine } : {}, ...strs(v?.sprints).length ? { sprints: strs(v?.sprints) } : {} };
+    ...v?.mine === true || typeof v?.mine === 'string' && v.mine.trim() ? { mine: v.mine } : {}, ...strs(v?.sprints).length ? { sprints: strs(v?.sprints) } : {}, ...rels.length ? { rels } : {}, ...feats.length ? { feats } : {} };
 }
 
 // ------------------------------------------------------------------ saving (store.js save/flush/saveNow)
@@ -588,8 +598,8 @@ function poll(): Promise<void> {
   if (!pollP) pollP = pollRun().then(() => { pollSaid = false }, pollFailed).finally(() => { pollP = null; pollLater() });
   return pollP;
 }
-// A plan field (editor drawer, grid cell, plan name) has focus: a redraw now could overwrite what is being typed.
-const typing = () => { const a = document.activeElement; return !!a && !!a.closest('#dr,#gridv,#ttl') && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
+// A plan field (editor drawer, grid cell, Backlog row, plan name) has focus: a redraw now could overwrite what is being typed.
+const typing = () => { const a = document.activeElement; return !!a && !!a.closest('#dr,#gridv,#bkv,#ttl') && a.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]') };
 // The plan as the server compares saves, without view state (_view_strip in the server).
 const unview = (s: Plan) => { const o: Record<string, unknown> = { ...s }; for (const k of VIEW_KEYS) delete o[k]; o.items = s.items.map(({ collapsed: _, ...i }) => i); return JSON.stringify(o) };
 /** Unsaved edits beyond view state. */
@@ -654,7 +664,7 @@ function pullIn(p: PlanDoc) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });
 // Leaving a plan field loads a version that waited for it.
-document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest('#dr,#gridv,#ttl')) setTimeout(poll) });
+document.addEventListener('focusout', e => { if (behind && e.target instanceof Element && e.target.closest('#dr,#gridv,#bkv,#ttl')) setTimeout(poll) });
 
 // New plans are stored as norm() leaves them, or the first view-only save would differ in defaults and write a version (#300).
 export async function newPlan(data: Plan | null, name?: string) {
