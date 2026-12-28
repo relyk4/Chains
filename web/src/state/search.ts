@@ -1,9 +1,10 @@
 // Search (#242), outside the plan store: Find on map's matches (never saved, never in Undo), this browser's recent
 // picks and searches, and the server's answer for other plans and people.
 import { api } from './api';
-import { drawable } from '../model/search';
+import { drawable, type Recent } from '../model/search';
 import { cell } from './cell';
 import { gridViewNow } from './gridViews';
+import { whenView } from './itemRoute';
 import { expandTo, reveal } from './items';
 import { K, LS } from './prefs';
 import { store } from './store';
@@ -17,7 +18,7 @@ export function showHits(q: string, ids: string[]) {
   const plan = store.get().cur?.id; if (!plan || !ids.length) return;
   expandTo(ids);
   hits.set({ plan, q, ids, at: 0 });
-  requestAnimationFrame(() => reveal(ids[0]!));
+  whenView(() => reveal(ids[0]!));
 }
 /** The matches the view showing draws (Filter, Dated items only), collapsed rows aside. */
 const canDraw = () => { const { plan: { S, C }, v } = store.get(); return drawable(S, C, v.view, v.prioRows, gridViewNow()) };
@@ -31,7 +32,7 @@ export function stepHit(d: number) {
     if (!ok.has(id)) continue;
     expandTo([id]);
     if (at !== h.at) hits.set({ ...h, at });
-    requestAnimationFrame(() => reveal(id));
+    whenView(() => reveal(id));
     return;
   }
 }
@@ -48,8 +49,6 @@ store.subscribe(() => {
   if (h) stepHit(0);
 });
 
-/** A pick to come back to: an item, release, decision or RAID entry of a plan, a plan, a person or a sprint. */
-export interface Recent { kind: 'item' | 'rel' | 'dec' | 'raid' | 'plan' | 'person' | 'sprint' | 'pi'; id: string; plan?: string; name: string; sub: string; team?: number | null }
 const MAX_RECENT = 8;
 interface Stored { picks: Recent[]; qs: string[] }
 const load = (): Stored => { try { const v = JSON.parse(LS.get(K.recent) || '{}') as Partial<Stored>; return { picks: Array.isArray(v.picks) ? v.picks : [], qs: Array.isArray(v.qs) ? v.qs.filter(x => typeof x === 'string') : [] } } catch { return { picks: [], qs: [] } } };

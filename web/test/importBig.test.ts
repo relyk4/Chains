@@ -41,6 +41,22 @@ describe('large files (#655)', () => {
     const QUICK = 50, say = (k: keyof typeof small) => large[k] < QUICK || large[k] / small[k] < 24 ? 'grows with the file' : `${(large[k] / small[k]).toFixed(1)} times slower for 8 times the rows`;
     expect(Object.fromEntries((Object.keys(small) as (keyof typeof small)[]).map(k => [k, say(k)]))).toEqual({ 'import into a new plan': 'grows with the file', 'import into the plan that has it': 'grows with the file', 'Select none': 'grows with the file' });
   }, 180000);
+  test('one chain of 40,000 tasks, each waiting on the one before or after, takes no longer than its rows (#861)', () => {
+    const chain = (n: number, dep: (i: number) => number, last = '') => { const f = fromFile(parseCSV('Name,Key,Depends on\n' + Array.from({ length: n }, (_, i) => `T${i},K-${i},${i === 0 && last ? last : dep(i) >= 0 && dep(i) < n ? `K-${dep(i)}` : ''}`).join('\n'))); return { ...f, place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } } };
+    const n = 40000, t = performance.now();
+    // Waiting on the row above, on the row below, and above with the first waiting on the last: one link too many.
+    for (const [s, loops] of [[chain(n, i => i - 1), []], [chain(n, i => i + 1), []], [chain(n, i => i - 1, `K-${n - 1}`), 1]] as const) {
+      const b = buildImport(s); expect([b.nl, b.loops.length]).toEqual([n - 1, loops === 1 ? 1 : 0]);
+    }
+    // Under 1 s here; one search per link took minutes.
+    expect(performance.now() - t).toBeLessThan(20000);
+  }, 60000);
+  test('a Depends on cell of 60,000 letters is read at once, not letter by letter to its end (#861)', () => {
+    const f = fromFile(parseCSV(`Name,Key,Depends on\nA,K-1,${'x'.repeat(60000)}\nB,K-2,"${'x'.repeat(60000)} K-1"\n`)), t = performance.now(), b = buildImport({ ...f, place: { feat: { name: 'U' }, obj: { name: 'X' } } });
+    expect([b.nl, b.miss]).toEqual([1, 1]);
+    // A few ms here; it took over 10 s.
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
   test('a plan too large to open is stopped before Import, and a slow one is said first', () => {
     expect([impSize(SLOW_PLAN), impSize(SLOW_PLAN + 1)?.stop, impSize(MAX_PLAN)?.stop, impSize(MAX_PLAN + 1)?.stop]).toEqual([null, false, false, true]);
     expect(impSize(19999)!.say).toBe('This will make a plan of 19,999 items. A plan that large is slow to open and to work in. To bring in less, untick rows you do not need (Hide done, a type, or Find and then Unselect shown).');

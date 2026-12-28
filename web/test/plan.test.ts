@@ -45,10 +45,14 @@ describe('tallies', () => {
     { sprint: { id: 2 }, rows: [row(1, 8, 8), row(2, null, null)], totals: { planned_sp: 8, available_sp: 8, flagged: 0 } },
   ];
   test('a person\'s tally sums their sprints, and the PI total the sprints\' totals', () => {
-    expect(tally(T, 1)).toEqual({ planned: 16, available: 13 });
-    expect(tally(T, 2)).toEqual({ planned: 10, available: 10 });
-    expect(tally(T, 9)).toEqual({ planned: 0, available: 0 });
-    expect(piTotal(T)).toEqual({ planned: 26, available: 23, flagged: 1 });
+    expect(tally(T, 1)).toEqual({ planned: 16, available: 13, live: { planned: 16, available: 13 } });
+    expect(tally(T, 2)).toEqual({ planned: 10, available: 10, live: { planned: 10, available: 10 } });
+    expect(tally(T, 9)).toEqual({ planned: 0, available: 0, live: { planned: 0, available: 0 } });
+    expect(piTotal(T)).toEqual({ planned: 26, available: 23, live: { planned: 26, available: 23 }, flagged: 1 });
+    // An ended sprint counts in the sums, not in what is over capacity (#589); with every sprint ended nothing is.
+    const [a, b] = T;
+    expect(tally([{ ...a!, ended: true }, b!], 1)).toEqual({ planned: 16, available: 13, live: { planned: 8, available: 8 } });
+    expect(piTotal(T.map(t => ({ ...t, ended: true }))).live).toBeNull();
     expect([diff(-3), diff(2), diff(0)]).toEqual(['−3', '+2', '±0']);
   });
   test('a tally\'s free SP and load: under, at and over capacity, nothing planned, nothing available', () => {

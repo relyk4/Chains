@@ -88,10 +88,9 @@ export function closeSettings(putBack = true) {
 /** For anything that leaves Settings for somewhere else (a plan, a release, the Calendar, Find): asks the hold first.
  *  false: Settings stays (the hold says why); don't go on. */
 export function leaveSettings(): boolean {
-  leaveItemPage();
-  if (secOf(location.hash) === null) return true;
+  if (secOf(location.hash) === null) { leaveItemPage(); return true }
   const r = guard ? guard(null) : true;
   if (r !== true) { if (typeof r === 'string') openSettings(r); return false }
-  closeSettings(false);
+  leaveItemPage(); closeSettings(false);
   return true;
 }

@@ -14,7 +14,7 @@ import { showObjectives } from '../state/objectives';
 import { addRaid, showRaid } from '../state/raid';
 import { KEY } from '../state/shortcuts';
 import { showView } from '../state/ooo';
-import { canRedo, canUndo, redo, setLines, setTags, setView, store, toast, undo } from '../state/store';
+import { canEdit, canRedo, canUndo, redo, setLines, setTags, setView, store, toast, undo, VIEW_ONLY } from '../state/store';
 import { mselAll } from './Bulk';
 import { openItem } from './QuickEdit';
 
@@ -29,7 +29,7 @@ export function goView(view: View) {
   if (!store.get().cur || !leaveSettings()) return;
   const v = store.get().v;
   setView({ view, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, relPage: view === 'rel' ? null : v.relPage });
-  if (view === 'grid') requestAnimationFrame(() => document.getElementById('gridv')?.focus({ preventScroll: true }));
+  if (view === 'grid') requestAnimationFrame(() => document.querySelector<HTMLElement>('#gridv .gt')?.focus({ preventScroll: true }));
 }
 /** The sidebar's Calendar or Scrum poker button, so its rules (signed in, module on, Settings' hold) apply. */
 const press = (id: string) => { const b = document.getElementById(id); if (b) b.click(); return !!b };
@@ -43,11 +43,19 @@ export const goSettings = () => openSettings();
 
 export function newTask() {
   if (!planShown()) return;
-  const { plan: { C }, v } = store.get(), home = addHome(C, v.sel, 'task');
+  const { plan: { C } } = store.get(), home = addHome(C, selItem(), 'task');
   if (!home) { toast('Add a feature first: a task goes in a feature.'); return }
   addItem('task', home.id);
 }
-const selItem = () => { const s = store.get(), id = s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
+/** The Grid's selected cell, while the Grid has focus. */
+const gridCell = () => document.activeElement?.matches('#gridv, .gt') ? document.querySelector<HTMLElement>('#gridv td.gsel') : null;
+/** The item with keyboard focus: a map row or mark, or the row of the Grid's selected cell. */
+function focusItem() {
+  const a = document.activeElement;
+  return gridCell()?.dataset.id ?? (a?.matches('#grid [data-id]') ? (a as HTMLElement).dataset.id : undefined);
+}
+/** What the item keys act on: the item with focus, before one that was only left selected (#610). */
+export const selItem = () => { const s = store.get(), id = focusItem() ?? s.v.sel; return planShown() && id && s.plan.C.map[id] ? id : null };
 export function editSel() { const id = selItem(); if (id) openItem(id, { full: true, key: true }) }
 export function openSel() {
   const id = selItem(); if (!id) return;
@@ -59,7 +67,14 @@ export function linkSel() {
   requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('f-pick')?.click()));
   return true;
 }
-export function delSel() { const id = selItem(); if (id) delAsk.set(id) }
+/** Delete asks about one item: not from a Grid cell that is worked out, nor with rows picked for bulk changes, whose bar
+ * has its own Delete. */
+export function delSel() {
+  const s = store.get(), id = selItem(), k = gridCell()?.dataset.k;
+  if (!id || s.v.msel.length || k !== undefined && k !== 'name' && k !== 'status') return;
+  if (!canEdit(s)) { toast(VIEW_ONLY); return }
+  delAsk.set(id);
+}
 /** The Delete confirmation's text, as the item menu's Delete says it. */
 export function delText(id: string) {
   const C = store.get().plan.C, n = C.map[id]; if (!n) return '';
@@ -78,13 +93,15 @@ function outline(): string[] {
 }
 /** Arrow keys on the Map and the Grid: Up and Down the previous or next item; on the Map Left the parent, Right the first child. */
 export function moveSel(k: string): boolean {
-  const id = selItem(), view = store.get().v.view; if (!id || view !== 'map' && view !== 'grid') return false;
+  // The side panel follows only if it's open.
+  const v = store.get().v, view = v.view, id = selItem(), open = !!v.sel && v.drShut !== v.sel;
+  if (!id || view !== 'map' && view !== 'grid') return false;
   const C = store.get().plan.C, n = C.map[id]!;
   let to: string | undefined;
   if (k === 'ArrowUp' || k === 'ArrowDown') { const o = outline(), i = o.indexOf(id); to = i < 0 ? undefined : o[i + (k === 'ArrowDown' ? 1 : -1)] }
   else if (view === 'map') to = k === 'ArrowLeft' ? (n.parent && C.map[n.parent] ? n.parent : undefined) : C.kids[id]?.[0]?.id;
   if (!to) return view === 'map' || k === 'ArrowUp' || k === 'ArrowDown';
-  go(to);
+  go(to); if (!open) setView({ drShut: to });
   // A moved selection takes focus with it, so Enter opens the row now selected.
   if (view === 'map') requestAnimationFrame(() => document.querySelector<HTMLElement>(`#grid .lr[data-id="${to}"]`)?.focus({ preventScroll: true }));
   return true;

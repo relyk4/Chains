@@ -4,7 +4,7 @@
 // (item is 0), so leaving it replaces the address.
 import { useSyncExternalStore } from 'react';
 import { itemAddr, itemHash } from '../model/itemAddr';
-import { setView, store, type ViewState } from './store';
+import { openPlan, setView, store, type ViewState } from './store';
 
 const sub = (f: () => void) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) };
 const hash = () => location.hash;
@@ -21,8 +21,8 @@ const CLEAR = {
 } satisfies Partial<ViewState>;
 const elsewhere = ({ v } = store.get()) => !!(v.sel || v.selRel || v.calendar || v.poker || v.retro || v.tool || v.pio || v.decisions || v.raid || v.report || v.roadmap || v.portfolio);
 
-/** Where the person was when the page opened: scroll, the view's state above, and what to focus on return. */
-interface Back { y: number; v: Partial<ViewState>; focus: string; row: string | null }
+/** Where the person was when the page opened: the plan, scroll, the view's state above, and what to focus on return. */
+interface Back { plan: string | null; y: number; v: Partial<ViewState>; focus: string; row: string | null }
 let back: Back | null = null, restore = true, then: (() => void) | null = null;
 // going: a step back is under way and lands a moment later. drop: the page under Settings is to be left as it comes back.
 let going = false, drop = false, prevHash = location.hash, prevState: unknown = history.state;
@@ -30,10 +30,12 @@ let going = false, drop = false, prevHash = location.hash, prevState: unknown = 
 /** Keeps where the person was, then puts it away for the page of item id. */
 function putAway(id: string) {
   const v = store.get().v, a = document.activeElement;
-  back = { y: scrollY, v: Object.fromEntries((Object.keys(CLEAR) as (keyof typeof CLEAR)[]).filter(k => k !== 'railOpen').map(k => [k, v[k]])), focus: a?.id ?? '', row: v.sel ?? id };
+  back = { plan: store.get().cur?.id ?? null, y: scrollY, v: Object.fromEntries((Object.keys(CLEAR) as (keyof typeof CLEAR)[]).filter(k => k !== 'railOpen').map(k => [k, v[k]])), focus: a?.id ?? '', row: v.sel ?? id };
   setView(CLEAR);
 }
 function putBack(b: Back) {
+  // The address was another plan's: theirs opens again first.
+  if (b.plan && store.get().cur?.id !== b.plan) { void openPlan(b.plan).then(ok => { if (ok) putBack(b) }); return }
   setView(b.v);
   requestAnimationFrame(() => { scrollTo(0, b.y); (document.getElementById(b.focus) ?? document.querySelector<HTMLElement>(`#views [data-id="${b.row}"][tabindex]`))?.focus({ preventScroll: true }) });
 }
@@ -49,7 +51,8 @@ addEventListener('hashchange', () => {
   } else if (!inSet()) {
     drop = false;
     const b = back, r = restore, f = then; back = null; restore = true; then = null;
-    if (from && b && r) putBack(b);
+    // What comes next (f) is about the open plan, so there is no going back to another one.
+    if (from && b && r && !(f && b.plan !== store.get().cur?.id)) putBack(b);
     if (from) f?.();
   }
   prevHash = location.hash; prevState = history.state;
@@ -66,6 +69,13 @@ store.subscribe(() => {
 export function useItemRoute() { return itemAddr(useSyncExternalStore(sub, hash)) }
 /** Is an item's page shown? For code outside React (the keyboard shortcuts). */
 export const onItemPage = () => at() !== null;
+
+/** Is the page being left? The address changes only a moment later. */
+export const leavingItem = () => going;
+/** Runs f once the plan's view is drawn: on the next frame, or after an item's page or Settings has gone. */
+export function whenView(f: () => void) {
+  if (at() || inSet()) addEventListener('hashchange', () => whenView(f), { once: true }); else requestAnimationFrame(f);
+}
 
 /** Opens an item of the open plan as a page. */
 export function openItemPage(id: string) {

@@ -1,7 +1,7 @@
 // Tools that read one plan (#718): its outline, one item in full, items by the page's filter language, and what the
 // page works out (problems, the critical path, releases, progress). Each opens the plan through /api as the token's
 // owner and answers from the page's own compute (planread.ts); all are read-only.
-import { focusSet, heldBy, lateHeld, linkState } from "../../web/src/model/compute";
+import { focusSet, heldBy, itemState, lateHeld, linkState } from "../../web/src/model/compute";
 import { KIND, LBL, RST } from "../../web/src/model/core";
 import { grpSay } from "../../web/src/model/grpDates";
 import { queryKeep } from "../../web/src/model/query";
@@ -20,9 +20,10 @@ const linkOut = (o: Opened, l: Link) => ({ no: o.C.lbl[l.id], name: o.C.map[l.id
 
 /** Why an item is where it is: its step, what it waits on, what holds it up, its link conflicts and date flag. */
 function why(o: Opened, n: Item): string[] {
-  const { C } = o, out: string[] = [], id = n.id, eff = C.eff[id] ?? "";
+  const { C } = o, out: string[] = [], id = n.id, eff = itemState(C, n);
   if (C.step[id] !== undefined) out.push(`${n.type === "task" ? "Step" : "Gate after step"} ${C.step[id]} of ${C.N}${C.whyMin(id) ? `: ${C.whyMin(id)}` : ""}.`);
   if (eff === "blocked") out.push(n.blocker.trim() ? "Blocked, with a blocker noted (see blocker)." : "Blocked.");
+  else if (n.type === "task" && n.blocker.trim() && !C.done(id)) out.push("Held up by an external blocker (see blocker).");
   const ls = C.links(n), wait = (side: "S" | "F") => ls.filter(l => l.type[1] === side && !C.sat(l)).map(l => `${C.lbl[l.id]} ${C.isX(l.id) ? "is delivered" : l.type[0] === "S" ? "starts" : "finishes"}`);
   if (!C.done(id)) {
     const s = wait("S"), f = wait("F");

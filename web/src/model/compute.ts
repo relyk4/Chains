@@ -122,9 +122,17 @@ export const isBlocked = (it: Item) => it.type === 'task' && it.status === 'bloc
 /** Held up: not done and not blocked itself, but behind blocked work: a link marked blocked, a blocked or held-up item
  * it waits on, or (a task) a reason typed while its status is another. */
 export const heldUp = (C: Computed, it: Item) => !isBlocked(it) && !C.done(it.id) && (!!held(C, it.id) || (it.type === 'task' && C.eff[it.id] === 'blocked'));
-/** A task's state as the counts take it: its computed state (C.eff, which colours the map), except that only isBlocked()
- * is blocked; one held back by a blocked link is in progress once started, else waiting. */
+/** A task's state, as every view, count, filter, download and AI tool gives it: its computed state (C.eff), except that
+ * only isBlocked() is blocked; one held back by a blocked link or an external blocker is in progress once started, else
+ * waiting. */
 export const taskState = (C: Computed, t: Item) => { const e = C.eff[t.id]!; return e === 'blocked' && !isBlocked(t) ? (t.status === 'doing' ? 'doing' : 'waiting') : e };
+/** Any item's state: a task's taskState(), else its computed one. */
+export const itemState = (C: Computed, n: Item) => n.type === 'task' ? taskState(C, n) : C.eff[n.id]!;
+/** An item's state in words. A task only its external blocker holds back waits on no link, so it isn't said to. */
+export const stateSay = (C: Computed, n: Item) => { const s = itemState(C, n);
+ return s === 'waiting' && !held(C, n.id) && !C.links(n).some(l => l.type[1] === 'S' && !C.sat(l)) ? 'To do, held up' : LBL[s] ?? '' };
+/** What a held-up item's state is followed by, in words: '' when it isn't, or its state says so. */
+export const heldSay = (C: Computed, n: Item) => !heldUp(C, n) ? '' : held(C, n.id) ? ', held up by blocked work' : stateSay(C, n).endsWith('held up') ? '' : ', held up';
 export type TaskCounts = Record<'done' | 'doing' | 'ready' | 'waiting' | 'blocked' | 'held', number>;
 /** The plan's tasks by taskState(), and how many are held up (heldUp()): the plan summary, the Dashboard's Progress
  * and the Status report count these, and the Board's Blocked column holds the same tasks. */
@@ -232,13 +240,14 @@ export function planOwners(C: { order: readonly Item[] }, extra: readonly string
   for (const n of [...C.order.map(t => t.owner), ...extra]) { const k = ownKey(n); if (k && !m.has(k)) m.set(k, n.trim()) }
   return [...m.values()].sort((a, b) => a.localeCompare(b));
 }
+/** The first letter or digit of the first two words that have one; a name with none gives none. */
+export const initials = (s: string) => s.split(/[\s@._-]+/).flatMap(w => /[\p{L}\p{N}]/u.exec(w)?.[0] ?? []).slice(0, 2).join('').toUpperCase();
 /** Every team the items name, once each in any case as first written (as the Gantt's By team), by name. */
 export function planTeams(items: readonly Pick<Item, 'team'>[]): { key: string; name: string }[] {
   const m = new Map<string, string>();
   for (const n of items) { const k = ownKey(n.team); if (k && !m.has(k)) m.set(k, n.team.trim()) }
   return [...m].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
-export const initials = (s: string) => s.trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('');
 export function isMine(it: Pick<Item, 'owner' | 'ownerId'>, mine: true | string, who: Who | null) {
  return mine === true ? !!who && ownerOf(it, [who.me])?.id === who.me.id : ownKey(it.owner) === ownKey(mine);
 }
@@ -268,7 +277,7 @@ function fltSet(S: Plan, C: Computed, v: Pick<ViewCtx, 'flt' | 'sel' | 'selRel' 
  const sp = f.sprints?.length ? new Set(f.sprints) : null;
  const rl = f.rels?.length ? new Set(f.rels) : null, fe = f.feats?.length ? new Set(f.feats) : null;
  const keep = (t: Item) => (!oo || oo.has(t.id)) && (!ow || ow.has(ownKey(t.owner))) && (!tm || tm.has(ownerOf(t, who!.people)?.team_id ?? -1)) && (!mn || mn.has(t.id)) && (!lb || hasLabel(t, lb)) && (!sl || sl.has(stOf(SL, t).id)) && (!qk || qk(t)) && (!sp || sp.has(t.sprint || '')) && (!rl || rl.has(C.relOf[t.id]!)) && (!fe || fe.has(t.parent!));
- for (const t of C.order) if (!h.has(C.eff[t.id]!) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
+ for (const t of C.order) if ((!h.has(taskState(C, t)) || f.stuck && heldUp(C, t)) && keep(t) || t.id === sel || rx?.ids.has(t.id) || rx?.need.has(t.id)) s.add(t.id);
  for (const n of [...C.mss, ...C.exts]) if (!(hd && C.done(n.id)) && (!mn || mn.has(n.id)) && (!qk || qk(n)) || n.id === sel) s.add(n.id);
  // A group stays visible while any task or placed milestone/external under it is.
  const anyIn = (it: Item) => placedIn(C, it).some(n => s.has(n.id));
@@ -282,8 +291,8 @@ export function whyHidden(C: Computed, v: Pick<ViewCtx, 'flt' | 'who'>, n: Item)
  const flt = v.flt, who = v.who ?? null;
  if (n.type === 'feat' || n.type === 'obj') return { word: KIND[n.type].toLowerCase(), tip: 'none of its tasks show' };
  if (n.type === 'task' && flt.sprints?.length && !flt.sprints.includes(n.sprint || '')) return { word: n.sprint || 'no sprint', tip: n.sprint ? 'in ' + n.sprint : 'no sprint' };
- const st = n.type === 'task' ? C.eff[n.id]! : 'done';
- if (n.type === 'task' ? flt.hide.includes(st) : flt.hide.includes('done') && C.done(n.id)) { const w = (n.type === 'ext' ? 'Delivered' : n.type === 'ms' ? 'Reached' : LBL[st]!.split(',')[0]!).toLowerCase(); return { word: w, tip: w } }
+ const st = n.type === 'task' ? taskState(C, n) : 'done';
+ if (n.type === 'task' ? flt.hide.includes(st) && !(flt.stuck && heldUp(C, n)) : flt.hide.includes('done') && C.done(n.id)) { const w = (n.type === 'ext' ? 'Delivered' : n.type === 'ms' ? 'Reached' : LBL[st]!.split(',')[0]!).toLowerCase(); return { word: w, tip: w } }
  // Its owner only where a filter on people hides it: Owner, Team or My work.
  const notTheirs = () => !!flt.owners?.length && !flt.owners.some(o => ownKey(o) === ownKey(n.owner)) || !!flt.teams?.length && !!who && !flt.teams.includes(ownerOf(n, who.people)?.team_id ?? -1)
   || flt.mine !== undefined && mineOn(flt, who) && !mineSet(C, flt.mine, who).has(n.id);
@@ -329,6 +338,8 @@ export function tlDates(C: Computed, n: Item): number[] {
   if (n.type === 'feat' || n.type === 'obj') return tasksUnder(C, n).flatMap(t => tlDates(C, t));
   return [];
 }
+/** Why typed text can't be a priority (#594); '' when it can, blank (not prioritized) included. */
+export const prioWhy = (s: string) => !s.trim() || /^0*[1-9]\d*$/.test(s.trim()) ? '' : 'Priority is a whole number from 1 (first), or blank for not prioritized.';
 /** Puts task id at index i (from 0) of the priority list, or takes it off with i null. Call inside mutate(). */
 export function prioPut(S: Plan, C: Computed, id: string, i: number | null) { const p = S.prio.filter(x => x !== id && C.rank[x]); if (i !== null) p.splice(Math.max(0, Math.min(p.length, i)), 0, id); S.prio = p }
 /** The selected item's dependency chain: base, up (everything it waits on) and down (everything waiting on it). */
@@ -347,6 +358,6 @@ export function focusSet(C: Computed, v: Pick<ViewCtx, 'sel' | 'selRel' | 'focus
  if (focus === 'ext') { const xs = C.exts.filter(x => !C.done(x.id)).map(x => x.id); return new Set([...xs, ...downOf(C, xs)]) }
  if (focus === 'late') return new Set([...C.mss, ...C.exts, ...C.order].filter(n => C.df[n.id]?.ls || C.df[n.id]?.od || lateHeld(C, n.id)).map(n => n.id));
  if (focus === 'risk') return new Set([...C.mss, ...C.exts, ...C.order].filter(n => C.df[n.id]?.rk).map(n => n.id));
- if (focus) return new Set(C.order.filter(t => focus === 'blocked' ? C.eff[t.id] === 'blocked' || held(C, t.id) : C.eff[t.id] === focus).map(t => t.id));
+ if (focus) return new Set(C.order.filter(t => focus === 'blocked' ? isBlocked(t) || heldUp(C, t) : taskState(C, t) === focus).map(t => t.id));
  return null;
 }

@@ -6,6 +6,10 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+  The button beside *Plans* lists the archived ones, each with *Restore* and
+  a bin that deletes the plan for good, after asking. Behind a sign-in, only
+  the plan's owner, its team's PM and admins see the bin. An archived plan can
+  still be opened and edited; it is marked *Archived* at the top.
   The name at the top of the page is trimmed of spaces when you leave it and
   takes up to 200 characters; typing past that is refused with a message.
   The first time you open the app with no plans, you get a small *starter
@@ -137,9 +141,23 @@ Jira. The [README](../README.md) has the short tour.
   is its target dates and the fill its actual ones; a fill that runs past the
   outline's end is an overrun (finished, or still going, after its target end).
   Milestones keep *Due*, and externals *Expected* and *Delivered*.
+- **Milestone and external lines**: the Gantt and the map's timeline always
+  draw what each milestone and external dependency is connected to. Lines run
+  from the end of every task a milestone requires up into its diamond, and
+  from an external down to the tasks it holds up: into a task's start when it
+  can't start until the external is delivered, into its end when it can't
+  finish until then. A line in the late colour is a conflict: a task planned
+  to start (or finish) before its external is expected, or to finish after its
+  milestone is due. Point at a line and it says so in words. When the other
+  end has no dates, or a filter or collapsed row hides it, a short line ends in
+  its ID ("1.2.3 (hidden)"); click that to open it. Links between tasks aren't
+  drawn here; the map shows them.
 - **Dates on objectives and features**: an objective or feature has its own
   *Target start* and *Target end*, set in its editor, the Grid, the Gantt (drag
-  its bar, or its ends), the roadmap (dragging a linked bar asks first) or for
+  its bar, or its ends; before it has its own, the bar shows its tasks' span and
+  dragging it sets them; with the bar focused, ← → move it a day, with Shift a
+  week, and with Alt only its end; tasks, milestones and externals too), the
+  roadmap (dragging a linked bar asks first) or for
   several at once from the selection bar or right-click. Its *Actual* dates are
   worked out from its tasks and can't be typed: it started when its first task
   started, and ended when its last task finished (until then it reads *In
@@ -159,7 +177,9 @@ Jira. The [README](../README.md) has the short tour.
   dates, not from the day it was done, so a task finished late can give a copy
   that is already due; a monthly one keeps its days (a 31st goes to the 28th in
   February and back to the 31st in March; a task from the 29th to the 31st is
-  on the 28th in February and back to the 29th to the 31st in March). The copy
+  on the 28th in February and back to the 29th to the 31st in March). Moving one
+  monthly copy to other days by hand doesn't move the series: the copy after it
+  is back on the series' days. The copy
   depends on the same items as the original; items that depended on the
   original still do. Only marking
   it done in this page makes a copy: one already done in a loaded, imported or
@@ -191,7 +211,8 @@ Jira. The [README](../README.md) has the short tour.
   http:// or https://; anything else stays text. The Grid and downloads keep the
   text as typed.
 - **Comments** (signed in only): each item's editor has a *Comments* section,
-  a thread with the newest at the end. Type `#` to link an item, as in Notes.
+  a thread with the newest at the end. Type `#` to link an item, as in Notes, or
+  `@` to mention someone: a list offers the people who can open the plan, by name.
   Edit or delete your own comments; the PM of the plan's team or an admin can delete anyone's. An imported or
   copied plan starts with no comments. A
   comment holds up to 2000 characters, an item up to 500 comments. The Grid
@@ -200,7 +221,8 @@ Jira. The [README](../README.md) has the short tour.
   download, and never cause a conflict. The server's daily backups keep them.
   Comments on a deleted item stay hidden, and come back if you undo the delete.
 - **Names**: set *Your name* in the account menu (the round button at the foot
-  of the sidebar) or in *Settings*. It is sent with each save and shown in history.
+  of the sidebar) or in *Settings*. It is sent with each save and shown in history
+  (up to 80 characters).
 - **Decision log**: under the releases in the sidebar, each plan's decisions:
   title, date, who decided, the decision, why, the options considered and a
   status (Proposed, Decided, Superseded, with the decision that replaced it;
@@ -229,7 +251,8 @@ Jira. The [README](../README.md) has the short tour.
   to the plan, and follows it (a bar can span several features; its status
   turns red when the work is late or blocked, amber when at risk, unless you
   set it), or is *roadmap only*: typed in, and shown nowhere else in the plan.
-  *Add to plan* turns a roadmap-only entry into a real item. *Add* also draws
+  *Add to plan* turns a roadmap-only entry into a real item with its dates (a
+  bar becomes an objective with a target start and end). *Add* also draws
   on the roadmap only: a *Symbol* (diamond, circle, square, triangle, star,
   arrow up or down), *Text* for a note, and a *Line*.
   - **Start from the plan.** An empty roadmap offers *Build from the plan*:
@@ -249,8 +272,8 @@ Jira. The [README](../README.md) has the short tour.
     instead ("Retention policy" for "Approve the data retention policy").
     The whole name stays in the list under the chart and in the tooltip.
     Hover for its date and details, or tick *Show its date and details under
-    the name* in its *Look*, where *Name* also puts it above, below or in the
-    symbol. Under the chart, a legend names the symbols in use, and the
+    the name* in its *Look*, where *Name position* also puts it above, below or
+    in the symbol (when the symbol is big enough to hold it). Under the chart, a legend names the symbols in use, and the
     key dates not yet met are listed: *Decisions needed*, *Releases*, and
     *Milestones and dependencies*, each with its date, who it's needed from
     or what the plan says of it, and how far off it is. An open decision past
@@ -267,8 +290,8 @@ Jira. The [README](../README.md) has the short tour.
     message has *Undo*).
   - **Place anything anywhere.** Left to right is time; up and down is yours.
     Drag an entry up or down to put it where you like, on top of a bar or into
-    another lane, and it stays there (*Back in line* in its editor stacks it
-    with the others again). Dragging a roadmap-only entry across changes its
+    another lane, and it stays there, in front of what you drop it on (*Back in
+    line* in its editor stacks it with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
     taller. A release, milestone or external dependency linked to the plan
     moves too: dragging it across (or the arrow keys, or the *Date* in its
@@ -304,12 +327,15 @@ Jira. The [README](../README.md) has the short tour.
     style (solid, dashed or dotted) and arrowheads.
   - **Keyboard:** the arrow keys move a focused entry (left and right a week,
     Shift a day; up and down a few pixels, Shift one), Alt with them a bar's
-    end or its size; Enter opens it and Delete removes it; the entry's editor
-    has its dates. *More tips* under the chart lists all of this.
+    end or its size (down makes it taller); Enter opens it and Delete removes
+    it; the entry's editor has its dates. *More tips* under the chart lists all
+    of this.
   - **Time:** pick days, weeks, months, quarters or years; set the *Time
     frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
-    months) or two dates. *Export* a PNG or SVG, or print, on white: the
-    picture carries the plan's name, the day and the overall status, then the
+    months) or two dates. A roadmap wider than the window opens at *Time now*.
+    *Export* a PNG or SVG, or print, on white (the SVG
+    is made of plain shapes and text, so slides and drawing programs can place,
+    scale and edit it): the picture carries the plan's name, the day and the overall status, then the
     chart, the legend and the key dates. *Present* (beside *Export*) hides the
     sidebar, the header and everything for editing, for sharing your screen;
     *Exit* or Esc brings them back. To share it read only, tick *High-level
@@ -330,7 +356,7 @@ Jira. The [README](../README.md) has the short tour.
   issue). A list opens at the cursor; keep typing to narrow it by ticket key,
   outline number or name, use ↑/↓ and Enter or Tab to insert, Esc to close.
   The text keeps the link as `[[item:…]]`; away from the field it shows as a
-  chip with the item's key or name that opens it, still right after a rename,
+  chip with the item's key or name that opens it (Tab from the field reaches it, Enter opens it), still right after a rename,
   or as *item gone* once the item is deleted. A saved report keeps its links as they read when it was saved. A link typed in a decision or a risk
   also adds the item to its *Linked items*; deleting the text doesn't unlink it.
   Where a chip can't show (the Grid's Notes column, CSV and Jira CSV exports),
@@ -341,8 +367,8 @@ Jira. The [README](../README.md) has the short tour.
   *Status report*), else the newest version a
   week old or more. The report shows overall progress, what finished, what
   slipped (a later step, target start or target end), what was added or removed,
-  milestones and externals that are late or at risk (the map's Late and At
-  risk flags), and, while those modules are on, open risks and issues (new and
+  milestones and externals that are late, at risk (the map's Late and At
+  risk flags) or held up by late work, and, while those modules are on, open risks and issues (new and
   overdue ones marked) and the decisions made since. Pick Red, Amber or Green,
   write a summary and *Save report*; the preview on the right follows as you
   type. A report not saved yet stays as you left it while the browser tab is open, so you can leave the page (to
@@ -404,7 +430,9 @@ to work you follow, with a count of what you haven't read:
   *Watch* above its comments. When someone saves a change to it, you get an
   entry; a run of saves by one person is one entry until you read it.
 - **Comments** on what you watch, and any comment that **@mentions** you by
-  name or sign-in id, wherever it is.
+  name or sign-in id, wherever it is. A mention added when a comment is edited
+  counts too. In the comment, people it reached are highlighted; if an `@name`
+  reached nobody, the page says so when you post.
 - **Assignments**: a task whose owner is set to you (your name picked from the
   people list or typed, in the item's Owner box or the Grid's Owner cell).
 
@@ -449,6 +477,25 @@ can type in.
   An issue with none leaves the task's own story points; they are never sent
   back.
 - The CSV download has PI and Sprint columns; the plan JSON keeps both.
+
+## Grid
+
+The Grid shows the plan as a spreadsheet, and every cell does one of three
+things:
+
+- **A field the item keeps** is changed in the cell: press Enter, double-click
+  or start typing. Objectives, milestones and external dependencies can have a
+  *Release* of their own, a milestone a *Ticket*, and an external a *Target
+  start*; their editors show the same fields. A release on an objective is for
+  the objective only: a task takes its release from itself or its feature.
+- **A value worked out from other items or fields** is marked with a small
+  corner. Opening it lists what it comes from, each with its own field: a
+  feature's *Status*, *Actual start* and *end*, *Story points* and hours list
+  its tasks, *Score* its inputs, *Checklist* its steps, and *Flags* what raised
+  them. *Status* can set all open tasks at once, and a feature's *Step* moves
+  its tasks together, one step earlier or later.
+- **A field that kind of item doesn't have** shows a dash. Point at it to see
+  why ("Milestones have one date: Target end").
 
 ## Story map
 
@@ -638,7 +685,8 @@ points (SP) per person: planned, days off, available and completed.
   off"). It follows time off: add two days of PTO and the plan drops by 2,
   with no flag.
 - **Set it by hand** by typing a number, using −/+, *Suggest* or *Copy last
-  sprint* (which copies only the numbers set by hand). That number stays as
+  sprint* (which copies only the numbers set by hand, says how many people's
+  changed, and has an *Undo*). That number stays as
   typed when time off changes. *Reset to auto* (the arrow next to the field)
   goes back to following the days. Clearing the field does the same. A 0
   means the person isn't working on the sprint.
@@ -658,7 +706,8 @@ points (SP) per person: planned, days off, available and completed.
   counted.
 - **Ended sprints** never fill themselves in or flag: they keep what was
   entered, and their available SP is still counted the old way (planned SP
-  less days off), so velocity history doesn't change.
+  less days off), so velocity history doesn't change. On the *Team* tab they
+  say *Ended* in place of free or over, and *Over capacity* leaves them out.
 - **Sprints from Jira or GitLab**: with integrations on, an admin can pick,
   per team, a Jira board (Jira card, *Sprints for the Calendar*) or a GitLab
   group (GitLab card, the same heading) the team's sprints come from. For
@@ -756,6 +805,11 @@ a list you set.
   in the plan if needed; see [HOSTING](HOSTING.md). A synced issue's
   description fills the item's notes. Neither ever replaces text you wrote in
   the plan, and a choice field's choices only grow.
+- The first sync gives the items you made by hand their ticket keys, by name:
+  a task under its own feature, a feature under its objective. Where the
+  tracker or the plan has two of a name in one place, nothing is guessed: the
+  issues come in as new items, the sync says which of yours it left without a
+  key, and *Send changes* makes no issue for those or the tasks under them.
 
 ## Audit log
 
@@ -858,10 +912,16 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   columns to fields: name, ticket key, type, epic/feature, owner, status, dates,
   dependencies and notes. Epics become features; stories and tasks go under
   their epic. Dependencies can be ticket keys (Jira "Inward issue link (Blocks)")
-  or row numbers (Smartsheet "Predecessors"). A field is guessed from a column
+  or row numbers (Smartsheet "Predecessors"); *Blocks* and *Successors* give the
+  same links from the other end. A field is guessed from a column
   whose heading is the field's name or holds it as a whole word ("Planned
-  start"), never from letters inside another word; a date field also needs a
-  column that holds dates. A field with no such column says *Not in file*.
+  start"; `StartDate`, `start_date` and `duedate` count as two words), never from letters inside another word; a date field also needs a
+  column that holds dates. A field with no such column says *Not in file*; only
+  *Name* must have one. A heading the file has more than once says which one is
+  read ("Labels (1 of 3)") or that all are.
+- An Excel workbook of several sheets opens on the first one that has rows, and *Sheet* picks another.
+- What a plan can't hold is left out and the notes say so: a dependency's lag in days (`2FS +2d`; a plan counts lag in
+  steps), a value that isn't one of a custom field's choices, and a number field's value that isn't a number.
 - Dates are read one way round per column: if any date in a column starts with
   a number over 12 (`25/03/2027`), the whole column is day first; dates with
   dots (`05.03.2027`) are always day first. A date the import can't be sure of
@@ -884,13 +944,15 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   list's *Type* shows the file's own word (an Azure DevOps Epic is "Objective ·
   Epic"), and "Not imported" names only the columns the import doesn't read.
 - A long file opens in about a second: 20,000 rows is fine. The list draws the rows in view and the rest as you scroll;
-  the counts, *Find*, the filters and *Select all* always cover every row. A plan itself gets slow to open from about
+  the counts, *Find*, the filters and *Select all* always cover every row. *Page Down* and *Page Up* move through the
+  list a screen at a time with the focus on a row in view, and a screen reader hears each row's place in the whole list. A plan itself gets slow to open from about
   10,000 items, and the notes say so before you import; one that would have more than 40,000 items can't open, so
   *Import* stays off until fewer rows are ticked (*Hide done*, a type, or *Find* and *Unselect shown*).
 - A CSV is read by what its bytes are, in every browser the same: UTF-8 (with or without a byte-order mark), UTF-16
   (Excel's "Unicode Text") and, when the file is not UTF-8, Windows-1252, which is what Excel on Windows writes for
   plain "CSV (Comma delimited)". So Zoë, José and Müller keep their letters. The line above the column choices says
   how the file was read; if a Windows-1252 reading shows wrong letters, save the file as "CSV UTF-8" and choose it again.
+  A UTF-8 file with a few damaged characters is still read as UTF-8: those show as � and the notes count them.
 - A file that isn't what it says is refused in plain words, and nothing is imported: an image or other file that
   isn't text under a `.csv` name, an `.xlsx` that isn't a workbook, a `.json` that isn't a plan file. A CSV that ends
   inside a quoted cell (an export that was cut off) keeps the rows above it, and the notes say how many lines could
@@ -906,7 +968,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   `relyk-chains-backup-YYYY-MM-DD.json`. Importing that file lists its plans first, each with a box: plans already in
   your list start unticked (restoring one makes a second copy), and plans that can't be read are greyed out. *Restore*
   brings back the ticked ones as new plans and says how many came back and which couldn't be read. Plan exports (*Download plan (JSON)*,
-  *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`.
+  *Download CSV*, a version from History) are named `relyk-chains-<plan name>…`, with the name's letters in any alphabet.
 - *Settings* (Plan settings, shared by everyone) > *Item IDs* switches features and tasks from outline
   numbers (`1.2.3`) to their ticket keys (`UDM-123`) everywhere, CSV export
   included. Items without a key keep their number.
@@ -979,19 +1041,35 @@ items take the file's names, owners, dates, status and release, and gain any
 new links. They are not moved to another feature or objective, and items that
 are not in the file are left alone. A link that would make a loop with the
 links already in the plan (A waits on B, B on C, C on A) is left out, and the
-notes under the preview count it: "1 link would make a loop and will be skipped."
+notes under the preview name it: "1 link would make a loop and will be skipped:
+UDM-11 waits on UDM-22." So is a task that waits on itself.
 Into this plan, each row says *New*, *Updates 1.2.3* or *No change*, and *Only
 new* unticks and hides the rows already in the plan, so nothing there changes.
 A new row whose feature is already in the plan still goes under it, and a new
-task that waits on a task already in the plan keeps that link. The summary and
+task that waits on a task already in the plan keeps that link, whether that task
+is another row of the file or not in the file at all: a ticket key in *Depends
+on* or *Blocks* that no row has is looked up in the plan. One that is in neither
+is skipped and counted. The summary and
 the message after Import count the items that change, not the ones that only
 match ("Nothing to add, nothing to update." when the plan already has the file
-as it is). A ticket key matched in another case (`udm-11` for UDM-11) stays as
+as it is; *Import* is then off). A ticket key matched in another case (`udm-11` for UDM-11) stays as
 the plan writes it. A task the file moves out of Done loses its actual end, and
 one moved back to not started its actual start too, as when you change the
-status yourself. A row whose ticket key is on another kind of item in the plan
+status yourself; an empty Status cell leaves the status as it is. A row whose ticket key is on another kind of item in the plan
 (an epic in the file, a task in the plan) says *New: key in use (task)*: it
 comes in as a new item unless you untick it.
+
+**Items with the same name.** Into this plan, a ticket key says which item a row
+is. Without one, a name does, when the file and the plan each have it once: for a
+task or feature in the same place, for a milestone, external or objective
+anywhere. When either has more of that name, a row from the plan's own CSV
+download is matched by its outline number (`1.2.3`, `M2`), if the file has as many
+as the plan and no row now reads the same as another of them; a row with no number
+only by being the same as exactly one of them. Any other row says *Several
+match*: nothing is changed or added for it or for new rows under it (*Skipped*),
+and a note counts them. To import them, give the items different names, or each
+the same ticket key in the plan and in the file. Rows under such an objective or
+feature can also be given a place in *Goes under*.
 
 **Adding to a plan.** Into this plan, a feature or objective the file names
 goes into the plan's one with the same ticket key, or the same name when only
@@ -1062,7 +1140,8 @@ finish-to-start links. It does not hold, and the dialog's notes say so: an
 external's state (committed, at risk, blocked), team and ticket; a milestone's
 target; where milestones and externals sit under a feature; each release's
 target, status, date and notes; link types other than finish-to-start, lag,
-link notes and blocked links; the External blocker text; feature colours, pins
+link notes and blocked links; the External blocker text; a space in a label
+(it comes back as a dash); feature colours, pins
 and the priority order; and statuses of your own and custom field values when
 the plan you import into doesn't have them. To copy a whole plan, use *More* >
 *Download* > *Plan file (JSON)*.
@@ -1077,7 +1156,13 @@ hold the whole plan either: statuses of your own and custom fields the plan you
 import into doesn't have, where milestones and externals sit under a feature,
 feature colours, pins, the priority order, earliest steps, the Decision log,
 Risks & issues, the roadmap and the plan's settings are not in it, and the
-dialog's notes say so.
+dialog's notes say so. Imported into the plan it came from (*This plan*), it
+changes only what you changed in the sheet: a milestone or external under a
+feature is found by its name and stays where it is. An import doesn't
+change a release the plan has: when one differs in the sheet, a note says which.
+*Target text or team* is a milestone's or release's own words for when, or an
+external's team; a CSV from before, where that column is headed *Target*, still
+reads.
 
 ## Portfolio
 
@@ -1146,8 +1231,10 @@ can reopen it).
 Settings) opens the retro boards.
 
 - **Start one** for a sprint of your team (from the Calendar, when it's on) or
-  under any name. Copy the invite link to bring people in; anyone signed in
-  can join, and cards show up for everyone within a second or two.
+  under any name. *Who can see it* sets who can join: your team (and admins),
+  or *Anyone signed in*. Copy the invite link to bring them in; cards show up
+  for everyone within a second or two. The link doesn't open a team's retro for
+  someone outside the team: start it for *Anyone signed in* to invite a guest.
 - **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
   pencil. The facilitator adds columns, picks each one's colour in its menu,
   and reorders them by dragging a column's header (or *Move left* and *Move
@@ -1176,6 +1263,8 @@ Settings) shows your team's check-ins for the day.
   way, and how you feel (optional). Do it before the meeting or live in it;
   everyone's check-ins show up within a few seconds. Change it any time that
   day, or up to a week back with the day picker.
+- **Whose standup**: your own team's. People on no team share one. An admin
+  picks any team, or *No team*, at the top.
 - **Who's missing**: the team members who haven't checked in yet are listed
   above the check-ins.
 - **Blockers**: type `#` in a blocker to link an item of the plan you have

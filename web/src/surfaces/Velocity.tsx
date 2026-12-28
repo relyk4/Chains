@@ -1,4 +1,4 @@
-// Velocity (#107), under the Capacity tab's table: the team's planned, available (after OOO, #106) and completed SP for
+// Velocity (#107), under the Capacity tab's table: the team's planned, available (after time off, #106) and completed SP for
 // its last ended sprints as a bar chart drawn in plain SVG (no chart library, AGENTS.md rule 1), the same numbers as a
 // table for keyboards and screen readers, the average of the last 3 and what that means for the next sprint. The
 // team's PM and admins also see each person's completed against planned SP.
@@ -31,8 +31,8 @@ export function Velocity({ list, today }: { list: Sprints; today: string }) {
         <button className="btn sm" id="vel-table-btn" aria-pressed={asTable} onClick={() => setAsTable(true)}><Ico n="grid" />Table</button>
       </div>
     </SectionHead>
-    <p className="vel-sum" id="vel-avg">Average velocity: <b>{v.average} SP</b> a sprint over the last {over}{v.ratio !== null ? `, ${Math.round(v.ratio * 100)}% of the SP available after OOO` : ''}.</p>
-    {next ? <p className="vel-sum vel-next" id="vel-next">Based on the last {over}, the team completes about {v.average} SP. {next.name}, {v.current ? 'the sprint in progress' : 'the next sprint'}, has {next.totals.available_sp} SP available after OOO
+    <p className="vel-sum" id="vel-avg">Average velocity: <b>{v.average} SP</b> a sprint over the last {over}{v.ratio !== null ? `, ${Math.round(v.ratio * 100)}% of the SP available after time off` : ''}.</p>
+    {next ? <p className="vel-sum vel-next" id="vel-next">Based on the last {over}, the team completes about {v.average} SP. {next.name}, {v.current ? 'the sprint in progress' : 'the next sprint'}, has {next.totals.available_sp} SP available after time off
       {next.totals.planned_sp > v.average ? <>, and <b className="vel-over">{next.totals.planned_sp} SP planned</b></> : null}.</p> : null}
     {asTable ? <VelTable shown={v.shown} /> : <Chart shown={v.shown} />}
     <p className="hint vel-note">The last {v.shown.length} ended {v.shown.length === 1 ? 'sprint' : 'sprints'}; the average is over the last {AVG_OF} with completed SP entered.</p>
@@ -71,7 +71,7 @@ function Chart({ shown }: { shown: Shown }) {
 function VelTable({ shown }: { shown: Shown }) {
   return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="vel-table" aria-label="Planned, available and completed SP per sprint">
     <thead><tr><th scope="col" className="cap-who">Sprint</th>{SERIES.map(([k, l]) => <th key={k} scope="col">{l} SP</th>)}</tr></thead>
-    <tbody>{shown.map(s => <tr key={s.start}><th scope="row" className="cap-who">{s.name}</th>{SERIES.map(([k, l]) => <td key={k} data-l={l} title={`${l} SP`}>{k === 'completed_sp' && !entered(s) ? <span className="muted">Not entered yet</span> : s.totals[k]}</td>)}</tr>)}</tbody>
+    <tbody>{shown.map(s => <tr key={s.start}><th scope="row" className="cap-who">{s.name}</th>{SERIES.map(([k, l]) => <td key={k} data-l={l} data-tip={`${l} SP`}>{k === 'completed_sp' && !entered(s) ? <span className="muted">Not entered yet</span> : s.totals[k]}</td>)}</tr>)}</tbody>
   </table></div>;
 }
 
@@ -85,8 +85,8 @@ function PerPerson({ data }: { data: TeamVelocity }) {
       <tbody>{data.people.map(p => {
         const done = p.sprints.reduce((n, x) => n + (x.completed_sp ?? 0), 0), plan = p.sprints.reduce((n, x) => n + (x.planned_sp ?? 0), 0);
         return <tr key={p.person_id} data-person={p.person_id}>
-          <th scope="row" className="cap-who">{p.name}</th>
-          {p.sprints.map((x, i) => <td key={data.sprints[i]!.id} data-l={data.sprints[i]!.name} title={x.counted ? undefined : 'Not counted in the team\'s velocity'}
+          <th scope="row" className="cap-who"><span className="cap-nm" data-tip={p.name} data-tipcut>{p.name}</span></th>
+          {p.sprints.map((x, i) => <td key={data.sprints[i]!.id} data-l={data.sprints[i]!.name} data-tip={x.counted ? undefined : 'Not counted in the team\'s velocity'}
             className={[x.completed_sp !== null && x.planned_sp !== null && x.completed_sp < x.planned_sp && 'vel-under', !x.counted && 'cap-nc'].filter(Boolean).join(' ') || undefined}>{sp(x.completed_sp)} / {sp(x.planned_sp)}</td>)}
           <td data-l="Total">{round1(done)} / {round1(plan)}</td>
         </tr>;
