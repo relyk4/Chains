@@ -295,7 +295,7 @@ those semantics.
   `Main`; opening a plan or a release clears it. `state/ooo.ts` loads the
   month picked whenever `people` loads, so it is live the same way.
   Moving and resizing a block by dragging (#189) is `surfaces/oooDrag.ts`:
-  `pressBlock()` follows the pointer past a 6 px threshold, maps it to a day
+  `pressBlock()` follows the pointer (`ui/press.ts`), maps it to a day
   with the view's `dayAt` (`dayAtCells()` over cells carrying `data-date`),
   keeps the preview in the `oooDrag` cell that views draw, and saves through
   `editOoo()`; the toast's Undo calls it again with the entry's new rev.

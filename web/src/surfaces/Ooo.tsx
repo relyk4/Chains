@@ -28,7 +28,7 @@ import { Ico } from '../ui/Icon';
 import { Tip } from '../ui/Tip';
 import { cx } from '../ui/cx';
 import { DOW, MONTHS, pl } from '../model/core';
-import { dayAtCells, oooDrag, pressBlock, withDrag } from './oooDrag';
+import { dayAtCells, oooDrag, pressBlock, pressDays, withDrag, type Marked } from './oooDrag';
 import { OooMonth } from './OooMonth';
 import { OooYear } from './OooYear';
 import { OooWeek, useWeekDays } from './OooWeek';
@@ -74,14 +74,7 @@ export function Ooo() {
   const [form, setForm] = useState<Form | null>(null), [holOpen, setHolOpen] = useState(false), [subOpen, setSubOpen] = useState(false), [piOpen, setPiOpen] = useState(false), [csOpen, setCsOpen] = useState(false);
   // On a phone the people and filter panel is folded away behind a toolbar button (#249).
   const [filt, setFilt] = useState(false);
-  const [drag, setDrag] = useState<{ person: number; a: string; b: string } | null>(null);
-  // A drag ends wherever the button is let go, so the form opens from a window listener.
-  useEffect(() => {
-    if (!drag) return;
-    const up = () => { const [s, e] = drag.a < drag.b ? [drag.a, drag.b] : [drag.b, drag.a]; setDrag(null); setForm({ person: drag.person, start: s, end: e, entry: null }) };
-    window.addEventListener('pointerup', up);
-    return () => window.removeEventListener('pointerup', up);
-  }, [drag]);
+  const [drag, setDrag] = useState<Marked>(null);
   if (!data || !ps) return <p className="muted">Loading the calendar…</p>;
   const mine = data.people.filter(p => p.can_edit), me = ps.me;
   const teams = me.role === 'admin' ? ps.teams : [];
@@ -174,7 +167,7 @@ function Remind({ data, meId }: { data: CalData; meId: number }) {
   </div>;
 }
 
-function Grid({ data, month, drag, setDrag, open, meId }: { data: CalData; month: string; drag: { person: number; a: string; b: string } | null; setDrag: (d: { person: number; a: string; b: string } | null) => void; open: (f: Form) => void; meId: number }) {
+function Grid({ data, month, drag, setDrag, open, meId }: { data: CalData; month: string; drag: Marked; setDrag: (d: Marked) => void; open: (f: Form) => void; meId: number }) {
   // The month's days (the data may be the Month view's wider range for a moment after switching).
   const lo = dayNum(month + '-01')!, days: number[] = [];
   for (let n = lo; isoDay(n).startsWith(month); n++) days.push(n);
@@ -208,11 +201,10 @@ export const daysOff = (ooo: readonly OooEntry[], fed: ReadonlySet<string>, work
 /** One person's row of the Team grid; `days` may skip some (the PI plan hides weekends, #227). */
 export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setDrag, open }: {
   p: CalPerson; you: boolean; bank: Bank | undefined; days: number[]; cls: (n: number) => string | undefined; hol: ReadonlyMap<string, string>; fed: ReadonlySet<string>; worked: ReadonlySet<string>; ooo: OooEntry[]; drag: { a: string; b: string } | null;
-  setDrag: (d: { person: number; a: string; b: string } | null) => void; open: (f: Form) => void;
+  setDrag: (d: Marked) => void; open: (f: Form) => void;
 }) {
   const [da, db] = drag ? (drag.a < drag.b ? [drag.a, drag.b] : [drag.b, drag.a]) : ['', ''];
-  // Mouse only: on a touch screen the grid scrolls, and Add OOO is the way in.
-  const down = (d: string) => (e: RPointerEvent) => { if (p.can_edit && e.button === 0 && e.pointerType === 'mouse') { e.preventDefault(); setDrag({ person: p.id, a: d, b: d }) } };
+  const down = (d: string) => (e: RPointerEvent) => { if (p.can_edit) pressDays(e, p.id, d, teamDayAt, setDrag, open) };
   // A block being dragged (#189) is drawn at its new days, even in a month the drag turned to; one that would
   // overlap stays put, marked.
   const pv = oooDrag.use(), shown = withDrag(ooo, pv, p.id);
@@ -252,7 +244,7 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
     if (fed.has(d)) { cells.push(<FedCell key={n} p={p} day={d} name={hol.get(d)!} worked={worked.has(d)} bank={bank} cls={cls(n)} />); continue }
     const c = cx(cls(n), drag && d >= da && d <= db && 'drag');
     // A holiday names itself on hover in every row (the shared data-tip layer: a month has a hundred or more cells).
-    cells.push(<td key={n} className={c} data-date={d} data-tip={hol.get(d)} onPointerDown={down(d)} onPointerEnter={() => { if (drag) setDrag({ person: p.id, a: drag.a, b: d }) }}></td>);
+    cells.push(<td key={n} className={c} data-date={d} data-tip={hol.get(d)} onPointerDown={down(d)}></td>);
   }
   return <tr data-person={p.id} className={p.can_edit ? 'can' : undefined}>
     <th scope="row" className="ooo-who"><span className="ooo-nm"><span className="who-dot" style={{ background: whoColor(p.id) }}></span>{p.name}{you ? <span className="ooo-you"> (you)</span> : null}</span>
