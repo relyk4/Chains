@@ -5,7 +5,7 @@ import { api } from './api';
 import { cell } from './cell';
 import { chat, pollChat } from './chat';
 import { flush, openPlan, setView, store, toast } from './store';
-import { moduleOn, people } from './team';
+import { moduleOn, people, type People } from './team';
 
 /** The issue a blocker became: plan and plan_name null when it's in a plan you can't view; gone when it was deleted since. */
 export interface RaidRef { plan: string | null; plan_name: string | null; id: string; gone: boolean; status: string | null }
@@ -21,6 +21,15 @@ export const MOODS = ['Rough', 'Meh', 'Okay', 'Good', 'Great'] as const;
 export const standupDay = cell<Day | null>(null);
 /** Which day and team are shown: team '' is your own, 'none' people on no team; day null is today. */
 export const standupAt = cell<{ team: string; day: string | null }>({ team: '', day: null });
+/** Why the day can't be shown, when it never loaded; '' otherwise. */
+export const standupErr = cell('');
+/** The teams whose standup you may open, as the server decides (docs/API.md): your own, or people on no team when you
+ * are on none; an admin every team and no team. */
+export const standupTeams = (p: People | null): { v: string; l: string }[] => {
+  if (!p) return [];
+  const admin = p.me.role === 'admin', none = admin || p.me.team_id === null;
+  return [...(admin ? p.teams : p.team ? [p.team] : []).map(t => ({ v: String(t.id), l: t.name })), ...(none ? [{ v: 'none', l: 'No team' }] : [])];
+};
 
 /** Every second while the day's chat is on the page (#863), so a message shows about as soon as in the other meetings. */
 const POLL = 3000, CHAT_POLL = 1000;
@@ -37,8 +46,11 @@ async function poll(fresh = false) {
   if (cur && !fresh) q.set('rev', String(cur.rev));
   try {
     const r = await api<Day | { rev: number; unchanged: true }>('GET', '/api/standups?' + q.toString());
-    if (n === asked && standupAt.get() === at && !('unchanged' in r)) standupDay.set(r);
-  } catch (e) { if (n === asked) toast('Couldn\'t load the standup: ' + (e as Error).message) }
+    if (n === asked && standupAt.get() === at) { standupErr.set(''); if (!('unchanged' in r)) standupDay.set(r) }
+  } catch (e) {
+    // With no day on screen the page itself says so, in place of the placeholder; the next poll tries again.
+    if (n === asked) { if (standupDay.get()) toast('Couldn\'t load the standup: ' + (e as Error).message); else standupErr.set((e as Error).message) }
+  }
   if (n === asked) pollT = setTimeout(() => void poll(), chat.get() ? CHAT_POLL : POLL);
 }
 
@@ -48,9 +60,11 @@ export function showStandup() {
 }
 export function pickStandup(team: string, day: string | null) {
   standupAt.set({ team, day });
-  standupDay.set(null);
+  standupDay.set(null); standupErr.set('');
   void poll(true);
 }
+
+export const retryStandup = () => { standupErr.set(''); void poll(true) };
 
 const dayUrl = (day: string) => '/api/standups/' + encodeURIComponent(day);
 /** Write your check-in for the day shown; true when it saved. */
@@ -83,7 +97,12 @@ export const standupHistory = (person: number | null) =>
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll() });
 people.subscribe(() => {
-  if (on()) return;
+  if (on()) {
+    // Moved off the team shown, or no longer an admin: back to your own rather than one that can't open.
+    const { team, day } = standupAt.get();
+    if (team && !standupTeams(people.get()).some(t => t.v === team)) pickStandup('', day);
+    return;
+  }
   clearTimeout(pollT); standupDay.set(null);
   if (shown()) { setView({ tool: null }); if (people.get()) toast('Standup was turned off.') }
 });
