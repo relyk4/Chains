@@ -28,8 +28,7 @@ import { Fcs, KindGlyph, Tk } from './rowbits';
 import { FollowedCell, XrefFlag } from './Xref';
 import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
-import { inFlow, usePopClass } from '../ui/menus';
-import * as PO from '@radix-ui/react-popover';
+import { PopAt } from '../ui/menus';
 import { blockText, cellVal, DATES, depsText, fld, parseBlock, toText, type Put } from '../model/cells';
 import { alsoSay, clearCells, putBlock, putCell, putMany, setStep } from '../state/cells';
 import { usePeopleList } from './ItemEditor';
@@ -367,7 +366,7 @@ type EdProps = { 'aria-label': string; onBlur: () => void };
 /** The Notes editor: a text area in a pop-up anchored under the cell, growing with the text up to half the window. Enter
  * adds a line; Ctrl/Cmd+Enter commits and moves down, Tab across, Esc cancels, and leaving it (a click away) commits. */
 function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string; setVal: (v: string) => void; commit: (mv: [number, number] | null) => void; cancel: () => void }) {
-  const ta = useRef<HTMLTextAreaElement | null>(null), cls = usePopClass('menu gnote');
+  const ta = useRef<HTMLTextAreaElement | null>(null);
   // Grown to fit as it opens and after each change. The box focuses itself as it attaches, with the caret at the end.
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px' } }, [val]);
   const attach = (el: HTMLTextAreaElement | null) => { if (el && !ta.current) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length) } ta.current = el };
@@ -379,12 +378,10 @@ function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string;
   };
   // Radix's own dismissal is ignored: blur commits, Esc cancels, both through the handlers above. The anchor covers the
   // cell, and a press on it (the second click of a double click) keeps focus in the box rather than moving it to the Grid.
-  return <PO.Root open modal={false}>
-    <PO.Anchor asChild><span className="gnote-a" onMouseDown={e => e.preventDefault()}>{val.split('\n')[0]}</span></PO.Anchor>
-    <PO.Portal><PO.Content className={cls} aria-label={p['aria-label']} side="bottom" align="start" sideOffset={2} collisionPadding={8} style={inFlow('popover')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
-      <textarea ref={attach} aria-label={p['aria-label']} value={val} rows={3} onChange={e => setVal(e.target.value)} onKeyDown={key} onBlur={p.onBlur} />
-    </PO.Content></PO.Portal>
-  </PO.Root>;
+  return <PopAt at={<span className="gnote-a" onMouseDown={e => e.preventDefault()}>{val.split('\n')[0]}</span>} className="menu gnote" aria-label={p['aria-label']} sideOffset={2} collisionPadding={8}
+    onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+    <textarea ref={attach} aria-label={p['aria-label']} value={val} rows={3} onChange={e => setVal(e.target.value)} onKeyDown={key} onBlur={p.onBlur} />
+  </PopAt>;
 }
 
 /** The selected cell's id: the table keeps focus and names it, so a screen reader reads the cell as arrows move (#610). */

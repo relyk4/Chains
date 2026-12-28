@@ -3,8 +3,7 @@
 // place and votes.
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { addComment, dot, editCard, groupCard, removeCard, removeComment, type Board, type Card, type TaskRef } from '../state/retro';
-import { yearOpt } from '../../../shared/dates';
-import { toast } from '../state/store';
+import { dtFmt, toast } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Select } from '../ui/fields';
@@ -18,7 +17,6 @@ let dragging: string | null = null;
 export const drag = { take: () => { const id = dragging; dragging = null; return id } };
 
 export const taskSay = (t: TaskRef) => t.gone ? `Task gone from ${t.plan_name}` : `Task in ${t.plan_name} · ${t.status === 'done' ? 'Done' : t.status === 'doing' ? 'In progress' : 'Not started'}`;
-const stamp = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', ...yearOpt(sec), hour: 'numeric', minute: '2-digit' });
 
 /** Cards' words being changed, by card id: kept by the board, so a card someone moves meanwhile keeps its draft. */
 export interface Drafts { of: Record<string, string>; set: (id: string, text: string | null) => void }
@@ -125,7 +123,7 @@ function Thread({ c, ro }: { c: Card; ro: boolean }) {
   };
   return <div className="rt-thread" data-thread={c.id}>
     {list.length ? <ul>{list.map(m => <li key={m.id} data-comment={m.id}>
-      <div className="rt-cmh"><span className="rt-cmw"><span className="rt-cma">{m.by_name}</span><Meta as="span">{stamp(m.at)}</Meta></span>
+      <div className="rt-cmh"><span className="rt-cmw"><span className="rt-cma">{m.by_name}</span><Meta as="span">{dtFmt(m.at)}</Meta></span>
         {!ro && m.can_delete ? <IconButton icon="x" className="sm quiet" data-rmcomment={m.id} label={`Delete ${m.mine ? 'your' : `${m.by_name}'s`} comment`} onClick={() => void removeComment(c.id, m.id)} /> : null}</div>
       <p className="rt-ct">{m.text}</p>
     </li>)}</ul> : <Meta>No comments yet.</Meta>}

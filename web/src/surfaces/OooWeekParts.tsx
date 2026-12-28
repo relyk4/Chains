@@ -1,16 +1,16 @@
 // The Week view's sections (#209): the all-day row, one day's hour column with its OOO blocks, and the people panel.
 import type { CSSProperties, PointerEvent as RPointerEvent } from 'react';
 import { dayNum, weekday } from '../../../shared/dates';
-import { daysOff, longSpan, minTime, offCount, timeMin, WORK_FROM, WORK_TO, type DaySpec, type DayType } from '../../../shared/timeoff';
+import { daysOff, longSpan, minTime, offCount, timeMin, WORK_FROM, WORK_TO, type DaySpec } from '../../../shared/timeoff';
+import { pl } from '../model/core';
 import { fedCount, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
-import { CheckRow } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { dayRange, type Form } from './Ooo';
 import { whoColor } from './OooMonth';
-import { dayName, daysLabel, hours, TYPE_NAME, TypeSegs } from './oooTypes';
+import { PeoplePanel, type usePanel } from './oooPanel';
+import { dayName, daysLabel, hours, TypeSegs } from './oooTypes';
 import type { Block, Move } from './oooWeekDrag';
 
-export type Show = Record<'hol' | DayType, boolean>;
 export type Hours = { from: number; to: number };
 const firstName = (p: CalPerson) => p.name.split(' ')[0] || p.name;
 /** "9a", "10:30a", "12p". */
@@ -102,35 +102,22 @@ export function WeekDay({ d, days, data, shown, showOoo, byId, mv, add, adder, n
   }
 }
 
-/** The people panel: each person's time off this week (a click hides or shows them), the types shown and the hours. */
-export function WeekSide({ data, meId, first, last, hidden, hide, show, setShown, hrs, setHours }: {
-  data: CalData; meId: number; first: string; last: string; hidden: number[]; hide: (ids: number[]) => void;
-  show: Show; setShown: (s: Show) => void; hrs: Hours; setHours: (h: Hours) => void;
+/** The people panel with this week's time off, then the hours shown. */
+export function WeekSide({ data, meId, panel, first, last, hrs, setHours }: {
+  data: CalData; meId: number; panel: ReturnType<typeof usePanel>; first: string; last: string; hrs: Hours; setHours: (h: Hours) => void;
 }) {
-  return <aside className="om-side" aria-label="People and what to show">
-    <h4 className="om-h">People · this week</h4>
-    <ul className="om-people" id="wk-people">{data.people.map(p => {
-      const off = hidden.includes(p.id), mine = data.ooo.filter(o => o.person_id === p.id).flatMap(o => o.days.filter(d => d.day >= first && d.day <= last));
-      const nd = offCount(mine), nh = mine.filter(d => d.type === 'ooo').reduce((n, d) => n + (timeMin(d.to)! - timeMin(d.from)!) / 60, 0);
-      const sum = [nd ? `${nd}d` : '', nh ? hours(nh).replace(' ', '') : ''].filter(Boolean).join(' · ');
-      return <li key={p.id}><button className={'om-p' + (off ? ' off' : '')} data-person={p.id} aria-pressed={!off}
-        aria-label={`${p.name}${p.id === meId ? ' (you)' : ''}, ${sum ? `${nd} days off and ${hours(nh)} OOO` : 'no time off'} this week, ${off ? 'hidden' : 'shown'}`}
-        onClick={() => hide(off ? hidden.filter(x => x !== p.id) : [...hidden, p.id])}>
-        <span className="who-dot" style={{ background: whoColor(p.id) }}></span>
-        <span className="om-pn">{p.name}{p.id === meId ? <span className="ooo-you"> (you)</span> : null}</span>
-        <span className="om-pd">{sum}</span>
-      </button></li>;
-    })}</ul>
-    <h4 className="om-h">Show</h4>
-    <div className="om-shows">
-      {(['pto', 'holiday', 'ooo'] as const).map(t => <CheckRow key={t} cls="om-show" id={'wk-' + t} checked={show[t]} onChange={v => setShown({ ...show, [t]: v })} inner={<><i className={'tt-sw ' + t}></i>{t === 'ooo' ? 'OOO (part day)' : TYPE_NAME[t]}</>} />)}
-      <CheckRow cls="om-show" id="wk-hol" checked={show.hol} onChange={v => setShown({ ...show, hol: v })} inner={<><i className="tt-sw fed"></i>Federal holidays</>} />
-    </div>
+  const sum = (pid: number) => {
+    const mine = data.ooo.filter(o => o.person_id === pid).flatMap(o => o.days.filter(d => d.day >= first && d.day <= last));
+    const nd = offCount(mine), nh = mine.filter(d => d.type === 'ooo').reduce((n, d) => n + (timeMin(d.to)! - timeMin(d.from)!) / 60, 0);
+    const text = [nd ? `${nd}d` : '', nh ? hours(nh).replace(' ', '') : ''].filter(Boolean).join(' · ');
+    return { text, say: `${text ? `${pl(nd, 'day')} off and ${hours(nh)} OOO` : 'no time off'} this week` };
+  };
+  return <PeoplePanel data={data} meId={meId} panel={panel} heading="People · this week" pre="wk" sum={sum}>
     <h4 className="om-h" id="wk-hrs-h">Hours shown</h4>
     <div className="wk-hrs" role="group" aria-labelledby="wk-hrs-h">
       <Select id="wk-from" aria-label="Hours shown from" value={String(hrs.from)} onChange={v => setHours({ ...hrs, from: +v })} options={HOUR_OPTS.slice(0, 24)} />
       <span>to</span>
       <Select id="wk-to" aria-label="Hours shown to" value={String(hrs.to)} onChange={v => setHours({ ...hrs, to: +v })} options={HOUR_OPTS.slice(1)} />
     </div>
-  </aside>;
+  </PeoplePanel>;
 }

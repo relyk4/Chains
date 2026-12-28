@@ -1,6 +1,7 @@
 // The Decision log (#330): the open plan's decisions in the main area instead of the plan (view state `decisions`),
 // while its module is on, in the logs' shared layout (logparts.tsx, #355). Every change goes through state/decisions.ts.
 import { useState } from 'react';
+import { yearDay } from '../../../shared/dates';
 import { DST, LOG_MAX, replacedVia } from '../model/core';
 import type { Computed, Decision, DecStatus, Plan } from '../model/types';
 import { addDecision, archiveDecision, deleteDecision, linkDecision, setDecStatus, supersede, typeDecision } from '../state/decisions';
@@ -13,7 +14,6 @@ import { DateIn, LinkedItems } from './edparts';
 import { LogDetails, LogEmpty, LogHint, LogList, LogOwner, LogPage, LogSection, LogText } from './logparts';
 
 const STS = Object.keys(DST) as DecStatus[];
-const longDate = (iso: string) => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
 const ADD = { label: 'New decision', run: () => addDecision() };
 
 export function Decisions() {
@@ -30,7 +30,7 @@ export function Decisions() {
     archived={{ n: nArch, on: arch, set: setArch }}
     list={<LogList pre="dec" data="data-dec" sel={selDec} pick={id => setView({ selDec: id })} none={nArch === all.length ? 'Every decision is archived.' : 'No decisions match.'}
       rows={list.map(x => ({ id: x.id, name: decName(x), tone: x.status, archived: !!x.archived,
-        meta: <><DecChip st={x.status} />{x.date ? <span>{longDate(x.date)}</span> : null}{x.by ? <span>{x.by}</span> : null}</> }))} />}
+        meta: <><DecChip st={x.status} />{x.date ? <span>{yearDay(x.date)}</span> : null}{x.by ? <span>{x.by}</span> : null}</> }))} />}
     pane={d ? <Details key={d.id} S={S} C={C} d={d} /> : <LogEmpty pre="dec" id="dec-nosel" icon="scale" title="No decision selected" say="Select a decision, or add a new one." add={add} />} />;
 }
 
