@@ -44,7 +44,7 @@ export function ReleaseEditor({ C, rx }: { C: Computed; rx: RelStat }) {
     <h3>{'Tasks '}<span>{rx.ts.length}</span></h3><div className="ilist">{rx.ts.length ? chips(rx.ts.map(t => t.id)) : <p className="muted">No tasks yet.</p>}</div>
     <h3>{'Needed from outside '}<span>{rx.up.length}</span></h3><div className="ilist">{rx.up.length ? chips(rx.up) : <p className="muted">This release depends only on its own work.</p>}</div>
     {rx.xt.length ? <><h3>{'Waiting on external teams '}<span>{rx.xt.length}</span></h3><div className="ilist">{chips(rx.xt, false)}</div></> : null}
-    <label className="field">Notes<LinkTextArea md id="f-notes" data-rf="notes" placeholder="Scope, release criteria, links. Type # to link an item; **bold**, - lists and `code` work" value={r.notes} onFocus={beginEdit} onType={v => setR('notes', v)} /></label>
+    <label className="field">Notes<LinkTextArea md id="f-notes" data-rf="notes" aria-label="Notes" placeholder="Scope, release criteria, links. Type # to link an item; **bold**, - lists and `code` work" value={r.notes} onFocus={beginEdit} onType={v => setR('notes', v)} /></label>
     <div className="acts"><Arm key={rid} className="btn danger" data-act="del-rel" icon="trash" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
     </EditOnly>
   </>;

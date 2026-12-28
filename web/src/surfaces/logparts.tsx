@@ -99,7 +99,7 @@ export function LogText({ label, hint, area, value, onType, id, data, placeholde
   const p = { id, value, placeholder, maxLength: max, onFocus: beginEdit, 'aria-describedby': hint ? id + '-hint' : undefined, ...data };
   return <div className="log-fld">
     <label className="field">{label}{area
-      ? <LinkTextArea {...p} onType={onType} />
+      ? <LinkTextArea {...p} aria-label={label} onType={onType} />
       : <input {...p} autoComplete="off" onChange={e => onType(e.target.value)} />}</label>
     {hint ? <LogHint id={id + '-hint'}>{hint}</LogHint> : null}
     <AtMax id={id} value={value} max={max} />
