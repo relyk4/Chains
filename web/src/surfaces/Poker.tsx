@@ -15,6 +15,7 @@ import { Check, Item, Menu, Pop, Sep } from '../ui/menus';
 import { Tip } from '../ui/Tip';
 import { AppBarStart } from './Main';
 import { AddStories, type AddTab } from './PokerAdd';
+import { ChatButton, ChatPanel } from './Chat';
 import { DecksDialog } from './PokerDecks';
 import { Lobby } from './PokerLobby';
 import { Round } from './PokerRound';
@@ -71,6 +72,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       </div>
       <SearchBox />
       <button className="btn pk-inv" id="pk-invite" aria-label="Copy invite link" onClick={() => copyInvite(s.id)}><Ico n="link" /><span>Copy invite link</span></button>
+      <ChatButton module="poker" room={`poker:${s.id}`} />
       <OptionsPop o={s.options} deckName={s.deck_name} onDecks={() => setDecks(true)} />
       <Menu id="pk-menu" label="Session" open={menu} onOpenChange={setMenu} trigger={<Tip tip="Session: add stories, end or clear the session"><button className="btn pk-sess" id="pk-session" aria-label="Session"><span className="pk-wide-only">Session</span><Ico n="chev-down" c="pk-wide-only" /><Ico n="more" c="pk-narrow-only" /></button></Tip>}>
         <Item id="pk-m-plan" onSelect={() => setAdd('plan')}><Ico n="map" />Add from plan…</Item>
@@ -90,6 +92,7 @@ function SessionView({ s, at }: { s: Session; at: number }) {
       <Stories s={s} onAdd={setAdd} picking={picking} setPicking={setPicking} onRemove={askRemove} />
       <Round s={s} at={at} onAdd={() => setAdd('plan')} />
     </div>
+    <ChatPanel />
     <AddStories tab={add} onTab={setAdd} s={s} />
     <DecksDialog open={decks} onClose={() => setDecks(false)} />
     <DialogShell open={clearing} onClose={() => setClearing(false)} dismiss="backdrop" labelledBy="pk-clr-h" className="sm">
