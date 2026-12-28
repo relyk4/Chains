@@ -2,7 +2,7 @@
 // summary's counts (model/compute.ts), the Board's Blocked column, the Grid's Flags filter and the Status report.
 import { describe, expect, test } from 'bun:test';
 import { LBL, sample } from '../src/model/core';
-import { extProgress, focusSet, heldUp, lateCount, lateHeld, msProgress, recalc, stateSay, taskCounts, taskState } from '../src/model/compute';
+import { extProgress, focusSet, heldSay, heldUp, lateCount, lateHeld, msProgress, recalc, stateSay, taskCounts, taskState } from '../src/model/compute';
 import { boardTasks, ALL } from '../src/model/board';
 import { csv } from '../src/model/export';
 import { DEFAULT_VIEW } from '../src/model/gridCols';
@@ -58,6 +58,9 @@ describe('plan counts (#595)', () => {
     t.blocker = 'Waiting on the vendor';
     const D = recalc(P, VC).C;
     expect([D.links(D.map[t.id]!).length, stateSay(D, D.map[t.id]!), heldUp(D, D.map[t.id]!)]).toEqual([0, 'To do, held up', true]);
+    t.status = 'doing';
+    const E = recalc(P, VC).C, n = E.map[t.id]!;
+    expect(stateSay(E, n) + heldSay(E, n)).toBe('In progress, held up');
   });
 
   test('the Blocked and waiting pick keeps a started task that is held up, and drops the other started ones (#816)', () => {

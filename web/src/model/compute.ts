@@ -131,6 +131,8 @@ export const itemState = (C: Computed, n: Item) => n.type === 'task' ? taskState
 /** An item's state in words. A task only its external blocker holds back waits on no link, so it isn't said to. */
 export const stateSay = (C: Computed, n: Item) => { const s = itemState(C, n);
  return s === 'waiting' && !held(C, n.id) && !C.links(n).some(l => l.type[1] === 'S' && !C.sat(l)) ? 'To do, held up' : LBL[s] ?? '' };
+/** What a held-up item's state is followed by, in words: '' when it isn't, or its state says so. */
+export const heldSay = (C: Computed, n: Item) => !heldUp(C, n) ? '' : held(C, n.id) ? ', held up by blocked work' : stateSay(C, n).endsWith('held up') ? '' : ', held up';
 export type TaskCounts = Record<'done' | 'doing' | 'ready' | 'waiting' | 'blocked' | 'held', number>;
 /** The plan's tasks by taskState(), and how many are held up (heldUp()): the plan summary, the Dashboard's Progress
  * and the Status report count these, and the Board's Blocked column holds the same tasks. */
