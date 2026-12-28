@@ -9,6 +9,7 @@ import { editPerson, peopleAll, peoplePage, ROLE_LABEL, roleLeads, setTeams, typ
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
+import { useBusy } from '../ui/form';
 import { Ico } from '../ui/Icon';
 import { Check } from '../ui/menus';
 import { RowMenu, Skeleton } from '../ui/parts';
@@ -78,20 +79,20 @@ function blockedFrom(p: Person, data: P) {
 export function AddPeople({ t, data, onClose, onPicked }: { t: Team; data: P; onClose: () => void; onPicked: (any: boolean) => void }) {
   const admin = data.me.role === 'admin';
   const [q, setQ] = useState(''), [limit, setLimit] = useState(STEP), [got, setGot] = useState<{ people: Person[]; total: number } | null>(null);
-  const [sel, setSel] = useState<Map<number, Person>>(() => new Map()), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [sel, setSel] = useState<Map<number, Person>>(() => new Map()), { busy, err, setErr, run } = useBusy();
   useEffect(() => {
     let live = true;
     peoplePage(admin ? 'all' : 'none', q, 0, limit).then(r => { if (live) setGot(r) }, (e: Error) => { if (live) setErr('Couldn\'t load people: ' + e.message) });
     return () => { live = false };
-  }, [admin, q, limit, data]);
+  }, [admin, q, limit, data, setErr]);
   const rows = got?.people.filter(p => p.team_id !== t.id) ?? [];
   const pick = (p: Person, on: boolean) => { const m = new Map(sel); if (on) m.set(p.id, p); else m.delete(p.id); setSel(m); onPicked(m.size > 0); setErr('') };
   const n = sel.size, moving = [...sel.values()].filter(p => p.team_id !== null).length;
-  const add = () => {
-    setBusy(true);
-    setTeams([...sel.values()], t.id, data.me.id).then(f => { if (!f.length) { onClose(); return } setErr(f.join('. ')); setSel(new Map()); onPicked(false); setBusy(false) },
-      (e: Error) => { setErr(e.message); setBusy(false) });
-  };
+  const add = () => run(async () => {
+    const f = await setTeams([...sel.values()], t.id, data.me.id);
+    if (!f.length) { onClose(); return }
+    setSel(new Map()); onPicked(false); throw new Error(f.join('. '));
+  });
   return <div className="pt-pick" id="pt-pick" role="group" aria-labelledby="pt-pick-h">
     <h2 className="pt-pick-h"><IconButton icon="chev-left" className="sm quiet" id="pt-pick-back" label={`Back to ${t.name}`} tip={`Back to ${t.name}`} onClick={onClose} />
       <span id="pt-pick-h">{`Add people to ${t.name}`}</span></h2>
@@ -141,13 +142,10 @@ export function BulkBar({ sel, data, onClear }: { sel: Person[]; data: P; onClea
 
 function BulkDialog({ sel, data, move, onClose, onDone }: { sel: Person[]; data: P; move: boolean; onClose: () => void; onDone: () => void }) {
   const into = data.teams.filter(t => !t.follows), [team, setTeam] = useState(String(into[0]?.id ?? ''));
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const { busy, err, run } = useBusy();
   const name = data.teams.find(t => String(t.id) === team)?.name ?? '', n = sel.length;
   const mine = sel.find(p => losesPm(p, data.me)) && data.team;
-  const go = () => {
-    setBusy(true);
-    setTeams(sel, move ? +team : null, data.me.id).then(f => { if (f.length) { setErr(f.join('. ')); setBusy(false) } else onDone() }, (e: Error) => { setErr(e.message); setBusy(false) });
-  };
+  const go = () => run(async () => { const f = await setTeams(sel, move ? +team : null, data.me.id); if (f.length) throw new Error(f.join('. ')); onDone() });
   return <DialogShell open onClose={onClose} className="pt-dlg" id="pt-bulk-dlg" labelledBy="pt-bulk-h" dismiss="any">
     <h2 id="pt-bulk-h">{move ? `Move ${people(n)} to a team` : `Remove ${people(n)} from their team`}</h2>
     <div className="pt-form">
