@@ -9,7 +9,7 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly body: Record<string, unknown>) { super(message) }
 }
 /** A request that got no answer, in plain words: the browser's own ("Failed to fetch") say nothing (#623). */
-const unreachable = (e: unknown) => new ApiError((e as Error).name === 'AbortError' ? (e as Error).message : 'cannot reach the server', 0, {});
+const unreachable = (e: unknown) => new ApiError((e as Error).name === 'AbortError' ? (e as Error).message : 'Cannot reach the server', 0, {});
 /** Behind a sign-in proxy (--trust-user-header) the server's name for this browser; null otherwise. */
 let signinWho: string | null = null;
 export const setSignin = (who: string | null) => { signinWho = who };

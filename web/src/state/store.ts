@@ -432,11 +432,15 @@ async function lockArrived(id: string, keep: boolean): Promise<'put back' | 'don
 }
 // The 409 that opened the conflict dialog: the server's rev and who saved it, for Keep mine.
 let clash: Record<string, unknown> = {};
+/** Who a save is by when nobody gave a name: the page's own stand-in, the server's, or none. */
+const NAMELESS: ReadonlySet<string> = new Set(['me', 'unknown', '']);
 /** Opens the conflict dialog for a 409's body. Also used by Save version. */
 export function conflict(b: Record<string, unknown>) {
   conflicted = true; clash = b;
-  const by = typeof b.updated_by === 'string' && b.updated_by ? b.updated_by : 'Someone', at = typeof b.updated === 'number' ? ' at ' + dtFmt(b.updated) : '';
-  set({ conflict: `${by} saved this plan${at} after you opened it.`, clashDelta: null, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
+  const name = typeof b.updated_by === 'string' ? b.updated_by : '', at = typeof b.updated === 'number' ? ' at ' + dtFmt(b.updated) : '';
+  // Without a sign-in a save may carry no name, and is most often this person's own other tab (#772).
+  const by = NAMELESS.has(name) ? 'the other copy' : name;
+  set({ conflict: NAMELESS.has(name) ? `This plan was saved in another tab or browser${at} after you opened it.` : `${by} saved this plan${at} after you opened it.`, clashDelta: null, save: { text: 'Not saved: someone else changed this plan', cls: 'conflict', tip: '' } });
   void compareClash(by);
 }
 /** What the saved copy and this page each changed since the copy this page last saved or loaded (#690). */
@@ -665,7 +669,7 @@ function pullIn(p: PlanDoc) {
   const pk = /^(.+) via Scrum poker/.exec(p.updated_by ?? ''), was = new Map(mine.items.map(i => [i.id, i.sp]));
   const sp = pk ? n.items.filter(i => i.sp !== was.get(i.id)) : [];
   if (pk && sp.length === 1) { toast(sp[0]!.sp === undefined ? `${pk[1]} cleared the points via Scrum poker` : `${pk[1]} set ${spText(sp[0]!.sp)} SP via Scrum poker`); return }
-  const who = p.updated_by && p.updated_by !== 'me' ? p.updated_by + "'s" : "someone else's";
+  const who = !NAMELESS.has(p.updated_by ?? '') ? p.updated_by + "'s" : "someone else's";
   toast(`Updated with ${who} changes (${tmFmt(p.updated || Date.now() / 1000)})`);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') clearTimeout(pollT); else void poll() });

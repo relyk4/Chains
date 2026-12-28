@@ -14,7 +14,6 @@ import { fedOf, showView, type CalData } from '../state/ooo';
 import { planCap, showPlan } from '../state/plan';
 import { toast } from '../state/store';
 import { addPi, deletePi, editPi, sprintTitle, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
-import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
 import { DialogShell, focusCancel } from '../ui/Dialog';

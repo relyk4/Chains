@@ -619,6 +619,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await until(() => $('#cf-theirs'), 'the comparison of the two copies');
     ok(/Plan name .+ → .+ \(theirs\) \(you both changed this\)/.test($('#cf-theirs').textContent) && /Plan name .+ → Conflict edit/.test($('#cf-mine').textContent) && /Keeping yours puts back what Smoke test changed above/.test($('#cf-how').textContent),
       'the dialog lists what each copy changed, marks what both changed, and says Keep mine puts theirs back (#690): ' + $('#cf-theirs').textContent);
+    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement?.id === 'cf-dl', 'the highlighted button, with the focus, is Download my copy, which drops nothing (#772)');
     $('#undo').click(); await saved();
     ok(puts === 1 && $('#cfd'), `autosave holds while the conflict dialog is open (${puts} PUT)`);
     {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;

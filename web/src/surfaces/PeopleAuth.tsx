@@ -65,6 +65,12 @@ export function PasswordDialog({ p, mode, self, onClose }: { p: Person; mode: 's
       </Form.Root>
     </DialogShell>;
   }
+  // Nothing to turn off, so nothing to warn about (#772).
+  if (p.only_admin) return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" dismiss="backdrop">
+    <h2 id="pt-off-h">Turn off password sign-in</h2>
+    <p>{`${self ? 'You are' : `${who} is`} the only admin who can sign in. Give another admin a password first: without one, nobody can manage people, modules or access.`}</p>
+    <div className="btns"><span className="grow"></span><button className="btn" onClick={close}>Close</button></div>
+  </DialogShell>;
   return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" onOpenAutoFocus={focusCancel} dismiss="backdrop">
     <h2 id="pt-off-h">Turn off password sign-in</h2>
     <p>{self ? 'This is your own account. You will be signed out now and can\'t sign in with a password again until another admin sets you a temporary one.'
