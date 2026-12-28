@@ -363,7 +363,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
     if ((t || a) && on(ri)) endFirst++;
     return { startBy: t ? '' : sb, due, startedOn: a ? '' : so, doneOn: dn };
   };
-  rows.forEach((r, ri) => { if (lvl[ri] !== 'obj') return; const o = keyed(obj(val(r, 'name')), r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); Object.assign(o, gd(r, ri)); rowItem[ri] = o });
+  rows.forEach((r, ri) => { if (lvl[ri] !== 'obj') return; const o = keyed(obj(val(r, 'name')), r); delete o.auto; o.owner = val(r, 'owner'); o.notes = notes(r); o.rel = relOf(r, ri); Object.assign(o, gd(r, ri)); rowItem[ri] = o });
   rows.forEach((r, ri) => {
     if (lvl[ri] !== 'feat') return; const nm = val(r, 'name'), po = rowItem[pr[ri]!];
     const f = keyed(mk(nid(), 'feat', picked(ri, 'obj') || (po?.type === 'obj' ? po.id : objOf(r)), nm, { owner: val(r, 'owner'), notes: notes(r), rel: relOf(r, ri), ...gd(r, ri), ...ps(r) }), r); items.push(f); rowItem[ri] = f; featBy.set(nm.toLowerCase(), f);
@@ -383,7 +383,7 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
   rows.forEach((r, ri) => { if (lvl[ri] === 'task' && !rowItem[ri]) { if (on(ri)) sub++; task(r, ri) } });
   rows.forEach((r, ri) => {
     const l = lvl[ri]; if (l !== 'ms' && l !== 'ext') return; const dn = hasSt && st(r) === 'done';
-    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
+    const x = keyed(mk(nid(), l, null, val(r, 'name'), { owner: val(r, 'owner'), status: l === 'ms' ? (dn ? 'done' : 'todo') : (dn ? 'delivered' : 'pending'), due: date(r, ri, 'due'), notes: notes(r), rel: relOf(r, ri), ...(l === 'ms' ? ps(r) : {}) }), r); items.push(x); rowItem[ri] = x;
   });
   // The app's own CSV (#661): the fields of a row no column maps to, and each release as the file has it.
   more?.forEach((o, ri) => { const it = rowItem[ri]; if (it) Object.assign(it, o) });

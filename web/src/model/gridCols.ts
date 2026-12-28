@@ -18,7 +18,7 @@ export const GROUPS: [GVGroup, string][] = [['tree', 'Breakdown'], ['none', 'Non
 /** Status keys in the order filters and groups list them: tasks', then milestones', then external items'. */
 export const ST_KEYS = ['ready', 'waiting', 'doing', 'blocked', 'done', 'open', 'reached', 'pending', 'committed', 'atrisk', 'delivered'];
 export const TYPE_KEYS: ItemType[] = ['obj', 'feat', 'task', 'ms', 'ext'];
-export const DUES: [Exclude<GVFilt['due'], undefined>, string][] = [['overdue', 'Overdue'], ['week', 'Due this week'], ['2w', 'Due in the next 2 weeks'], ['range', 'Due between dates'], ['none', 'No due date']];
+export const DUES: [Exclude<GVFilt['due'], undefined>, string][] = [['overdue', 'Past it'], ['week', 'This week'], ['2w', 'Next 2 weeks'], ['range', 'Between dates'], ['none', 'None']];
 export const FLAGS: [string, string][] = [['late', 'Late'], ['risk', 'At risk'], ['blocked', 'Blocked'], ['held', 'Held up']];
 
 export const DEFAULT_ID = 'default';
