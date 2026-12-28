@@ -434,7 +434,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('[data-colm=doing]').click(); await settle();
     $(`[data-mv="${card().dataset.id}"]`).click(); await settle(); $(`#kn-mv-${card().dataset.id} [data-to=done]`).click(); await settle();
     ok(card().closest('.kn-cell').dataset.col === 'done', 'a card\'s menu moves it to another column without dragging');
-    $('#undo').click(); await settle()}
+    $('#undo').click(); await settle();
+    // Held up by its own external blocker (#816): said on the card and the Gantt's bar, neither as a link nor as Blocked.
+    const id = card().dataset.id, marks = () => card().querySelector('.kn-held')?.getAttribute('aria-label'), none = marks();
+    card().click(); await settle(); $('#f-blocker').focus(); typeTo($('#f-blocker'), 'Waiting on the vendor'); $('#f-blocker').blur(); await settle();
+    const held = marks(); $('[data-view=gantt]').click(); await settle();
+    const bar = $(`.tk[data-id="${id}"]`), says = `${bar?.className} ${bar?.dataset.tip}`;
+    ok(none === undefined && held === 'Held up by its external blocker' && bar?.matches('.chain:not(.blk)') && /Held up by its external blocker/.test(bar.dataset.tip), `a task its external blocker holds up says so on the Board and the Gantt (${none} | ${held} | ${says})`);
+    $('[data-view=board]').click(); await settle(); $('#undo').click(); await settle(); key('Escape'); await settle()}
   // the Backlog (#377): the ranked list; Shift+Down on the top task moves it one place down the ranking
   $('[data-view=backlog]').click(); await settle();
   {const top = () => $('#bkv .bk-row .bk-name'), was = top().closest('.bk-row').dataset.id;
@@ -612,6 +619,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await until(() => $('#cf-theirs'), 'the comparison of the two copies');
     ok(/Plan name .+ → .+ \(theirs\) \(you both changed this\)/.test($('#cf-theirs').textContent) && /Plan name .+ → Conflict edit/.test($('#cf-mine').textContent) && /Keeping yours puts back what Smoke test changed above/.test($('#cf-how').textContent),
       'the dialog lists what each copy changed, marks what both changed, and says Keep mine puts theirs back (#690): ' + $('#cf-theirs').textContent);
+    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement?.id === 'cf-dl', 'the highlighted button, with the focus, is Download my copy, which drops nothing (#772)');
     $('#undo').click(); await saved();
     ok(puts === 1 && $('#cfd'), `autosave holds while the conflict dialog is open (${puts} PUT)`);
     {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
@@ -655,7 +663,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         if (xref) x.xref = xref; else delete x.xref;
         await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: sv.data, base_rev: sv.rev})}); await check(); return x.id};
       const xid = await follow({plan: 'gone-plan', item: 'gone-item'}), row = () => $(`#grid .lr[data-id="${xid}"]`);
-      const mapSays = row()?.querySelector('.xbrk')?.textContent === 'Broken link' && !row().textContent.includes('Not delivered') && /: Broken link/.test($(`#grid .xk[data-id="${xid}"]`)?.dataset.tip);
+      const mapSays = row()?.querySelector('.xbrk')?.textContent === 'Broken link' && !row().textContent.includes('Not delivered') && /: Broken link/.test($(`#grid .xk[data-id="${xid}"]`)?.dataset.tip)
+          && /: Broken link/.test(row().getAttribute('aria-label')) && row().querySelector('[role=img]').getAttribute('aria-label') === 'Broken link';
       // The view is saved with the plan, so on a slow machine the switch to the Grid is itself a save: it isn't counted.
       const none = puts === 0;
       $('[data-view=grid]').click(); await settle();
@@ -1684,6 +1693,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(was.includes('Priya') && now.includes('Zed Newowner') && !now.includes('Priya'), 'changing an entry\'s owner updates the Owner filter: Zed Newowner offered, Priya gone');
       await pick($('#raid-fo'), 'Zed Newowner');
       ok($('#raid-ul .log-row.on'), 'filtering by the new owner shows the entry');
+      typeTo($('#raid-owner'), 'Priya'); d.activeElement.blur(); await settle();
+      ok($('#raid-fo').textContent.includes('Anyone') && $('#raid-ul .log-row.on'), 'when the owner filtered by has no entry left, the filter goes back to Anyone and the log shows its entries (#831)');
       await pick($('#raid-fo'), '')}
     d.activeElement?.blur?.(); press('k', d, {ctrlKey: true}); await settle(); setv($('#qf-q'), 'zebrafeed'); await settle();
     const hit = $$('#qf-list [role=option]').find(o => o.getAttribute('aria-label').startsWith('RAID entry') && o.textContent.includes('Vendor feed slips'));
