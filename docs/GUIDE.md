@@ -245,8 +245,8 @@ Jira. The [README](../README.md) has the short tour.
     message has *Undo*).
   - **Place anything anywhere.** Left to right is time; up and down is yours.
     Drag an entry up or down to put it where you like, on top of a bar or into
-    another lane, and it stays there (*Back in line* in its editor stacks it
-    with the others again). Dragging a roadmap-only entry across changes its
+    another lane, and it stays there, in front of what you drop it on (*Back in
+    line* in its editor stacks it with the others again). Dragging a roadmap-only entry across changes its
     dates; drag a bar's ends for its dates and its bottom edge to make it
     taller. A release, milestone or external dependency linked to the plan
     moves too: dragging it across (or the arrow keys, or the *Date* in its
@@ -343,6 +343,35 @@ following* makes it an ordinary external again. If the item is deleted, or
 you can't view its plan, the external shows a broken link instead of its
 name or dates. Its status and dates can't be changed in the Grid, quick
 edit or the timeline while it follows.
+
+## Chat in meetings
+
+A live Scrum poker session, an open retro, your team's standup today and your
+team's objectives for a period each have a **Chat** button in the bar (signed
+in, unless an admin turned it off). It opens a panel beside the meeting; on a phone it
+covers the meeting until you close it.
+
+- **Who sees it**: whoever can open the meeting, and nobody else. Each message
+  carries its writer's name, also in a retro whose cards are still hidden.
+- **Write** in the box at the foot: *Enter* sends, *Shift+Enter* starts a new
+  line, up to 500 characters. Web addresses become links. A message shows for
+  everyone within about a second.
+- **Emoji**: the smiley opens a picker with a search; it stays open while you
+  pick several. Or type a colon and the start of a name: `:thu` offers 👍, and
+  *Enter* or *Tab* takes it. A message of one to three emoji is drawn large.
+- **React** by pointing at a message and picking an emoji. Under the message,
+  press a reaction to add yours or take it back; its tip says who reacted.
+- **Closed**, the button counts the messages you haven't read. Scrolled up to
+  read, the panel stays where you are and offers the new ones.
+- **Delete** your own message by pointing at it. Whoever started the
+  poker session or the retro, the team's PM in a standup or objectives, and
+  admins can delete anyone's. *Message deleted* stays in its place.
+- **It isn't kept.** The chat lasts as long as the meeting: it goes when the
+  session ends, the retro is finished, the standup's day is over or an admin turns it off, after 12 hours with nobody in it, and when the server restarts.
+  It is never saved, and isn't in backups, exports, Search or History.
+
+An admin turns it off per module in *Settings > Modules*, under *Chat in the
+meeting*.
 
 ## Inbox and watching
 
@@ -659,6 +688,35 @@ points (SP) per person: planned, days off, available and completed.
   cadence makes no sprints while either is set, and a team takes one or the
   other, not both. Once a team takes its sprints from GitLab, a GitLab-linked
   plan's *Sprint* follows each issue's iteration on a pull.
+
+## Sync your own calendar
+
+With calendar sync on (an admin sets it up, see [HOSTING](HOSTING.md#integrations)),
+your time off can come from your own Google, Outlook or other calendar:
+
+- On the Calendar, open **More** (⋯) > *Sync my calendar…* and paste your
+  calendar's **secret address in iCal format**. In Google Calendar it is under
+  *Settings* > your calendar > *Integrate calendar*; in Outlook, *Settings* >
+  *Shared calendars* > *Publish a calendar*, the ICS link. The dialog lists the
+  hosts the admin allows.
+- Only events whose title has one of the words you list count (*OOO, PTO,
+  vacation, out of office, leave* to start with; none means every event). You
+  can also take all-day events only, or leave out events shown as free. Your
+  team sees the titles of the events that count.
+- It syncs when you save the address, on *Sync now*, and every 3 hours, from 30
+  days back to a year ahead. Synced time off is read only here: change it in
+  your calendar. Days you typed in Chains always win over synced ones.
+- The address works like a password for reading your calendar, so the server
+  keeps it and never shows it again. *Remove address* deletes it with everything
+  it brought in.
+
+## Merge requests on an item
+
+On a plan that follows GitLab, open an item whose ticket key is a GitLab issue
+(`acme/shop#12`): *Merge requests* in its editor lists the ones that mention or
+close the issue, each with its state (*Open*, *Merged*, *Closed* or *Locked*).
+Click one to open it in GitLab. The list is read from GitLab when you open the
+item, and nothing is kept in the plan.
 
 ## Metrics
 
@@ -1094,8 +1152,10 @@ can reopen it).
 Settings) opens the retro boards.
 
 - **Start one** for a sprint of your team (from the Calendar, when it's on) or
-  under any name. Copy the invite link to bring people in; anyone signed in
-  can join, and cards show up for everyone within a second or two.
+  under any name. *Who can see it* sets who can join: your team (and admins),
+  or *Anyone signed in*. Copy the invite link to bring them in; cards show up
+  for everyone within a second or two. The link doesn't open a team's retro for
+  someone outside the team: start it for *Anyone signed in* to invite a guest.
 - **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
   pencil. The facilitator adds columns, picks each one's colour in its menu,
   and reorders them by dragging a column's header (or *Move left* and *Move
@@ -1124,6 +1184,8 @@ Settings) shows your team's check-ins for the day.
   way, and how you feel (optional). Do it before the meeting or live in it;
   everyone's check-ins show up within a few seconds. Change it any time that
   day, or up to a week back with the day picker.
+- **Whose standup**: your own team's. People on no team share one. An admin
+  picks any team, or *No team*, at the top.
 - **Who's missing**: the team members who haven't checked in yet are listed
   above the check-ins.
 - **Blockers**: type `#` in a blocker to link an item of the plan you have
