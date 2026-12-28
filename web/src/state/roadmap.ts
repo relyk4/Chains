@@ -12,6 +12,7 @@ import type { Computed, Item, Plan, RmArrow, RmEntry, RmKind, RmLane, RmView, Rm
 import { download, fileSafe } from './api';
 import { cell } from './cell';
 import { pngScale, PW, slice, snapSvg, svgImage } from './mapExport';
+import { plainSvg } from './plainSvg';
 import { usePlanModOn } from './planModules';
 import { editView, mutate, onThisPlan, setView, soft, store, toast } from './store';
 
@@ -317,10 +318,10 @@ export async function exportRoadmap(kind: 'png' | 'svg') {
   if (!el) { toast('Open the roadmap to export it.'); return }
   // The caption (plan, date, status) is in the picture though folded away on the page (.rm-cap), so its height is added.
   const cap = el.querySelector<HTMLElement>('.rm-cap'), w = Math.ceil(el.scrollWidth), h = Math.ceil(el.scrollHeight + (cap && !cap.offsetHeight ? cap.scrollHeight : 0));
-  const svg = snapSvg(el, w, h, { light: true, cls: 'rm-shot', bg: rs => rs.getPropertyValue('--paper'), prep: c => { for (const x of c.querySelectorAll('.rm-act')) x.remove() } });
+  const look = { light: true, cls: 'rm-shot', bg: (rs: CSSStyleDeclaration) => rs.getPropertyValue('--paper'), prep: (c: HTMLElement) => { for (const x of c.querySelectorAll('.rm-act')) x.remove() } };
   const name = 'relyk-chains-' + fileSafe(store.get().plan.S.title) + '-roadmap';
-  if (kind === 'svg') { download(name + '.svg', new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml'); return }
-  const s = pngScale(w, h), img = s === null ? null : await svgImage(svg), blob = img && s !== null ? await slice(img, [[0, w]], 0, h, s) : null;
+  if (kind === 'svg') { download(name + '.svg', new Blob([plainSvg(el, look)], { type: 'image/svg+xml' }), 'image/svg+xml'); return }
+  const s = pngScale(w, h), img = s === null ? null : await svgImage(snapSvg(el, w, h, look)), blob = img && s !== null ? await slice(img, [[0, w]], 0, h, s) : null;
   if (!blob) { toast("Couldn't draw the roadmap as an image. Narrow the range or fold lanes, then try again."); return }
   download(name + '.png', blob, 'image/png');
 }

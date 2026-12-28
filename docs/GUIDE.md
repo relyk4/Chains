@@ -287,8 +287,9 @@ Jira. The [README](../README.md) has the short tour.
     has its dates. *More tips* under the chart lists all of this.
   - **Time:** pick days, weeks, months, quarters or years; set the *Time
     frame* with a quick pick (this month, quarter or year, the next 3, 6 or 12
-    months) or two dates. *Export* a PNG or SVG, or print, on white: the
-    picture carries the plan's name, the day and the overall status, then the
+    months) or two dates. *Export* a PNG or SVG, or print, on white (the SVG
+    is made of plain shapes and text, so slides and drawing programs can place,
+    scale and edit it): the picture carries the plan's name, the day and the overall status, then the
     chart, the legend and the key dates. *Present* (beside *Export*) hides the
     sidebar, the header and everything for editing, for sharing your screen;
     *Exit* or Esc brings them back. To share it read only, tick *High-level

@@ -1575,6 +1575,15 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.app.fullmap #rm-exit') && !$('#rm-in .rm-tools') && $('#rm-in .rm-cap')?.textContent.includes('Overall:'), 'Present hides the sidebar, header and lane tools, and captions the roadmap with the plan, the day and the overall status');
     $('#rm-exit').click(); await settle();
     ok(!$('.app.fullmap') && $('#rm-in .rm-tools'), 'Exit brings them back');
+    // The SVG download is drawn from plain shapes, so programs other than a browser show it (#577; its colours and text are unit-tested; jsdom lays nothing out, so here it is empty)
+    {const got = {}, co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
+      w.Range.prototype.getClientRects = () => ({length: 0, item: () => null}); // jsdom has none
+      w.URL.createObjectURL = b => {got.blob = b; return 'blob:smoke'}; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
+      $('#rm-exp-btn').click(); await settle(); $('#rm-svg').click(); await until(() => got.name, 'the roadmap SVG download');
+      w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
+      const svg = new w.DOMParser().parseFromString(await new Promise(done => {const r = new w.FileReader(); r.onload = () => done(r.result); r.readAsText(got.blob)}), 'image/svg+xml');
+      ok(/-roadmap\.svg$/.test(got.name) && svg.documentElement.tagName === 'svg' && !svg.querySelector('foreignObject, style, [class], [style]') && !d.querySelector('.rm-shot'),
+        'Download SVG saves an SVG file with no page inside it, and leaves no copy of the roadmap behind (#577)')}
     // Undo on the toast works while the Lanes dialog is open (#599)
     $('#rm-lanes-btn').click(); await settle(); await saved();
     const r0 = (await mplan()).data.roadmap;
