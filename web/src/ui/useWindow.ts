@@ -65,7 +65,9 @@ export function rowKeys(e: KeyboardEvent, el: HTMLElement, row: string) {
   if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || (!page && e.key !== 'Tab') || !el.contains(was)) return;
   const head = el.querySelector('thead')?.offsetHeight ?? 0, box = el.getBoundingClientRect(), top = box.top + head, bottom = top + el.clientHeight - head;
   const r = was.closest(row)?.getBoundingClientRect(), seen = (x: DOMRect) => x.bottom > top && x.top < bottom;
-  if (!page && (!r || seen(r))) return;
+  // Shift+Tab may leave the row it goes to under the sticky head: that is still in the box, so the next Tab is the
+  // browser's, or the focus would be sent back down and never leave the list.
+  if (!page && (!r || (r.bottom > box.top && r.top < bottom))) return;
   e.preventDefault();
   let y = r && seen(r) && page ? r.top : top;
   if (page) {

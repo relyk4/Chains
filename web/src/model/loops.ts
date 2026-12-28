@@ -25,10 +25,10 @@ export function loopGuard(hint: readonly Edge[]) {
       if (to === undefined) { ord.set(top[0], --n); stk.pop() } else if (!seen.has(to)) { seen.add(to); stk.push([to, 0]) }
     }
   }
-  /** The nodes reached from s over m whose place is between lo and hi. */
-  const reach = (m: Map<string, string[]>, s: string, lo: number, hi: number) => {
+  /** The nodes reached from s over m whose place is between lo and hi, in order; null as soon as `stop` is one. */
+  const reach = (m: Map<string, string[]>, s: string, lo: number, hi: number, stop = '') => {
     const got = new Set([s]), stk = [s];
-    while (stk.length) for (const x of m.get(stk.pop()!) ?? []) { const o = ord.get(x)!; if (!got.has(x) && o >= lo && o <= hi) { got.add(x); stk.push(x) } }
+    while (stk.length) for (const x of m.get(stk.pop()!) ?? []) { const o = ord.get(x)!; if (x === stop) return null; if (!got.has(x) && o >= lo && o <= hi) { got.add(x); stk.push(x) } }
     return [...got].sort((a, b) => ord.get(a)! - ord.get(b)!);
   };
   return {
@@ -36,8 +36,8 @@ export function loopGuard(hint: readonly Edge[]) {
       if (a === b) return false;
       const oa = ord.get(a)!, ob = ord.get(b)!;
       if (oa > ob) {
-        const after = reach(next, b, ob, oa); if (after.at(-1) === a) return false;
-        const both = [...reach(prev, a, ob, oa), ...after], places = both.map(x => ord.get(x)!).sort((x, y) => x - y);
+        const after = reach(next, b, ob, oa, a); if (!after) return false;
+        const both = [...reach(prev, a, ob, oa)!, ...after], places = both.map(x => ord.get(x)!).sort((x, y) => x - y);
         both.forEach((x, i) => ord.set(x, places[i]!));
       }
       put(next, a, b); put(prev, b, a); return true;

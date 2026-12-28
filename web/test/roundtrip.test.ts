@@ -100,8 +100,58 @@ describe('the CSV download into the plan it came from (#860)', () => {
   });
   test('one row of a name the plan has twice under features matches neither, and says so', () => {
     const S = full(); S.items.find(i => i.id === 'gate2')!.parent = 'feat2';
-    const rows = parseCSV(csv(S, calc(S))), b = buildImport({ ...fromFile(rows.filter(r => !(r[2] === 'Gate' && r[3] === 'Ben'))), place }), r = impResults(S, b).get(b.items.find(i => i.name === 'Gate')!.id)!;
-    expect([r.amb, r.e, r.add]).toEqual([true, '', true]);
+    const rows = parseCSV(csv(S, calc(S))).filter(r => !(r[2] === 'Gate' && r[3] === 'Ben')), gate = rows.find(r => r[2] === 'Gate')!, res = () => { const b = buildImport({ ...fromFile(rows), place }), r = impResults(S, b).get(b.items.find(i => i.name === 'Gate')!.id)!; return [r.amb, r.e, r.add] };
+    // Ana's is known by its owner and date; with neither, nor its outline number, it could be either.
+    expect(res()).toEqual([false, 'gate1', false]);
+    gate[0] = ''; gate[3] = ''; gate[rows[0]!.indexOf('Target end')] = ''; expect(res()).toEqual([true, '', true]);
+  });
+  /** The plan's own CSV with its rows changed by hand, and what importing it back does to the items called Gate. */
+  const gates = (S: Plan, change: (rows: string[][], at: (h: string) => number) => string[][]) => {
+    const rows = parseCSV(csv(S, calc(S))), x = impApply(S, buildImport({ ...fromFile(change(rows, h => rows[0]!.indexOf(h))), place }));
+    return { all: S.items.filter(i => i.name === 'Gate').map(i => `${/^gate/.test(i.id) ? i.id : 'new'} ${i.owner} ${i.due}`), ch: x.ch.size, amb: x.amb.size };
+  };
+  const was = ['gate1 Ana 2027-05-01', 'gate2 Ben 2027-06-01'];
+  test('milestones of one name are told apart by more than their order (#860)', () => {
+    // One row deleted and another written: Ben's stays Ben's, and Cy's is nobody's.
+    const cy = (r: string[], at: (h: string) => number) => r.map((v, i) => i === 0 || i === at('Ticket key') ? '' : i === at('Owner') ? 'Cy' : i === at('Target end') ? '2027-09-01' : v);
+    expect(gates(full(), (rows, at) => { const ben = rows.find(r => r[at('Owner')] === 'Ben')!; return [...rows.filter(r => r[at('Owner')] !== 'Ana'), cy(ben, at)] }))
+      .toEqual({ all: [...was, 'new Cy 2027-09-01'], ch: 0, amb: 1 });
+    // The two rows swapped, with and without their outline numbers: nothing changes.
+    for (const num of [true, false]) expect(gates(full(), (rows, at) => {
+      const [a, b] = rows.flatMap((r, i) => r[at('Name')] === 'Gate' ? [i] : []) as [number, number]; [rows[a], rows[b]] = [rows[b]!, rows[a]!]; if (!num) rows[a]![0] = rows[b]![0] = ''; return rows;
+    })).toEqual({ all: was, ch: 0, amb: 0 });
+    // Owner and date both edited: the outline number still says which it is. One that says two things is neither.
+    const edit = (v: Record<string, string>) => (rows: string[][], at: (h: string) => number) => { const r = rows.find(r => r[at('Owner')] === 'Ana')!; for (const [h, x] of Object.entries(v)) r[at(h)] = x; return rows };
+    expect(gates(full(), edit({ Owner: 'Di', 'Target end': '2027-05-09' }))).toEqual({ all: ['gate1 Di 2027-05-09', was[1]!], ch: 1, amb: 0 });
+    const S = full(); S.items.find(i => i.id === 'gate2')!.due = '2027-06-02';
+    expect(gates(S, (rows, at) => { const g = rows.filter(r => r[at('Name')] === 'Gate'); g[0]![0] = g[1]![0] = ''; g[0]![at('Target end')] = '2027-06-02'; g[1]![at('Owner')] = 'Ed'; g[1]![at('Target end')] = ''; return rows }).amb).toBe(2);
+  });
+  test('an empty Status cell leaves the status, for milestones, externals and tasks (#860)', () => {
+    const S = full(), by = (n: string) => S.items.find(i => i.name === n)!, t = S.items.find(i => i.type === 'task')!;
+    S.items.push(mk('m9', 'ms', null, 'Signed', { status: 'done' }), mk('x9', 'ext', null, 'Hardware', { status: 'delivered' })); Object.assign(t, { status: 'done', startedOn: '2027-01-04', doneOn: '2027-01-08' }); delete t.st;
+    const rows = parseCSV(csv(S, calc(S))), at = (h: string) => rows[0]!.indexOf(h);
+    for (const r of rows) if (['Signed', 'Hardware', t.name].includes(r[2]!)) { r[at('Status')] = ''; r[at('State')] = '' }
+    const x = impApply(S, buildImport({ ...fromFile(rows), ...(S.fields ? { fields: S.fields } : {}), place }));
+    expect([by('Signed').status, by('Hardware').status, t.status, t.doneOn, [...x.ch]]).toEqual(['done', 'delivered', 'done', '2027-01-08', []]);
+    // The same from any other file with a Status column.
+    const P = norm({ ...blank(), items: [mk('o', 'obj', null, 'O'), mk('f', 'feat', 'o', 'F'), mk('a', 'task', 'f', 'A', { status: 'doing', key: 'K-1' }), mk('b', 'task', 'f', 'B', { status: 'doing', key: 'K-2' })] })!;
+    impApply(P, buildImport(src('Name,Key,Status\nA,K-1,\nB,K-2,Done\n')));
+    expect(P.items.filter(i => i.type === 'task').map(i => i.status)).toEqual(['doing', 'done']);
+  });
+  test('ticking only some rows updates the items the whole file would: the second of two objectives, a task under it (#860)', () => {
+    const S = full(), rows = parseCSV(csv(S, calc(S))), own = rows[0]!.indexOf('Owner');
+    const second = rows.find(r => r[own] === 'Someone else')!, under = rows.find(r => r[2] === 'Under the second')!; second[own] = 'Fay'; under[own] = 'Gus';
+    const f = fromFile(rows), full0 = buildImport({ ...f, place }), res = impResults(S, full0), has = new Map(full0.rowItem.flatMap((id, ri) => { const e = res.get(id)?.e; return e ? [[ri, e] as const] : [] }));
+    const only = (name: string, owner: string) => { const P = clone(S), at = f.rows.findIndex(r => r[2] === name && r[own] === owner), x = impApply(P, buildImport({ ...f, place, pick: new Set([at]), has })); return [x.add.length, [...x.ch].map(id => `${id} ${P.items.find(i => i.id === id)!.owner}`)] };
+    expect(only(second[2]!, 'Fay')).toEqual([0, ['obj2 Fay']]);
+    expect(only('Under the second', 'Gus')).toEqual([0, ['task2 Gus']]);
+  });
+  test('an edited External blocker, milestone target and external\'s team and ticket are applied (#860)', () => {
+    const S = full(), t = S.items.find(i => i.type === 'task')!; S.items.push(mk('m9', 'ms', null, 'Signed', { target: 'Sprint 1' }), mk('x9', 'ext', null, 'Hardware', { team: 'Ops', ref: 'OPS-1' }));
+    const rows = parseCSV(csv(S, calc(S))), at = (h: string) => rows[0]!.indexOf(h), row = (n: string) => rows.find(r => r[2] === n)!;
+    row('Signed')[at('Target text or team')] = 'Sprint 2'; row('Hardware')[at('Target text or team')] = 'IT'; row('Hardware')[at('External blocker')] = 'OPS-2'; row(t.name)[at('External blocker')] = 'Waiting for legal';
+    const x = impApply(S, buildImport({ ...fromFile(rows), ...(S.fields ? { fields: S.fields } : {}), place })), by = (id: string) => S.items.find(i => i.id === id)!;
+    expect([by('m9').target, by('x9').team, by('x9').ref, t.blocker, x.ch.size, x.add.length]).toEqual(['Sprint 2', 'IT', 'OPS-2', 'Waiting for legal', 3, 0]);
   });
 });
 

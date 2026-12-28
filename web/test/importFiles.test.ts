@@ -39,6 +39,8 @@ describe('a text file is read by its bytes (#656)', () => {
     // One stray byte in a UTF-8 file (#861): only that letter is lost, and it is counted. Windows-1252 text in which two
     // letters happen to read as UTF-8 is still Windows-1252.
     expect(decodeText(new Uint8Array([...new TextEncoder().encode('Café rénovation '), 0xE9]))).toEqual({ text: 'Café rénovation \ufffd', enc: 'UTF-8', bad: 1 });
+    // A byte-order mark says UTF-8 for sure; a stray byte after it is counted all the same.
+    expect([[0xE9], []].map(end => decodeText(new Uint8Array([0xEF, 0xBB, 0xBF, 65, ...end])))).toEqual([{ text: 'A\ufffd', enc: 'UTF-8', bad: 1 }, { text: 'A', enc: 'UTF-8' }]);
     expect(enc([0xE9, 0x20, 0xE8, 0x20, 0xC3, 0xA9])).toEqual(['Windows-1252', 'é è Ã©']);
     // An image is not UTF-8, so it is read as Windows-1252, and what comes out is not text: still refused (#652).
     expect([decodeText(bytes('png-renamed.csv')).enc, isText(decodeText(bytes('png-renamed.csv')).text)]).toEqual(['Windows-1252', false]);

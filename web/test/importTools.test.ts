@@ -92,6 +92,14 @@ describe('files from Jira, Azure DevOps, Asana and other tools (#660)', () => {
     expect(read('Id,Points,Work\n1,3,Cart page\n')).toEqual(['Id: key', 'Points: ', 'Work: name']);
     expect(read('TaskName,SprintId\nA,7\nB,7\n')).toEqual(['TaskName: name', 'SprintId: sprint']);
   });
+  test('an id that repeats, whatever its heading, is not the ticket key, so no row is dropped (#858)', () => {
+    for (const h of ['UserId', 'User ID', 'CreatedById', 'ContentTypeId', 'EpicId']) {
+      const t = fromFile(parseCSV(`Title,${h},Status\nA,7,To Do\nB,7,To Do\nC,8,Done\n`)), b = buildImport({ ...t, place: { feat: { name: 'U' }, obj: { name: 'X' } } });
+      expect([h, t.m.key, b.counts.task, b.dup]).toEqual([h, -1, 3, []]);
+    }
+    // One that never repeats may be the key, and a heading that is the field's own name is, repeats or not.
+    expect([fromFile(parseCSV('Title,TaskId\nA,7\nB,8\n')).m.key, fromFile(parseCSV('Title,TicketKey\nA,K-1\nB,K-1\n')).m.key]).toEqual([1, 1]);
+  });
   test('Asana: Blocked By names tasks, as Parent task does', () => {
     const { t, b } = built('asana-names.csv'), P: Plan = { ...blank(), items: [] };
     expect([t.tool?.name, impSummary(b, null), b.miss]).toEqual(['Asana', 'Found 1 objective, 1 feature, 4 tasks, 2 links and 0 releases.', 0]);

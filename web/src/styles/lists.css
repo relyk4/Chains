@@ -147,8 +147,9 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .imtb{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s5)}
 .imtb .srch{flex:1 1 14em;min-width:10em}
 .imtb>.sel{width:auto;min-width:9em}
-/* --stk is the page's sticky offset (app bar and toolbar); the preview's head sticks to the top of its own box. */
-.imv{--stk:0px;max-height:min(var(--imp-h),60vh);overflow:auto;margin-top:var(--s2);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg)}
+/* --stk is the page's sticky offset (app bar and toolbar); the preview's head sticks to the top of its own box, and a row
+   reached with Shift+Tab stops below it. */
+.imv{--stk:0px;scroll-padding-top:calc(var(--ctl) + var(--s2));max-height:min(var(--imp-h),60vh);overflow:auto;margin-top:var(--s2);border:1px solid var(--hair);border-radius:var(--r-3);background:var(--bg)}
 .dlg.wide:has(>*>.imv){width:min(var(--imp-w),100%)}
 .imgt{width:100%}
 /* What Import does with a row stays in view while the other columns scroll (#662); a phone has no width to spare for it. */

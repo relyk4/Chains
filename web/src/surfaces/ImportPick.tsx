@@ -58,7 +58,7 @@ const Row = memo(function Row({ n, i, at, st, open, res, warn, wn, act, g, opts,
       <td>{n.fstatus}</td><td>{n.owner}</td><td>{n.due}</td>
       {res ? <td className="imres">{res.amb ? <span className="muted">Several match</span> : res.k === 'new' && res.clash ? <span className="chip late">{`New: key in use (${KIND[res.clash].toLowerCase()})`}</span> : res.k === 'new' ? <span className="chip ok">New</span> : res.k === 'upd' ? `Updates ${res.code}` : res.k === 'same' ? <span className="muted">No change</span> : null}</td> : null}
     </tr>
-    {warn ? <tr className="imw" data-imw={n.k} aria-rowindex={at}><td></td><td colSpan={res ? 8 : 7}><Ico n="alert" />{`Depends on ${warn} (not selected)`}<button type="button" className="lnk inl" onClick={() => act.also(i)}>{wn === 1 ? 'Also select it' : 'Also select them'}</button></td></tr> : null}
+    {warn ? <tr className="imw" data-imw={n.k}><td></td><td colSpan={res ? 8 : 7}><Ico n="alert" />{`Depends on ${warn} (not selected)`}<button type="button" className="lnk inl" onClick={() => act.also(i)}>{wn === 1 ? 'Also select it' : 'Also select them'}</button></td></tr> : null}
   </>;
 });
 
