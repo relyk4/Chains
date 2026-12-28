@@ -11,7 +11,8 @@ import { scoreOf } from './score';
 import { hasLabel, labKey } from './labels';
 import { statuses, stOf } from './statuses';
 import { queryKeep } from './query';
-import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible, taskState } from './compute';
+import { groupRows, heldUp, isBlocked, lateHeld, ROOT, rowsVisible, tasksUnder, taskState } from './compute';
+import { spSum } from './sp';
 import { rollup, timeOf } from './time';
 import { grpLate, grpRisk, grpSet, isGrp, isLate } from './grpDates';
 
@@ -90,9 +91,9 @@ function sortVal(S: Plan, C: Computed, it: Item, k: string): SV {
     case 'sprint': return it.sprint || null;
     case 'labels': return it.labels?.map(labKey).join(', ') || null;
     case 'deps': return C.own(it).length || null;
-    case 'step': return it.type === 'task' || it.type === 'ms' || it.type === 'ext' ? C.step[it.id] : null;
+    case 'step': return it.type === 'task' || it.type === 'ms' || it.type === 'ext' ? C.step[it.id] : tasksUnder(C, it).length ? Math.min(...tasksUnder(C, it).map(t => C.step[t.id]!)) : null;
     case 'prio': return it.type === 'task' ? C.rank[it.id] || null : null;
-    case 'sp': return it.type === 'task' ? it.sp : null;
+    case 'sp': return it.type === 'task' ? it.sp : isGrp(it) ? spSum(C, it) : null;
     case 'score': return scoreOf(S, it);
     case 'check': return it.check?.length ? it.check.filter(c => c.done).length / it.check.length : null;
     case 'est': case 'logged': case 'left': return it.type === 'task' ? timeOf(it, k) : it.type === 'feat' || it.type === 'obj' ? (s => s.n ? s[k] : null)(rollup(C, it)) : null;
