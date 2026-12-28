@@ -11,14 +11,16 @@ import { featsOf, held, heldUp, idk, isBlocked, lvlOf, tasksUnder, tlDates } fro
 import { itemDateWhy, offBy, offTxt } from '../model/taskDates';
 import { grpFlagT, grpLate, grpRisk, grpSay, grpSet, isGrp, setGrpDate } from '../model/grpDates';
 import type { Computed, GrpDates, Item, Plan, Release, Row } from '../model/types';
-import { usePlan, useStore } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { DEF_ST, stOf } from '../model/statuses';
 import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
-import { isHead, markReach, taskBar, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
+import { barSpan, isHead, markReach, taskBar, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
 import { tlLines } from '../model/tlLines';
 import { openItem } from './QuickEdit';
 import { TimelineLines } from './TimelineLines';
+import { pickMark } from './TimelinePick';
+import { connecting, connectStart } from './tlConnect';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
 import { useRaidFlags } from '../state/raid';
@@ -62,7 +64,16 @@ const px = (n: number) => n + 'px';
 type GrpF = 'startBy' | 'due' | 'both';
 interface Td { id: string; mode: string; el: HTMLElement; x0: number; s0: number; e0: number; dx: number; on: boolean; pid: number; l0: string; w0: string; grp?: GrpF }
 let td: Td | null = null, noClick = false;
-export const tdActive = () => td !== null;
+export const tdActive = () => td !== null || connecting();
+/** Drops the click the browser sends as a drag ends; held: Esc ended it, so that click comes with the release still to come. */
+function eatClick(held: boolean) {
+  noClick = true;
+  if (!held) { setTimeout(() => { noClick = false }, 0); return }
+  // A new press first means that release was never seen here, and its click is a real one.
+  const off = new AbortController(), o = { signal: off.signal, capture: true };
+  window.addEventListener('pointerup', () => { off.abort(); setTimeout(() => { noClick = false }, 0) }, o);
+  window.addEventListener('pointerdown', () => { off.abort(); noClick = false }, o);
+}
 function tdRange(t: Td): [number, number, number] {
   const D = Math.round(t.dx / drawn.geo!.ppd); let s = t.s0, en = t.e0;
   if (t.mode === 'm') { s += D; en += D } else if (t.mode === 's') s = Math.min(t.s0 + D, t.e0); else if (t.mode === 'e') en = Math.max(t.e0 + D, t.s0);
@@ -93,11 +104,11 @@ function grpCommit(id: string, f: GrpF, s: number, en: number) {
   if (done) toast(grpTxt(C.lbl[id]!, f, s, en) + '.');
 }
 function undrag(t: Td) { if (t.mode === 'n') t.el.remove(); else { t.el.classList.remove('tdrag'); t.el.style.left = t.l0; t.el.style.width = t.w0 } }
-/** Ends a date drag; cancel puts the bar back. */
-function tdEnd(cancel: boolean) {
+/** Ends a date drag; cancel puts the bar back; held: with the button still down (Esc). */
+function tdEnd(cancel: boolean, held = false) {
   if (!td) return; const t = td; td = null;
   if (!t.on) { if (t.mode === 'n') t.el.remove(); return }
-  noClick = true; setTimeout(() => { noClick = false }, 0);
+  eatClick(held);
   const [s, en, D] = tdRange(t);
   undrag(t);
   if (cancel || (D === 0 && t.mode !== 'n')) { toastClear(); return }
@@ -127,11 +138,12 @@ function tdWire() {
   window.addEventListener('pointerup', () => tdEnd(false));
   window.addEventListener('pointercancel', () => tdEnd(true));
   // Capture, like the map's drags: Esc cancels the drag before the page's Esc closes the drawer.
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && td) { e.preventDefault(); e.stopImmediatePropagation(); tdEnd(true) } }, { capture: true });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && td) { e.preventDefault(); e.stopImmediatePropagation(); tdEnd(true, true) } }, { capture: true });
 }
 function tdStart(e: RPointerEvent) {
   if (e.button !== 0 || !drawn.geo || !canEdit(store.get())) return;
-  const tg = e.target as HTMLElement, C = store.get().plan.C, h = tg.closest<HTMLElement>('[data-tdrag]');
+  const tg = e.target as HTMLElement, C = store.get().plan.C, h = tg.closest<HTMLElement>('[data-tdrag]'), k = tg.closest<HTMLElement>('[data-cn]'), kn = k && C.map[k.dataset.cn!];
+  if (kn) { e.preventDefault(); connectStart(e, k, kn, eatClick); return }
   const at = (el: HTMLElement, o: Omit<Td, 'el' | 'x0' | 'dx' | 'on' | 'pid' | 'l0' | 'w0'>) => { tdWire(); td = { ...o, el, x0: e.clientX, dx: 0, on: false, pid: e.pointerId, l0: el.style.left, w0: el.style.width } };
   if (h) {
     const n = C.map[h.dataset.tdrag!]; if (!n) return;
@@ -165,8 +177,10 @@ function onClick(e: MouseEvent) {
   const b = tg.closest<HTMLElement>('[data-tl]');
   if (b) { const a = b.dataset.tl!; editView(S => { if (a === 'toggle') { S.tl.open = !S.tl.open; tl.reset = true } else if (a === 'only') S.tl.only = !S.tl.only; else if (a.startsWith('l-')) { if (a === 'l-none') delete S.tl.lanes; else S.tl.lanes = a === 'l-team' ? 'team' : 'owner' } else { S.tl.zoom = a.slice(2); tl.reset = true } }); return }
   const el = tg.closest<HTMLElement>('[data-id]');
-  if (el) { e.stopPropagation(); if (e.shiftKey) mselToggle(el.dataset.id!); else openItem(el.dataset.id!, { full: e.metaKey || e.ctrlKey, el, toggle: true }) }
+  if (el) { e.stopPropagation(); if (e.shiftKey) mselToggle(el.dataset.id!); else if (isMark(el) && !e.metaKey && !e.ctrlKey) pickMark(el.dataset.id!); else openItem(el.dataset.id!, { full: e.metaKey || e.ctrlKey, el, toggle: true }) }
 }
+/** A milestone's or external's marker: a click opens its task picker (#564), not its fields. */
+const isMark = (el: HTMLElement) => el.matches('.tmk') && store.get().plan.C.isP(el.dataset.id!);
 /** Arrow Left and Right on a bar or marker, as a drag does: its dates a day earlier or later (Shift: a week); with Alt
  * only a bar's end, never before its start. */
 function dateKey(e: KeyboardEvent, el: HTMLElement): boolean {
@@ -186,10 +200,11 @@ function dateKey(e: KeyboardEvent, el: HTMLElement): boolean {
   return true;
 }
 function onKey(e: KeyboardEvent) {
-  const el = (e.target as HTMLElement).closest<HTMLElement>('.tll,.tk,.tmk,.tsum'); if (!el || e.target !== el) return;
+  const el = (e.target as HTMLElement).closest<HTMLElement>('.tll,.tk,.tko,.tmk,.tsum'); if (!el || e.target !== el) return;
   if (dateKey(e, el)) { e.preventDefault(); e.stopPropagation(); return }
   if (!(e.key === 'Enter' || e.key === ' ')) return;
   e.preventDefault(); e.stopPropagation();
+  if (isMark(el) && !e.shiftKey) { pickMark(el.dataset.id!); return }
   openItem(el.dataset.id!, { full: e.shiftKey, el, key: true });
 }
 
@@ -204,30 +219,34 @@ function Head({ S, full, range, open }: { S: Plan; full: boolean; range: string;
   </div>;
 }
 
-function TaskBar({ C, n, y, X, ppd, T, ms, out }: { C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; T: number; ms: boolean; out?: string }) {
+/** The handle a line is dragged from (#564), shown while its bar or external is pointed at. */
+const Grip = ({ id, tip, up }: { id: string; tip: string; up?: boolean }) => <i className={'tlgrip' + (up ? ' up' : '')} data-cn={id} data-tip={tip}></i>;
+function TaskBar({ C, n, y, X, ppd, T, ms, out, edit }: { edit: boolean; C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; T: number; ms: boolean; out?: string }) {
   const f = C.df[n.id] || {}, L = useStore(s => s.plan.S.statuses) ?? DEF_ST;
   const sb = dn(n.startBy), du = dn(n.due), st = dn(n.startedOn), dd = dn(n.doneOn), done = n.status === 'done', { s0, e0, segs } = taskBar(n, T);
   const what = stOf(L, n).name, dt = datesTip(sb, du, st, dd, done);
   const tip = `${C.lbl[n.id]} ${n.name}. ${what}` + (heldUp(C, n) ? held(C, n.id) ? '. Held up by blocked work' : '. Held up by its external blocker' : '') + (dt ? '. ' + dt : '') + (f.od ? `. ${days(f.od)} past its target end` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
   const seg = (base: number) => segs.map(([a, b, c]) => <i key={a + c} className={'sg ' + c} style={{ left: px(X(a) - base), width: px(Math.max(4, (b - a + 1) * ppd)) }}></i>);
-  if (s0 !== null) return <div data-tip={tip} className={'tk' + (isBlocked(n) ? ' blk' : heldUp(C, n) ? ' chain' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i></div>;
-  if (segs.length) return <div data-tip={tip} className="tko" data-id={n.id} role="img" aria-label={tip} style={{ left: 0, top: px(y + 6) }}>{seg(0)}</div>;
-  return null;
+  if (s0 !== null) return <div data-tip={tip} className={'tk' + (isBlocked(n) ? ' blk' : heldUp(C, n) ? ' chain' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i>{edit ? <Grip id={n.id} tip="Drag onto a milestone that needs this task" /> : null}</div>;
+  const sp = barSpan(n, T); if (!sp) return null;
+  return <div data-tip={tip} className="tko" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(sp.a)), width: px(Math.max(4, (sp.b - sp.a + 1) * ppd)), top: px(y + 6) }}>{seg(X(sp.a))}{edit ? <Grip id={n.id} tip="Drag onto a milestone that needs this task" /> : null}</div>;
 }
 
 /** The days an item's marks stand on: due, and an external item's delivery. */
 const markDays = (n: Item): [due: number | null, delivered: number | null] => [dn(n.due), n.type === 'ext' && n.status === 'delivered' ? dn(n.doneOn) : null];
 const isDay = (d: number | null) => d !== null;
 
-/** row: the days of every mark on this row, its own included. */
-function Marks({ C, n, y, X, ppd, row }: { C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; row: readonly number[] }) {
+/** row: the days of every mark on this row, its own included; last: the bottom row, where there's no room under it. */
+function Marks({ C, n, y, X, ppd, row, edit, last }: { edit: boolean; last: boolean; C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; row: readonly number[] }) {
   const f = C.df[n.id] || {}, [d, dd] = markDays(n), cls = n.type === 'ms' ? 'dia' : 'xq';
   const tip = `${C.lbl[n.id]} ${n.name}. ${LBL[C.eff[n.id]!]}. ${[tipD(n.type === 'ms' ? 'Due' : 'Expected', n.due), tipD('delivered', dd !== null ? n.doneOn : '')].filter(Boolean).join(', ')}${f.od ? `. ${days(f.od)} past due` : ''}`;
+  // On the marker its lines leave: the delivered one once there is one.
+  const grip = edit && n.type === 'ext' && !n.xref ? <Grip id={n.id} tip="Drag onto a task held up until this is delivered" up={last} /> : null, pick = n.type === 'ms' ? 'Click to choose the tasks it requires' : 'Click to choose the tasks it holds up';
   const at = (day: number) => { const { l, r } = markReach(day, row, ppd); return { left: px(X(day) + ppd / 2 - 8), top: px(y + 7), '--hit-l': l === undefined ? undefined : px(l), '--hit-r': r === undefined ? undefined : px(r) } as CSSProperties };
   return <>
     {d !== null && dd !== null && d !== dd ? <i className="tln" style={{ left: px(X(Math.min(d, dd)) + ppd / 2), width: px(Math.abs(dd - d) * ppd), top: px(y + 14) }}></i> : null}
-    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : `${tip}. Drag to change the date`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={at(d)}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span></span> : null}
-    {dd !== null ? <span data-tip={tip} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={at(dd)}><span className={`${cls} delivered`}></span></span> : null}
+    {d !== null ? <span data-tip={n.xref ? `${tip}. ${FOLLOWED_HINT}` : `${tip}. ${pick}${edit ? '. Drag to change the date' : ''}`} className={'tmk' + (f.od ? ' od' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={at(d)}><span className={`${cls} ${dd !== null ? '' : C.eff[n.id]}`}></span>{dd === null ? grip : null}</span> : null}
+    {dd !== null ? <span data-tip={`${tip}. ${pick}`} className="tmk" data-id={n.id} role="button" tabIndex={0} aria-label={tip} style={at(dd)}><span className={`${cls} delivered`}></span>{grip}</span> : null}
   </>;
 }
 
@@ -274,7 +293,7 @@ function OwnSummary({ C, n, g, y, X, ppd, lateIn, label, tip, bar }: { C: Comput
 /** The timeline box. full: the Gantt (its own row collapse, no box collapse, as tall as its rows); flat: the map's Priority rows (labels at the
  *  left edge). body and rz are the map's: its box height and resize handle. */
 export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W: number; LW: number; full: boolean; flat?: boolean; body?: TlBody; rz?: ReactNode }) {
-  const P = usePlan(), { S, C, oo } = P, msel = useStore(s => s.v.msel), gCol = useStore(s => s.v.gCol), rf = useRaidFlags(), xr = useStore(s => s.cur?.xrefs);
+  const P = usePlan(), { S, C, oo } = P, msel = useStore(s => s.v.msel), gCol = useStore(s => s.v.gCol), rf = useRaidFlags(), edit = useCanEdit(), xr = useStore(s => s.cur?.xrefs);
   const spans = compared.use()?.spans;
   // P, not S: S changes in place, and P is new after every edit, S.tl's included.
   const L = useMemo(() => tlLayout(P.S, P.C, rows, W, LW, full, body), [P, rows, W, LW, full, body]), { list, lo, hi, ppd, z, T } = L;
@@ -298,8 +317,8 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   const baseBar = (n: Item, y: number) => { const s = cmp?.[n.id]; if (!s) return null; const tip = `Baseline: ${s[0] === s[1] ? fd(s[0]) : fr(s[0], s[1])}`; return <i className="tbase" data-tip={tip} role="img" aria-label={`${C.lbl[n.id]} ${tip}`} style={{ left: px(X(s[0])), width: px(Math.max(4, (s[1] - s[0] + 1) * ppd)), top: px(y + L.RH2 - 6) }}></i> };
   const bars = list.map((n, i) => {
     const y = i * L.RH2;
-    if (isHead(n)) { const hid = n.hid || [], row = hid.flatMap(markDays).filter(isDay); return <Fragment key={n.id}>{hid.map(m => <Marks key={m.id} C={C} n={m} y={y} X={X} ppd={ppd} row={row} />)}</Fragment> }
-    return <Fragment key={n.id}>{baseBar(n, y)}{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} row={markDays(n).filter(isDay)} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</Fragment>;
+    if (isHead(n)) { const hid = n.hid || [], row = hid.flatMap(markDays).filter(isDay); return <Fragment key={n.id}>{hid.map(m => <Marks key={m.id} C={C} n={m} y={y} X={X} ppd={ppd} row={row} edit={edit} last={i === list.length - 1} />)}</Fragment> }
+    return <Fragment key={n.id}>{baseBar(n, y)}{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} edit={edit} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} row={markDays(n).filter(isDay)} edit={edit} last={i === list.length - 1} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</Fragment>;
   });
   const car = (id: string, open: boolean, what: string) => <button type="button" className="car" data-gtog={id} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${what}`} data-tip={open ? 'Collapse' : 'Expand'}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>;
   const lab = list.map(n => n.type === 'lane' ? <div key={n.id} className="tlrow"><div className="tll tlsec tllane" style={{ width: px(LW) }}><Ico n={S.tl.lanes === 'team' ? 'users' : 'user'} /><span className="nm">{n.name}</span></div></div>
