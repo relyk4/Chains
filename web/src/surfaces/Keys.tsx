@@ -46,8 +46,8 @@ function planKey(e: KeyboardEvent, k: string, single: boolean): boolean {
   if (!single) return false;
   if (k === 'n') { newTask(); return true }
   if (k === 'e') { if (!it) return false; editSel(); return true }
-  // L links from the selection; with nothing selected it is the View menu's Dependency lines, as before.
-  if (k === 'l') { if (v.sel) return linkSel(); if (v.view !== 'map') return false; toggleLines(); return true }
+  // L links from the row with focus or the selection; with neither it is the View menu's Dependency lines, as before.
+  if (k === 'l') { if (it) return linkSel(); if (v.view !== 'map') return false; toggleLines(); return true }
   if (k === 't' && v.view !== 'rel' && v.linesOn) { toggleTags(); return true }
   return false;
 }
