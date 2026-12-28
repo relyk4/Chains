@@ -7,7 +7,7 @@ import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
 import { isoDay, MON } from '../../../shared/dates';
-import { featsOf, idk, lvlOf, tasksUnder, tlDates } from '../model/compute';
+import { featsOf, held, heldUp, idk, isBlocked, lvlOf, tasksUnder, tlDates } from '../model/compute';
 import { offBy, offTxt } from '../model/taskDates';
 import { grpFlagT, grpLate, grpRisk, grpSay, grpSet, isGrp, setGrpDate } from '../model/grpDates';
 import type { Computed, GrpDates, Item, Plan, Release, Row } from '../model/types';
@@ -186,9 +186,9 @@ function TaskBar({ C, n, y, X, ppd, T, ms, out }: { C: Computed; n: Item; y: num
   if (a0 !== null && a1 !== null && a1 >= a0) { const c = done ? 'done' : 'prog'; if (du !== null && a1 > du) { if (du >= a0) segs.push([a0, du, c]); segs.push([Math.max(a0, du + 1), a1, 'over']) } else segs.push([a0, a1, c]) }
   if (!started && s0 !== null && T > s0) segs.push([s0, T, 'ls']);
   const what = stOf(L, n).name, dt = datesTip(sb, du, st, dd, done);
-  const tip = `${C.lbl[n.id]} ${n.name}. ${what}` + (dt ? '. ' + dt : '') + (f.od ? `. ${days(f.od)} past its target end` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
+  const tip = `${C.lbl[n.id]} ${n.name}. ${what}` + (heldUp(C, n) ? held(C, n.id) ? '. Held up by blocked work' : '. Held up by its external blocker' : '') + (dt ? '. ' + dt : '') + (f.od ? `. ${days(f.od)} past its target end` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
   const seg = (base: number) => segs.map(([a, b, c]) => <i key={a + c} className={'sg ' + c} style={{ left: px(X(a) - base), width: px(Math.max(4, (b - a + 1) * ppd)) }}></i>);
-  if (s0 !== null) return <div data-tip={tip} className={'tk' + (n.status === 'blocked' || C.eff[n.id] === 'blocked' ? ' blk' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i></div>;
+  if (s0 !== null) return <div data-tip={tip} className={'tk' + (isBlocked(n) ? ' blk' : heldUp(C, n) ? ' chain' : '') + (ms ? ' msel' : '')} data-id={n.id} data-tdrag={n.id} role="button" tabIndex={0} aria-label={tip} style={{ left: px(X(s0)), width: px(Math.max(6, (e0! - s0 + 1) * ppd)), top: px(y + 6) }}>{seg(X(s0))}<i className="th l" data-h="s"></i><i className="th r" data-h="e"></i></div>;
   if (segs.length) return <div data-tip={tip} className="tko" data-id={n.id} role="img" aria-label={tip} style={{ left: 0, top: px(y + 6) }}>{seg(0)}</div>;
   return null;
 }

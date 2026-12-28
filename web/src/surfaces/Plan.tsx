@@ -14,9 +14,10 @@ import { fedOf, showView, type CalData } from '../state/ooo';
 import { planCap, showPlan } from '../state/plan';
 import { toast } from '../state/store';
 import { addPi, deletePi, editPi, sprintTitle, type CapRow, type Pi, type Sprint, type Sprints } from '../state/sprints';
+import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { CheckRow, IconButton, Segmented } from '../ui/controls';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { FieldErr, NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Info } from '../ui/Info';
@@ -258,7 +259,7 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
   // asking: the PI as just read, while Delete PI's question is open; it closes once the PI is gone, and a failure shows
   // in it. The PI is read again first, so objectives added since the list loaded are counted.
   const [asking, setAsking] = useState<Pi | null>(null);
-  const del = (p: Pi) => run(async () => { await deletePi(p); setAsking(null) }, list.pis.find(x => x.id !== p.id)?.id ?? null);
+  const del = (p: Pi) => run(async () => { await deletePi(p); setAsking(null); toast(`PI "${p.name}" deleted.`) }, list.pis.find(x => x.id !== p.id)?.id ?? null);
   const ask = async (p: Pi) => {
     setBusy(true); setErr('');
     try { const now = await api<Pi>('GET', '/api/pis/' + p.id); if (bare(now)) await del(now); else setAsking(now) }
@@ -297,7 +298,7 @@ function PiForm({ pi, list, onDone, onClose }: { pi: Pi | null; list: Sprints; o
       <button type="button" className="btn" id="pi-cancel" onClick={onClose}>Close</button>
       <button type="submit" className="btn pri" id="pi-save" disabled={busy}>{sure ? 'Move and save' : pi ? 'Save' : 'Add PI'}</button>
     </div>
-    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="pi-del-h" id="pi-del-dlg" className="sm">
+    <DialogShell open={!!asking} onClose={() => { setAsking(null); setErr('') }} dismiss="backdrop" labelledBy="pi-del-h" onOpenAutoFocus={focusCancel} id="pi-del-dlg" className="sm">
       {asking ? <><h2 id="pi-del-h">{`Delete ${asking.name}?`}</h2>
         <p>{piGoes(asking)}</p>
         {err ? <p className="ferr" id="pi-del-err" role="alert">{err}</p> : null}
