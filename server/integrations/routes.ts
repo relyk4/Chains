@@ -87,7 +87,7 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
       if (st !== "ok") return err(403, "Changing integrations needs the admin token", { admin: true });
       return [tx(con => {
         const r = intRow(con, kind);
-        const [cfg, tok, moved] = intSettings(kind, r ? (loads(r.cfg) as Dict) : {}, b);
+        const old = r ? (loads(r.cfg) as Dict) : {}, [cfg, tok, moved] = intSettings(kind, old, b);
         // A stored token never follows the base URL to another scheme or host.
         const keep = !moved && !truthy(get(b, "clear_token")) ? secretToken(kind) : "";
         const token = tok !== null ? tok : keep;
@@ -99,12 +99,14 @@ export async function routeInt(method: string, p: string[], b: Dict, user: strin
           throw new BadValue(`Check every must be one of ${INT_INTERVALS.join(", ")} minutes`);
         }
         const eff = intEffective(kind, cfg);
-        // Where new issues go, checked when it is set or creating is turned on, so a bad one isn't found by a PM's Send.
-        const proj = String(eff.project ?? "").replace(/^\/+|\/+$/g, "");
-        if (canC && !proj && (Object.hasOwn(b, "project") || truthy(b.can_create))) {
+        // Where new issues go, checked when it changes or creating is turned on, so a bad one isn't found by a PM's Send.
+        // One an older server saved doesn't stop other changes: the card sends it with every Save, and Send checks it too.
+        const target = (c: Dict) => String(c.project ?? "").replace(/^\/+|\/+$/g, "");
+        const proj = target(eff), check = proj !== target(old) || canC && !(r && r.can_create);
+        if (check && canC && !proj) {
           throw new BadValue(`Say where new ${prov.label} issues go, like ${prov.hints.project}, before allowing them to be created`, "project");
         }
-        if (proj && Object.hasOwn(b, "project")) {
+        if (check && proj) {
           const git = kind !== "jira";
           if (!prov.entry_ok(proj) || git && !proj.includes("/")) throw new BadValue(`New ${prov.label} issues need ${git ? `a full path, like ${prov.hints.project}` : `a project key, like ${prov.hints.project}`}`, "project");
           if (!prov.key_ok(cfg, git ? `${proj}#1` : `${proj}-1`)) throw new BadValue(`New issues can't go to ${proj}: it isn't among the ${kind === "github" ? "repositories" : "projects"} plans may follow`, "project");

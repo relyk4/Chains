@@ -626,7 +626,9 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
   the saved token unless a new one is typed at the same time. *Test connection*
   checks it; it calls the tracker with that token, so like the settings it
   needs the section unlocked with the admin token.
-- **On and off.** The switch in each card's head saves at once. Off, the card
+- **On and off.** The switch in each card's head saves at once, except the first
+  time: a tracker with no token and no allowed project opens its settings, says
+  *Not saved yet*, and is on after *Save*. Off, the card
   is only its head; every setting and the token stay saved, the server makes no
   call for it (no sync, send, test or background check), and switching it back
   on shows them again.
@@ -637,7 +639,8 @@ openssl rand -base64 24 > admin-token && chmod 600 admin-token
 - **Read only by default.** *Allow writing back to Jira* lets *Send changes*
   update status, assignee, due date and Blocks links of issues that have a key;
   *Also create issues for new tasks* (needs writing) makes new issues for tasks
-  without a key. The card shows **Read only** or **Can write**.
+  without a key. The card shows **Read only** or **Can write**, or *No token yet*
+  or *Nothing allowed yet* while one of those is missing.
 - **Link a plan** in *More* > *Plan settings* > *Live sync*: pick Jira and type
   a JQL query. *Sync now* pulls at once (at most every 30 seconds per query; a
   second press while one runs waits for it). What a sync changes goes through Undo and History

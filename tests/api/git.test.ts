@@ -30,6 +30,17 @@ describe("GitTest", () => {
     return j;
   }
 
+  /** Settings as an older server left them, put in the row past the checks. */
+  function store(kind: string, kw: Json): void {
+    const con = new Database(join(b.tmp, "planner.db"));
+    try {
+      const { cfg } = con.query("SELECT cfg FROM integrations WHERE id=?").get(kind) as { cfg: string };
+      con.query("UPDATE integrations SET cfg=? WHERE id=?").run(JSON.stringify({ ...JSON.parse(cfg), ...kw }), kind);
+    } finally {
+      con.close();
+    }
+  }
+
   async function planFor(kind: string, scope: string): Promise<string> {
     const [, p] = await b.call("POST", "/api/plans", { name: kind, data: { title: kind, sync: { int: kind, scope }, items: [
       { id: "o1", type: "obj", parent: null, name: "O", deps: [] },
@@ -281,6 +292,57 @@ describe("GitTest", () => {
       const [, all] = await b.call("GET", "/api/integrations");
       expect(all.items.find((x: Json) => x.kind === "gitlab").allow).toBe("acme");
       expect((await put("gitlab", "acme/tools/cli"))[0]).toBe(200);
+    },
+
+    async test_a_bad_entry_stored_before_the_check_does_not_block_a_save() {
+      await setupGit("github", { can_write: true });
+      store("github", { allow: "acme/shop acme/*" });
+      const save = async (body: Json) => b.call("PUT", "/api/integrations/github", { allow: "acme/shop acme/*", ...body });
+      const [code, j] = await save({ interval: 60, can_write: false });
+      expect([code, j.interval, j.can_write, j.allow.split(/[ ,]+/)]).toEqual([200, 60, false, ["acme/shop", "acme/*"]]);
+      // A new bad entry is still refused, and the old one can be taken out.
+      expect((await save({ allow: "acme/shop acme/* octo/*" }))[1].error).toContain('"octo/*" can\'t match anything');
+      expect((await save({ allow: "acme/shop" }))[1].allow).toBe("acme/shop");
+      expect((await save({}))[0]).toBe(400);
+      await setupGit("github", { interval: 0 });
+    },
+
+    async test_a_long_allow_list_is_kept_whole_or_refused_never_cut() {
+      const save = async (body: Json) => b.call("PUT", "/api/integrations/github", body);
+      const entries = Array.from({ length: 131 }, (_, i) => `acme/repo-${String(1000 + i)}`); // 1,964 characters with spaces, over 2,000 with commas
+      await setupGit("github", { allow: entries.join(" ") });
+      const [, first] = await b.call("GET", "/api/integrations"), shown = first.items.find((x: Json) => x.kind === "github").allow;
+      expect([entries.join(" ").length <= 2000, shown.length > 2000]).toEqual([true, true]);
+      const [code, j] = await save({ allow: shown, interval: 60 });
+      expect([code, j.interval, j.allow.split(", ")]).toEqual([200, 60, entries]);
+      // Cut at 2,000 characters, this list would end in "acme": every repository of the owner.
+      const pad = Array.from({ length: 130 }, (_, i) => `octo/repo-${1000 + i}`), fill = `octo/${"x".repeat(1995 - pad.join(" ").length - 6)}`;
+      const long = [...pad, fill, "acme/tools"].join(" ");
+      expect(long.slice(0, 2000).split(" ").pop()).toBe("acme");
+      const [c, no] = await save({ allow: long });
+      expect([c, no.field, no.error]).toEqual([400, "allow", "Repositories plans may follow: the list is too long, at most 2000 characters. Allow an owner instead of its repositories one by one."]);
+      const [, all] = await b.call("GET", "/api/integrations");
+      expect(all.items.find((x: Json) => x.kind === "github").allow).toBe(shown);
+      await setupGit("github", { interval: 0 });
+    },
+
+    async test_an_old_project_for_new_issues_does_not_block_other_changes() {
+      const save = async (kind: string, body: Json) => { const [c, j] = await b.call("PUT", "/api/integrations/" + kind, body); return [c, j.field ?? j.interval] };
+      for (const [kind, project] of [["github", "octo"], ["gitlab", "other/x"]] as const) {
+        await setupGit(kind, { can_write: true, can_create: false, project: "" });
+        store(kind, { project });
+        expect(await save(kind, { project, interval: 60, can_write: true, can_create: false })).toEqual([200, 60]);
+        expect(await save(kind, { project, interval: 0, can_write: false })).toEqual([200, 0]);
+        // Turning creating on checks it, sent along or not; so does changing it.
+        expect(await save(kind, { can_write: true, can_create: true })).toEqual([400, "project"]);
+        expect(await save(kind, { project: "elsewhere/y" })).toEqual([400, "project"]);
+      }
+      // Creating already on with nowhere to go.
+      await setupGit("gitlab", { can_write: true, can_create: true, project: "acme/shop" });
+      store("gitlab", { project: "" });
+      expect(await save("gitlab", { project: "", interval: 60, can_write: true, can_create: true })).toEqual([200, 60]);
+      await setupGit("gitlab", { can_write: false, interval: 0, project: "" });
+      await setupGit("github", { can_write: false, project: "" });
     },
 
     async test_gitlab_push_rechecks_the_current_allow_list() {

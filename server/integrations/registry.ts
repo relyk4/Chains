@@ -21,6 +21,7 @@ const INT_CFG = ["deployment", "base_url", "email", "start_field", "epic_field",
 // On-premises transport options. A cloud deployment never uses them; they stay stored for switching back.
 const INT_ONPREM = ["ca_file", "insecure", "allow_http"];
 export const INT_INTERVALS = [0, 5, 15, 30, 60, 240, 1440]; // minutes between background pulls; 0 = off
+const CFG_MAX = 2000; // characters in one setting
 const CTRL_RE = /[\x00-\x1f\x7f]/;
 
 interface IntRow { id: string; enabled: number; can_write: number; can_create: number; interval: number; cfg: string;
@@ -56,8 +57,11 @@ export function intCfg(r: IntRow): IntCfg {
   return c;
 }
 
-/** The allow-list as the card shows it: each entry once, in the order typed, whatever the case. */
-const allowSay = (c: Dict) => allow(c).filter((a, i, all) => all.findIndex(x => x.toLowerCase() === a.toLowerCase()) === i).join(", ");
+/** The allow-list with each entry once, in the order typed, whatever the case. */
+function allowed(c: Dict): string[] {
+  const seen = new Set<string>();
+  return allow(c).filter(a => { const k = a.toLowerCase(); return !seen.has(k) && !!seen.add(k) });
+}
 
 /** What is wrong with a tracker's address, to follow "The base URL", or "" when nothing is. */
 function urlSay(url: string): string {
@@ -80,7 +84,7 @@ export function intPublic(kind: string, r: IntRow | null): Dict {
     tested: r && r.tested ? loads(r.tested) : null,
     deployments: p.deployments.map(d => [...d]), cloud_base: p.cloud_base, owns: p.owns(intEffective(kind, c)),
   };
-  for (const k of INT_CFG) out[k] = k === "allow" ? allowSay(c) : Object.hasOwn(c, k) ? c[k] : k === "insecure" || k === "allow_http" ? false : "";
+  for (const k of INT_CFG) out[k] = k === "allow" ? allowed(c).join(", ") : Object.hasOwn(c, k) ? c[k] : k === "insecure" || k === "allow_http" ? false : "";
   out.deployment = intDeployment(kind, c);
   if (p.fields.includes("field_map")) out.field_map = fieldMapOf(c);
   return out;
@@ -95,13 +99,20 @@ export function intSettings(kind: string, old: Dict, b: Dict): [Dict, string | n
     if (Object.hasOwn(b, k)) {
       const v = b[k];
       if (k === "insecure" || k === "allow_http") cfg[k] = truthy(v);
-      else cfg[k] = v !== null && v !== undefined ? Array.from(strip(text(v, k) as string)).slice(0, 2000).join("") : "";
+      else if (k === "allow") cfg[k] = v !== null && v !== undefined ? text(v, k) : ""; // its length is checked below
+      else cfg[k] = v !== null && v !== undefined ? Array.from(strip(text(v, k) as string)).slice(0, CFG_MAX).join("") : "";
     }
   }
   // An entry that can match nothing is refused here, where the admin can fix it, not at some PM's sync (#664).
-  const bad = Object.hasOwn(b, "allow") ? allow(cfg).find(a => !p.entry_ok(a)) : undefined;
+  // One stored before this check matches nothing either way, and the card sends it with every Save, so it may stay.
+  const had = new Set(allow(old));
+  const bad = Object.hasOwn(b, "allow") ? allow(cfg).find(a => !had.has(a) && !p.entry_ok(a)) : undefined;
   if (bad !== undefined) throw new BadValue(`${p.hints.allow_label}: "${Array.from(bad).slice(0, 80).join("")}" can't match anything. Use ${p.hints.allow_say!.replace(/^Project/, "project")}`, "allow");
-  cfg.allow = allowSay(cfg);
+  // Refused, never cut (#669): a cut could turn owner/repo into the whole owner. Stored with single spaces, so a list
+  // that fits still fits when the card sends it back with commas.
+  const list = allowed(cfg).join(" ");
+  if (Array.from(list).length > CFG_MAX) throw new BadValue(`${p.hints.allow_label}: the list is too long, at most ${CFG_MAX} characters.${kind === "jira" ? "" : kind === "github" ? " Allow an owner instead of its repositories one by one." : " Allow a group instead of its projects one by one."}`, "allow");
+  cfg.allow = list;
   if (Object.hasOwn(b, "field_map")) {
     if (!p.fields.includes("field_map")) throw new BadValue(`${p.label} has no field mappings`);
     cfg.field_map = parseFieldMap(b.field_map);

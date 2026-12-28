@@ -572,7 +572,9 @@ one with a two-digit day). Text that isn't a date, a day that doesn't exist
 field commits: the typed text stays, marked, with a `FieldErr` ("Not a date.
 Type one such as …", "There's no February 31, 2027: February 2027 has 28
 days.", or `outside` for an order rule). A `required` field has no clear button
-and refuses being left empty. Without a year (`Dec 24`, `12/24`) it's the next
+and refuses being left empty. While marked it is invalid to its `<form>`, so
+the form doesn't submit and focus goes to the field: put it in a `<form>` with
+the button that uses its value, as a submit button. Without a year (`Dec 24`, `12/24`) it's the next
 time that day comes. Pass `label` so the field's own `<label for>` names the
 input alone, not its buttons.
 The calendar (`.menu.dcal`, on `@radix-ui/react-popover`) follows the WAI-ARIA
@@ -754,7 +756,7 @@ and a disabled box.
 `.ilock` bar: a state chip, one muted line, then the token field and Unlock
 (one `.ilock-f` group that wraps as a unit), or
 Lock. Each tracker is an `.icard`, ruled off above rather than boxed, whose head row is its name, state chip (Off,
-Not saved yet, Read only, Can write) and a switch (`input.tgl` with
+Not saved yet, No token yet, Nothing allowed yet, Read only, Can write) and a switch (`input.tgl` with
 `role="switch"`). Off, the card is only that row. On, its fields sit two to a
 row in `.icard-f`, each cell a field and at most one short hint; `.ifw` spans
 both columns, and phones get one column. The section is

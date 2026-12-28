@@ -55,12 +55,13 @@ export function backlogPlace(S: Plan, C: Computed, list: readonly Item[], id: st
 
 /** Ranks task id just before `before` in `sec` (the ids of a list as shown, in rank order, without id); the tasks above
  * it in sec are ranked too, if they weren't, so it lands where it was dropped. At the end (before null) only it is
- * ranked, after sec's last ranked task. Edits S.prio in place; call inside mutate(). */
-export function rankPlace(S: Plan, C: Computed, sec: readonly string[], id: string, before: string | null) {
+ * ranked, after sec's last ranked task (decision 125); with `all`, sec's unranked tasks are ranked above it, so it is
+ * last there too (the Board, #841). Edits S.prio in place; call inside mutate(). */
+export function rankPlace(S: Plan, C: Computed, sec: readonly string[], id: string, before: string | null, all = false) {
   const p0 = S.prio.filter(x => x !== id && C.rank[x]);
   if (before === null || !sec.includes(before)) {
     const last = sec.findLast(x => C.rank[x]);
-    p0.splice(last === undefined ? p0.length : p0.indexOf(last) + 1, 0, id);
+    p0.splice(last === undefined ? p0.length : p0.indexOf(last) + 1, 0, ...(all ? sec.filter(x => !C.rank[x]) : []), id);
     S.prio = p0;
     return;
   }

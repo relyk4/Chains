@@ -141,7 +141,8 @@ function savePerson(con: Database, me: Person, b: Dict): Reply {
   // Last, after the database work, so a failed save leaves the old address in place.
   if (moved) {
     setSecretCalendar(me.id, url!);
-    MANUAL.delete(me.id); // the gap is between two reads of one address: a corrected one may sync at once
+    // An address corrected after a failed try may sync at once; any other change waits, so changing it is no way round the gap.
+    if (r?.error) MANUAL.delete(me.id);
   }
   return [personState(con, me), 200];
 }

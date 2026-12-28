@@ -145,6 +145,9 @@ describe("CalSyncTest", () => {
         expect([again, st.error]).toEqual([429, "Synced moments ago. Try again in a minute."]);
         await as("PUT", "/me", { url: url() + "?v=2" });
         expect((await as("POST", "/me/sync", {}))[0]).toBe(200);
+        // After a try that worked, another address waits like the same one would.
+        await as("PUT", "/me", { url: url() + "?v=3" });
+        expect((await as("POST", "/me/sync", {}))[0]).toBe(429);
       } finally {
         status = 200; ics = was;
         await stopServer(gap);
