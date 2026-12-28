@@ -20,7 +20,7 @@ describe('comparePlans (#335)', () => {
   test('the same plan has no changes', () => {
     const S = plan(), r = comparePlans(S, clone(S));
     expect(r.items).toEqual([]);
-    expect(r.totals).toEqual({ later: 0, earlier: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, parent: 0, itemType: 0, linksAdded: 0, linksRemoved: 0, changed: 0 });
+    expect(r.totals).toEqual({ later: 0, earlier: 0, unplaced: 0, added: 0, removed: 0, dates: 0, owner: 0, status: 0, parent: 0, itemType: 0, linksAdded: 0, linksRemoved: 0, changed: 0 });
   });
 
   test('a new link moves its task and what follows later, with the step before and after', () => {
@@ -42,6 +42,14 @@ describe('comparePlans (#335)', () => {
     expect(r.byId.b!.step).toEqual({ from: 2, to: 1, delta: -1 });
     expect(r.byId.b!.linksRemoved.map(l => l.id)).toEqual(['a']);
     expect(r.totals).toMatchObject({ earlier: 2, linksRemoved: 1 });
+  });
+
+  test('a milestone left waiting on nothing has lost its step, not moved earlier (#623)', () => {
+    const B = plan(), N = clone(B); it(N, 'm').deps = [];
+    const r = comparePlans(B, N);
+    expect(r.byId.m).toMatchObject({ unplaced: 2 });
+    expect(r.byId.m!.step).toBeUndefined();
+    expect(r.totals).toMatchObject({ earlier: 0, unplaced: 1, linksRemoved: 1, changed: 1 });
   });
 
   test('dates, owner and status changes, with the values before and after', () => {
