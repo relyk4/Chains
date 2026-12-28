@@ -128,7 +128,8 @@ function TeamF({ it, placeholder }: { it: Item; placeholder: string }) {
 /** The people an owner box offers (#200): those from People & teams the user may see, when the owner-out flags are on. */
 export function usePeopleList() {
   const ps = useStore(s => s.ownerOut?.people);
-  return { ps, opts: useMemo(() => ownerChoices(ps ?? []).map(({ p, v }) => ({ v, note: p.login })), [ps]) };
+  // Where two share a name, v has the login already.
+  return { ps, opts: useMemo(() => ownerChoices(ps ?? []).map(({ p, v }) => ({ v, note: v === p.name ? p.login : undefined })), [ps]) };
 }
 /** The owner field (#200): text, with the people from People & teams to pick from when the owner-out flags are on.
  * Typing or picking a person's name links the item to them (ownerId); other text unlinks it. The box keeps the text as
