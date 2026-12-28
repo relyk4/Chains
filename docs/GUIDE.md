@@ -1337,8 +1337,8 @@ Settings) opens the retro boards.
   someone outside the team: start it for *Anyone signed in* to invite a guest.
 - **Columns**: *Went well*, *To improve* and *Actions*. Rename one with its
   pencil. The facilitator adds columns, picks each one's colour in its menu,
-  and reorders them by dragging a column's header (or *Move left* and *Move
-  right* in its menu).
+  and reorders them by dragging a column's grip (or Space on the grip, the arrow
+  keys and Space again; or *Move left* and *Move right* in its menu).
 - **Hidden cards**: until the facilitator (who started the board) presses
   *Reveal*, you see only your own cards' words. Switch this off in the *Retro*
   menu, where the facilitator also starts a timer.

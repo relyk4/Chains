@@ -1987,6 +1987,15 @@ try {
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('[data-colmenu=improve]').click(); await settle(); P.$('[data-rmcol=improve]').click(); await settle(); await asks(P, 'rt-rmcol', 'Remove column');
     P.$('#rt-rmcol-ok').click(); await until(() => !P.$('[data-col=improve]') && !P.$('#rt-rmcol-ok'), 'the column gone'); await kept(P, 'Removing a column');
+    // The facilitator moves a column by its grip with the keys (#1027); Sam, who isn't, has none
+    {const {w} = P, cols = X => X.$$('.rt-col[data-col]').map(c => c.dataset.col).join(), grip = () => P.$('.rt-col[data-col=well] .drag-handle'), was = cols(P);
+      const key = async code => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true})); await settle()};
+      grip().focus(); await key('Space'); await key('ArrowRight'); const said = P.$$('.vh[aria-live=assertive]').map(e => e.textContent).join(''); await key('Escape');
+      ok(said === `Went well moved to position 2 of ${was.split(',').length}.` && cols(P) === was, 'a retro column carried by the keyboard says where it is, and Esc puts it back: ' + said);
+      grip().focus(); await key('Space'); await key('ArrowRight'); await key('Space');
+      const now = was.split(','); now.splice(0, 2, now[1], now[0]);
+      ok(cols(P) === now.join() && await until(() => cols(Q) === now.join(), 'the move on Sam\'s page') && w.document.activeElement === grip(), 'Space drops it there, for everyone, and the focus stays on its grip');
+      ok(!Q.$('.rt-ch .drag-handle'), 'someone who isn\'t the facilitator has no grip')}
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); await asks(P, 'rt-end', 'Finish retro'); P.$('#rt-end-ok').click();
     await live(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board'); await settle();
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');
