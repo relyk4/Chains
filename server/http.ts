@@ -323,7 +323,7 @@ export function makeHandler(files: StaticFiles) {
       }
     } catch (e) {
       // A stored blob that doesn't parse is a 400 with the parse error, as before.
-      if (e instanceof BadValue || e instanceof SyntaxError) res = [{ error: e.message }, 400];
+      if (e instanceof BadValue || e instanceof SyntaxError) res = [{ error: e.message, ...(e instanceof BadValue && e.field ? { field: e.field } : {}) }, 400];
       else { // keep the server up; details go to the log, not the client
         log(`error: ${e instanceof Error ? `${e.constructor.name}(${JSON.stringify(e.message)})` : String(e)}`);
         res = [{ error: "Server error" }, 500];

@@ -119,8 +119,8 @@ export function setEntry(id: string, f: (e: RmEntry, S: Plan) => void) { mutate(
 /** A change made while a control is held (a colour being picked): one Undo step per visit (beginEdit on focus). */
 export const softEntry = (id: string, f: (e: RmEntry) => void) => soft(S => { const e = entry(S, id); if (e) f(e) });
 /** Where an entry was dropped: days its start (da) and a bar's or line's end (db) moved, its lane, its place in the lane
- * (y, a line's end y2) and its size (h). */
-export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number }
+ * (y, a line's end y2), its size (h) and the layer it needs to lie on top there (z, dropZ). */
+export interface RmDrop { da?: number; db?: number; lane?: string; y?: number; y2?: number; h?: number; z?: number }
 /** An entry dropped where it was dragged, in one Undo step: its dates moved (a linked entry's follow the plan: a linked
  * bar over objectives and features changes theirs, and a linked release, milestone or external its Due, after you
  * confirm, through askDates), its lane, its place in the lane and its size. A bar's end never goes before its start; a
@@ -138,6 +138,7 @@ function placeEntry(S: Plan, e: RmEntry, ch: RmDrop) {
   if (ch.y !== undefined) e.y = fit(ch.y);
   if (ch.y2 !== undefined) e.y2 = fit(ch.y2);
   if (ch.h !== undefined) { const [lo, hi] = sizeOf(e.kind); e.h = Math.max(lo, Math.min(hi, Math.round(ch.h))) }
+  if (ch.z !== undefined) e.z = ch.z;
   if (e.kind === 'line' && e.end < e.start) { [e.start, e.end] = [e.end, e.start]; [e.y, e.y2] = [e.y2, e.y] }
 }
 

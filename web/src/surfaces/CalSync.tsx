@@ -44,7 +44,7 @@ export function CalSyncDialog({ onClose }: { onClose: () => void }) {
     <p>Bring time off from your own calendar into this one. Paste its <b>secret address in iCal format</b>: in Google Calendar, <b>Settings</b> &gt; your calendar &gt; <b>Integrate calendar</b>; in Outlook, <b>Settings</b> &gt; <b>Shared calendars</b> &gt; <b>Publish a calendar</b>, the ICS link.</p>
     {off ? <p className="hint" id="cs-off">{st.hosts.length
       ? `The server's admin has turned calendar sync off, so nothing is fetched.${st.has_url ? ' Your address and filters are kept for when it is back on.' : ''}`
-      : "The server's admin hasn't allowed any calendar hosts yet, so calendar sync is off. They can add them in Settings > Modules & Integrations."}</p> : null}
+      : "The server's admin hasn't allowed any calendar hosts yet, so calendar sync is off. They can add them in Settings > Integrations."}</p> : null}
     {st && !off ? <>
       <label className="field">Secret address<input id="cs-url" ref={url} type="url" autoComplete="off" spellCheck={false} onInput={() => setDirty(true)}
         placeholder={st.has_url ? `Saved: ${st.url}` : 'https://calendar.google.com/calendar/ical/…/basic.ics'} /></label>
