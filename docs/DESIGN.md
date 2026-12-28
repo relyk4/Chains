@@ -279,21 +279,31 @@ inside a sentence, `.lnk.bare` inside a line with no padding or size of its own
 `.bad`/`.late` in a state.
 
 ### Segmented control `.seg`
-One choice of a few: map zoom, Rows, Gantt scale, theme, History's
+One choice of a few: Rows, Gantt scale, theme, History's
 Change log / Versions, an integration's deployment. Build one with
 `<Segmented attr="data-<key>" choices value onPick>`: a `role="group"` of
 buttons, the chosen one `aria-pressed="true"`, drawn in the soft accent
 (`--accent-soft` ground, `--accent` text, `--accent-line` edge), never solid.
 One exception: Scrum poker's *Final estimate* is `className="solid"`
 (`--solid` ground, `--on-solid` text), as the owner's mockup draws it (#261).
-Its buttons never shrink below their content (`min-width:max-content`). It stays hand-built rather than Radix ToggleGroup, which would swap
-`aria-pressed` for radio roles. The view tabs share the look but are a real tab
-list (`role="tablist"`, `aria-selected`, arrow keys; see `Main.tsx`). The map
-zoom uses the `.seg` frame for three plain buttons.
+Its buttons never shrink below their content (`min-width:max-content`). The
+group is one Tab stop (Radix ToggleGroup, decision 282): Left, Right, Home and
+End move inside it, Space or Enter picks. A choice may carry an `id`, a `tip`
+and `say`, its accessible name where the label says too little (*3* is read "3,
+Some"). The view tabs share the look but are a real tab list (see *Tabs*
+below and `Main.tsx`). The zoom of the map and of an item's own map is
+`ZoomButtons`: the `.seg` frame around three plain buttons, none ever pressed.
 
 ```tsx
 <Segmented aria-label="Show" attr="data-ht" value={t} onPick={setT} choices={[{ v: 'changes', label: 'Change log' }, { v: 'versions', label: 'Versions' }]} />
 ```
+
+### Tabs `.seg.tabs`
+A few panels in one place, one shown: the Calendar, *People & teams*. Build a
+row with `<Tabs id label tabs value onPick>` (`ui/Tabs.tsx`, Radix Tabs) around
+the chosen tab's content. Left, Right, Home and End show the tab they reach.
+Its ids are `<id>-tab-<value>` and `<id>-p-<value>`. A choice that changes how
+one thing is shown (Chart or Table) is a segmented control, not tabs.
 
 ### Plan summary `#tal`
 One quiet line under the app bar: the status bar (each part a button that
