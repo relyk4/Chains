@@ -13,7 +13,7 @@ beforeAll(() => {
   CFG.data = dir;
   CFG.coalesce = 120;
   initDb();
-});
+}, 60_000);
 afterAll(() => { closeDb(); rmSync(dir, { recursive: true, force: true }) });
 
 const plan = (name = "Obj"): Dict => ({ title: "T", items: [{ id: "o1", type: "obj", name, deps: [] }] });

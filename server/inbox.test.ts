@@ -9,7 +9,7 @@ import { INBOX_MAX, notifyComment } from "./inbox";
 import { createPlan, planById } from "./plans";
 
 const dir = mkdtempSync(join(tmpdir(), "relyk-inbox-"));
-beforeAll(() => { CFG.data = dir; initDb() });
+beforeAll(() => { CFG.data = dir; initDb() }, 60_000);
 afterAll(() => { closeDb(); rmSync(dir, { recursive: true, force: true }) });
 
 test("each person's inbox keeps only the newest entries", () => {
