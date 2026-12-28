@@ -12,7 +12,7 @@ import { moduleOn, people } from '../state/team';
 import { DialogShell, focusCancel } from '../ui/Dialog';
 import { FieldErr, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Segmented } from '../ui/controls';
+import { IconButton, Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
 import { Card, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
@@ -164,12 +164,12 @@ const avgOf = (r: Round, q: string) => {
 
 function Trend({ rounds, d }: { rounds: Round[]; d: Pulse }) {
   const [q, setQ] = useState('all'), [table, setTable] = useState(false);
-  const shown = rounds.slice(0, TREND).reverse(), qs = colsOf(shown), pick = qs.includes(q) ? q : 'all';
+  const shown = rounds.slice(0, TREND).reverse(), qs = colsOf(shown), asks = (x: string) => d.questions.includes(x), pick = qs.includes(q) ? q : 'all';
   // A round closed with too few answers shows no averages: a gap in the chart, dashes in the table (#680).
   const few = shown.some(r => r.answers < MIN_ANSWERS);
   return <section className="vel" aria-labelledby="hc-trend-h">
     <SectionHead className="vel-hd" title="Trend" headingId="hc-trend-h">
-      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...qs.map(x => ({ v: x, l: x }))]} /> : null}
+      {shown.length ? <Select id="hc-q" aria-label="Question" value={pick} onChange={setQ} options={[{ v: 'all', l: 'All questions' }, ...qs.filter(asks).map(x => ({ v: x, l: x })), ...qs.filter(x => !asks(x)).map(x => ({ v: x, l: `${x} (earlier rounds)` }))]} /> : null}
       {shown.length ? <Segmented aria-label="Show trend as" attr="data-hc-as" value={table ? 'table' : 'chart'} onPick={v => setTable(v === 'table')}
         choices={[{ v: 'chart', label: 'Chart' }, { v: 'table', label: 'Table' }]} /> : null}
     </SectionHead>
@@ -198,7 +198,7 @@ function Chart({ shown, q }: { shown: Round[]; q: string }) {
       {shown.map((r, i) => {
         const v = avgOf(r, q), lbl = chartLabel(r.sprint ?? r.name, Math.floor(band * every / CHAR));
         return <g key={r.id} data-round={r.id}>
-          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)}><title>{`${r.name}: ${v}`}</title></rect> : null}
+          {v !== null ? <rect className="vel-done" x={LEFT + i * band + (band - bar) / 2} y={y(v)} width={bar} height={y(0) - y(v)} data-tip={`${r.name}: ${v}`} /> : null}
           {(shown.length - 1 - i) % every === 0 ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle">{lbl}</text> : null}
         </g>;
       })}
@@ -239,16 +239,22 @@ function QuestionsForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
     if (busy) return;
     if (dupQuestion(qs.map(x => x.q)) >= 0) { setBad(true); return }
     setBusy(true);
-    void saveQuestions(d.team_id, qs.map(x => x.q.trim()).filter(Boolean)).then(ok => { setBusy(false); if (ok) onClose() });
+    void saveQuestions(d.team_id, qs.map(x => x.q.trim()).filter(Boolean)).then(ok => { setBusy(false); if (ok) { toast('Questions saved. The next round asks them.'); onClose() } });
   };
+  const move = (i: number, by: 1 | -1) => setQs(xs => xs.map((x, j) => j === i ? xs[i + by]! : j === i + by ? xs[i]! : x));
+  // A question's trend goes by its words, so a reworded one starts over.
+  const reworded = d.rounds.length + (d.open ? 1 : 0) > 0 && qs.some(x => x.q.trim() && x.k < d.questions.length && x.q.trim() !== d.questions[x.k]);
   return <form onSubmit={submit}>
     <h2 id="hc-qs-h">{`${d.team}'s questions`}</h2>
     <p className="hint">{`Each is scored 1 to 5. Up to ${MAX_QUESTIONS} questions of ${QUESTION_LEN} characters; one left empty isn't saved. A change applies from the next round.`}</p>
     {qs.map((x, i) => <div className="field" key={x.k}><div className="su-brow">
       <input aria-label={`Question ${i + 1}`} data-q={i} maxLength={QUESTION_LEN} aria-invalid={dup === i ? true : undefined} aria-describedby={dup === i ? 'hc-q-err' : undefined} value={x.q} onChange={e => setQs(xs => xs.map(y => y.k === x.k ? { ...y, q: e.target.value } : y))} />
+      <IconButton type="button" icon="arrow-up" className="sm quiet" label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+      <IconButton type="button" icon="arrow-down" className="sm quiet" label={`Move question ${i + 1} down`} disabled={i === qs.length - 1} onClick={() => move(i, 1)} />
       <button type="button" className="btn sm" aria-label={`Remove question ${i + 1}`} disabled={qs.length === 1} onClick={() => setQs(xs => xs.filter(y => y.k !== x.k))}><Ico n="x" /></button>
     </div>{dup === i ? <FieldErr id="hc-q-err" msg={DUP_QUESTION + '.'} /> : null}</div>)}
     {qs.length < MAX_QUESTIONS ? <button type="button" className="btn sm su-addb" id="hc-add-q" onClick={() => { setQs(xs => [...xs, { k: n, q: '' }]); setN(n + 1) }}><Ico n="plus" />Add a question</button> : null}
+    {reworded ? <p className="hint" id="hc-reworded" role="status">A reworded question starts a new trend. The old wording stays in the trend's list, for the rounds that asked it.</p> : null}
     <div className="btns">
       <button className="btn pri" id="hc-qs-ok" type="submit" disabled={busy || !qs.some(x => x.q.trim())}><Ico n="check" />Save</button>
       <button className="btn" type="button" onClick={onClose}>Cancel</button>

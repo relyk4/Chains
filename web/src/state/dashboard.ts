@@ -1,7 +1,7 @@
 // A person's dashboard layout (#486, #517, decision 171): kept on the server per person and team
 // (GET / PUT /api/dashboard/layout), with this browser's copy (prefs K.dash) as an instant first paint. The team's pins
 // (server/dashboard.ts) are the default it starts from and goes back to on Reset.
-import { ID, layoutOf, WIDE, type Kind, type Widget } from '../../../shared/dashboard';
+import { layoutOf, WIDE, type Kind, type Widget } from '../../../shared/dashboard';
 import { nid } from '../model/core';
 import { api } from './api';
 import { K, LS } from './prefs';
@@ -9,14 +9,14 @@ import { toast } from './store';
 
 export { KINDS, MAX_WIDGETS, WEEKS, type Kind, type Unit, type Widget, type Width } from '../../../shared/dashboard';
 
-/** A team pin, as the server sends it. */
-export interface Pin { id: string; kind: Kind; plan: string | null; plan_name: string | null }
+/** A team pin, as the server sends it: a widget with its size and settings, and its plan's name. */
+export type Pin = Widget & { plan_name: string | null };
 
-export const newWidget = (kind: Kind, plan: string | null, id = 'w' + Date.now().toString(36) + nid()): Widget =>
-  ({ id, kind, plan: kind === 'velocity' ? null : plan, w: WIDE[kind], tall: false });
+export const newWidget = (kind: Kind, plan: string | null): Widget =>
+  ({ id: 'w' + Date.now().toString(36) + nid(), kind, plan: kind === 'velocity' ? null : plan, w: WIDE[kind], tall: false });
 
-/** The layout the team's pins give: each pin a widget at its kind's usual width. */
-export const fromPins = (pins: readonly Pin[]): Widget[] => pins.map(p => newWidget(p.kind, p.plan, ID.test(p.id) ? p.id : undefined));
+/** The layout the team's pins give. */
+export const fromPins = (pins: readonly Pin[]): Widget[] => layoutOf(pins) ?? [];
 
 /** This browser's copy: the widgets (null: the team's), whether the server has them, and whether it is a change made
  * here that wasn't sent yet (unsent: `synced` false). A copy from before #517 has no `synced`: not synced, but not a

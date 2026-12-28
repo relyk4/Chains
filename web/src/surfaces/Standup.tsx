@@ -3,13 +3,16 @@
 // yet; a name opens that person's last 30 days, "Team history" the team's. A blocker's `#` links point into the plan
 // open when it was written; anyone who sees it can raise it as an issue in a plan they can edit.
 import { useEffect, useState, type FormEvent } from 'react';
-import { monDay } from '../../../shared/dates';
-import { freezeLinks, hasLinks } from '../model/textLinks';
+import { dayNum, monDay, weekday } from '../../../shared/dates';
+import { BACK_DAYS } from '../../../shared/standup';
+import { freezeLinks, hasLinks, type LinkKind } from '../model/textLinks';
+import { showDecisions, useDecOn } from '../state/decisions';
 import { useStore } from '../state/hooks';
-import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, retryStandup, saveCheckIn, showStandup, standupAt, standupDay, standupErr, standupHistory, standupTeams, type Blocker, type Entry } from '../state/standup';
+import { go } from '../state/items';
+import { deleteCheckIn, MOODS, pickStandup, raiseBlocker, retryStandup, saveCheckIn, showStandup, standupAt, standupDay, standupErr, standupHistory, standupTeams, type Blocker, type Entry, type RaidRef } from '../state/standup';
 import { people } from '../state/team';
-import { toast } from '../state/store';
-import { useRaidOn } from '../state/raid';
+import { openPlan, setView, store, toast } from '../state/store';
+import { showRaid, useRaidOn } from '../state/raid';
 import { DialogShell } from '../ui/Dialog';
 import { DateField } from '../ui/DateField';
 import { Select } from '../ui/fields';
@@ -37,6 +40,8 @@ export function Standup() {
   const shift = (n: number) => { if (!d) return; const t = new Date(d.day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); const s = t.toISOString().slice(0, 10); pickStandup(at.team, s >= d.today ? null : s) };
   // Keyed on your saved check-in, so a save (which gives new blockers their ids) refreshes the drafts.
   const mine = d?.entries.find(e => e.mine);
+  // Too far back to write (the server refuses it), and a weekend: neither has anyone to wait for (#684).
+  const old = !!d && dayNum(d.day)! < dayNum(d.today)! - BACK_DAYS, waits = !!d && !old && weekday(dayNum(d.day)!) < 5;
   const mineHere = !!d && (d.team_id ?? null) === (p?.me.team_id ?? null);
   return <ToolPage id="standup" className="su" icon="coffee" title="Standup" narrow end={<ChatButton module="standup" room={isToday ? `standup:${d.team_id ?? 'none'}` : null} />}>
       <Toolbar>
@@ -50,8 +55,8 @@ export function Standup() {
         <button className="btn sm" id="su-team-hist" onClick={() => setHist({ person: null, name: d?.team ?? 'No team' })}><Ico n="history" />Team history</button>
       </Toolbar>
       {!d ? (err ? <ErrorRetry id="su-err" retryId="su-retry" onRetry={retryStandup}>{`Couldn't load the standup: ${err}`}</ErrorRetry> : <Skeleton label="Loading the day's check-ins" />) : <>
-        {mineHere ? <MyCheckIn key={`${d.day}:${mine?.id ?? ''}:${mine?.updated ?? ''}`} day={d.day} entry={mine ?? null} /> : null}
-        {d.waiting.length ? <Meta id="su-waiting" icon="clock">{`Not checked in yet: ${d.waiting.map(w => w.name).join(', ')}`}</Meta> : null}
+        {mineHere ? <MyCheckIn key={`${d.day}:${mine?.id ?? ''}:${mine?.updated ?? ''}`} day={d.day} entry={mine ?? null} old={old} /> : null}
+        {waits && d.waiting.length ? <Meta id="su-waiting" icon="clock">{`Not checked in yet: ${d.waiting.map(w => w.name).join(', ')}`}</Meta> : null}
         {d.entries.length ? <CardList id="su-entries">{d.entries.map(e => <li key={e.id}><EntryCard e={e} onName={() => setHist({ person: e.person_id, name: e.name })} /></li>)}</CardList>
           : <Empty id="su-none" icon="users">No check-ins for this day yet.</Empty>}
       </>}
@@ -65,7 +70,7 @@ let keyN = 0;
 const draftOf = (b: Blocker): Draft => ({ id: b.id, key: b.id, text: b.text, plan: b.plan, links: b.links });
 
 /** Your check-in for the day: yesterday, today, blockers (`#` links items of the open plan) and a mood. */
-function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
+function MyCheckIn({ day, entry, old }: { day: string; entry: Entry | null; old: boolean }) {
   const S = useStore(s => s.plan.S), C = useStore(s => s.plan.C), cur = useStore(s => s.cur);
   const [y, setY] = useState(entry?.yesterday ?? ''), [t, setT] = useState(entry?.today ?? ''), [mood, setMood] = useState(String(entry?.mood ?? 0));
   const [bl, setBl] = useState<Draft[]>(() => entry?.blockers.map(draftOf) ?? []), [busy, setBusy] = useState(false), [del, setDel] = useState(false);
@@ -85,6 +90,7 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
   };
   return <Card as="form" id="su-mine" onSubmit={submit} aria-labelledby="su-mine-h">
     <SectionHead headingId="su-mine-h" title={`${entry ? 'Your check-in' : 'Check in'} · ${monDay(day)}`} />
+    {old ? <p className="hint" id="su-old">{`Check-ins can be written or deleted up to ${BACK_DAYS} days back.`}</p> : <>
     <label className="field">Yesterday<textarea id="su-y" rows={2} maxLength={2000} value={y} onChange={e => setY(e.target.value)} /></label>
     <label className="field">Today<textarea id="su-t" rows={2} maxLength={2000} value={t} onChange={e => setT(e.target.value)} /></label>
     <FieldGroup label="Blockers" hint={cur ? ` · # links items of ${cur.name}` : undefined}>
@@ -95,13 +101,13 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
       {bl.length < 10 ? <button type="button" className="btn sm su-addb" id="su-add-b" onClick={() => setBl(xs => [...xs, { key: 'n' + ++keyN, text: '', plan: null, links: {} }])}><Ico n="plus" />Add a blocker</button> : null}
     </FieldGroup>
     <FieldGroup label="Mood" labelId="su-mood-l">{l => <Segmented aria-labelledby={l} id="su-mood" attr="data-mood" value={mood} onPick={setMood}
-      choices={[{ v: '0', label: 'Skip' }, ...MOODS.map((l, i) => ({ v: String(i + 1), label: l }))]} />}</FieldGroup>
-    <div className="btns">
+      choices={[{ v: '0', label: 'Skip' }, ...MOODS.map((l, i) => ({ v: String(i + 1), label: l }))]} />}</FieldGroup></>}
+    {old ? null : <div className="btns">
       <button className="btn pri" id="su-save" type="submit" disabled={busy}><Ico n="check" />{entry ? 'Save' : 'Check in'}</button>
       {entry ? <><span className="grow"></span><RowMenu id="su-mine-menu" label="Check-in actions" triggerId="su-more">
         <Item id="su-del" className="danger" onSelect={() => setDel(true)}><Ico n="trash" />Delete check-in…</Item>
       </RowMenu></> : null}
-    </div>
+    </div>}
     <DialogShell open={del} onClose={() => setDel(false)} dismiss="backdrop" labelledBy="su-del-h" className="sm">
       <h2 id="su-del-h">Delete your check-in?</h2>
       <p>Your yesterday, today, blockers and mood for this day go for good.</p>
@@ -111,8 +117,25 @@ function MyCheckIn({ day, entry }: { day: string; entry: Entry | null }) {
   </Card>;
 }
 
+/** Opens what a blocker names, in its plan: an item, a decision or a Risks & issues entry. */
+async function openIn(plan: string, kind: LinkKind, id: string) {
+  if (store.get().cur?.id !== plan && !await openPlan(plan)) return;
+  const S = store.get().plan.S;
+  if (!(kind === 'item' ? S.items : kind === 'dec' ? S.decisions ?? [] : S.raid ?? []).some(x => x.id === id)) { toast('That is no longer in the plan.'); return }
+  setView({ tool: null });
+  if (kind === 'item') go(id); else if (kind === 'dec') showDecisions(id); else showRaid(id);
+}
+/** The issue a blocker became, opening it when you can view its plan. */
+function Raised({ r }: { r: RaidRef }) {
+  const { plan, plan_name } = r, on = useRaidOn();
+  return on && plan && plan_name ? <button type="button" className="chip lt-chip" data-raised={r.id} onClick={() => void openIn(plan, 'raid', r.id)}>{`Issue in ${plan_name}`}</button>
+    : <span className="chip" data-raised={r.id}>{plan_name ? `Issue in ${plan_name}` : 'Raised as an issue'}</span>;
+}
+
 function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
-  const [raise, setRaise] = useState<Blocker | null>(null), raidOn = useRaidOn();
+  const [raise, setRaise] = useState<Blocker | null>(null), raidOn = useRaidOn(), decOn = useDecOn();
+  // A log that is turned off has nowhere to open a link of its kind.
+  const opener = (plan: string | null) => (k: LinkKind) => plan && (k === 'item' || (k === 'dec' ? decOn : raidOn)) ? (id: string) => void openIn(plan, k, id) : undefined;
   return <Card data-entry={e.id}>
     <CardHead>
       {onName ? <button className="card-t" data-person={e.person_id} onClick={onName}>{e.name}</button> : <span className="card-t">{e.name}</span>}
@@ -121,8 +144,8 @@ function EntryCard({ e, onName }: { e: Entry; onName?: () => void }) {
     {e.yesterday ? <CardText label="Yesterday">{e.yesterday}</CardText> : null}
     {e.today ? <CardText label="Today">{e.today}</CardText> : null}
     {e.blockers.length ? <ul className="su-blockers">{e.blockers.map(b => <li key={b.id} data-blocker={b.id}>
-      <Ico n="alert" /><span className="grow"><LinkText text={b.text} frozen={b.links} /></span>
-      {b.raid && !b.raid.gone ? <span className="chip" data-raised={b.raid.id}>{b.raid.plan_name ? `Issue in ${b.raid.plan_name}` : 'Raised as an issue'}</span>
+      <Ico n="alert" /><span className="grow"><LinkText text={b.text} frozen={b.links} open={opener(b.plan)} /></span>
+      {b.raid && !b.raid.gone ? <Raised r={b.raid} />
         : raidOn ? <RowMenu id={`su-bm-${b.id}`} label={`Actions for ${e.name}'s blocker`} data-blocker-more={b.id}>
           <Item data-raise={b.id} onSelect={() => setRaise(b)}><Ico n="flag" />Raise as issue…</Item>
         </RowMenu> : null}
