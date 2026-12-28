@@ -4,7 +4,7 @@
 //   cd tests/ui && npm ci --ignore-scripts && node smoke-team.mjs
 // Server: as smoke.mjs (bun run server/main.ts after building web/dist, or PLANNER_SERVER_CMD).
 import {JSDOM} from 'jsdom';
-import {startServer, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
+import {dateTxt, startServer, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
 
 let server, origin;
 const MO = 'mo@demo.example', PAT = 'pat@demo.example', SAM = 'sam@demo.example', NIA = 'new@demo.example';
@@ -864,7 +864,7 @@ try {
   {ok($$('.cal-tabs [role=tab]').map(t => t.textContent).join() === 'Team,Week,Month,Year,Workload' && B.$$('.cal-tabs [role=tab]').length === 7, 'a member gets every tab but Time off and Capacity; the PM all seven');
     $('#ooo-add').click(); await settle();
     const d = days[days.indexOf(mon) + 15]; A.commit($('#ooo-start'), d); await settle(); A.commit($('#ooo-end'), d); await settle(); await settle();
-    ok(/^\S+ on \w+ \d+: [\d.]+ h − 8 h → -?[\d.]+ h \d+% left/.test($('#ooo-pto')?.textContent), 'booking PTO shows the projected balance on that day: ' + $('#ooo-pto')?.textContent);
+    ok(/^\S+ on \w+ \d+(, \d{4})?: [\d.]+ h − 8 h → -?[\d.]+ h \d+% left/.test($('#ooo-pto')?.textContent), 'booking PTO shows the projected balance on that day: ' + $('#ooo-pto')?.textContent);
     $('#ooo-cancel').click(); await settle()}
   B.close();
 
@@ -1201,7 +1201,7 @@ try {
   // #814: Delete also asks for the sample's Sprint 10: nobody typed its SP, but it is the last sprint of a PI and tasks of
   // the open plan are planned into it. The two sprints after it have fixed dates, so the calendar never decides whether
   // one has started: 2031's, in no PI with nothing in it, goes on one click; 2020's asks.
-  {const day = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+  {const day = dateTxt;
     const l0 = await api(PAT, 'GET', 'sprints'), s10 = l0.sprints.find(s => s.name === 'Sprint 10'), pi0 = l0.pis.find(p => p.id === s10.pi_id), prev = l0.sprints.find(s => s.id === pi0.sprint_ids.at(-2));
     const planId = D.w.localStorage.getItem('planner.last'), plan = async () => { const p = await api(PAT, 'GET', 'plans/' + planId); return {title: p.data.title, rev: p.rev, in10: p.data.items.filter(i => i.type === 'task' && i.sprint === 'Sprint 10').length} };
     const p0 = await plan(), t10 = await api(PAT, 'GET', 'capacity?sprint=' + s10.id), has = async id => (await api(PAT, 'GET', 'sprints')).sprints.some(s => s.id === id);

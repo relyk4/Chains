@@ -1,7 +1,7 @@
 // A Backlog section (#742): a sprint, or the Backlog for tasks in none. Its header has the sprint's dates, goal and people,
 // its points by status and against the team's available SP, and its menu; its foot adds a task to it and sums it up.
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { monDay } from '../../../shared/dates';
+import { dayPair } from '../../../shared/dates';
 import { UNPLANNED, type BkSection } from '../model/backlog';
 import { planOwners } from '../model/compute';
 import type { Computed, Plan } from '../model/types';
@@ -68,7 +68,7 @@ function Header({ s, name, hid, cal, open, C }: { C: Computed; s: BkSection; nam
       </div>
       <div className="bk-sh2">
         {plain ? <span>Tasks not in a sprint, in priority order</span> : <>
-          {span ? <span className="bk-dt">{`${monDay(span.start)} – ${monDay(span.end)}`}</span> : null}
+          {span ? <span className="bk-dt">{dayPair(span.start, span.end).join(' – ')}</span> : null}
           {goal ? <span className="bk-goal" data-tip={goal}>{goal}</span> : null}
           <Avatars names={who} /></>}
       </div>

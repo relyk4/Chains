@@ -5,7 +5,7 @@
 import { FOLLOWED_HINT } from '../../../shared/xref';
 import { Fragment, useLayoutEffect, useMemo } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
-import { days, dn, dObj, fd, fr, LBL, uLabel, ZO } from '../model/core';
+import { days, dn, dObj, fd, fdPair, fr, LBL, uLabel, ZO } from '../model/core';
 import { isoDay, MON, today } from '../../../shared/dates';
 import { featsOf, held, heldUp, idk, isBlocked, lvlOf, tasksUnder, tlDates } from '../model/compute';
 import { itemDateWhy, offBy, offTxt } from '../model/taskDates';
@@ -53,7 +53,7 @@ const tipD = (l: string, v: string | undefined) => v ? `${l} ${fd(dn(v)!)}` : ''
 function datesTip(sb: number | null, du: number | null, st: number | null, dd: number | null, done: boolean): string {
   if (sb === null && du === null && st === null && dd === null) return '';
   const at = (a: number, t: number | null) => { const o = offTxt(offBy(a, t)); return fd(a) + (o ? ` (${o})` : '') };
-  const tg = sb !== null && du !== null ? `${fd(sb)} → ${fd(du)}` : sb !== null ? `start ${fd(sb)}` : du !== null ? `end ${fd(du)}` : '';
+  const tg = sb !== null && du !== null ? fdPair(sb, du).join(' → ') : sb !== null ? `start ${fd(sb)}` : du !== null ? `end ${fd(du)}` : '';
   const ac = st !== null && dd !== null ? `${at(st, sb)} → ${at(dd, du)}` : st !== null ? `started ${at(st, sb)}, ${done ? 'done' : 'not done yet'}` : dd !== null ? `done ${at(dd, du)}` : done ? 'done' : 'not started';
   return (tg ? `Target: ${tg} · ` : '') + `Actual: ${ac}`;
 }
@@ -268,7 +268,7 @@ function Summary({ S, C, n, y, X, ppd }: { S: Plan; C: Computed; n: Item; y: num
     <span className="hit"></span><i style={{ width: pct + '%' }}></i>{fc ? <b className="cap" style={{ background: fc }}></b> : null}{drag ? <><span className="th l" data-h="s"></span><span className="th r" data-h="e"></span></> : null}</div>;
   if (own) return <OwnSummary C={C} n={n} g={gd!} y={y} X={X} ppd={ppd} lateIn={!!(late || past)} label={label} tip={done} bar={bar} />;
   return <>
-    {bar(x, wd, late || past ? ' late' : '', `${done}, ${fd(a)} to ${fd(b)} by its tasks. Drag to set its own target start and end`, true)}
+    {bar(x, wd, late || past ? ' late' : '', `${done}, ${fdPair(a, b).join(' to ')} by its tasks. Drag to set its own target start and end`, true)}
     <span className="tsl" style={{ left: px(x + wd + 10), top: px(y + 6) }}>{label}</span>
   </>;
 }

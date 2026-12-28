@@ -4,7 +4,7 @@
 import {JSDOM} from 'jsdom';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {ROOT, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
+import {ROOT, dateTxt, fields, instrument, pageFetch, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
 await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, press, isOpen, opts, isOn, setVal, typeTo, commit, pick}) => {
@@ -135,7 +135,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         const rel = (await mplan()).data.releases[1], relShown = () => $('#dr #f-rel')?.value === rel.id;
         for (const c of ['1', 'M1', 'X1']) {await pick(c, 'rel', rel.name); const g = cell(c, 'rel').textContent; await panel(c); ok(g === rel.name && relShown(), `a release picked in the Grid for ${c} shows there and in its editor (#565)`); await shut(); $('#undo').click(); await settle()}
         await typeIn(cell('M1', 'key'), 'UDM-77'); await panel('M1'); ok(cell('M1', 'key').textContent === 'UDM-77' && $('#dr #f-key').value === 'UDM-77', 'a ticket typed on a milestone\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
-        await typeIn(cell('X2', 'startBy'), '2020-03-02'); await panel('X2'); ok(cell('X2', 'startBy').textContent === 'Mar 2' && $('#dr #f-startBy').value === '2020-03-02', 'a target start typed on an external\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
+        await typeIn(cell('X2', 'startBy'), '2020-03-02'); await panel('X2'); ok(cell('X2', 'startBy').textContent === dateTxt('2020-03-02') && $('#dr #f-startBy').value === '2020-03-02', 'a target start typed on an external\'s row shows in its editor (#565)'); await shut(); $('#undo').click(); await settle();
         const na = cell('M1', 'startBy').querySelector('.gna'); cell('M1', 'startBy').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
         ok(na?.dataset.tip === 'Milestones have one date: Target end' && !$('#gridv td.editing'), 'a cell that doesn\'t apply to its kind says why and doesn\'t open (#565)')}
       {await saved(); const x = (await mplan()).data.items.find(i => i.type === 'ext' && i.due && !i.xref), td = $$('#gridv td[data-k=startBy]').find(t => t.dataset.id === x.id), mk = () => $(`#ganttv .tmk[data-id="${x.id}"]`);
@@ -224,7 +224,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       {const p0 = cell('1.1.3', 'prio').textContent; await typeIn(cell('1.1.3', 'prio'), '2.7');
         ok(cell('1.1.3', 'prio').textContent === p0 && $('#toast').textContent.startsWith('Priority is a whole number from 1'), 'a priority of 2.7 is refused, not rounded')}
       // A month ahead: the sample's dates move with today, and the target end can't be before the target start.
-      const soon = new Date(Date.now() + 30 * 864e5), soonTxt = soon.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}), soonIn = soon.toLocaleDateString('en-US', {year: '2-digit', month: 'numeric', day: 'numeric'});
+      const soon = new Date(Date.now() + 30 * 864e5), soonTxt = dateTxt(soon.toLocaleDateString('sv')), soonIn = soon.toLocaleDateString('en-US', {year: '2-digit', month: 'numeric', day: 'numeric'});
       const dd = cell('1.1.3', 'due'); dd.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle();
       const di = dd.querySelector('input'); setVal(di, soonIn); di.dispatchEvent(new w.Event('input', {bubbles: true})); di.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); await settle();
       ok(cell('1.1.3', 'due').textContent === soonTxt && !$('#gridv td.editing'), 'a Grid date cell takes a date typed as 12/5/26 on Enter');
@@ -291,14 +291,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const feat = async () => (await mplan()).data.items.find(i => i.name === 'Source connectors'), fid = (await feat()).id;
     ok($('#gridv [data-sort=startBy]').textContent === 'Target start' && $('#gridv [data-sort=due]').textContent === 'Target end' && $('#gridv [data-sort=startedOn]').textContent === 'Actual start' && $('#gridv [data-sort=doneOn]').textContent === 'Actual end', 'the Grid date columns read Target start, Target end, Actual start and Actual end (#562)');
     ok(!cell('1.2', 'startBy').textContent && !cell('1.2', 'due').textContent, 'a feature without dates of its own has blank Target start and Target end cells, as before');
-    {const its = (await mplan()).data.items, k = n => its.find(i => i.name === n), md = s => new Date(s + 'T00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+    {const its = (await mplan()).data.items, k = n => its.find(i => i.name === n), md = dateTxt;
       const a = (c, k2) => cell(c, k2).querySelector('.muted')?.textContent;
       const s111 = md(k('Define source schema contract').startedOn);
       ok(a('1.1', 'startedOn') === s111 && a('1.1', 'doneOn') === md(k('Build connector framework').doneOn) && a('1.2', 'startedOn') === md(k('Request schema registry access').startedOn) && a('1.2', 'doneOn') === 'In progress' && a('1', 'startedOn') === s111 && a('1', 'doneOn') === 'In progress',
         'objectives and features show their worked-out Actual start and end in the Grid, muted, "In progress" while a task is open (#590)')}
     await typeIn(cell('1.2', 'startBy'), '2027-03-01'); await typeIn(cell('1.2', 'due'), '2027-03-31'); await saved();
     let f = await feat();
-    ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === 'Mar 31', 'a feature\'s target start and end typed in the Grid save on the feature');
+    ok(f.startBy === '2027-03-01' && f.due === '2027-03-31' && cell('1.2', 'due').textContent === dateTxt('2027-03-31'), 'a feature\'s target start and end typed in the Grid save on the feature');
     await typeIn(cell('1.2', 'due'), '2027-02-01'); await saved();
     ok((await feat()).due === '2027-03-31' && $('#toast').textContent.includes('Target end can\'t be before target start') && cell('1.2', 'due').querySelector('input[aria-invalid=true]'), 'a target end before its target start is refused, with a message, the editor left open on it');
     cell('1.2', 'due').querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
@@ -339,8 +339,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     press('Escape', $('#q-name')); await settle(); w.localStorage.setItem('planner.clickopens', 'panel');
     pc(rn(), {shiftKey: true}); await settle();
     $('#bulk-dt-btn').click(); await settle(); typeTo($('#bulk-act-sb'), '2027-01-04'); await settle(); $('#bulk-act-sb-go').click(); await settle();
-    const bOk = act('startedOn') === 'Jan 4'; $('#bulk-act-clear').click(); await settle();
-    const cOk = !act('startedOn') && !act('doneOn'); $('#undo').click(); await settle(); const uOk = act('startedOn') === 'Jan 4'; $('#undo').click(); await settle();
+    const bOk = act('startedOn') === dateTxt('2027-01-04'); $('#bulk-act-clear').click(); await settle();
+    const cOk = !act('startedOn') && !act('doneOn'); $('#undo').click(); await settle(); const uOk = act('startedOn') === dateTxt('2027-01-04'); $('#undo').click(); await settle();
     ok(bOk && cOk && uOk && act('startedOn') === s0 && act('doneOn') === e0, 'Dates > Set actual start and Clear actual dates apply to the picked task, one Undo each');
     $('#bulk-x').click(); await settle()}
   {const codes = sel => $$(sel).map(r => r.querySelector('.cd, .gcd')?.textContent);

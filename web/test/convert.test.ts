@@ -13,6 +13,10 @@ const base = (more: Item[] = [], x: Record<string, Partial<Item>> = {}) => norm(
   it('o', 'obj', null), it('f', 'feat', 'o'), it('a', 'task', 'f'), it('b', 'task', 'f', { deps: [link('a', 'FS')] }), it('g', 'feat', 'o'), it('c', 'task', 'g'), it('p', 'obj', null), ...more,
 ].map(n => ({ ...n, ...x[n.id] })) } as unknown as Plan)!;
 const conv = (S: Plan, id: string, to: ItemType) => { const C = compute(S), c = convertPlan(S, C, id, to); if ('no' in c) throw new Error(c.no); c.run(S, C); return c };
+/** The same plan linked to a tracker, and a pull into it. */
+const synced = (more: Item[] = [], x: Record<string, Partial<Item>> = {}) => ({ ...base(more, x), sync: { int: 'jira', scope: 'project = T' } });
+const rec = (key: string, title: string, type: string, x: Partial<SyncRec> = {}): SyncRec => ({ key, title, type, status: '', status_category: 'todo', assignee: 'New', due: '', ...x } as SyncRec);
+const pull = (S: Plan, ...records: SyncRec[]) => syncApply(S, { label: 'Jira', owns: ['name', 'owner'], records });
 const by = (S: Plan, id: string) => S.items.find(n => n.id === id)!;
 /** The plan as stored and loaded again is the same plan: nothing left on an item that its kind has no place for. */
 const whole = (S: Plan) => { const back = norm(JSON.parse(JSON.stringify(S)))!; expect(back.items).toEqual(S.items); return back };
@@ -66,14 +70,31 @@ test('a copy of an external that follows another plan doesn\'t take that plan\'s
   const x = by(S, duplicate(S, compute(S), 'x')), y = by(S, duplicate(S, compute(S), 'y')); expect([x.due, x.xref, y.due]).toEqual(['', undefined, '2031-07-08']);
 });
 test('a pull leaves a ticket the plan has as another type alone, says so, and puts what is new under it where it is', () => {
-  const rec = (key: string, title: string, type: string, x: Partial<SyncRec> = {}): SyncRec => ({ key, title, type, status: '', status_category: 'todo', assignee: 'New', due: '', ...x } as SyncRec);
-  const pull = (S: Plan, ...records: SyncRec[]) => syncApply(S, { label: 'Jira', owns: ['name', 'owner'], records });
   for (const to of ['ms', 'ext', 'feat', 'obj'] as const) {
-    const S = base([], { a: { key: 'T-1' } }); conv(S, 'a', to); const was = JSON.stringify(S.items), r = pull(S, rec('T-1', 'Renamed', 'Story'));
+    const S = synced([], { a: { key: 'T-1' } }); conv(S, 'a', to); const was = JSON.stringify(S.items), r = pull(S, rec('T-1', 'Renamed', 'Story'));
     expect(JSON.stringify(S.items)).toBe(was); expect(r.say.join(' ')).toContain('T-1 is in this plan as another type of item');
   }
-  const S = base([], { f: { key: 'E-1' } }); conv(S, 'f', 'obj'); const n = S.items.length; pull(S, rec('E-1', 'Epic', 'Epic'), rec('T-9', 'Fresh', 'Story', { parent_key: 'E-1' }));
+  const S = synced([], { f: { key: 'E-1' } }); conv(S, 'f', 'obj'); const n = S.items.length; pull(S, rec('E-1', 'Epic', 'Epic'), rec('T-9', 'Fresh', 'Story', { parent_key: 'E-1' }));
   const t = S.items.find(i => i.key === 'T-9')!; expect(S.items.length).toBe(n + 1); expect([by(S, t.parent!).type, by(S, t.parent!).parent]).toEqual(['feat', 'f']); whole(S);
+});
+test('a feature made an objective hands its ticket to the new feature with its tasks, and the pull carries on there', () => {
+  const S = synced([], { f: { key: 'E-1', name: 'Epic', due: '2030-05-01', notes: 'n' }, a: { key: 'T-1' } }), c = conv(S, 'f', 'obj'), n = S.items.length;
+  const h = by(S, by(S, 'a').parent!); expect(c.say.join('|')).toContain('takes its ticket E-1'); expect([h.type, h.parent, h.key, h.due, h.notes, by(S, 'f').key, by(S, 'f').due]).toEqual(['feat', 'f', 'E-1', '2030-05-01', 'n', '', '2030-05-01']); whole(S);
+  const r = pull(S, rec('E-1', 'Epic', 'Epic'), rec('T-1', 'a', 'Story', { parent_key: 'E-1' }), rec('T-9', 'Fresh', 'Story', { parent_key: 'E-1' }));
+  expect([r.taken, S.items.length, S.items.filter(i => i.key === 'E-1').map(i => i.id), S.items.find(i => i.key === 'T-9')!.parent]).toEqual([[], n + 1, [h.id], h.id]); whole(S);
+  // Without tasks it keeps the ticket, also from a feature of the epic's name.
+  const E = synced([it('e', 'feat', 'o', { key: 'E-2', name: 'Epic' })]); conv(E, 'e', 'obj'); E.items.push(it('e2', 'feat', 'e', { name: 'Epic' }));
+  expect(pull(E, rec('E-2', 'Epic', 'Epic')).taken).toEqual(['E-2']); expect(E.items.filter(i => i.key === 'E-2').map(i => i.id)).toEqual(['e']);
+});
+test('a pull never gives a retyped item\'s ticket to another item of the same name', () => {
+  const S = synced([it('a2', 'task', 'f', { name: 'a' })], { a: { key: 'T-1' }, f: { key: 'E-1' } }); conv(S, 'a', 'ms'); whole(S);
+  const r = pull(whole(S), rec('E-1', 'f', 'Epic'), rec('T-1', 'a', 'Story', { parent_key: 'E-1' })); expect(r.taken).toEqual(['T-1']);
+  pull(S, rec('E-1', 'f', 'Epic'), rec('T-1', 'a', 'Story', { parent_key: 'E-1' })); expect(S.items.filter(i => i.key === 'T-1').map(i => i.id)).toEqual(['a']);
+});
+test('an external that only names a ticket holds nothing back from a pull', () => {
+  const S = synced([it('x', 'ext', null, { ref: 'E-5' })]), n = S.items.length, r = pull(S, rec('E-5', 'Five', 'Epic'), rec('T-51', 'one', 'Story', { parent_key: 'E-5' }), rec('T-52', 'two', 'Story', { parent_key: 'E-5' }));
+  const e = S.items.find(i => i.key === 'E-5')!; expect([r.taken, r.homeless, e.type]).toEqual([[], [], 'feat']); expect(['T-51', 'T-52'].map(k => S.items.find(i => i.key === k)!.parent)).toEqual([e.id, e.id]); expect(S.items.length).toBeGreaterThanOrEqual(n + 3);
+  conv(S, 'x', 'ms'); const m = S.items.length; pull(S, rec('E-5', 'Five', 'Epic')); expect(S.items.length).toBe(m);
 });
 test('a milestone made an external keeps its place in the group', () => {
   const S = base([it('m', 'ms', 'f', { after: 'a' })]); conv(S, 'm', 'ext');

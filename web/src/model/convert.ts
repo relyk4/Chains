@@ -76,6 +76,7 @@ export function convertPlan(S: Plan, C: Computed, id: string, to: ItemType): Con
   if (home && home.id !== it.parent) say.push(`It goes in ${C.lbl[home.id]} ${home.name}`);
   if (to === 'obj') say.push(obj ? `It goes after ${C.lbl[obj.id]} ${obj.name}` : 'It goes after the last objective');
   if (heir) say.push(`Its ${n1(ts.length, 'task')} ${ts.length === 1 ? 'goes' : 'go'} in a new feature inside it with the same name, release, links, PI, sprint and color`);
+  if (heir && it.key.trim()) say.push(`The new feature takes its ticket ${it.key.trim()} too, with a copy of its owner, dates, notes and custom fields`);
   if (from === 'obj' && to === 'feat' && fs.length) say.push(`Its ${n1(fs.length, 'feature')} ${fs.length === 1 ? 'goes' : 'go'} in ${C.lbl[home!.id]} too, after it`);
   if (!grp(to) && marks.length) say.push(`${marks.map(m => C.lbl[m.id]).join(', ')} ${marks.length === 1 ? 'goes' : 'go'} back to the top section`);
 
@@ -91,6 +92,9 @@ export function convertPlan(S: Plan, C: Computed, id: string, to: ItemType): Con
     else if (to === 'task') { if (home!.id !== it.parent) placeItem(S, C, id, home!.id, null) }
     it.type = to; it.rel = rel; it.collapsed = false; it.earliest = null; it.gate = null;
     if (isT || to === 'task') { delete it.st; delete it.synced?.blocked }
+    // A pull leaves the ticket it had to it. One that only names a ticket, as an external does, was never a pull's.
+    if (S.sync && (grp(from) || isT) && it.key.trim()) (it.synced ??= {}).ticket = it.key.trim();
+    if (it.synced && !Object.keys(it.synced).length) delete it.synced;
     it.status = st; if (grp(to)) it.status = 'todo';
     for (const f of drop) { if (typeof it[f] === 'string' && !['pi', 'sprint', 'repeat'].includes(f)) (it as unknown as Record<string, unknown>)[f] = ''; else delete (it as unknown as Record<string, unknown>)[f] }
     if (to !== 'task') { delete it.repeat; delete it.repeatDay; delete it.repeatStartDay; S.prio = S.prio.filter(x => x !== id); if (it.rel === '-') it.rel = '' }
@@ -100,7 +104,14 @@ export function convertPlan(S: Plan, C: Computed, id: string, to: ItemType): Con
     if (grp(to)) for (const n of S.items) if (n.deps.some(l => l.id === id)) n.deps = n.deps.filter(l => l.id !== id);
     if (!mark(to)) delete it.after;
     if (heir) {
-      const f: Item = { ...mk(nid(), 'feat', id, it.name), ...was }; it.color = ''; delete it.pi; delete it.sprint;
+      const f: Item = { ...mk(nid(), 'feat', id, it.name), ...was };
+      // A tracker's epic is a feature, so the ticket stays with the tasks, and what a pull compares goes with it.
+      if (it.key.trim()) {
+        const { key, url, owner, ownerId, startBy, due, notes, custom, synced } = it;
+        Object.assign(f, structuredClone({ key, owner, startBy, due, notes, ...(url ? { url } : {}), ...(ownerId ? { ownerId } : {}), ...(custom ? { custom } : {}), ...(synced ? { synced } : {}) }));
+        it.key = ''; if (it.url) it.url = ''; delete it.synced;
+      }
+      it.color = ''; delete it.pi; delete it.sprint;
       S.items.splice(S.items.indexOf(it) + 1, 0, f); for (const n of [...ts, ...marks]) n.parent = f.id;
     }
     if (from === 'obj' && to === 'feat') { let prev = id; for (const f of fs) { const C2 = compute(S); placeItem(S, C2, f.id, home!.id, prev, true); prev = f.id } for (const m of marks) delete m.after }

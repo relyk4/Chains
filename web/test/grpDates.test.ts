@@ -1,5 +1,5 @@
 // Objectives' and features' own Start and Due (#557): stored as startBy/due, rolled up from their tasks, flagged in C.gd.
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { dn, mk, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
 import { GRP_WARN, grpActTxt, grpEnd, grpFlagT, grpLate, grpOrderOk, grpSay, setGrpDate, spanTxt } from '../src/model/grpDates';
@@ -10,6 +10,8 @@ const plan = (items: Item[]): Plan => norm({ title: 'T', cal: { asof: ASOF }, it
 const it = (S: Plan, id: string) => S.items.find(i => i.id === id)!;
 const d = (s: string) => dn(s)!;
 
+// The plans here are of 2030, so in that year their dates are written without it (#611).
+beforeAll(() => { setSystemTime(new Date(2030, 0, 2, 12)) }); afterAll(() => { setSystemTime() });
 describe('norm() (#557)', () => {
   test('keeps an objective\'s and a feature\'s dates, and leaves them blank in an old plan', () => {
     const S = norm({ items: [{ id: 'o', type: 'obj', name: 'O', startBy: '2030-01-01', due: '2030-02-01' }, { id: 'f', type: 'feat', parent: 'o', name: 'F', due: 'soon' }, { id: 'g', type: 'feat', parent: 'o', name: 'Old' }] })!;
