@@ -252,11 +252,9 @@
 .rt-col[data-tone="5"]{--rt-tone:var(--rt-tone-5)}
 .rt-col[data-tone="6"]{--rt-tone:var(--rt-tone-6)}
 .rt-col.over{border-color:var(--accent-line);background:var(--accent-soft)}
-/* Dragging a column by its header (#368): it fades, and a bar on the edge it would land against marks the drop. */
-.rt-ch.grab{cursor:grab;user-select:none;-webkit-touch-callout:none}
-.rt-col.lift{opacity:.5}
-.rt-col.drop-l{box-shadow:inset var(--rt-stripe) 0 0 var(--accent)}
-.rt-col.drop-r{box-shadow:inset calc(-1*var(--rt-stripe)) 0 0 var(--accent)}
+/* A column's lifted copy is its name alone: the column can be as tall as the page. */
+.rt-lift{height:auto}
+.rt-ch>.drag-handle{margin-left:calc(-1*var(--s2))}
 .rt-sws{margin:0;padding:var(--s2)}
 .menu .rt-sws .sw2{flex:none;width:var(--ctl-xs);height:var(--ctl-xs);min-height:0;padding:0;border-radius:var(--r-full)}
 .rt-sws .sw2[data-tone="1"]{background:var(--rt-tone-1)}
