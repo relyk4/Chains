@@ -21,9 +21,11 @@ interface Filt { type: RaidType | ''; status: RaidStatus | ''; owner: string; la
 export function Raid() {
   // A viewer (#375) adds nothing.
   const add = useCanEdit() ? ADD : null;
-  const { S, C } = usePlan(), sel = useStore(s => s.v.selRaid), [f, setF] = useState<Filt>({ type: '', status: 'open', owner: '', late: false }), [q, setQ] = useState(''), [arch, setArch] = useState(false);
+  const { S, C } = usePlan(), sel = useStore(s => s.v.selRaid), [f0, setF] = useState<Filt>({ type: '', status: 'open', owner: '', late: false }), [q, setQ] = useState(''), [arch, setArch] = useState(false);
   const all = useMemo(() => S.raid ?? [], [S.raid]), r = all.find(x => x.id === sel), day = today(), T = dn(day)!, nArch = all.filter(x => x.archived).length;
   const owners = useMemo(() => [...new Set(all.map(x => x.owner.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [all]);
+  // An owner who no longer has an entry isn't in the list: Anyone, not an empty box and an empty log (#831).
+  const f = owners.includes(f0.owner) ? f0 : { ...f0, owner: '' };
   const ql = q.trim().toLowerCase();
   const list = all.filter(x => (arch || !x.archived) && (!f.type || x.type === f.type) && (!f.status || x.status === f.status) && (!f.owner || x.owner.trim() === f.owner)
     && (!f.late || raidLate(x, day)) && (!ql || [x.title, x.owner, x.notes, RAIDT[x.type]].join('\n').toLowerCase().includes(ql)));

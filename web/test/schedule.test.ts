@@ -1,6 +1,6 @@
 // Auto-schedule suggestion (#408): estimates, one task at a time per owner, links, weekends and days out.
 import { describe, expect, test } from 'bun:test';
-import { dn, norm } from '../src/model/core';
+import { dn, fdy, norm } from '../src/model/core';
 import { planCalc } from '../src/model/compute';
 import { applySchedule, suggestSchedule } from '../src/model/schedule';
 import type { Plan } from '../src/model/types';
@@ -57,4 +57,10 @@ describe('suggestSchedule', () => {
     const S = plan(), r = suggestSchedule(planCalc(S), { today: dn('2027-03-01')!, spPerDay: 3 });
     expect(r.changes.find(c => c.id === 'a')!.due[1]).toBe('2027-03-01');
   });
+});
+
+test('a date in another year than today says its year (#831)', () => {
+  const now = dn('2026-12-22')!;
+  expect(fdy(dn('2026-12-30')!, now)).toBe('Dec 30');
+  expect(fdy(dn('2028-02-02')!, now)).toBe('Feb 2, 2028');
 });

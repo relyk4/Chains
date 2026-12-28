@@ -6,7 +6,7 @@ import { NAME_MAX } from '../../../shared/plan';
 import { toast } from '../state/store';
 import { addPerson, dropPassword, ROLE_LABEL, setTempPassword, type People as P, type Person, type Role } from '../state/team';
 import { Field, FormError, NEW_MIN, NewPasswordMessages, Password, Text, useSend, val } from '../ui/authForm';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 
@@ -31,9 +31,9 @@ export function AddPerson({ data }: { data: P }) {
     <DialogShell open={open} onClose={close} className="pt-dlg" id="pt-add-dlg" labelledBy="pt-add-h" dismiss="form" dirty={dirty}>
       <h2 id="pt-add-h">Add person</h2>
       <Form.Root className="pt-addp" id="pt-addp" onSubmit={submit} onChange={() => { clear(); setDirty(true) }}>
-        <Field name="login" label="Username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
+        <Field name="login" label="Username" empty="Enter a username" err={errs.login}><Text autoFocus autoComplete="off" /></Field>
         <Field name="name" label="Display name" err={errs.name}><Form.Control type="text" autoComplete="off" maxLength={NAME_MAX} /></Field>
-        <Field name="password" label="Temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
+        <Field name="password" label="Temporary password" empty="Enter a temporary password" err={errs.password} hint={TEMP_HINT}><Password minLength={NEW_MIN} /><NewPasswordMessages /></Field>
         {admin ? <div className="two">
           <div className="field">Team<Select id="pt-addp-team" aria-label="Team" value={teamId} onChange={v => { setTeamId(v); setDirty(true) }} options={[{ v: '', l: 'No team' }, ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /></div>
           <div className="field">Role<Select id="pt-addp-role" aria-label="Role" value={role} onChange={v => { setRole(v as Role); setDirty(true) }} options={(['member', 'pm', 'admin'] as Role[]).map(r => ({ v: r, l: ROLE_LABEL[r] }))} /></div>
@@ -59,18 +59,24 @@ export function PasswordDialog({ p, mode, self, onClose }: { p: Person; mode: 's
     return <DialogShell open onClose={close} className="pt-dlg" id="pt-pwd-dlg" labelledBy="pt-pwd-h" dismiss="backdrop">
       <h2 id="pt-pwd-h">Set temporary password</h2>
       <Form.Root data-pwd={p.id} onSubmit={submit} onChange={clear}>
-        <Field name="password" label={`Temporary password for ${who}`} err={errs.password} hint={TEMP_HINT}><Password autoFocus minLength={NEW_MIN} /><NewPasswordMessages /></Field>
+        <Field name="password" label={`Temporary password for ${who}`} empty="Enter a temporary password" err={errs.password} hint={TEMP_HINT}><Password autoFocus minLength={NEW_MIN} /><NewPasswordMessages /></Field>
         <FormError err={errs.form} />
         <div className="btns"><span className="grow"></span><button type="button" className="btn" onClick={close}>Cancel</button><Form.Submit className="btn pri" disabled={busy}>Set password</Form.Submit></div>
       </Form.Root>
     </DialogShell>;
   }
-  return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" dismiss="backdrop">
+  // Nothing to turn off, so nothing to warn about (#772).
+  if (p.only_admin) return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" dismiss="backdrop">
+    <h2 id="pt-off-h">Turn off password sign-in</h2>
+    <p>{`${self ? 'You are' : `${who} is`} the only admin who can sign in. Give another admin a password first: without one, nobody can manage people, modules or access.`}</p>
+    <div className="btns"><span className="grow"></span><button className="btn" onClick={close}>Close</button></div>
+  </DialogShell>;
+  return <DialogShell open onClose={close} className="pt-dlg" id="pt-off-dlg" labelledBy="pt-off-h" onOpenAutoFocus={focusCancel} dismiss="backdrop">
     <h2 id="pt-off-h">Turn off password sign-in</h2>
     <p>{self ? 'This is your own account. You will be signed out now and can\'t sign in with a password again until another admin sets you a temporary one.'
       : `${who} won't be able to sign in with a password, and their sign-ins end now.`}</p>
     <FormError err={errs.form} />
     <div className="btns"><span className="grow"></span><button className="btn" onClick={close}>Cancel</button>
-      <button className="btn danger" data-pwd-off-yes={p.id} autoFocus disabled={busy} onClick={() => send(() => dropPassword(p), () => { close(); toast(`Password sign-in is off for ${who}.`) })}>Turn off</button></div>
+      <button className="btn danger" data-pwd-off-yes={p.id} disabled={busy} onClick={() => send(() => dropPassword(p), () => { close(); toast(`Password sign-in is off for ${who}.`) })}>Turn off</button></div>
   </DialogShell>;
 }
