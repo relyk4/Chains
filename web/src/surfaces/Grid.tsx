@@ -361,8 +361,9 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
     }}
     onBlur={e => {
       if (e.currentTarget.parentElement!.contains(e.relatedTarget)) return;
-      const v = readDate(e.currentTarget.value, false, grp?.min, grp?.max);
-      if (v === null || (v && rule?.(v))) { fin.current = true; done(null) } else commit(null, v);
+      // Said here too: a cell opened by typing one character has had no change event to say it (#594).
+      const t = e.currentTarget.value, v = readDate(t, false, grp?.min, grp?.max), why = v === null ? dateWhy(t, grp?.min, grp?.max, outside) : v && rule ? rule(v) : '';
+      if (v === null || why) { if (why) toast(why); fin.current = true; done(null) } else commit(null, v);
     }} />;
   if (k === 'notes' || cf?.type === 'text') return <NotesBox p={p} val={val} setVal={setVal} commit={commit} cancel={() => { fin.current = true; done(null) }} />;
   if (k === 'owner') return <><input {...p} type="text" value={val} list={people.list} autoComplete="off" onChange={e => setVal(e.target.value)} />{people.el}</>;
@@ -528,7 +529,7 @@ export function Grid() {
     else if (k === 'Enter' || k === 'F2') { e.preventDefault(); edit(gsel) }
     else if (k === 'Escape') setGsel(null);
     else if ((k === 'Delete' || k === 'Backspace') && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro) && !['name', 'status', 'rel'].includes(gsel.k)) { e.preventDefault(); setCell(gsel.id, gsel.k, '') } }
-    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k) } }
+    else if (k.length === 1 && !e.ctrlKey && !e.metaKey && gsel) { if (cellEditable(C.map[gsel.id], gsel.k, ro)) { e.preventDefault(); edit(gsel, k === ' ' && cols.find(c => c.k === gsel.k)?.d ? undefined : k) } }
   };
 
   const nw = gnWidth(W);

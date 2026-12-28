@@ -133,7 +133,7 @@ function tdStart(e: RPointerEvent) {
   }
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko')) return;
   const g = drawn.geo, r = p.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / g.RH2), n = C.map[g.ids[i]!];
-  if (!n || n.type !== 'task' && !isGrp(n) || n.startBy || n.due) return;
+  if (!n || n.type !== 'task' && !isGrp(n) || n.startBy || n.due || isGrp(n) && tlDates(C, n).length) return;
   const d0 = g.lo + Math.floor((e.clientX - r.left) / g.ppd), el = document.createElement('div');
   el.className = 'tk draw'; el.style.cssText = `left:${(d0 - g.lo) * g.ppd}px;width:${Math.max(6, g.ppd)}px;top:${i * g.RH2 + 3}px`; p.appendChild(el);
   at(el, { id: n.id, mode: 'n', s0: d0, e0: d0, ...(isGrp(n) ? { grp: 'both' as const } : {}) });
