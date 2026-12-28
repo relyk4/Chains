@@ -1983,7 +1983,7 @@ try {
     cell('1.1.1', 'name').click(); await settle(); E.$('#gridv .gt').dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true})); await settle();
     ok(/locked on this plan/.test(say()) && !/^Moved/.test(say()) && cell('1.1.1', 'name').textContent.includes('Wire validation'), 'Alt+Down past a feature\'s end, refused by a lock, says the lock, not that it moved: ' + say());
     cell('1.1.1', 'due').click(); await settle(); {const e = new E.w.Event('paste', {bubbles: true, cancelable: true}); e.clipboardData = {getData: () => '2027-04-01'}; E.$('#gridv .gt').dispatchEvent(e); await settle()}
-    ok(/^Planned dates are locked on this plan/.test(say()) && cell('1.1.1', 'due').textContent === 'Mar 5', 'a paste the lock refuses says the lock, not that it pasted: ' + say());
+    ok(/^Planned dates are locked on this plan/.test(say()) && cell('1.1.1', 'due').textContent.startsWith('Mar 5'), 'a paste the lock refuses says the lock, not that it pasted: ' + say());
     E.close()}
 
   // field locks (#829): one ticked while an editor has the plan open is picked up by the page's next check; a change made

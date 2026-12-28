@@ -62,6 +62,9 @@ test('a pasted link is to the item its code named, though rows moved in the same
   // Moved into a feature that waits on it.
   const U = plan([it('o', 'obj', null), it('f', 'feat', 'o'), it('a', 'task', 'f'), it('g', 'feat', 'o', { deps: [link('a', 'FS')] }), it('b', 'task', 'g')]), u = run(U, put('a', 'parent', '1.2'));
   expect([u.done, by(u.S, 'a').parent]).toEqual([0, 'f']);
+  // Only that one is refused, not those moved with it.
+  const V = S(); by(V, 'g').deps = [link('a', 'FS')]; const v = run(V, put('a', 'parent', '1.2'), put('b', 'parent', '1.2'), put('c', 'parent', '1.2'));
+  expect([v.done, v.no.map(n => n.id), ...['a', 'b', 'c'].map(x => by(v.S, x).parent)]).toEqual([2, ['a'], 'f', 'g', 'g']); expect(loops(v.S)).toBe(false);
 });
 test('priorities and steps pasted together land as asked', () => {
   const r = run(S(), put('a', 'prio', '2'), put('b', 'prio', '1'), put('c', 'step', '3'), put('d', 'step', '2')), C = compute(r.S);

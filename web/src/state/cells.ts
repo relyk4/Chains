@@ -23,6 +23,12 @@ export function setStep(ids: readonly string[], v: string) {
   if (!t) { if (ids.length > 1) unpinSteps(ids); else (C.isP(id) ? moveGate : moveTo)(id, C.minOf(id)); return true }
   moveSteps(ids, Math.min(+t, C.N + 1)); return true;
 }
+/** Runs an edit, and adds more to the message it gives (rows left out). */
+export function alsoSay<T>(more: readonly string[], run: () => T): T {
+  const n = store.get().toast?.n, r = run(), t = store.get().toast;
+  if (more.length && t && t.n !== n) toast(`${t.msg} ${more.join(' ')}`, t.act);
+  return r;
+}
 /** The first refused cell and why, and how many more. */
 const nameList = (no: readonly No[]) => {
   const { S, C } = store.get().plan, x = no[0]!;

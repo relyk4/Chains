@@ -82,7 +82,7 @@ export const okUrl = (v: unknown) => { const s = String(v ?? '').trim(); return 
 /** The ticket an item points at: its key, or for an external item, their ticket or link. */
 export const tkKey = (it: Item) => String((it.type === 'ext' ? it.ref : it.key) ?? '').trim();
 /** Where an item's ticket opens: its link override, else the plan's ticket link address plus the key. '' when none. */
-export const tkUrl = (S: Plan, it: Item) => { if (it.type === 'ms') return ''; const o = okUrl(it.url), k = tkKey(it); if (o || !k) return o; const a = okUrl(S.ticketUrl); return (it.type === 'ext' && okUrl(k)) || (a ? a + encodeURIComponent(k) : '') };
+export const tkUrl = (S: Plan, it: Item) => { const o = okUrl(it.url), k = tkKey(it); if (o || !k) return o; const a = okUrl(S.ticketUrl); return (it.type === 'ext' && okUrl(k)) || (a ? a + encodeURIComponent(k) : '') };
 
 export function sample(): Plan {
  const items: Item[] = [], ids: Record<string, string> = {}, R0 = nid(), R1 = nid(), R2 = nid(), T0 = dn(today())!, rd = (n: number) => isoDay(T0 + n);

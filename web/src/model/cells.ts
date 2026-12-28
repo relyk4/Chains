@@ -230,7 +230,11 @@ export function planBlock(S0: Plan, cells: readonly Put[], people: People): Bloc
       for (const m of moves) setParent(S, C.isP(m.id) ? compute(S) : C, m.id, m.v);
       for (const d of deps) { const it = S.items.find(i => i.id === d.id)!; it.deps = it.deps.filter(l => !C.isN(l.id)) }
       C = compute(S); const bad = new Set<object>();
-      for (const m of moves) { const f = C.map[m.v]; if (f?.type === 'feat' && !was.has(f.id) && loops(C, f)) bad.add(m) }
+      for (const f of new Set(moves.map(m => C.map[m.v]!))) if (f?.type === 'feat' && !was.has(f.id) && loops(C, f)) {
+        // Only the moves that bring the loop in: what waits on the one moved is what f waits on. Else all of f's.
+        const its = moves.filter(m => m.v === f.id), own = its.filter(m => f.deps.some(l => C.isN(l.id) && wouldLoop(C, NONE, C.map[m.id]!, l.id)));
+        for (const m of own.length ? own : its) bad.add(m);
+      }
       const added = new Map<string, string[]>();
       for (const d of deps) {
         const it = C.map[d.id]!;

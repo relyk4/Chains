@@ -31,7 +31,7 @@ import { kl } from '../state/platform';
 import { inFlow, usePopClass } from '../ui/menus';
 import * as PO from '@radix-ui/react-popover';
 import { blockText, cellVal, DATES, depsText, fld, parseBlock, toText, type Put } from '../model/cells';
-import { clearCells, putBlock, putCell, putMany, setStep } from '../state/cells';
+import { alsoSay, clearCells, putBlock, putCell, putMany, setStep } from '../state/cells';
 import { usePeopleList } from './ItemEditor';
 import { DEF_ST, statuses, stOf, type PStatus } from '../model/statuses';
 import { hrs, isTime, rollup, timeOf } from '../model/time';
@@ -231,11 +231,11 @@ const OWN = new Set(['name', 'key']);
 /** Writes an edited cell; false when it couldn't be used (a toast says why). With several rows selected, one of them the
  * edited one, every selected row that has the field takes it, in one edit (#565). */
 function setCell(id: string, k: string, v: string) {
-  const ids = manySel(id) && !OWN.has(k) ? shownSel() : [id];
+  const many = manySel(id) && !OWN.has(k), ids = many ? shownSel() : [id], more = many ? hiddenSay() : [];
   // A change that drops anything asks first, so the cell keeps the type it has until then.
-  if (k === 'kind') { askType(ids, v as ItemType); return true }
-  if (k === 'step') return setStep(ids, v);
-  return ids.length > 1 ? putMany(ids, id, k, v, hiddenSay()) : putCell(id, k, v);
+  if (k === 'kind') { alsoSay(more, () => askType(ids, v as ItemType, more.join(' '))); return true }
+  if (k === 'step') return alsoSay(more, () => setStep(ids, v));
+  return many ? putMany(ids, id, k, v, more) : putCell(id, k, v);
 }
 
 /** initial: the key typed on the cell, which starts the edit: a text's or date's first character, a list's typeahead. */
