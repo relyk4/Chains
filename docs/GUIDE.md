@@ -466,7 +466,12 @@ things:
   *Release* of their own, a milestone a *Ticket*, and an external a *Target
   start*; their editors show the same fields. A release on an objective is for
   the objective only: a task takes its release from itself or its feature.
-- **A value worked out from other items**, such as a feature's hours, is muted.
+- **A value worked out from other items or fields** is marked with a small
+  corner. Opening it lists what it comes from, each with its own field: a
+  feature's *Status*, *Actual start* and *end*, *Story points* and hours list
+  its tasks, *Score* its inputs, *Checklist* its steps, and *Flags* what raised
+  them. *Status* can set all open tasks at once, and a feature's *Step* moves
+  its tasks together, one step earlier or later.
 - **A field that kind of item doesn't have** shows a dash. Point at it to see
   why ("Milestones have one date: Target end").
 
