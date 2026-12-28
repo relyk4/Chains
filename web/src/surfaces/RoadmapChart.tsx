@@ -19,7 +19,7 @@ import { addArrow, addEntry, askDates, deleteEntry, dropEntry, sayStays, setArro
 import { textMeter } from '../state/textMeter';
 import { useChartWidth } from '../ui/chartWidth';
 import { RoadmapFoot } from './RoadmapFoot';
-import { ArrowBody, BarBody, LineBody, MarkBody, TextBody, tone } from './RoadmapShapes';
+import { ArrowBody, BarBody, LineBody, MarkBody, markTip, TextBody, tone } from './RoadmapShapes';
 
 /** A drag in progress: which entry, which part (the whole, a bar's start, end or bottom edge, a line's start or end,
  * or its arrow dot), how far in pixels, and for an arrow the point it has reached and the entry under it. */
@@ -178,10 +178,11 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const d = n * (ev.shiftKey ? 1 : 7);
     if (ev.altKey && (p.e.kind === 'bar' || p.e.kind === 'line')) drop(p, { db: d }); else land(p, { da: d, db: d });
   };
-  const common = (p: RmPlaced) => pick ? {
+  /** tip: what the entry leaves off, shown on hover and on focus. */
+  const common = (p: RmPlaced, tip?: string) => ({ 'data-tip': tip, ...(pick ? {
     tabIndex: p.e.id === stop ? 0 : -1, onFocus: () => setAt(p.e.id), role: 'button', 'aria-label': says(p, can), 'data-rm': p.e.id, onKeyDown: key(p), onPointerMove: move, onPointerUp: up(p), onPointerCancel: () => setDrag(null),
     onClick: () => { if (!moved.current) pick(p.e.id); moved.current = false },
-  } : { 'aria-label': says(p, false), role: 'img', 'data-rm': p.e.id };
+  } : { 'aria-label': says(p, false), role: 'img', 'data-rm': p.e.id }) });
   /** How far the drag has taken an entry so far: across by whole days (only one whose dates are its own), down freely. */
   const shift = (p: RmPlaced) => drag?.id === p.e.id ? { x: across(p, drag.part, drag.dx, drag.dy) * L.ppd, y: drag.dy, part: drag.part } : { x: 0, y: 0, part: 'move' as Part };
   const cls = (p: RmPlaced, base: string) => `${base}${p.e.ink ? ' inked' : ''}${can ? ' mov' : ''}${drag?.id === p.e.id ? ' drag' : ''}${drag?.to === p.e.id ? ' target' : ''}`;
@@ -194,8 +195,9 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const w = Math.max(8, s.part === 'a' ? p.w - s.x : s.part === 'b' ? p.w + s.x : p.w), h = s.part === 'h' ? Math.max(12, p.h + s.y) : p.h;
     // While a bar's end is dragged, its label moves in or out as the bar's width allows.
     const lp = e.lp ?? (s.part === 'move' ? p.lp : barFits(width0(e.label), h, w, e.shape) ? 'in' : 'above');
-    return <g key={e.id} className={cls(p, 'rm-bar' + (e.gone ? ' gone' : '') + (e.fill ? ' f-' + e.fill : ''))} style={tone(e.color, e.ink)} transform={`translate(${x},${y})`} onPointerDown={down(p, 'move')} {...common(p)}>
-      <BarBody e={e} name={fitName(e.label, width0(e.label), nameRoom(lp, { x, w, h, shape: e.shape }, L.span))} w={w} h={h} lp={lp} uid={uid + e.id} />
+    const name = fitName(e.label, width0(e.label), nameRoom(lp, { x, w, h, shape: e.shape }, L.span));
+    return <g key={e.id} className={cls(p, 'rm-bar' + (e.gone ? ' gone' : '') + (e.fill ? ' f-' + e.fill : ''))} style={tone(e.color, e.ink)} transform={`translate(${x},${y})`} onPointerDown={down(p, 'move')} {...common(p, name === e.label ? undefined : e.label)}>
+      <BarBody e={e} name={name} w={w} h={h} lp={lp} uid={uid + e.id} />
       {can ? <>{canDate(p) ? <><rect className="rm-rz rm-act" x={-3} y={0} width={8} height={h} onPointerDown={down(p, 'a')} />
         <rect className="rm-rz rm-act" x={w - 5} y={0} width={8} height={h} onPointerDown={down(p, 'b')} /></> : null}
         <rect className="rm-rzh rm-act" x={6} y={h - 4} width={Math.max(0, w - 12)} height={8} onPointerDown={down(p, 'h')} />
@@ -205,16 +207,16 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
   function mark(p: RmPlaced) {
     const s = shift(p), e = p.e, size = s.part === 'h' ? Math.max(10, p.h + s.y) : p.h, own = e.paint ? ' own' : '';
     return <g key={e.id} className={cls(p, `rm-mk k-${e.kind} ${e.state}${own}`)} style={tone(e.paint ?? 'var(--mark)', e.ink)} transform={`translate(${p.x + s.x},${p.y + (s.part === 'move' ? s.y : 0)})`}
-      onPointerDown={down(p, 'move')} {...common(p)}>
+      onPointerDown={down(p, 'move')} {...common(p, markTip(e))}>
       <MarkBody e={e} s={size} lp={p.lp} lx={p.lx} flip={p.flip} uid={uid + e.id} />
       {/* The dot for an arrow comes after a name on its right. */}
       {linkDot(p, p.lp === 'right' && !p.flip ? size / 2 + besideGap(e) + width0(chartName(e)) + 10 : size / 2 + 18, size / 2)}
     </g>;
   }
   function note(p: RmPlaced) {
-    const s = shift(p), e = p.e;
-    return <g key={e.id} className={cls(p, 'rm-note')} style={tone(e.paint ?? 'var(--ink)')} transform={`translate(${p.x + s.x},${p.y + s.y})`} onPointerDown={down(p, 'move')} {...common(p)}>
-      <TextBody e={e} text={fitName(e.label, p.w, L.span - p.x)} w={Math.min(p.w, L.span - p.x)} h={p.h} />{linkDot(p, Math.min(p.w, L.span - p.x) + 8, p.h / 2)}
+    const s = shift(p), e = p.e, w = Math.min(p.w, L.span - p.x), text = fitName(e.label, p.w, L.span - p.x);
+    return <g key={e.id} className={cls(p, 'rm-note')} style={tone(e.paint ?? 'var(--ink)')} transform={`translate(${p.x + s.x},${p.y + s.y})`} onPointerDown={down(p, 'move')} {...common(p, text === e.label ? undefined : e.label)}>
+      <TextBody e={e} text={text} w={w} h={p.h} />{linkDot(p, w + 8, p.h / 2)}
     </g>;
   }
   function line(p: RmPlaced) {
@@ -234,8 +236,8 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const id = a.a.id;
     layers.push([ARROW_Z, <g key={'a' + id} className={'rm-arw' + (arrowDrag?.id === id ? ' drag' : '')} data-rm-arrow={id} style={tone(a.a.color ?? 'var(--mark)')}>
       <ArrowBody a={a} />
-      {can ? <path className="rm-ahit" d={a.d} onPointerDown={arrowDown(id)} onPointerMove={arrowMove} onPointerUp={arrowUp(a.a)} onPointerCancel={() => setArrowDrag(null)}>
-        <title>Drag sideways to move this arrow; click to open the entry it comes from</title></path> : null}
+      {can ? <path className="rm-ahit" d={a.d} onPointerDown={arrowDown(id)} onPointerMove={arrowMove} onPointerUp={arrowUp(a.a)} onPointerCancel={() => setArrowDrag(null)}
+        data-tip="Drag sideways to move this arrow; click to open the entry it comes from" data-tipat="" /> : null}
     </g>]);
   }
   layers.sort((a, b) => a[0] - b[0]);

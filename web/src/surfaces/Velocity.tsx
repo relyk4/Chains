@@ -57,9 +57,9 @@ function Chart({ shown }: { shown: Shown }) {
         const x0 = LEFT + i * band + (band - bar * 3) / 2, done = entered(s), named = (shown.length - 1 - i) % every === 0, lbl = chartLabel(s.name, Math.floor(band * every / CHAR));
         return <g key={s.start} data-sprint={s.name} data-entered={done ? undefined : 'no'}>
           {SERIES.map(([k, l, c], j) => k === 'completed_sp' && !done
-            ? <text key={k} className="vel-ax vel-na" x={x0 + j * bar + bar / 2} y={y(0) - 4} textAnchor="middle">?<title>{`${s.name}: completed SP not entered yet`}</title></text>
-            : <rect key={k} className={c} x={x0 + j * bar} y={y(s.totals[k])} width={Math.max(0, bar - 2)} height={y(0) - y(s.totals[k])} data-k={k}><title>{`${s.name}: ${l} ${s.totals[k]} SP`}</title></rect>)}
-          {named ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle">{lbl}{lbl !== s.name ? <title>{s.name}</title> : null}</text> : null}
+            ? <text key={k} className="vel-ax vel-na" x={x0 + j * bar + bar / 2} y={y(0) - 4} textAnchor="middle" data-tip={`${s.name}: completed SP not entered yet`}>?</text>
+            : <rect key={k} className={c} x={x0 + j * bar} y={y(s.totals[k])} width={Math.max(0, bar - 2)} height={y(0) - y(s.totals[k])} data-k={k} data-tip={`${s.name}: ${l} ${s.totals[k]} SP`} />)}
+          {named ? <text className="vel-ax" x={LEFT + i * band + band / 2} y={H - 8} textAnchor="middle" data-tip={lbl !== s.name ? s.name : undefined}>{lbl}</text> : null}
         </g>;
       })}
     </svg>

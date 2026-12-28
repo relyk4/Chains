@@ -18,8 +18,9 @@ export interface Widget {
 export const ID = /^[\w-]{1,64}$/;
 export const WIDE: Record<Kind, Width> = { velocity: 2, burndown: 2, flow: 2, progress: 1 };
 
-/** One stored widget, checked: anything this version doesn't know is dropped. */
-function widgetOf(x: unknown): Widget | null {
+/** One stored widget, checked: anything this version doesn't know is dropped, and what it lacks gets its usual value
+ * (a team's pin from before #684 has no size or settings). */
+export function widgetOf(x: unknown): Widget | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
   if (typeof o.id !== "string" || !ID.test(o.id) || !KINDS.includes(o.kind as Kind)) return null;

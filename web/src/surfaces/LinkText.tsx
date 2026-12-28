@@ -25,19 +25,22 @@ function openLink(kind: LinkKind, id: string, byKey: boolean, open: (id: string)
   if (byKey) requestAnimationFrame(() => document.getElementById(TITLE[kind])?.focus());
 }
 
-/** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and not opening anything, since
- * the record keeps what was true then. */
-function Chip({ kind, id, fixed }: { kind: LinkKind; id: string; fixed?: string }) {
-  const open = useOpenItem(), live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live;
+/** What a click on a frozen chip of a kind does (LinkText's `open`); none, and it is drawn as plain text. */
+type OpenLink = (kind: LinkKind) => ((id: string) => void) | undefined;
+/** fixed: the chip text frozen when it was saved ('' if gone then), drawn as it was and opening only through `open`, since
+ * the record keeps what was true then and its plan may not be the one open. */
+function Chip({ kind, id, fixed, open }: { kind: LinkKind; id: string; fixed?: string; open?: OpenLink | undefined }) {
+  const openItem = useOpenItem(), live = useStore(s => (fixed === undefined ? chipText(s.plan.S, s.plan.C, kind, id) : '')), l = fixed ?? live, to = open?.(kind);
   if (!l) return <span className="chip lt-chip gone" data-link={id} data-tip="What this linked to was deleted"><Ico n="unlink" />{GONE[kind]}</span>;
-  if (fixed !== undefined) return <span className="lt-was" data-link={id} data-kind={kind}>{l}</span>;
-  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={e => openLink(kind, id, e.detail === 0, open)}>{l}</button>;
+  if (fixed !== undefined && !to) return <span className="lt-was" data-link={id} data-kind={kind}>{l}</span>;
+  return <button type="button" className="chip lt-chip" data-link={id} data-kind={kind} onClick={e => (to ? to(id) : openLink(kind, id, e.detail === 0, openItem))}>{l}</button>;
 }
 
 /** text with its links as chips; text without links comes out as it is. frozen: chip texts kept with a saved report
- * (freezeLinks()), so a later rename or delete doesn't change it. mentions: the people a comment reached, marked. */
-export function LinkText({ text, frozen, mentions }: { text: string; frozen?: Record<string, string>; mentions?: readonly string[] }) {
-  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{mentions?.length ? splitMentions(x.s, mentions).map(y => y.hit ? <b key={y.at} className="lt-who">{y.s}</b> : <Fragment key={y.at}>{y.s}</Fragment>) : x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
+ * (freezeLinks()), so a later rename or delete doesn't change it. open: what a click on one does then.
+ * mentions: the people a comment reached, marked. */
+export function LinkText({ text, frozen, open, mentions }: { text: string; frozen?: Record<string, string>; open?: OpenLink | undefined; mentions?: readonly string[] }) {
+  return <>{parseLinks(text).map(x => x.t === 'text' ? <span key={x.at}>{mentions?.length ? splitMentions(x.s, mentions).map(y => y.hit ? <b key={y.at} className="lt-who">{y.s}</b> : <Fragment key={y.at}>{y.s}</Fragment>) : x.s}</span> : <Chip key={x.at} kind={x.kind} id={x.id} open={open} fixed={frozen ? frozen[`${x.kind}:${x.id}`] ?? '' : undefined} />)}</>;
 }
 
 /** Notes with markdown (#416): parseMd()'s tree as elements; links open in a new tab, `[[…]]` links as chips. */

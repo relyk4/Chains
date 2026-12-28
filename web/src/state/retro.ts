@@ -58,6 +58,7 @@ function later() {
 }
 async function poll() {
   clearTimeout(pollT);
+  if (!on()) return;
   const n = ++asked, cur = retroBoard.get();
   try {
     if (cur && cur.b.finished === null && store.get().v.retro) {
