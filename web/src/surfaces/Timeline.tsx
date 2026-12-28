@@ -15,8 +15,10 @@ import { usePlan, useStore } from '../state/hooks';
 import { DEF_ST, stOf } from '../model/statuses';
 import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
-import { isHead, markReach, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
+import { isHead, markReach, taskBar, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
+import { tlLines } from '../model/tlLines';
 import { openItem } from './QuickEdit';
+import { TimelineLines } from './TimelineLines';
 import { mselToggle } from './Bulk';
 import { OwnerOut, Segmented } from '../ui/controls';
 import { useRaidFlags } from '../state/raid';
@@ -145,7 +147,7 @@ function tdStart(e: RPointerEvent) {
     at(h, { id: n.id, mode: n.type === 'task' ? tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm' : 'd', s0: r[0], e0: r[1] });
     return;
   }
-  const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko')) return;
+  const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko,.gcaps')) return;
   const g = drawn.geo, r = p.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / g.RH2), n = C.map[g.ids[i]!];
   if (!n || n.type !== 'task' && !isGrp(n) || n.startBy || n.due || isGrp(n) && tlDates(C, n).length) return;
   const d0 = g.lo + Math.floor((e.clientX - r.left) / g.ppd), el = document.createElement('div');
@@ -204,11 +206,7 @@ function Head({ S, full, range, open }: { S: Plan; full: boolean; range: string;
 
 function TaskBar({ C, n, y, X, ppd, T, ms, out }: { C: Computed; n: Item; y: number; X: (d: number) => number; ppd: number; T: number; ms: boolean; out?: string }) {
   const f = C.df[n.id] || {}, L = useStore(s => s.plan.S.statuses) ?? DEF_ST;
-  const sb = dn(n.startBy), du = dn(n.due), st = dn(n.startedOn), dd = dn(n.doneOn), done = n.status === 'done', started = done || n.status === 'doing' || st !== null;
-  let s0 = sb ?? du, e0 = du ?? sb; if (s0 !== null && s0 > e0!) [s0, e0] = [e0, s0];
-  const a0 = st ?? (done ? dd : n.status === 'doing' ? (s0 ?? T) : null), a1 = done ? (dd ?? a0) : (started ? T : null), segs: [number, number, string][] = [];
-  if (a0 !== null && a1 !== null && a1 >= a0) { const c = done ? 'done' : 'prog'; if (du !== null && a1 > du) { if (du >= a0) segs.push([a0, du, c]); segs.push([Math.max(a0, du + 1), a1, 'over']) } else segs.push([a0, a1, c]) }
-  if (!started && s0 !== null && T > s0) segs.push([s0, T, 'ls']);
+  const sb = dn(n.startBy), du = dn(n.due), st = dn(n.startedOn), dd = dn(n.doneOn), done = n.status === 'done', { s0, e0, segs } = taskBar(n, T);
   const what = stOf(L, n).name, dt = datesTip(sb, du, st, dd, done);
   const tip = `${C.lbl[n.id]} ${n.name}. ${what}` + (heldUp(C, n) ? held(C, n.id) ? '. Held up by blocked work' : '. Held up by its external blocker' : '') + (dt ? '. ' + dt : '') + (f.od ? `. ${days(f.od)} past its target end` : '') + (f.ls ? `. Should have started ${days(f.ls)} ago` : '') + (out ? `. Owner out: ${out}` : '');
   const seg = (base: number) => segs.map(([a, b, c]) => <i key={a + c} className={'sg ' + c} style={{ left: px(X(a) - base), width: px(Math.max(4, (b - a + 1) * ppd)) }}></i>);
@@ -280,6 +278,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   const spans = compared.use()?.spans;
   // P, not S: S changes in place, and P is new after every edit, S.tl's included.
   const L = useMemo(() => tlLayout(P.S, P.C, rows, W, LW, full, body), [P, rows, W, LW, full, body]), { list, lo, hi, ppd, z, T } = L;
+  const N = useMemo(() => L.open ? tlLines(P.C, L) : null, [P, L]);
   const rangeTxt = list.length ? `${mY(L.lo0)} to ${mY(L.hi0)}` : 'No dates yet';
   const props = { className: 'tl', style: { width: px(W) } as CSSProperties, onClick, onKeyDown: onKey, onPointerDown: tdStart };
   useLayoutEffect(() => { drawn.geo = L.open ? { lo, ppd, RH2: L.RH2, ids: L.ids } : null });
@@ -308,7 +307,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
     : <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, n, xr?.[n.id]?.state === 'unavailable')} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{n.xref ? <XrefFlag id={n.id} /> : null}<RaidFlag f={rf.get(n.id)} />{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
   return <div {...props}>
     <Head S={S} full={full} range={rangeTxt} open />
-    {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(TLA_H), width: px(L.span), height: px(L.H2) }}>{gl}{bars}</div></div></div>
+    {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(TLA_H), width: px(L.span), height: px(L.H2) }}>{gl}{N ? <TimelineLines N={N} W={L.span} H={L.H2} /> : null}{bars}</div></div></div>
       : <p className="empty">Add target or actual start and end dates to tasks, or due dates to milestones and external items, to see them here.</p>}
     {full || !list.length ? null : rz}
   </div>;
