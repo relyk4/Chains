@@ -12,7 +12,7 @@ import type { Sprints } from '../state/sprints';
 import { moduleOn, people } from '../state/team';
 import { useLoad } from '../state/useLoad';
 import { Ico } from '../ui/Icon';
-import { Empty, ErrorRetry, LoadState, Skeleton } from '../ui/parts';
+import { Empty, LoadState, Skeleton } from '../ui/parts';
 import { BurnView, useBurn } from './Burndown';
 import { PinnedFlow } from './Metrics';
 import { Velocity } from './Velocity';
@@ -48,8 +48,11 @@ function TeamVelocity({ team }: { team: number }) {
 }
 
 function PlanChart({ w, team, name }: { w: Widget; team: number; name: string }) {
-  const pid = w.plan!, g = useLoad(pid, () => api<{ rev: number; data: unknown }>('GET', '/api/plans/' + encodeURIComponent(pid)).then(r => ({ rev: r.rev, S: norm(r.data) }))), S = g.data?.S;
-  if (g.data && !S) return <ErrorRetry onRetry={g.retry}>{`Couldn't load ${name}.`}</ErrorRetry>;
+  const pid = w.plan!, g = useLoad(pid, async () => {
+    const r = await api<{ rev: number; data: unknown }>('GET', '/api/plans/' + encodeURIComponent(pid)), S = norm(r.data);
+    if (!S) throw new Error('that plan could not be read');
+    return { rev: r.rev, S };
+  }), S = g.data?.S;
   if (!g.data || !S) return <LoadState of={g} what={name} size="fill" />;
   if (w.kind === 'flow') return <PinnedFlow of={{ id: pid, rev: g.data.rev }} items={S.items} weeks={w.weeks ?? 4} />;
   if (w.kind === 'burndown') return <Burn id={pid} name={name} rev={g.data.rev} items={S.items} team={team} unit={w.unit ?? 'sp'} />;
