@@ -42,9 +42,9 @@ export function RowOwner({ it }: { it: Item }) {
   return useContext(PagePlan) !== null && it.owner ? <span className="muted rown">{it.owner}</span> : null;
 }
 /** An item as a chip (docs/DESIGN.md, Item chip): status shape, ID and name opening it, optional link tag and meta. */
-export function ItemChip({ C, d, all, pre, l, to, meta }: { C: Computed; d: string; all?: boolean; pre?: ReactNode; l?: Link; to?: string | null; meta?: ReactNode }) {
+export function ItemChip({ C, d, all, pre, l, to, lk, meta }: { C: Computed; d: string; all?: boolean; pre?: ReactNode; l?: Link; to?: string | null; lk?: string; meta?: ReactNode }) {
   const page = useContext(PagePlan) !== null;
-  return <span className="irow" data-lkey={l && to ? `${l.id}>${to}` : undefined}>{pre ?? (all || C.isP(d) ? <KindGlyph C={C} n={C.map[d]!} /> : null)}<ItemLink className="lnk" d={d}>{nameOf(C, d)}</ItemLink>{l ? <Ltag l={l} /> : null}{page && l ? <span className={'dst ' + linkState(C, l).toLowerCase()}>{linkState(C, l)}</span> : null}{meta}{all ? <RowOwner it={C.map[d]!} /> : null}</span>;
+  return <span className="irow" data-lkey={lk ?? (l && to ? `${l.id}>${to}` : undefined)}>{pre ?? (all || C.isP(d) ? <KindGlyph C={C} n={C.map[d]!} /> : null)}<ItemLink className="lnk" d={d}>{nameOf(C, d)}</ItemLink>{l ? <Ltag l={l} /> : null}{page && l ? <span className={'dst ' + linkState(C, l).toLowerCase()}>{linkState(C, l)}</span> : null}{meta}{all ? <RowOwner it={C.map[d]!} /> : null}</span>;
 }
 
 const goBtns = (C: Computed, list: string[], cls: string) => list.map((d, i) => [i ? ', ' : '', <ItemLink className={cls} d={d}>{nameOf(C, d)}</ItemLink>]);

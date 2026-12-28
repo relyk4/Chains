@@ -74,10 +74,13 @@ function lkHide() { if (lkHov) { lkHov.els.forEach(h => h.remove()); lkHov = nul
 function tgHide() { if (tgHov) { tgHov.el.remove(); tgHov = null } }
 
 /** What every gesture installer shares: the map context, its board, and on() bound to installMap's AbortController. */
-interface K { x: MapCtx; board: HTMLElement; on: <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o?: AddEventListenerOptions) => void; geo: () => Geo; grid: () => HTMLElement; hdrBottom: () => number; hs: Scroller; z: () => number }
+interface K { x: MapCtx; board: HTMLElement; on: <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o?: AddEventListenerOptions) => void; geo: () => Geo; grid: () => HTMLElement; /** Where the window scrolls while a drag is near it: under the map's header row, and its end or the window's. An item's
+   * own map scrolls only at the window's edges: it is a few rows high, so its own would push the first and last away. */
+  hdrBottom: () => number; bot: () => number; hs: Scroller; z: () => number }
 function kit(x: MapCtx, ac: AbortController): K {
   const { board, grid, geo } = x, on = <E extends Event>(t: EventTarget, type: string, f: (e: E) => void, o: AddEventListenerOptions = {}) => t.addEventListener(type, f as EventListener, { ...o, signal: ac.signal });
-  return { x, board, on, geo, grid, hdrBottom: () => q(grid(), '.hdr')!.getBoundingClientRect().bottom, hs: x.item?.hs ?? { get: () => hsGet('map'), set: v => hsSet('map', v) }, z: x.item?.z ?? (() => vw().mapZ) };
+  return { x, board, on, geo, grid, hdrBottom: () => (x.item ? q(document.body, '.appbar') : q(grid(), '.hdr'))?.getBoundingClientRect().bottom ?? 0,
+    bot: () => x.item ? innerHeight : Math.min(board.getBoundingClientRect().bottom, innerHeight), hs: x.item?.hs ?? { get: () => hsGet('map'), set: v => hsSet('map', v) }, z: x.item?.z ?? (() => vw().mapZ) };
 }
 
 // ---------------------------------------------------------------- bar and marker drags (#48)
@@ -195,7 +198,7 @@ function rowReorder(kx: K) {
 
 // ---------------------------------------------------------------- drawing links, hovers
 function linkDraw(kx: K) {
-  const { x, board, on, geo, grid, hdrBottom, hs, z: zNow } = kx;
+  const { x, board, on, geo, grid, hdrBottom, bot, hs, z: zNow } = kx;
   function lkShow(id: string) {
     const p = geo().pt[id], ch = q(grid(), '.chart'); if (!p || !ch) { lkHide(); return }
     if (lkHov && lkHov.id === id && lkHov.els[0]!.isConnected) return;
@@ -235,7 +238,7 @@ function linkDraw(kx: K) {
     e.preventDefault();
     const b = board.getBoundingClientRect(), sx = hs.get(), top = hdrBottom();
     if (e.clientX > b.right - 48) hs.set(sx + 16); else if (e.clientX < b.left + geo().LW + 48) hs.set(sx - 16);
-    if (e.clientY > Math.min(b.bottom, innerHeight) - 40) scrollBy(0, 16); else if (e.clientY < top + 40) scrollBy(0, -16);
+    if (e.clientY > bot() - 40) scrollBy(0, 16); else if (e.clientY < top + 40) scrollBy(0, -16);
     const r = ch.getBoundingClientRect(), xx = e.clientX - r.left, y = e.clientY - r.top, hit = lkHit(xx, y); ld.hit = hit;
     const ex = hit ? hit.x : xx, ey = hit ? hit.y : y, ds = ld.side === 'S' ? -1 : 1, de = hit ? (hit.side === 'S' ? -1 : 1) : 0, k = Math.max(28 * z, Math.abs(ex - ld.sx) / 3), cls = hit ? (hit.why ? 'bad' : hit.type) : 'idle';
     ld.svg!.setAttribute('class', 'lkd ' + cls);
@@ -257,9 +260,11 @@ function linkDraw(kx: K) {
     if (!h || !C.map[h.id]) { toast(`To link ${a}, drop the arrow on a task, milestone or external item.`); return }
     const bb = C.lbl[h.id];
     if (h.why) { toast(`Can't link ${a} to ${bb}: ${h.why.msg}.`); return }
-    const add = () => { mutate((_, C) => { C.map[h.id]!.deps.push(link(l.id, h.type)) }) }, now = `${bb} now depends on ${a}: ${h.type}, ${TYPES[h.type]!.toLowerCase()}.`;
-    if (x.item) { add(); toast(`${now} Click its line to change the type or lag.`); return }
-    edLk.add(h.id + '>' + l.id); add(); setView({ sel: h.id, selRel: null, calOpen: false, drShut: null });
+    // Refused (a field lock): what mutate() said stays.
+    if (!mutate((_, C) => C.map[h.id]!.deps.push(link(l.id, h.type)))) return;
+    const now = `${bb} now depends on ${a}: ${h.type}, ${TYPES[h.type]!.toLowerCase()}.`;
+    if (x.item) { toast(`${now} Click its line to change the type or lag.`); return }
+    edLk.add(h.id + '>' + l.id); setView({ sel: h.id, selRel: null, calOpen: false, drShut: null });
     requestAnimationFrame(() => { const c = document.getElementById('dep-' + l.id); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); document.getElementById('lt-' + l.id)?.focus({ preventScroll: true }) } });
     toast(`${now} Change the type or lag in the editor.`);
   }

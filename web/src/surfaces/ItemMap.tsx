@@ -38,7 +38,9 @@ function useLit() {
   const lit = litLink.use();
   useEffect(() => {
     if (!lit) return;
-    const els = [...document.querySelectorAll(`#itemp :is(${marks(lit)})`)]; for (const e of els) e.classList.add('lit');
+    // A feature's page lists what its tasks are linked to by feature (data-lkf): such a row lights all its lines, a line its row.
+    const all = (q: string) => [...document.querySelectorAll(`#itemp :is(${q})`)], own = all(`${marks(lit)},[data-lkf="${lit}"]`);
+    const els = [...own, ...own.flatMap(e => { const f = e.getAttribute('data-lkf'); return f && f !== lit ? all(`.irow[data-lkey="${f}"]`) : [] })]; for (const e of els) e.classList.add('lit');
     return () => { for (const e of els) e.classList.remove('lit') };
   }, [lit]);
 }

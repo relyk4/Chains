@@ -54,6 +54,10 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
   const items = (await plan()).data.items, first = t => items.find(x => x.type === t).id, seen = {};
   for (const t of ['obj', 'feat', 'ms', 'ext']) {await go(`#item/${id}/${first(t)}`); seen[t] = secs()}
   ok(seen.obj === 'details,notes,check,map,features,files,decs,raid,activity' && seen.feat === 'details,notes,check,map,links,tasks,files,decs,raid,activity' && seen.ms === 'details,notes,check,map,links,files,decs,raid,activity' && seen.ext === seen.ms, 'an objective, a feature, a milestone and an external each have a page, with their own sections');
+  {await go(`#item/${id}/${items.find(x => x.id === it).parent}`); const chip = $$('#itp-b-links .irow[data-lkey]')[0]; chip.dispatchEvent(new w.MouseEvent('pointerover', {bubbles: true})); await settle();
+    const lines = $$('#itp-b-map .e.lit'); ok(lines.length && lines.length < $$('#itp-b-map .e').length && lines.every(e => e.dataset.lkf === chip.dataset.lkey), 'on a feature\'s page, pointing at something its tasks are linked to lights those lines');
+    lines[0].dispatchEvent(new w.MouseEvent('pointerover', {bubbles: true})); await settle();
+    ok(chip.classList.contains('lit') && $$('#itp-b-map .e.lit').length === 1, 'and pointing at one of the lines lights its row')}
   await go(`#item/${id}/${first('feat')}`);
   {const n = $$('#itp-b-tasks .irow').length; $('#itp-b-tasks [data-act=add-task]').click(); await settle();
     ok($$('#itp-b-tasks .irow').length === n + 1 && $('#itemp'), 'Add task on a feature\'s page adds it there, without leaving'); press('z', d, {ctrlKey: true}); await settle();

@@ -2238,6 +2238,15 @@ try {
     E.$('[data-view=board]').click(); const card = () => E.$('#kanv .kn-card[data-id="t1"]'); await until(card, 'the Board'); const col = card().dataset.col;
     card().focus(); card().dispatchEvent(new E.w.KeyboardEvent('keydown', {key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true})); await settle();
     ok(/^Status is locked on this plan/.test(say()) && !/put back|moved to/.test(say()) && card().dataset.col === col, 'a lock ticked while the plan is open is known after the next check, and the move is refused: ' + say());
+    // A drag that a lock refuses says why, not that it was done.
+    await lock(['links', 'dates']); await E.refresh(); E.$('[data-view=map]').click(); await settle();
+    {const at = (t, type, x, y) => t.dispatchEvent(new E.w.PointerEvent(type, {bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y})), bar = i => E.$(`#grid .b[data-id="${i}"]`);
+      const drag = async (el, x, y, x1, y1) => {at(el, 'pointerdown', x, y); at(E.w, 'pointermove', x + 9, y); await settle(); at(E.w, 'pointermove', x1, y1); await settle(); at(E.w, 'pointerup', x1, y1); await settle()};
+      await drag(bar('t1'), 0, 0, 2000, 0);
+      ok(/^Planned dates is locked|^Planned dates are locked/.test(say()) && !(await stored('t1')).earliest, 'dragging a bar with Planned dates locked says so: ' + say());
+      const a = bar('t1'), z = bar('t2'), px = (e, k) => parseFloat(e.style[k]); at(a, 'pointerover', 0, 0); await settle();
+      await drag(E.$('#grid .lkh[data-side=F]'), px(a, 'left') + px(a, 'width'), px(a, 'top') + 14, px(z, 'left') + 4, px(z, 'top') + 14);
+      ok(/^Dependencies (is|are) locked/.test(say()) && !(await stored('t2')).deps?.length, 'and drawing a link with Dependencies locked does: ' + say())}
     E.close()}
 
   // picking a plan switches back
