@@ -214,7 +214,8 @@ try {
   ok($$('#pt-people [data-person]').length === 1 && $(`#pt-people [data-person="${ids[SAM]}"]`) && !$('#pt-pager'), 'the search finds people by name, with no pages for a short list');
   $('#pt-tab-people').dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})); await settle();
   ok($('#pt-tab-teams').getAttribute('aria-selected') === 'true' && $('#pt-teams [data-team]') && !$('#pt-people') && !$('#pt-new-open'), 'ArrowRight moves to the Teams tab, a table of teams; a member can\'t add one');
-  $('#pt-tab-people').click(); await settle();
+  $('#pt-tab-teams').dispatchEvent(new A.w.KeyboardEvent('keydown', {key: 'Home', bubbles: true})); await settle();
+  ok($('#pt-tab-people').getAttribute('aria-selected') === 'true' && A.w.document.activeElement === $('#pt-tab-people') && $('#pt-people'), 'Home goes back to the first tab (#999)');
   $('#ap-x').click(); await settle();
   ok(A.w.location.hash === '#settings' && $('#ap-gen') && !$('#pt-people'), 'Back on People & teams returns to the main Settings page');
   ok(A.w.document.activeElement === $('#ap-people'), 'Back from People & teams focuses the row that opened it');
@@ -965,7 +966,12 @@ try {
   $('#feed-new').click(); await until(() => $('#feed-url'), 'the feed address');
   const feedUrl = $('#feed-url').value, feedRes = await fetch(feedUrl);
   ok(/\/feed\/[\w-]{32}\.ics$/.test(feedUrl) && feedRes.status === 200 && (await feedRes.text()).startsWith('BEGIN:VCALENDAR'), 'Make my address gives a feed that loads without a sign-in: ' + feedUrl);
+  // #1004: a copy the browser refuses says how to do it by hand, until one works; a new address isn't "Copied"
+  {const copy = async () => {$('#feed-copy').click(); await settle(); return [$('#feed-copy').textContent, /^Copy didn't work here: select the address/.test($('#feed-dlg [role=alert]')?.textContent)].join()}, none = await copy();
+    let got = ''; Object.defineProperty(A.w.navigator, 'clipboard', {configurable: true, value: {writeText: async t => {got = t}}}); const done = await copy(); delete A.w.navigator.clipboard;
+    ok(none === 'Copy,true' && done === 'Copied,false' && got === feedUrl, `Copy puts the feed address on the clipboard, or says how to copy it by hand: ${none} then ${done}`)}
   $('#feed-new').click(); await until(() => $('#feed-url')?.value !== feedUrl, 'a new feed address');
+  ok($('#feed-copy').textContent === 'Copy', 'a new address starts out not copied');
   // That the old address then 404s is pinned by tests/api/feed.test.ts.
   $('#feed-off').click(); await until(() => $('#feed-none'), 'the feed turned off');
   $('#feed-close').click(); await settle();
@@ -1176,11 +1182,19 @@ try {
   ok(D.$$('#vel-chart g[data-sprint]').length === 8 && D.$$('#vel-chart g[data-sprint] rect').length === 24, 'the velocity chart shows planned, available and completed SP for the last 8 sprints');
   const ended = (await api(MO, 'GET', 'sprints')).sprints.filter(s => s.end < today).slice(-3), avg = Math.round(ended.reduce((n, s) => n + s.totals.completed_sp, 0) / ended.length * 10) / 10;
   ok(D.$('#vel-avg').textContent.startsWith(`Average velocity: ${avg} SP a sprint over the last 3 sprints`) && /^Based on the last 3 sprints, the team completes about [\d.]+ SP\. Sprint 10, the next sprint, has [\d.]+ SP available after time off/.test(D.$('#vel-next').textContent), 'the average of the last 3 and a suggestion for the next sprint show: ' + D.$('#vel-next').textContent);
+  {const c = D.$('#vel-chart-btn'), t = D.$('#vel-table-btn'); c.focus(); c.dispatchEvent(new D.w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true})); await settle();
+    ok(D.w.document.activeElement === t && t.tabIndex === 0 && c.tabIndex === -1 && c.getAttribute('aria-pressed') === 'true', 'an arrow in a row of choices moves the focus and picks nothing (#999)')}
   D.$('#vel-table-btn').click(); await settle();
   ok(!D.$('#vel-chart') && D.$$('#vel-table tbody tr').length === 8 && D.$('#vel-table-btn').getAttribute('aria-pressed') === 'true', 'Table shows the same numbers as a table');
   ok(D.$$('#vel-table td').every(c => c.getAttribute('aria-description') === `${c.dataset.l} SP`), 'cells drawn later get theirs too (#934)');
   D.$('#vel-chart-btn').click(); await settle();
   ok(D.$$('#vel-people tbody tr').length === 4, 'the PM sees per-person velocity');
+  {const send = D.w.fetch;
+    D.w.fetch = async (u, o) => {const r = await send(u, o); if (!/^\/api\/sprints(\?|$)/.test(u)) return r; const d = await r.json();
+      for (const s of d.sprints ?? []) Object.assign(s.totals, {planned_sp: 1, available_sp: 1, completed_sp: 1}); return Response.json(d)};
+    await D.refresh(); await until(() => D.$('#vel-avg').textContent.startsWith('Average velocity: 1 SP'), 'sprints of 1 SP');
+    ok(D.$$('#vel-chart text[text-anchor=end]').map(t => t.textContent).join() === '0,1', 'the velocity scale counts in whole SP, however few (#1014)');
+    D.w.fetch = send; await D.refresh(); await settle()}
   // a sprint that ended without completed SP entered shows as not entered yet and stays out of the average
   const lastEnded = (await api(PAT, 'GET', 'sprints')).sprints.filter(s => s.end < today).at(-1);
   for (const r of (await api(PAT, 'GET', 'capacity?sprint=' + lastEnded.id)).rows) await api(PAT, 'PATCH', `capacity/${lastEnded.id}/${r.person_id}`, {completed_sp: null});
@@ -2150,7 +2164,7 @@ try {
       // A new role on the same team leaves what is being typed or picked alone; a save says so before the list is back.
       const be = role => api('ada@demo.example', 'PATCH', `people/${ids[SAM]}`, {role}), held = [], hold = re => {R.w.fetch = (u, o) => (o?.method ?? 'GET') === 'GET' && re.test(String(u)) ? new Promise(r => held.push(() => r(send(u, o)))) : send(u, o)};
       const free = async () => {R.w.fetch = send; for (const f of held.splice(0)) f(); await settle()}, typed = () => R.$('#su-t')?.value, picked = () => R.$('#hc-open [data-score="4"]')?.getAttribute('aria-pressed');
-      await api(SAM, 'DELETE', 'standups/' + day); await api(MO, 'POST', 'pulse', {name: 'Mood', team_id: team});
+      await api(SAM, 'DELETE', 'standups/' + day); const longName = 'Mood after ' + 'the long week and '.repeat(5) + '9'; await api(MO, 'POST', 'pulse', {name: longName, team_id: team});
       R.$('#su-btn').click(); await until(() => R.$('#su-save')?.textContent === 'Check in', 'an empty check-in'); R.typeTo(R.$('#su-t'), 'Half a thought');
       await be('pm'); await R.refresh(); await until(() => R.$('#su-team-hist') && !R.$('#standup [role=status]'), 'the day'); await settle();
       ok(typed() === 'Half a thought', 'made a PM while typing a check-in, you keep the words (#985)');
@@ -2168,7 +2182,8 @@ try {
         const old = held.splice(0); R.w.fetch = send; await join(null); await R.refresh(); await until(() => R.$('.rail') && gone(), 'the old list gone'); for (const f of old) f(); await settle(); await settle(); return gone()};
       ok(await late('#id-btn', /^\/api\/ideas/, () => R.$('#ideas') && !R.$('#ideas').textContent.includes('Dark mode for reports')) && await late('#hc-btn', /^\/api\/pulse/, () => !!R.$('#hc-noteam') && !R.$('#hc-open')),
         'a late reply for the old team is dropped, on Ideas and Health check (#985)');
-      await join(team); await R.refresh(); {const r = (await api(MO, 'GET', 'pulse')).open; await api(MO, 'POST', `pulse/${r.id}/close`, {}); await api(PAT, 'DELETE', 'pulse/' + r.id)}
+      await join(team); await R.refresh(); {const r = (await api(MO, 'GET', 'pulse')).open; await api(MO, 'POST', `pulse/${r.id}/close`, {});
+        await live(() => R.$('#hc-chart'), 'the trend'); ok(R.$$('#hc-chart text').some(t => t.dataset.tip === longName && t.textContent.includes('…')), 'a round\'s name cut to fit under its bar is whole in its tooltip (#1014)'); await api(PAT, 'DELETE', 'pulse/' + r.id)}
       R.$('#id-btn').click(); await until(() => R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the team\'s idea');
       await join(null); await R.refresh();
       ok(await live(() => R.$('#ideas') && !R.$('#id-list')?.textContent.includes('Dark mode for reports'), 'the old team\'s idea to go').then(() => true, () => false), 'taken off a team, its ideas leave the page (#985)');
