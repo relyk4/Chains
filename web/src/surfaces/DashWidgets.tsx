@@ -40,12 +40,12 @@ function useSprints(team: number) {
   return { l: g?.l ?? null, err: g?.err ?? null, retry: () => { setGot(null); setN(x => x + 1) } };
 }
 
-/** The body of one widget. `fix` opens its settings, offered when its plan has gone. */
-export function WidgetBody({ w, team, planName, fix }: { w: Widget; team: number; planName: string | null; fix: () => void }) {
+/** The body of one widget. `fix` opens its settings, offered when its plan has gone (undefined: nothing can be changed yet). */
+export function WidgetBody({ w, team, planName, fix }: { w: Widget; team: number; planName: string | null; fix: (() => void) | undefined }) {
   const calOn = moduleOn(people.use(), 'calendar');
   if (SPRINTY.includes(w.kind) && !calOn) return <Empty icon="calendar">{`${KIND[w.kind].name} needs sprints, and the Calendar is turned off. An admin can turn it on in Settings.`}</Empty>;
   if (w.kind === 'velocity') return <TeamVelocity team={team} />;
-  if (planName === null) return <Empty role="alert" className="err" icon="alert" title="Plan not available" level={4} action={<button type="button" className="btn sm" onClick={fix}><Ico n="pencil" />Pick a plan</button>}>
+  if (planName === null) return <Empty role="alert" className="err" icon="alert" title="Plan not available" level={4} action={fix ? <button type="button" className="btn sm" onClick={fix}><Ico n="pencil" />Pick a plan</button> : undefined}>
     The plan for this widget was deleted, or you can't open it.</Empty>;
   return <PlanChart w={w} team={team} name={planName} />;
 }

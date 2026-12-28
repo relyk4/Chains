@@ -190,7 +190,20 @@ try {
     F.$('#db-btn').click(); await until(() => F.$('#db-pins .dw[data-kind=velocity]'), 'the dashboard on the next page'); await saved();
     const srv = await api(MO, 'GET', 'dashboard/layout?team=' + team);
     ok(F.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && srv.widgets?.find(w => w.kind === 'velocity')?.tall === true && JSON.parse(F.w.localStorage.getItem(k)).synced === true, 'a layout change the server never got comes back after a reload, and is sent then');
-    F.close()}
+    F.close();
+    // The layout on the server can't be read (#936): nothing can be changed, so what the page shows instead (nothing, or
+    // this browser's older copy) never replaces it; Try again brings it and the controls back.
+    const old = JSON.stringify({widgets: [{id: 'old', kind: 'velocity', plan: null, w: 1, tall: false}], synced: true});
+    for (const [had, what] of [[null, 'no copy'], [old, 'an older copy']]) {
+      const G = await page(MO, html), f = G.w.fetch; let puts = 0; if (had) G.w.localStorage.setItem(k, had);
+      G.w.fetch = (u, o) => {if (!String(u).startsWith('/api/dashboard/layout')) return f(u, o); if (o?.method === 'PUT') puts++; return Promise.reject(new Error('no network'))};
+      G.$('#db-btn').click(); await until(() => G.$('#db-err'), 'the layout\'s failed load'); await settle();
+      ok(G.$('#db-add').disabled && G.$('#db-more').disabled && !G.$('#dash .drag-handle') && !G.$('#dash .dw-more') && !!G.$('#db-pins') === !!had && /no network/.test(G.$('#db-err').textContent),
+        `with the person's layout not loaded and ${what} here, the Dashboard says so and offers no change`);
+      G.w.fetch = f; G.$('#db-retry').click(); await until(() => !G.$('#db-err') && !G.$('#db-add').disabled, 'Try again');
+      ok(G.$('#db-pins .dw[data-kind=velocity]').classList.contains('tall') && G.$('#db-pins .drag-handle') && !puts && JSON.stringify((await api(MO, 'GET', 'dashboard/layout?team=' + team)).widgets) === JSON.stringify(srv.widgets),
+        `Try again loads the person's own layout (${what}) and leaves the saved one as it was`);
+      G.close()}}
   // Sam's sample Training starts today; on a weekend or holiday it has no working day today, so nobody is out.
   const workToday = new Date(today + 'T00:00:00Z').getUTCDay() % 6 !== 0 && !(await api(MO, 'GET', 'holidays?year=' + today.slice(0, 4))).holidays.some(h => h.date === today);
   const outN = workToday ? 1 : 0;

@@ -1154,7 +1154,7 @@ draw, worked out fresh each time you open the page.
   burndown's story points or task count), moves it earlier or later
   without dragging, and **removes** it (with Undo).
 - Your layout is yours, kept on the server for each team, with a copy in this browser: a change made just before
-  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. It starts from
+  a reload or closing the tab is in that copy and is sent the next time the Dashboard opens here. While your layout can't be loaded, the page says so with *Try again*, and nothing can be changed. It starts from
   the team's default; the page's ⋯ menu has **Reset to the team's layout**,
   and the team's PM or an admin can **Make this the team's default**.
 - Velocity and the burndown need the Calendar's sprints; the burndown shows
