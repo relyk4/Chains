@@ -1,4 +1,5 @@
-// Retrospectives (#329): a live board per team and sprint anyone signed in can join, like Scrum poker (decision 100).
+// Retrospectives (#329): a live board per team and sprint, for whoever can see the team (one with no team: anyone signed
+// in), like Scrum poker (decision 100).
 // Unlike poker sessions, retros are records: each board is a row in the retros table, written on every change, so a
 // board survives a restart and a finished one is kept, read-only. Who is here lives only in this process's memory.
 // Live updates are polling (decision 92): GET /api/retros/<id>?rev=N answers {rev, unchanged: true} until something
@@ -9,6 +10,7 @@
 // open actions of the team's last finished retro.
 import type { Database } from "bun:sqlite";
 import { canSee, type Person } from "./access";
+import { endRoom } from "./chat";
 import { head, loads, now, type Dict } from "./compat";
 import { moduleOn } from "./modules";
 import { display, signed } from "./people";
@@ -222,6 +224,12 @@ function saveTemplate(con: Database, bd: Board, b: Dict, me: Person, fac: boolea
   return [tplJson(con, con.query("SELECT * FROM retro_templates WHERE id=?").get(id) as TplRow, me), same ? 200 : 201];
 }
 
+/** The board `id` for someone who may see its team; anyone else gets what a wrong link gets, invite link included. */
+export function openRetro(con: Database, me: Person, id: string): Board | Reply {
+  const bd = load(con, id);
+  return bd && sees(me, bd.team_id) ? bd : err(404, "Retro not found");
+}
+
 /** /api/retros…: null for other paths. The caller has checked the module is on. */
 export function routeRetros(method: string, p: string[], q: Map<string, string>, b: Dict, con: Database, me: Person | null, user: string): Reply | null {
   if (p[0] !== "retros") return null;
@@ -230,9 +238,8 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
   if (p.length === 1 && method === "GET") return [listJson(con, me, q.get("team"), t), 200];
   if (p.length === 1 && method === "POST") return create(con, b, me, t);
   if (p[1] === "templates") return templateAct(con, method, p[2], me);
-  const bd = load(con, p[1] ?? "");
-  // Someone who can't see the team gets what a wrong link gets, invite link included.
-  if (!bd || !sees(me, bd.team_id)) return err(404, "Retro not found");
+  const bd = openRetro(con, me, p[1] ?? "");
+  if (Array.isArray(bd)) return bd;
   const act = p.slice(2).join("/");
   if (act === "" && method === "GET") {
     touch(bd, me, t);
@@ -291,6 +298,7 @@ export function routeRetros(method: string, p: string[], q: Map<string, string>,
     bd.ends = null;
     // The seats go, but not the count of comings and goings: the revision must keep growing.
     seatsOf(bd.id).seats.clear();
+    endRoom(`retro:${bd.id}`);
     return done();
   }
   // options
