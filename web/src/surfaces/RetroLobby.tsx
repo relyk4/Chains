@@ -101,7 +101,7 @@ function Widget({ x, onDelete }: { x: Summary; onDelete: (x: Summary) => void })
       {done ? <button className="btn sm" data-finished={x.id} aria-label={`Open ${x.name}`} onClick={() => void openRetro(x.id)}><Ico n="eye" />Open</button>
         : <button className="btn sm pri" data-join={x.id} aria-label={`Join ${x.name}`} onClick={() => void openRetro(x.id)}><Ico n="log-in" />Join</button>}
       <span className="grow"></span>
-      <IconButton icon="link" className="sm quiet" label={`Share ${x.name}`} tip="Share: copy the invite link" data-share={x.id} onClick={() => copyRetroLink(x.id)} />
+      <IconButton icon="link" className="sm quiet" label={`Share ${x.name}`} tip="Share: copy the invite link" data-share={x.id} onClick={() => copyRetroLink(x)} />
       <IconButton icon="copy" className="sm quiet" label={`Clone ${x.name}`} tip="Clone: a new board with these columns" data-clone={x.id} onClick={() => void cloneRetro(x.id)} />
       <RowMenu id={`rt-wmenu-${x.id}`} label={`More for ${x.name}`} tip="More" data-wmore={x.id}>
         <Item onSelect={() => void openRetro(x.id)}><Ico n={done ? 'eye' : 'log-in'} />{done ? 'Open' : 'Join'}</Item>
