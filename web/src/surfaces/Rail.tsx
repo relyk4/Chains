@@ -36,6 +36,7 @@ import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
 import { NewsButton } from './News';
 import { InboxBell } from './Inbox';
+import { ExportMenu } from './ExportMenu';
 
 /** The team's tools, behind a sign-in and each while its module is on. The buttons leave Settings first. */
 function Team({ page }: { page: Page }) {
@@ -174,9 +175,11 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
   const page = usePage(), nav = useRef<HTMLElement>(null), drawer = useDrawer(nav);
   return <nav className="rail" id="rail" ref={nav} onKeyDown={drawer} aria-label="Plans and tools">
     <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
+    {/* New plan on its own line; under it what comes in and what goes out, side by side (#1073). */}
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={startPlan}><Ico n="plus" />New plan</button>
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
+      <ExportMenu onPlan={page === 'plan'} />
     </div>
     {/* One scroll area for every list and page; only you, What's new and Settings stay pinned at the foot (decisions 34 and 279). */}
     <div className="rail-sc">

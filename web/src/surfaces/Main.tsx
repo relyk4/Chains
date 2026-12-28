@@ -33,14 +33,10 @@ import { fltN, liveFlt } from '../model/compute';
 import { planSummary } from '../model/summary';
 import { StatusFilter } from './FilterPicks';
 import { SprintFilter, WhoFilter } from './WhoFilter';
-import { csv, exportText, jiraCsv } from '../model/export';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
 import { people, type Team } from '../state/team';
 import { mayDelete } from '../model/mayDelete';
 import { addHome, addItem, addRel, collapseFeatures, expandAll, setFull, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
-import { download } from '../state/api';
-import { fileSafe } from '../model/fileName';
-import { exportPdf, exportPng } from '../state/mapExport';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
 import { planDelAsk } from './DeletePlan';
@@ -92,12 +88,10 @@ function WatchPlan() {
   const w = watching.use();
   return w ? <Check id="watch-plan" checked={w.whole} onSelect={() => void setWatch(!w.whole)}>Watch this plan</Check> : null;
 }
-/** noMap: over an item's page (#754) or one of the plan's own pages, which have no map to export. */
-export function AppBar({ noMap }: { noMap?: boolean }) {
-  const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur), view = useStore(s => s.v.view);
+export function AppBar() {
+  const { S, C } = usePlan(), histOpen = useStore(s => s.v.histOpen), cur = useStore(s => s.cur);
   const manage = useStore(canManage), ppl = people.use(), del = mayDelete(cur, ppl?.me), [acc, setAcc] = useState(false), [scn, setScn] = useState(false), [long, setLong] = useState(false);
   const asTx = `As of ${fd(C.T)}${S.cal.asof ? ' (fixed)' : ''}`, asTip = (S.cal.asof ? 'Status date, set in Plan settings' : 'Status date: today') + '. Late, overdue and at-risk work is worked out as of this date. Click to change it';
-  const dl = (ext: string, text: string, type?: string) => download('relyk-chains-' + fileSafe(S.title) + ext, text, type);
   return <header className="appbar">
     <AppBarStart />
     {/* A name longer than the plan list keeps is refused, not cut (#641): the typing that would pass it is left out and
@@ -118,22 +112,12 @@ export function AppBar({ noMap }: { noMap?: boolean }) {
     <SearchBox />
     <SaveDot />
     <Tip tip="Change log and saved versions"><button className="btn quiet" id="hist-btn" aria-label="History" aria-pressed={histOpen} disabled={!cur} onClick={() => setView({ histOpen: !histOpen, ...(histOpen ? {} : { sel: null, selRel: null, calOpen: false }) })}><Ico n="history" /><span className="bl">History</span></button></Tip>
-    <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate, download and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>
+    <Menu id="more" label="More" trigger={<Tip tip="More: plan settings, duplicate and archive"><button className="btn quiet icon" id="more-btn" aria-label="More"><Ico n="more" /></button></Tip>}>
       <Item data-m="plan" onSelect={() => { openPlanSettings(); requestAnimationFrame(() => setTimeout(() => document.getElementById('c-ids')?.focus())) }}><Ico n="settings" />Plan settings</Item>
       {cur?.manage && !cur.scenario ? <Item data-m="access" onSelect={() => setAcc(true)}><Ico n="lock" />Access…</Item> : null}
       <WatchPlan />
       <Item data-m="dup" onSelect={duplicatePlan}><Ico n="copy" />Duplicate plan</Item>
       {cur?.scenario ? null : <Item data-m="scn" onSelect={() => setScn(true)}><Ico n="copy" />Scenarios…</Item>}
-      <p className="fh" aria-hidden="true">Download</p>
-      <Item data-m="json" aria-label="Download plan file (JSON)" onSelect={() => dl('.json', exportText(S))}><Ico n="download" />Plan file (JSON)</Item>
-      <Item data-m="csv" aria-label="Download CSV" onSelect={() => dl('.csv', csv(S, C), 'text/csv')}><Ico n="download" />CSV</Item>
-      <Item data-m="jira" aria-label="Download for Jira (CSV)" onSelect={() => dl('-jira.csv', jiraCsv(S, C), 'text/csv')}><Ico n="download" />For Jira (CSV)</Item>
-      {view === 'map' && !noMap ? <>
-        <p className="fh" aria-hidden="true">Export map</p>
-        <Item data-m="png" aria-label="Export map as image (PNG)" onSelect={() => void exportPng(false)}><Ico n="download" />Image (PNG)</Item>
-        <Item data-m="pngl" aria-label="Export map as image in the light theme (PNG)" onSelect={() => void exportPng(true)}><Ico n="sun" />Image, light theme (PNG)</Item>
-        <Item data-m="pdf" aria-label="Export map as PDF (print)" onSelect={() => void exportPdf()}><Ico n="download" />PDF</Item>
-      </> : null}
       {!manage || !cur || cur.scenario ? null : cur.archived ? <><Sep />
         <Item data-m="unarch" onSelect={() => void restorePlan(cur.id)}><Ico n="undo" />Restore plan</Item>
         {del ? <Item data-m="del" onSelect={() => planDelAsk.set({ id: cur.id, name: S.title || 'Untitled plan' })}><Ico n="trash" />Delete for good…</Item> : null}</>
@@ -372,7 +356,7 @@ export function Main({ page }: { page: 'plan' | PlanPage }) {
   const gvOwn = useGridView().own, on = !!C.fs, rv = view === 'rel' || view === 'metrics', shown = on ? C.order.filter(t => C.fs!.has(t.id)).length : C.order.length;
   const pg = page !== 'plan', tab: Tab = pg ? page : view, plan = useStore(s => s.cur?.id ?? '');
   return <main className={'main' + (pg ? ' pgm' : '')}>
-    <AppBar noMap={pg} />
+    <AppBar />
     <div className="content">
       <Summary S={S} C={C} tab={tab} />
       <div className="note" id="note" hidden={!(S.sample || S.starter) || noteX}><Ico n="info" c="nti" /><p>{S.starter ? 'This is your starter plan: each task is a short lesson. Click a task, then the panel button at the top of the box that opens: its Notes say what to try.'

@@ -42,9 +42,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const other = asked.filter(p => !/^plans(\/|$)/.test(p) || /\/comments$/.test(p));
     ok(!other.length, 'without a sign-in, coming back to the tab asks for no team data' + (other.length ? ': ' + other.join(', ') : ''))}
 
-  // More holds only this plan; app-scoped actions sit in Settings > Plans (decision 36)
+  // More holds only this plan's actions; its downloads are in the sidebar's Export (#1073, decision 291), and app-scoped actions sit in Settings > Plans (decision 36)
   $('#more-btn').click(); await settle();
-  ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,scn,json,csv,jira,png,pngl,pdf,arch', 'More holds only this plan: settings, duplicate, scenarios, downloads, map export, archive');
+  ok($('#more') && !$('#more [data-m=sample]') && !$('#more [data-m=backup]') && $$('#more [role=menuitem]').map(b => b.dataset.m).join() === 'plan,dup,scn,arch', 'More holds only this plan\'s actions: settings, duplicate, scenarios, archive');
   key('Escape'); await settle();
   ok(!$('#more') && d.activeElement === $('#more-btn'), 'Esc closes More and returns focus to its button');
   ok(d.title === $('#ttl').value + ' · Relyk Chains', 'the browser tab names the plan: ' + d.title);
@@ -1140,8 +1140,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
 
   // A download confirms itself (csvText's formula guard is pinned by web/test/export.test.ts)
   {const co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
-    const grab = async m => {let blob; w.URL.createObjectURL = b => {blob = b; return 'blob:smoke'}; $('#more-btn').click(); await settle(); $(`#more [data-m=${m}]`).click(); await settle();
+    const grab = async m => {let blob; w.URL.createObjectURL = b => {blob = b; return 'blob:smoke'}; $('#export-btn').click(); await settle(); $(`#export [data-m=${m}]`).click(); await settle();
       const text = await new Promise(r => {const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(blob)}); return text.split(/\r?\n/).flatMap(l => l.split(','))};
+    // #1073: the open plan's downloads are in the sidebar's Export, beside Import, and no longer in ⋯ More
+    {const tog = async (b, fn) => {$(b).click(); await settle(); const r = fn(); $(b).click(); await settle(); return r}, has = (m, ks) => ks.every(k => $(`${m} [data-m=${k}]`)), none = (m, ks) => ks.every(k => !$(`${m} [data-m=${k}]`));
+      ok($('#imp-file').nextElementSibling === $('#export-btn') && !$('#export-btn').disabled && await tog('#export-btn', () => $('#export-of')?.textContent === $('#ttl').value && has('#export', ['json', 'csv', 'jira', 'png', 'pngl', 'pdf'])),
+        'Export sits beside Import, names the open plan and lists its three files and, on the map, the map as a picture');
+      ok(await tog('#more-btn', () => none('#more', ['json', 'csv', 'jira', 'png', 'pngl', 'pdf']) && has('#more', ['plan', 'dup', 'arch'])), '⋯ More keeps the plan\'s actions and has no downloads left');
+      $('[data-view=grid]').click(); await settle();
+      ok(await tog('#export-btn', () => has('#export', ['json', 'csv', 'jira']) && none('#export', ['png', 'pngl', 'pdf'])), 'off the Dependency map, Export offers the files and not the map\'s picture');
+      $('[data-view=map]').click(); await settle()}
     w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {};
     await grab('csv');
     w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
@@ -1154,7 +1162,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       w.HTMLCanvasElement.prototype.getContext = function () {return {scale() {}, drawImage() {}}};
       w.HTMLCanvasElement.prototype.toBlob = function (cb, type) {got.size = [this.width, this.height]; cb(new w.Blob(['png'], {type}))};
       w.URL.createObjectURL = b => {got.blob = b; return 'blob:smoke'}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
-      $('#more-btn').click(); await settle(); $('#more [data-m=pngl]').click(); await until(() => got.name, 'the map PNG download');
+      $('#export-btn').click(); await settle(); $('#export [data-m=pngl]').click(); await until(() => got.name, 'the map PNG download');
       w.Image = I; w.HTMLCanvasElement.prototype.getContext = gc; w.HTMLCanvasElement.prototype.toBlob = tb; w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
       delete g.offsetWidth; delete g.offsetHeight;
       const svg = decodeURIComponent(got.src.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''));

@@ -747,7 +747,7 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   and, when the filter's sets come out the same, the same `plan` object, so
   views memoized on the plan don't redraw. Undo keeps 80 snapshots; `soft()`
   recomputes 180 ms after the last keystroke.
-- **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`: Portfolio, Plans and Team in one scroll area over a footer of you and Settings; the screen shown and the one rail row marked both come from `usePage()` in `state/page.ts`),
+- **Surfaces** (`src/surfaces/`): `App.tsx` lays out the rail (`Rail.tsx`: New plan, Import and Export (`ExportMenu.tsx`: the open plan's downloads), then Portfolio, Plans and Team in one scroll area over a footer of you and Settings; the screen shown and the one rail row marked both come from `usePage()` in `state/page.ts`),
   the main column (`Main.tsx`: app bar, summary, toolbar, the six views),
   the editor drawer (`Editor.tsx` choosing `ItemEditor`, `ReleaseEditor` or
   `PlanSettings`), History, Settings, Import, Quick find, the page keys
@@ -1074,7 +1074,7 @@ shape the golden tests pin against the classic model, which has no such dates.
   *Feature* field. Bar and marker drags (above) reuse the same spots and drop.
 - Objective and feature rows end in a "+" (`.lra`, `data-addto`) that adds a
   child via `addItem()`; hover/focus only with a mouse, always shown on touch.
-- **Export** (`state/mapExport.ts`, #334, decision 108): *More* > *Export map*
+- **Export** (`state/mapExport.ts`, #334, decision 108): the sidebar's *Export* > *The map as a picture*
   (on the map only). `mapSvg()` copies `#grid` as drawn (collapsed rows,
   filters, lines and tags), undoes the sideways scroll (`hscroll.ts`'s inline
   transforms), drops the link handles, and puts it with the page's CSS, the

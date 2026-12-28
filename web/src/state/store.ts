@@ -404,7 +404,7 @@ const unsavable = () => !state.cur || goneId === state.cur.id || !canEdit(state)
 function setGone(id: string) {
   goneId = id; clearTimeout(saveT);
   setSave('Not saved: this plan was deleted, or you no longer have access', 'err');
-  toast.err('This plan was deleted, or you no longer have access. Export it from the menu to keep your changes.');
+  toast.err('This plan was deleted, or you no longer have access. Use Export, beside Import, to keep your changes.');
 }
 /** Saves s. true: edits were put back for a lock, so what is left is still to be saved. */
 async function saveNow(s: string, force: boolean): Promise<boolean> {
@@ -501,7 +501,7 @@ export async function conflictKeep() {
   const moot = () => {
     if (!unsavable()) return false;
     conflicted = false;
-    if (goneId === id) setGone(id); else toast.err('This plan is now view only for you, so your changes can\'t be saved. Export it from the menu to keep them.');
+    if (goneId === id) setGone(id); else toast.err('This plan is now view only for you, so your changes can\'t be saved. Use Export, beside Import, to keep them.');
     return true;
   };
   if (moot()) return;
@@ -608,7 +608,7 @@ function setAccess(r: PlanMeta) {
   if (!lost) return;
   clearTimeout(saveT); lastSaved = JSON.stringify(state.plan.S);
   set({ save: { text: 'View only: changes not saved', cls: 'err', tip: '' } });
-  toast.err('This plan is now view only for you, so your unsaved changes can\'t be saved. Export it from the menu to keep them, or ask one of its managers for edit access.');
+  toast.err('This plan is now view only for you, so your unsaved changes can\'t be saved. Use Export, beside Import, to keep them, or ask one of its managers for edit access.');
 }
 /** Save version: take the new rev only if nothing else saved in between, or the next autosave would conflict. */
 /** What the page shows of one external's link (#380) once it is linked here; null once unlinked. */

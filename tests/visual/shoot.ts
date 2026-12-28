@@ -166,7 +166,7 @@ const ed = (name: string, ...steps: ((p: Page) => Promise<void>)[]): State => ({
 const STATES: State[] = [
   { name: 'shell' },
   { name: 'rail', run: press('#rail-tg') },
-  menu('menu-more', '#more-btn', '#more'), menu('menu-view', '#vw-btn', '#vwl'), menu('menu-add', '#add-btn', '#add'), menu('menu-filter', '#flt-btn', '#flt'),
+  menu('menu-more', '#more-btn', '#more'), menu('menu-export', '#export-btn', '#export'), menu('menu-view', '#vw-btn', '#vwl'), menu('menu-add', '#add-btn', '#add'), menu('menu-filter', '#flt-btn', '#flt'),
   { name: 'menu-account', run: async p => { if ((p.viewportSize()?.width || 0) < 900) await press('#rail-tg')(p); await p.click('#acct-btn'); await p.waitForSelector('#acct'); await p.waitForTimeout(150) } },
   settings('gen'), settings('map'), settings('plans'), settings('int'),
   // The map (#board). Selecting and focusing aren't saved; map-collapsed saves the collapse, so it runs last.

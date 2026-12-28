@@ -131,7 +131,7 @@ try {
   // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
   // rest of this test uses is made on purpose, and the starter plans go, so every later check counts the plans it did.
   {const ADA = 'ada@demo.example', plans = who => api(who, 'GET', 'plans'), gone = async (who, id) => {await api(who, 'PATCH', 'plans/' + id, {archived: true}); await api(who, 'DELETE', 'plans/' + id)};
-    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#tab-rel') && !P.$('#tab-decisions') && P.$('#plans .pe')?.textContent === 'No plans yet.';
+    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#tab-rel') && !P.$('#tab-decisions') && P.$('#export-btn')?.disabled && P.$('#plans .pe')?.textContent === 'No plans yet.';
     const [st] = await plans(MO);
     ok($('#ttl')?.value === 'Mo Member\'s starter plan' && $('#note p')?.textContent.startsWith('This is your starter plan') && st.access === 'restricted' && st.my_access === 'manage'
       && (await plans(PAT)).length === 0 && (await plans(ADA)).map(p => p.id).join() === st.id, 'on a new server the first person gets a starter plan of their own: nobody else has it in their list, an admin can open it (#836)');

@@ -1465,14 +1465,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     w.HTMLAnchorElement.prototype.click = function () {if (this.download) got.push(this.download); else click.call(this)};
     $('#app-set').click(); await settle();
     $('#ap-backup').click(); await settle(); $('#ap-x').click(); await settle();
-    for (const m of ['json', 'csv']) {$('#more-btn').click(); await settle(); $(`#more [data-m=${m}]`).click(); await settle()}
+    for (const m of ['json', 'csv']) {$('#export-btn').click(); await settle(); $(`#export [data-m=${m}]`).click(); await settle()}
     w.HTMLAnchorElement.prototype.click = click; w.URL.createObjectURL = co;
     ok(/^relyk-chains-backup-\d{4}-\d\d-\d\d\.json$/.test(got.find(n => n.includes('backup'))) && got.filter(n => /^relyk-chains-.+\.(json|csv)$/.test(n)).length === 3, 'backup and plan downloads are named relyk-chains-… (' + got.join(', ') + ')')}
 
-  // Downloads through More, read back from the Blob they make.
+  // Downloads through the sidebar's Export (#1073), read back from the Blob they make.
   const grab = async name => {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
     w.URL.createObjectURL = b => {got.push(b); return 'blob:smoke'}; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {got.name = this.download};
-    $('#more-btn').click(); await settle(); $(`[data-m=${name}]`).click(); await settle();
+    $('#export-btn').click(); await settle(); $(`#export [data-m=${name}]`).click(); await settle();
     w.URL.createObjectURL = co; w.HTMLAnchorElement.prototype.click = click;
     const text = await new Promise(r => {const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(got[0])});
     return {text, name: got.name}};
@@ -1529,7 +1529,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const jd = await grab('jira'), rows = parseCSV(jd.text), h = rows[0], col = n => h.indexOf(n), row = s => rows.find(r => r[col('Summary')] === s), iid = s => row(s)[col('Issue Id')];
     const blk = s => row(s).filter((v, i) => v && h[i] === 'Outward issue link (Blocks)').sort().join();
     ok(rows.length === 11 && row('Profile page')[col('Parent')] === iid('Account portal') && row('Account portal')[col('Issue Type')] === 'Epic' && row('Customer self-service')[col('Issue Type')] === 'Initiative' && blk('Login page') === [iid('Profile page'), iid('Invoice list')].sort().join() && row('Login page')[col('Assignee')] === 'Priya Shah' && row('Login page')[col('Due date')] === '2027-01-15' && row('Login page')[col('Fix Version/s')] === 'R1' && row('Invoice list')[col('Status')] === 'Blocked', 'the Jira download parses back: Issue Id/Parent hierarchy, Blocks links, assignee, due date, Fix Version');
-    ok(jd.name === 'relyk-chains-jira-export-jira.csv', 'More > Download for Jira (CSV) saves ' + jd.name);
+    ok(jd.name === 'relyk-chains-jira-export-jira.csv', 'Export > For Jira (CSV) saves ' + jd.name);
     await drop(jd.text, 'jira-again.csv'); await toCur();
     ok($('#impsum').textContent === 'Nothing to add, nothing to update.', 'importing the Jira download into the same plan matches every item: ' + $('#impsum').textContent);
     ok($('#impgo').disabled, 'and Import is off, with nothing to import');
