@@ -21,6 +21,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('.tip')?.textContent.startsWith('Change log and saved versions') && hb.getAttribute('aria-label') === 'History' && !hb.hasAttribute('title'), 'focusing a toolbar button shows its tooltip; its name stays its aria-label');
     hb.blur(); await settle(); ok(!$('.tip'), 'the tooltip goes when focus leaves');
     ok(!$$('[title]').length, 'no element uses the browser\'s title tooltip');
+    ok($('#undo').getAttribute('aria-description') === '(Ctrl+Z)' && !$('#grid .b[data-tip]').hasAttribute('aria-description'), 'a hint is a control\'s description, less what its name says already (#934)');
     const bar = $('#grid .b'); bar.dispatchEvent(new w.PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}));
     ok(!$('.tip'), 'a map bar\'s tooltip waits a moment');
     await until(() => $('.tip'), 'the map bar\'s tooltip'); ok($('.tip')?.textContent.startsWith(bar.getAttribute('data-tip')) && bar.getAttribute('aria-label') === bar.getAttribute('data-tip'), 'hovering a map bar shows its hint, the same text as its accessible name');
@@ -258,7 +259,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const es = () => $$('#grid path.e'), n0 = es().length, g0 = $$('#grid line.g').length, linesOn = () => w.localStorage.getItem('planner.lines') !== '0';
     const vwState = async id => {$('#vw-btn').click(); await settle(); const b = $('#vwl ' + id), r = [b.getAttribute('aria-checked'), b.getAttribute('aria-disabled')]; press('Escape'); await settle(); return r};
     ok(n0 > 0 && linesOn() && !w.localStorage.getItem('planner.lines'), 'a fresh browser opens the map with dependency lines on');
-    press('l'); await settle();
+    // Focus is on the row Esc left it on, where L would link that row (below).
+    d.activeElement.blur(); press('l'); await settle();
     ok(!es().length && !$('#grid .tp.lk') && !$('#grid .lnh') && w.localStorage.getItem('planner.lines') === '0', 'L hides every dependency line, tag and nudge band, and remembers it');
     ok($$('#grid line.g').length === g0 && g0 > 0 && $$('#grid .rgl').length > 0, 'milestone, external and release gate lines stay');
     ok((await vwState('#tags')).join() === 'false,true', 'Link tags is disabled while lines are off');
@@ -275,7 +277,10 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('[data-view=map]').click(); await settle();
     {const ttl = $('#ttl'); ttl.focus(); press('l', ttl); await settle(); ok(!linesOn(), 'or while typing in a field'); ttl.blur()}
     press('L'); await settle();
-    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back')}
+    ok(es().length === n0 && linesOn() && (await vwState('#tags'))[1] !== 'true' && w.localStorage.getItem('planner.lines') === '1', 'L again brings every line back');
+    const r = $$('#grid .lr').find(x => x.querySelector('.cd')?.textContent === '2.1.3'); r.focus(); press('l', r); await until(() => $('#dr.open #f-pick')?.getAttribute('aria-expanded') === 'true', 'L on a focused row to open its dependency picker (#610)');
+    ok(linesOn() && $('#f-name').value === r.querySelector('.nm').textContent, 'L on a focused row, with nothing selected, adds a dependency to it and leaves the lines alone (#610)');
+    $('#dr [data-act=close]').click(); await settle(); press('Escape'); await settle(); d.activeElement.blur()}
   {const h0 = parseFloat($('#grid .b').style.height);
     $('#zm-in').click(); await settle();
     ok(parseFloat($('#grid .b').style.height) > h0 && $('#grid').style.getPropertyValue('--z') === '1.1', 'zoom in redraws the map larger');
