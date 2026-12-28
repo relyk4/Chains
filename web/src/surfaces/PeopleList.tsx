@@ -58,7 +58,7 @@ function PersonRow({ p, data, picked, onPick }: { p: Person; data: P; picked: bo
   return <tr className={'pt-person' + (edit ? ' pt-click' : '')} data-person={p.id} onClick={edit ? open : undefined}>
     {picked === null ? null : <td className="pt-c-sel"><Checkbox checked={picked} aria-label={`Select ${who}`} onChange={v => onPick(p, v)} /></td>}
     <td className="pt-who"><Avatar p={p} />
-      <span className="pt-nm"><span className="pt-name">{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
+      <span className="pt-nm"><span className="pt-name" data-tip={who} data-tipcut>{who}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span><span className="pt-meta">{p.login}</span></span></td>
     <td className="pt-c-role"><span className={'chip pt-role ' + p.role}>{ROLE_LABEL[p.role]}</span>
       {may('capacity') && (p.capacity_pct ?? 100) !== 100 ? <span className="pt-capchip" data-capchip={p.id}>{`${p.capacity_pct}%`}</span> : null}
       {may('capacity') && p.cap_counted === false ? <Tip tip={NOT_COUNTED_TIP}><span className="pt-capchip" data-capcount={p.id}>Not counted</span></Tip> : null}</td>

@@ -9,7 +9,7 @@ import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseTeam, 
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
-import { DialogShell } from '../ui/Dialog';
+import { DialogShell, focusCancel } from '../ui/Dialog';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { IconButton, Segmented } from '../ui/controls';
@@ -100,7 +100,7 @@ function StartForm({ d, onClose }: { d: Pulse; onClose: () => void }) {
 function DeleteRound({ r, open, onClose }: { r: Round; open: boolean; onClose: () => void }) {
   const [gone, setGone] = useState(false);
   const del = () => { setGone(true); void deleteRound(r.id).then(ok => { setGone(false); if (ok) onClose() }) };
-  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-del-h" id="hc-del-dlg" className="sm">
+  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-del-h" onOpenAutoFocus={focusCancel} id="hc-del-dlg" className="sm">
     <h2 id="hc-del-h">{`Delete ${r.name}?`}</h2>
     <p>{`Its answers go with it${r.closed !== null ? ', and it leaves the trend' : ''}. This can't be undone.`}</p>
     <div className="btns"><button className="btn danger" type="button" id="hc-del-ok" disabled={gone} onClick={del}><Ico n="trash" />Delete round</button><button className="btn" type="button" onClick={onClose}>Cancel</button></div>
@@ -112,7 +112,7 @@ function DeleteRound({ r, open, onClose }: { r: Round; open: boolean; onClose: (
 function CloseRound({ r, size, open, onClose }: { r: Round; size: number; open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const close = () => { setBusy(true); void closeRound(r.id).then(ok => { setBusy(false); if (ok) onClose() }) };
-  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-close-h" id="hc-close-dlg" className="sm">
+  return <DialogShell open={open} onClose={onClose} dismiss="backdrop" labelledBy="hc-close-h" onOpenAutoFocus={focusCancel} id="hc-close-dlg" className="sm">
     <h2 id="hc-close-h">{`Close ${r.name}?`}</h2>
     <p>{`${r.answers} of ${size} answered. ` + (r.answers < MIN_ANSWERS ? `Averages show only once at least ${MIN_ANSWERS} people answered, so this round will show none.`
       : 'The team then sees the averages, and answers can no longer change.') + ' A closed round can be reopened from the trend\'s table.'}</p>
@@ -208,7 +208,7 @@ function TrendTable({ shown, d }: { shown: Round[]; d: Pulse }) {
   // question columns scroll sideways under it, so it is in view at any width (#815).
   return <div className="cap-scroll"><table className="cap-t vel-t cal-stack" id="hc-table" aria-label="Average score per question and round">
     <thead><tr><th scope="col" className="cap-who">Round</th><th scope="col">Answers</th>{qs.map(q => <th key={q} scope="col">{q}</th>)}</tr></thead>
-    <tbody>{shown.map(r => <tr key={r.id} data-round={r.id}><th scope="row" className="cap-who"><span className="cap-whoi"><span>{r.name}<Meta as="span">{` · ${when(r.closed ?? r.created)}`}</Meta></span>
+    <tbody>{shown.map(r => <tr key={r.id} data-round={r.id}><th scope="row" className="cap-who"><span className="cap-whoi"><span>{r.name + ' '}<Meta as="span">{`· ${when(r.closed ?? r.created)}`}</Meta></span>
       {r.can_close || d.can_manage ? <RowMenu id={`hc-rm-${r.id}`} label={`Actions for ${r.name}`} tip="More">
         {r.can_close ? <Item data-reopen={r.id} disabled={!!d.open} tip={d.open ? `Close ${d.open.name} first: a team has one round open at a time.` : undefined}
           onSelect={() => { void reopenRound(r.id).then(ok => { if (ok) toast(`${r.name} is open again.`) }) }}><Ico n="undo" />Reopen round</Item> : null}

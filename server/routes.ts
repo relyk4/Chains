@@ -15,6 +15,7 @@ import { routeTokens } from "./tokens";
 import { routeHolidays } from "./holidays";
 import { routeOoo } from "./ooo";
 import { routePoker } from "./poker";
+import { routeChat } from "./chatRoutes";
 import { routeRetros } from "./retro";
 import { routeStandups } from "./standup";
 import { routePulse } from "./pulse";
@@ -42,6 +43,9 @@ import { checkPlan, createPlan, logChange, planById, planRow, rev, savePlan, tex
 import { dumps, get, head, loads, now, toInt, str, strftime, strip, truthy, type Dict } from "./compat";
 
 export type Reply = [body: unknown, status: number];
+
+/** Replies to log although their path isn't (meeting chat, #863): the request changed something else. */
+export const notable = new WeakSet<Reply>();
 
 export const err = (code: number, msg: string, extra: Dict = {}): Reply => [{ error: msg, ...extra }, code];
 
@@ -81,7 +85,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
   if (refused) return refused;
   const people = routeTeamRestore(method, p, b, con, me) ?? routeModules(method, p, b, con, me) ?? routePeople(method, p, q, b, con, me) ?? routeOoo(method, p, q, b, con, me) ?? routeHolidays(method, p, q, b, con, me)
     ?? routeSprints(method, p, q, b, con, me) ?? routeWorkload(method, p, q, con, me) ?? routePis(method, p, q, b, con, me) ?? routeObjectives(method, p, q, b, con, me) ?? routeFloating(method, p, b, con, me) ?? routeTimeoff(method, p, q, b, con, me) ?? routeFeed(method, p, con, me)
-    ?? routePoker(method, p, q, b, con, me, user) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me)
+    ?? routePoker(method, p, q, b, con, me, user) ?? routeChat(method, p, q, b, con, me) ?? routeRetros(method, p, q, b, con, me, user) ?? routeStandups(method, p, q, b, con, me, user) ?? routePulse(method, p, q, b, con, me) ?? routeIdeas(method, p, q, b, con, me, user) ?? routeSearch(method, p, q, con, me) ?? routePortfolio(method, p, q, con, me) ?? routeAudit(method, p, q, con, me) ?? routeInbox(method, p, q, b, con, me) ?? routeDashboard(method, p, q, b, con, me)
     ?? routeTokens(method, p, q, b, con, me);
   if (people) return people;
   if (is("plans") && method === "GET") {
@@ -189,7 +193,7 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
           if (t.team !== r.team_id) {
             const old = r.team_id === null ? "" : (con.query("SELECT name FROM teams WHERE id=?").get(r.team_id) as { name: string } | null)?.name ?? "";
             con.query("UPDATE plans SET team_id=? WHERE id=?").run(t.team, pid);
-            audit(con, me ?? user, "plan_team", r.name, old, t.name, pid);
+            audit(con, me ?? user, "plan_team", r.name, old || "No team", t.name || "No team", pid);
             logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Team", old, t.name]);
           }
         }
@@ -237,8 +241,11 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
         const a = accessArg(con, me, r, b);
         if (Array.isArray(a)) return a;
         con.query("UPDATE plans SET access=? WHERE id=?").run(a.access, pid);
-        audit(con, me, "plan_access", r.name, r.access === null ? "Open to everyone" : "Restricted", a.summary, pid);
-        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", r.access === null ? "Open to everyone" : "Restricted", a.summary]);
+        audit(con, me, "plan_access", r.name, a.was, a.summary, pid);
+        // The names go to the admins' audit log only: History stays with the plan when it is opened to everyone again, and
+        // an open plan's changes are posted to the webhook.
+        const was = r.access === null ? "Open to everyone" : "Restricted";
+        logChange(con, [pid, r.rev, now(), user, "plan", "plan", r.name, "Access", was, a.access === null ? "Open to everyone" : r.access === null ? "Restricted" : "Restricted, list changed"]);
         return [accessJson(con, me, planById(con, pid)!), 200];
       }
     }
@@ -307,7 +314,9 @@ export function route(method: string, p: string[], q: Map<string, string>, b: Di
       if (!v) return err(404, "Version not found");
       const lk = needFields(me, r, loads(r.data), loads(v.data));
       if (lk) return lk;
-      const note = `Restored version from ${strftime("%b %d %H:%M", v.ts)}`;
+      // The page says when in its own time zone and style; without it, the server's.
+      const when = get(b, "when");
+      const note = `Restored version from ${typeof when === "string" && strip(when) ? head(strip(when), 40) : strftime("%b %e %I:%M %p", v.ts)}`;
       const [nrev, ts, n] = savePlan(con, pid, loads(v.data) as Dict, user, note, true, me);
       return [{ rev: nrev, updated: ts, changes: n, data: loads(v.data) }, 200];
     }

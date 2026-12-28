@@ -93,7 +93,7 @@ const load = (con: Database, person: number, day: string) =>
 const seesTeam = (me: Person, team: number | null) => (team === null ? me.team_id === null || me.role === "admin" : canSee(me, { team_id: team }));
 
 /** ?team=<id>|none, else your own team; someone who can't see the team gets 404, as for a team that isn't there. */
-function teamArg(con: Database, me: Person, v: string | undefined): number | null | Reply {
+export function teamArg(con: Database, me: Person, v: string | undefined): number | null | Reply {
   if (v === undefined || v === "") return me.team_id;
   if (v === "none") return seesTeam(me, null) ? null : err(404, "Team not found");
   const id = Number(v);

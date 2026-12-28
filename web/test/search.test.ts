@@ -2,15 +2,26 @@
 import { describe, expect, test } from 'bun:test';
 import { parseQuery, type Fields } from '../../shared/search';
 import { norm } from '../src/model/core';
-import { recalc } from '../src/model/compute';
+import { initials, recalc } from '../src/model/compute';
 import { DEFAULT_VIEW } from '../src/model/gridCols';
-import { drawable, planPool, rankHits } from '../src/model/search';
+import { drawable, freshPicks, planPool, rankHits, type Recent } from '../src/model/search';
 import type { ViewCtx } from '../src/model/types';
 
 const f = (name: string, code: string, type = 'task'): Fields => ({ type, status: [], owner: '', release: '', plan: '', hay: `${name}\n${code}`.toLowerCase(), notes: '' });
 interface Hit { name: string; code: string; f: Fields }
 const hit = (name: string, code: string, type?: string): Hit => ({ name, code, f: f(name, code, type) });
 const names = (q: string, all: Hit[]) => rankHits(all, parseQuery(q)).map(h => h.name);
+
+test('recent picks: current names, and nothing of a plan that is archived or gone (#687)', () => {
+  const pick = (kind: Recent['kind'], id: string, plan?: string): Recent => ({ kind, id, plan, name: 'old', sub: 'old plan' });
+  const picks = [pick('plan', 'p1'), pick('plan', 'gone'), pick('item', 'a', 'p1'), pick('item', 'b', 'p1'), pick('item', 'c', 'p2'), pick('item', 'd', 'gone'), pick('person', '7')];
+  expect(freshPicks(picks, [{ id: 'p1', name: 'One' }, { id: 'p2', name: 'Two' }], 'p1', p => (p.id === 'a' ? 'Now' : null)).map(p => [p.id, p.name, p.sub]))
+    .toEqual([['p1', 'One', 'old plan'], ['a', 'Now', 'old plan'], ['c', 'old', 'Two'], ['7', 'old', 'old plan']]);
+});
+
+test('initials are letters or digits, whole ones (#687)', () => {
+  expect(['Mo Member', '🚀 Rocket', '"Quote" & O\'Brien', '𝒜da', 'mo@demo.example', '🚀', ''].map(initials)).toEqual(['MM', 'R', 'QO', '𝒜', 'MD', '', '']);
+});
 
 describe('rankHits', () => {
   test('an exact ID first, then names starting with the first word, then names holding every word, then the rest', () => {

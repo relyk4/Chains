@@ -39,7 +39,12 @@ export function moveSteps(ids: readonly string[], tgt: number) {
     setPins(C, [[id, p]]);
     toast(`${C.lbl[id]} moved to ${C.isP(id) ? gateTxt(p.at) : 'step ' + p.at}, its earliest: ${C.whyMin(id)}.`); return;
   }
-  const ch = setPins(C, [...to]); if (!ch.length) return;
+  const ch = setPins(C, [...to]);
+  if (!ch.length) {
+    const early = [...to.values()].filter(p => p.snap).length;
+    if (early) toast(`Nothing moved: ${early === to.size ? `all ${early} are` : `${early} of ${to.size} ${early === 1 ? 'is' : 'are'}`} already on the earliest step their links allow.`);
+    return;
+  }
   // Counted by where each lands (#592): one pushed past tgt by another moved item changes step without a new pin.
   const got = new Set(ch.map(([id]) => id)), all = [...to].filter(([id, p]) => got.has(id) || C.step[id] !== p.at);
   const sn = all.filter(([, p]) => p.snap).length, mv = all.length - sn;
@@ -131,6 +136,13 @@ export function reveal(id: string) {
   const k = view === 'grid' || view === 'gantt' ? view : 'map';
   const el = k === 'grid' ? q(`#gridv td[data-id="${id}"]`) : k === 'gantt' ? q(`#ganttv .tll[data-id="${id}"]`) : q(`#grid .b[data-id="${id}"],#grid .mk[data-id="${id}"],#grid .xk[data-id="${id}"]`) || q(`#grid .lr[data-id="${id}"]`);
   if (el) { el.scrollIntoView({ block: 'nearest' }); hsReveal?.(k, el) }
+}
+/** Brings the first of these map items into view when none of them is (a summary count highlights them, #616). */
+export function showFirst(q: string) {
+  const els = [...document.querySelectorAll<HTMLElement>(q)], top = document.querySelector('#grid .ch')?.getBoundingClientRect().bottom ?? 0;
+  if (!els.length || els.some(e => { const r = e.getBoundingClientRect(); return r.top >= top && r.bottom <= innerHeight })) return;
+  const el = els.reduce((a, b) => b.getBoundingClientRect().top < a.getBoundingClientRect().top ? b : a);
+  el.scrollIntoView({ block: 'center' }); hsReveal?.('map', el);
 }
 /** The Grid's Add rows: a new item at the end of its group, which opens if collapsed. */
 export function addRow(type: ItemType, parent?: string): Item {

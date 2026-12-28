@@ -13,6 +13,7 @@ import type { Computed, Plan } from '../model/types';
 import { nameFocus } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
+import { taskState } from '../model/compute';
 import { editView, mutate, store, toast } from '../state/store';
 import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
 import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
@@ -105,7 +106,7 @@ function Body() {
         <CheckRow cls="ckf sm-dense" checked={dense} onChange={on => setStory({ dense: on || undefined })} inner={<span>Compact cards</span>} />
       </Pop>
     </div>
-    <SortableGroups groups={groups} onMove={onMove} name={id => C.map[id]?.name || 'Untitled'} groupName={cellName}
+    <SortableGroups groups={groups} onMove={onMove} aim name={id => C.map[id]?.name || 'Untitled'} groupName={cellName}
       overlay={id => <div className="drag-card"><Ico n="grip" />{C.map[id]?.name || 'Untitled'}</div>}>
       <div className="sm-t" role="table" aria-label="Story map" style={{ ['--sm-cols' as string]: M.cols.length }}><div className="sm-hd" role="rowgroup" onScroll={follow}>
         <div className="sm-row sm-objs" role="row"><span className="sm-rh sm-corner" role="columnheader">Activities</span>
@@ -149,7 +150,7 @@ function Cell({ C, S, c, row, edit, dense, sel }: { C: Computed; S: Plan; c: SmC
         const t = C.map[id];
         if (!t) return null;
         const f = C.df[id] ?? {}, st = stOf(L, t);
-        return <Card key={id} id={id} lbl={C.lbl[id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} eff={C.eff[id] ?? t.status} st={st.name} cat={st.cat}
+        return <Card key={id} id={id} lbl={C.lbl[id] ?? ''} name={t.name} owner={t.owner} sp={t.sp} eff={taskState(C, t)} st={st.name} cat={st.cat}
           od={f.od} ls={f.ls} rk={f.rk} blocker={t.status === 'blocked' ? t.blocker || 'Blocked' : ''} fc={fcol(C, t)} edit={edit} dense={dense} on={sel === id} />;
       })}</ul> : null}
       {edit ? <button type="button" className="btn quiet sm sm-add" aria-label={`Add a task to ${c.feat.name || 'Untitled'}, ${row.name}`} onClick={() => addTask(feat, row.id)}><Ico n="plus" />Add</button> : null}

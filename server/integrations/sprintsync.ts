@@ -18,6 +18,7 @@ import { err, type Reply } from "../routes";
 import { dayNum, isoDay, weekday } from "../../shared/dates";
 import { MAX_SP } from "../../shared/plan";
 import { dumps, loads, lower, now, type Dict } from "../compat";
+import { recentSay } from "./common";
 import { IntError, type IntCfg } from "./http";
 import { intCfg, intRow } from "./registry";
 
@@ -169,7 +170,7 @@ async function syncTeam(src: SprintSrc, team: number, by: Person | null, manual 
     const [r, b] = tx(con => [intRow(con, src.kind), linkRow(con, src, team)] as const);
     if (!b) return "done";
     let list: ExtSprint[] | string | null = null;
-    if (!r || !r.enabled) error = `${src.label} is turned off in Settings > Modules & Integrations`;
+    if (!r || !r.enabled) error = `${src.label} is turned off in Settings > Integrations`;
     else {
       const cfg = intCfg(r);
       cfg._deadline = now() + CFG.pull_timeout;
@@ -284,6 +285,6 @@ export async function routeSprintSync(src: SprintSrc, method: string, p: string[
   }
   const st = tx(con => state(con, src, team, who));
   if (how === "running") return [{ ...st, running: true }, 202];
-  if (how === "recent") return [{ ...st, error: "Synced moments ago. Try again in half a minute." }, 429];
+  if (how === "recent") return [{ ...st, error: recentSay() }, 429];
   return [st, 200];
 }

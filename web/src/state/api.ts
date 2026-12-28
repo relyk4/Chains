@@ -8,6 +8,8 @@ import { toast } from './store';
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly body: Record<string, unknown>) { super(message) }
 }
+/** A request that got no answer, in plain words: the browser's own ("Failed to fetch") say nothing (#623). */
+const unreachable = (e: unknown) => new ApiError((e as Error).name === 'AbortError' ? (e as Error).message : 'Cannot reach the server', 0, {});
 /** Behind a sign-in proxy (--trust-user-header) the server's name for this browser; null otherwise. */
 let signinWho: string | null = null;
 export const setSignin = (who: string | null) => { signinWho = who };
@@ -23,7 +25,7 @@ export async function api<T = Record<string, unknown>>(method: string, url: stri
   let r: Response;
   try {
     r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}), ...hdr }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', signal });
-  } catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  } catch (e) { throw unreachable(e) }
   let j: Record<string, unknown> = {};
   try { j = await r.json() as Record<string, unknown> } catch { /* empty or non-JSON body */ }
   // The session ended, or a temporary password must be changed first: reload to the sign-in surface, nothing to toast.
@@ -37,6 +39,8 @@ export async function api<T = Record<string, unknown>>(method: string, url: stri
 export interface PlanMeta { id: string; name: string; created?: number; updated: number; updated_by?: string; rev: number; archived?: boolean; team?: number | null;
   /** Per-plan access (#375), behind a sign-in only: open or restricted, what you may do, and whether you may change it. */
   access?: 'open' | 'restricted'; my_access?: PlanLevel; manage_access?: boolean;
+  /** Whether you own it, behind a sign-in only. */
+  owner?: boolean;
   /** Field locks (#421): the item field groups only the plan's managers may change. */
   locks?: string[];
   /** A scenario (#409): the live plan it was forked from, and that plan's rev then. */
@@ -61,6 +65,8 @@ export const db = {
   create: (name: string | null, data: Plan | null, copyFrom?: string) => api<PlanDoc>('POST', '/api/plans', { name, data, copy_from: copyFrom }),
   save: (id: string, data: Plan, rev: number, force: boolean) => api<Saved>('PUT', '/api/plans/' + encodeURIComponent(id), { data, base_rev: rev, force }),
   patch: (id: string, b: { archived?: boolean; team?: number | null }) => api<PlanMeta>('PATCH', '/api/plans/' + encodeURIComponent(id), b),
+  /** An archived plan, for good. */
+  del: (id: string) => api('DELETE', '/api/plans/' + encodeURIComponent(id)),
   exportAll: () => api('GET', '/api/export'),
 };
 
@@ -76,7 +82,7 @@ export const auth = {
 export async function apiBlob(url: string): Promise<Blob> {
   let r: Response;
   try { r = await fetch(url, { headers: { 'X-User': encodeURIComponent(user()), ...(demoId !== null ? { 'X-Demo-User': demoId } : {}) }, cache: 'no-store' }) }
-  catch (e) { throw new ApiError((e as Error).message || 'cannot reach the server', 0, {}) }
+  catch (e) { throw unreachable(e) }
   if (!r.ok) { let j: Record<string, unknown> = {}; try { j = await r.json() as Record<string, unknown> } catch { /* not JSON */ } throw new ApiError(typeof j.error === 'string' ? j.error : 'HTTP ' + r.status, r.status, j) }
   return await r.blob();
 }

@@ -52,11 +52,13 @@ function StartForm({ team0, onClose }: { team0: number | 'none'; onClose: () => 
   };
   return <>
     <h2 id="rt-start-h">Start a retro</h2>
-    <p id="rt-start-p">Pick who it's for and the sprint it looks back on, or give it a name. Anyone who can see it can join from the link.</p>
+    <p id="rt-start-p">Pick who it's for and the sprint it looks back on, or give it a name.</p>
     <form onSubmit={create}>
     {/* A team's retro is for whoever can see the team; one for anyone signed in has no team. */}
-    {teams.length ? <label className="field">Who can see it<Select id="rt-team" value={who} onChange={pickWho}
+    {teams.length ? <label className="field">Who can see it<Select id="rt-team" value={who} onChange={pickWho} aria-describedby="rt-team-hint"
       options={[...teams.map(t => ({ v: String(t.id), l: t.name })), { v: 'none', l: 'Anyone signed in' }]} /></label> : null}
+    <p className="hint" id="rt-team-hint">{team === null ? 'Anyone signed in can join from its invite link.'
+      : `Its invite link works only for ${teams.find(t => t.id === team)?.name ?? 'the team'} and admins. To invite someone else, pick Anyone signed in.`}</p>
     {sprints.length ? <label className="field">Sprint<Select id="rt-sprint" value={sprint} onChange={setSprint}
       options={[{ v: 'name', l: 'No sprint: name it' }, ...sprints.map(s => ({ v: String(s.id), l: sprintTitle(s) }))]} /></label> : null}
     {sprint !== 'name' ? null : <label className="field">Name<input id="rt-name" maxLength={120} placeholder={defaultName()} value={name} onChange={e => setName(e.target.value)} /></label>}

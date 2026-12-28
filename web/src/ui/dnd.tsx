@@ -59,6 +59,10 @@ const onlyY: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const onlyX: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
 interface Pos { container: Id | null; index: number; size: number }
+/** Scrolling while a card is held by the edge of what scrolls, for `aim`: close to it (a share of the box) and slow
+ * enough to aim (#831); the defaults are a fifth of the box and twice as fast, which a phone's narrow Board needs. */
+const EDGE_SCROLL = { threshold: { x: 0.05, y: 0.1 }, acceleration: 5 };
+
 /** Where a draggable or droppable sits, from the sortable data @dnd-kit keeps on each one. */
 function posOf(data: { current?: Record<string, unknown> | undefined } | undefined): Pos | null {
   const s = data?.current?.['sortable'] as { containerId: UniqueIdentifier; index: number; items: unknown[] } | undefined;
@@ -150,11 +154,13 @@ export const groupCollision: CollisionDetection = args => {
  * shows in the container it is over. `onMove(id, toContainer, toIndex)` fires once on drop, only when something moved;
  * toIndex is its index in that container after the move.
  */
-export function SortableGroups({ groups, onMove, name, groupName, overlay, children }: Shared & {
+export function SortableGroups({ groups, onMove, name, groupName, overlay, aim = false, children }: Shared & {
   groups: Groups;
   onMove: (id: Id, toContainer: Id, toIndex: number) => void;
   /** The container's name for the screen reader ("…in Doing"). */
   groupName: (container: Id) => string;
+  /** Scroll late and slowly at the edges (EDGE_SCROLL). */
+  aim?: boolean;
 }) {
   const sensors = useDndSensors(), [active, setActive] = useState<Id | null>(null), [ms, setMs] = useState(0);
   const [live, setLive] = useState<Groups | null>(null), g = live ?? groups;
@@ -179,7 +185,7 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, child
     const to = list.indexOf(id);
     if (c !== find(groups, id) || to !== groups[c]!.indexOf(id)) onMove(id, c, to);
   };
-  return <DndContext sensors={sensors} collisionDetection={groupCollision}
+  return <DndContext sensors={sensors} collisionDetection={groupCollision} autoScroll={aim ? EDGE_SCROLL : true}
     accessibility={{ announcements: announcements(name, groupName), screenReaderInstructions: INSTRUCTIONS }}
     onDragStart={({ active: a }) => { setMs(durMs()); setActive(sid(a.id)) }} onDragOver={over} onDragEnd={end}
     onDragCancel={() => { setActive(null); setLive(null) }}>
