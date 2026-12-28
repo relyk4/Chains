@@ -4,7 +4,7 @@ import type { CheckItem, Decision, DecStatus, Item, ItemType, Repeat, Level, Lin
 import { DEFAULT_ID, DUES, FLAGS, GCOL, GROUPS, ST_KEYS, TYPE_KEYS, CWMIN, CWMAX } from './gridCols';
 import type { GridView, GVFilt, TlLanes } from './types';
 import { PAL } from '../styles/palette';
-import { isoDay, MON, today, ymdNum } from '../../../shared/dates';
+import { bareDay, dayPair, isoDay, MON, monDay, today, yearDay, yearPair, ymdNum } from '../../../shared/dates';
 import { xrefOf } from '../../../shared/xref';
 import { CF, normCustom, normFields } from './fields';
 import { LINK_DEF, MAX_SP, statusDef } from '../../../shared/plan';
@@ -40,10 +40,15 @@ export const dn = (v: unknown): number | null => { if (!ISO.test(String(v ?? '')
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** Weekday names, Monday first (shared/dates weekday() numbering). */
 export const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-export const fd = (n: number) => { const d = new Date(n * 864e5); return MON[d.getUTCMonth()] + ' ' + d.getUTCDate() };
-/** fd(n), with its year when that isn't the year of `now` (#831). */
-export const fdy = (n: number, now: number) => { const y = dObj(n).getUTCFullYear(); return fd(n) + (y === dObj(now).getUTCFullYear() ? '' : ', ' + y) };
-export const fr = (a: number, b: number) => { const A = new Date(a * 864e5), B = new Date(b * 864e5); return a === b ? fd(a) : A.getUTCMonth() === B.getUTCMonth() ? `${fd(a)}–${B.getUTCDate()}` : `${fd(a)} – ${fd(b)}` };
+/** A day number as every date is written (#611): "Mar 7", with its year when it isn't the current one. */
+export const fd = (n: number) => monDay(isoDay(n));
+/** The two ends of a range in day numbers (shared/dates dayPair()). */
+export const fdPair = (a: number, b: number) => dayPair(isoDay(a), isoDay(b));
+const range = (day: typeof monDay, pair: typeof dayPair) => (a: number, b: number) => { const A = isoDay(a), B = isoDay(b); return a === b ? day(A) : A.slice(0, 7) === B.slice(0, 7) ? `${bareDay(A)}–${day(B).slice(4)}` : pair(A, B).join(' – ') };
+/** A range in day numbers: "Mar 2–20", "Mar 2 – Apr 3", with years as dayPair() has them. */
+export const fr = range(monDay, dayPair);
+/** fr() that always says its year: "Jan 1 – Jun 30, 2027", "Dec 17, 2026 – Dec 17, 2027". */
+export const frYear = range(yearDay, yearPair);
 /** "1 day", "3 days"; `many` for irregular plurals. */
 export const pl = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const days = (n: number) => pl(n, 'day');

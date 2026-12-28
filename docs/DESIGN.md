@@ -415,6 +415,15 @@ collapse (`i-chev-up`, `i-chev-down` to expand; `.qe.min` is the header
 alone), *Open in panel* (`i-panel`) and close, and drags the popover (`grab`
 cursor). No links, notes or actions: those stay in the drawer, one click away.
 
+### Timeline task picker `#tlpk`
+`surfaces/TimelinePick.tsx` (decision 240). A click on a milestone or external
+on the Gantt or the map's timeline opens a `.menu.qe.tlpk` popover under it: the
+question as its heading, the item and its count, a search box past 12 tasks,
+then `.pick` rows (`CheckRow`) under a `.fh` per feature. A ticked task of an
+external has a `Segmented` *Start* / *Finish*. A row that can't change is off and
+says why; when none can, a `.hint` under the count says so once. The handle that
+starts a drag (`.tlgrip`) is a small accent circle, shown on hover.
+
 ### Bulk bar `#bulk`
 `surfaces/Bulk.tsx` (decision 54). Floats at the foot of the window while items
 are picked: "N selected", then Status, Owner, Release and Dates (menus and

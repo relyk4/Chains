@@ -1,22 +1,21 @@
 // Leaving as the person signed in: signing out, and demo sign-in's switch to another sample person.
 import { auth } from './api';
+import { cell } from './cell';
 import { flushLayouts } from './dashboard';
 import { K, LS } from './prefs';
-import { flush, startOver, store, toast } from './store';
+import { flush, startOver, store, toast, unsaved } from './store';
 
-/** Saves what is still waiting while the server takes it as this person's. false: the save needs an answer first (the
- * conflict dialog). */
-async function settled(): Promise<boolean> {
+/** Plan edits couldn't be saved: whether to leave without them (LeaveUnsaved.tsx). what: the button's words. */
+export const leaveAsk = cell<{ what: string; go: () => void } | null>(null);
+
+/** Saves what is still waiting while the server takes it as this person's, then goes. A save that needs an answer first
+ * (the conflict dialog) stays; one that failed asks. */
+async function leave(what: string, go: () => void) {
   await Promise.all([flush(), flushLayouts()]);
-  return store.get().conflict === null;
+  if (store.get().conflict !== null) return;
+  if (unsaved()) leaveAsk.set({ what, go }); else go();
 }
-export async function signOut() {
-  if (!await settled()) return;
-  try { await auth.logout() } catch (e) { toast('Couldn\'t sign out: ' + (e as Error).message); return }
-  startOver();
-}
-export async function switchDemo(id: string) {
-  if (!await settled()) return;
-  LS.set(K.demo, id);
-  startOver();
-}
+export const signOut = () => leave('Sign out', () => {
+  auth.logout().then(() => startOver(), (e: Error) => toast('Couldn\'t sign out: ' + e.message));
+});
+export const switchDemo = (id: string) => leave('Switch person', () => { LS.set(K.demo, id); startOver() });

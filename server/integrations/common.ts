@@ -60,8 +60,9 @@ export function iterName(it: Dict): string {
 export interface Rec {
   key: string; url: string; title: string; type: string; status: string; status_category: string; assignee: string;
   due: string; start: string; done: string; parent_key: string; blocks: string[]; labels: string[]; release: string;
-  /** The sprint's name (#336); Jira only, with a sprint field set. */
-  sprint: string;
+  /** The sprint's name (#336), with a sprint field set, or GitLab's iteration; sprint_id: its id there as sprints.ext_id
+   * keeps it, when known. */
+  sprint: string; sprint_id?: string;
   /** The issue's description as plain text with light Markdown (#360); Jira only. */
   notes: string;
   /** Mapped Jira fields (#360) by plan field name: text, a number or a YYYY-MM-DD date; empty ones left out. */
