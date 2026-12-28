@@ -951,7 +951,25 @@ blocked chain lchain`, `reached`, `committed atrisk delivered`. The link tag
 `.tp` (`.FS .SS .FF .SF`, `.bk`) letters a link in its colour.
 
 ### Toast `.toast`
-A short message at the bottom (`toast(text)`). While saving fails, a lasting one (`.savealert`, role `alert`) sits at
+A short message at the bottom (`toast(text)`, or `toast(text, { label, run })` with one button), on Radix Toast
+(`ui/Toasts.tsx`, decision 283). It leaves after 4.2 seconds, 8 with a button. Time stands still for all of them
+while the pointer or the focus is on one. Each has a close button; a swipe to the right closes it too.
+
+- **At most three show.** A plain message takes the place of the plain one before it. One with a button stays until
+  its time is up or someone closes it: when three are up, the next message waits for a place.
+- **An error (`toast.err(text)`) gives way only to another error**, and never before it has shown.
+- **A message closed by a click keeps its place, empty, until the pointer leaves it** (half a second on a touch screen or
+  when it is the only one), so a second click never lands on the next Undo.
+- **Those with a button sit lowest, the oldest at the very bottom**, so a new message never moves the button someone
+  is reaching for.
+- **An Undo takes back its own change only.** By the time it is pressed others may have followed, so `run` puts back
+  what it changed, not the whole as it was, and says so when that can't be done any more.
+  Deletions in one list go through `trail()` (`model/trail.ts`): undone in any order, each goes back beside its
+  neighbours, and a link between two of them comes back with the last.
+- **Keyboard:** F8 goes to the newest message, from inside a dialog too, and closing it goes back. Esc closes a message
+  only while it has the focus; otherwise Esc is the page's.
+
+While saving fails, a lasting one (`.savealert`, role `alert`) sits at
 the top instead, over the side panels that cover the save dot, until a save gets through (#618).
 
 ### What's new `#news`, `.news-card` (`news.css`, #988)

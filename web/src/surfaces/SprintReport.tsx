@@ -32,7 +32,7 @@ export function SprintReportView({ sprint, x, today }: { sprint: Sprint; x: Spri
     // The log since the start says which sprints were renamed since (#746).
     Promise.all([versionBefore(plan, from), over !== null ? versionBefore(plan, over) : null, historySince(plan, from)])
       .then(([B, E, { rows }]) => { if (live) setGot({ key, B: B && underNow(B, sprintNow(rows, from)), E: E && over !== null ? underNow(E, sprintNow(rows, over)) : null }) })
-      .catch((e: Error) => { if (live) toast('Couldn\'t load the versions for the sprint report: ' + e.message) });
+      .catch((e: Error) => { if (live) toast.err('Couldn\'t load the versions for the sprint report: ' + e.message) });
     return () => { live = false };
   }, [plan, key, over, sprint.start, sprint.name]);
   const fresh = got?.key.startsWith(at) ? got : null;

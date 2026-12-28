@@ -45,7 +45,7 @@ export function ObjectivesPage() {
     let live = true;
     Promise.all([getLevel(team), api<Sprints>('GET', '/api/sprints?team=' + team)]).then(([level, cal]) => { if (live) setGot({ team, data: { team, level, cal }, err: '' }) }, (e: Error) => {
       if (!live) return;
-      setGot({ team, data: null, err: e.message }); toast('Couldn\'t load the team\'s periods: ' + e.message);
+      setGot({ team, data: null, err: e.message }); toast.err('Couldn\'t load the team\'s periods: ' + e.message);
     });
     return () => { live = false };
   }, [team, tries]);
@@ -59,7 +59,7 @@ export function ObjectivesPage() {
       if (got.team !== r.team_id) return;
       setGot({ team: r.team_id, data: { ...d, level: r }, err: '' }); objPick.set({ team: r.team_id, period: null });
       toast(`Objectives are now set per ${v === 'pi' ? 'PI' : v}. Objectives at other levels are kept.`);
-    }, (e: Error) => toast('Couldn\'t change the level: ' + e.message));
+    }, (e: Error) => toast.err('Couldn\'t change the level: ' + e.message));
   };
   return <ToolPage id="pio" className="pio-page" icon="flag" title="Objectives" titleId="pio-h" bodyClass="pio-content" wide end={<ChatButton module="objectives" room={team !== null && period ? `objectives:${team}:${period.key}` : null} />} bar={<div className="pio-picks">
       {teams.length > 1 && team !== null ? <Select id="pio-team" aria-label="Team" value={String(team)} options={teams.map(x => ({ v: String(x.id), l: x.name }))}

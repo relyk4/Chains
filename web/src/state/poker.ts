@@ -101,7 +101,7 @@ export async function joinSession(id: string) {
     pokerSession.set({ s, at: performance.now() });
     history.replaceState(null, '', '#poker=' + s.id);
     if (!store.get().v.poker) showPoker();
-  } catch (e) { toast('Couldn\'t join that session: ' + (e as Error).message); void poll() }
+  } catch (e) { toast.err('Couldn\'t join that session: ' + (e as Error).message); void poll() }
   later();
 }
 export async function newSession(name: string) {
@@ -182,7 +182,7 @@ export interface TeamDeck { id: string; name: string; cards: string[]; sp: (numb
 /** The team decks you can see, loaded when the session options or the decks dialog open. */
 export const pokerDecks = cell<TeamDeck[] | null>(null);
 export async function loadDecks() {
-  try { pokerDecks.set((await api<{ decks: TeamDeck[] }>('GET', '/api/poker/decks')).decks) } catch (e) { toast('Couldn\'t load the team decks: ' + (e as Error).message) }
+  try { pokerDecks.set((await api<{ decks: TeamDeck[] }>('GET', '/api/poker/decks')).decks) } catch (e) { toast.err('Couldn\'t load the team decks: ' + (e as Error).message) }
 }
 /** Add a deck (id null) or change one; true when it saved. */
 export async function saveDeck(id: string | null, d: { name: string; cards: string[]; sp: (number | null)[] }) {
@@ -191,7 +191,7 @@ export async function saveDeck(id: string | null, d: { name: string; cards: stri
     toast(id ? `Deck "${d.name}" saved.` : `Deck "${d.name}" added. Pick it under Deck.`);
     await loadDecks();
     return true;
-  } catch (e) { toast('Couldn\'t save the deck: ' + (e as Error).message); return false }
+  } catch (e) { toast.err('Couldn\'t save the deck: ' + (e as Error).message); return false }
 }
 /** Delete a deck. */
 export async function deleteDeck(d: TeamDeck) {

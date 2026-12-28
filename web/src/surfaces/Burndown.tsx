@@ -33,7 +33,7 @@ export function useBurn(sprint: SprintSpan | null, today: string, unit: BurnUnit
     if (!plan || !start) return;
     let live = true;
     historySince(plan, localStart(start)).then(r => { if (live) setGot({ key, ...r }) })
-      .catch((e: Error) => { if (live) toast('Couldn\'t load the plan\'s history for the burndown: ' + e.message) });
+      .catch((e: Error) => { if (live) toast.err('Couldn\'t load the plan\'s history for the burndown: ' + e.message) });
     return () => { live = false };
   }, [plan, key, start]);
   const fresh = got?.key.startsWith(at) ? got : null;
