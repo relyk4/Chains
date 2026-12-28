@@ -21,9 +21,9 @@ function Paint({ id, fill, down }: { id: string; fill: RmShown['fill']; down?: b
 const paintOf = (id: string, fill: RmShown['fill']) => fill === 'hatch' || fill === 'fade' ? { fill: `url(#${id})` } : undefined;
 
 /** A label's lines: the name, a marker's second line, the dates when shown. */
-function lines(e: RmShown, withSub: boolean) {
+function lines(e: RmShown, withSub: boolean, name = chartName(e)) {
   const out: [string, string][] = [];
-  if (e.label) out.push(['n', chartName(e)]);
+  if (name) out.push(['n', name]);
   const sub = withSub ? subLine(e) : '';
   if (sub) out.push(['s', sub]);
   if (e.dates) out.push(['d', rmWhen(e)]);
@@ -36,9 +36,9 @@ function Lines({ ls, x, cy, lh, cls, anchor }: { ls: [string, string][]; x: numb
   return <>{ls.map(([k, t], i) => <text key={k} className={`${cls} rm-t-${k}${at}`} x={x} y={cy + (i - (ls.length - 1) / 2) * lh}>{t}</text>)}</>;
 }
 
-/** A bar w by h: its outline (arrow, box or rounded), fill, RAG dot and name where it goes. */
-export function BarBody({ e, w, h, lp, uid }: { e: RmShown; w: number; h: number; lp: RmLabelAt; uid: string }) {
-  const tip = barTip(e.shape, h, w), k = labelScale(h), lh = RMS.LH * k, pid = uid + 'p', ls = lines(e, false);
+/** A bar w by h: its outline (arrow, box or rounded), fill, RAG dot and name where it goes, as far as it fits (name). */
+export function BarBody({ e, name, w, h, lp, uid }: { e: RmShown; name: string; w: number; h: number; lp: RmLabelAt; uid: string }) {
+  const tip = barTip(e.shape, h, w), k = labelScale(h), lh = RMS.LH * k, pid = uid + 'p', ls = lines(e, false, name);
   const two = lp === 'in' && ls.length > 1 && h >= 2 * lh + 4, inner = lp === 'in' ? (two ? ls : ls.slice(0, 1)) : [];
   const under = lp === 'in' && !two ? ls.slice(1) : [];
   const fs = k > 1 ? { fontSize: `${k}em` } : undefined, f = e.fill ?? 'solid';
@@ -46,6 +46,7 @@ export function BarBody({ e, w, h, lp, uid }: { e: RmShown; w: number; h: number
     : <polygon className={cls} points={`0,0 ${w - tip},0 ${w},${h / 2} ${w - tip},${h} 0,${h}`} style={style} />;
   const r = Math.min(7, h / 2 - 2);
   return <>
+    {name === e.label ? null : <title>{e.label}</title>}
     <Paint id={pid} fill={f} />
     {outline('rm-shape', paintOf(pid, f))}
     {/* How much of a linked bar's work is done (#571): a strip along its foot, cut to its outline. */}
@@ -100,10 +101,10 @@ export function MarkBody({ e, s, lp, lx, flip, uid }: { e: RmShown; s: number; l
   </>;
 }
 
-/** A note: its text at its size, from its left. */
-export function TextBody({ e, w, h }: { e: RmShown; w: number; h: number }) {
-  return <><rect className="rm-hit" x={-2} y={0} width={w + 4} height={h} />
-    <text className="rm-tx" x={0} y={h / 2} style={{ fontSize: e.h ?? RM_SIZE.text[2] }}>{e.label}</text></>;
+/** A note: its text at its size, from its left, as far as it fits (text). */
+export function TextBody({ e, text, w, h }: { e: RmShown; text: string; w: number; h: number }) {
+  return <>{text === e.label ? null : <title>{e.label}</title>}<rect className="rm-hit" x={-2} y={0} width={Math.max(0, w + 4)} height={h} />
+    <text className="rm-tx" x={0} y={h / 2} style={{ fontSize: e.h ?? RM_SIZE.text[2] }}>{text}</text></>;
 }
 
 /** A line's dashes for its style, in proportion to its width. */
