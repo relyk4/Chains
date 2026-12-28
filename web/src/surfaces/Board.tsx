@@ -13,7 +13,6 @@ import { GRP_ORDER, grpFlagT, grpLate, grpOrderOk, grpRisk, grpSay, setGrpDate }
 import type { Computed } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { statuses, type PStatus } from '../model/statuses';
-import { calNames } from '../state/planCal';
 import { singleKeys } from '../state/shortcuts';
 import { calNames, sprintLbl } from '../state/planCal';
 import { canEdit, mutate, setView, store, toast } from '../state/store';
