@@ -5,14 +5,16 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { initials } from '../model/compute';
 import { ago, toast } from '../state/store';
-import { peopleAll, peoplePage, ROLE_LABEL, setTeams, type People as P, type Person, type Team } from '../state/team';
+import { editPerson, peopleAll, peoplePage, ROLE_LABEL, roleLeads, setTeams, type People as P, type Person, type Team } from '../state/team';
 import { Count, IconButton } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { Checkbox, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Skeleton } from '../ui/parts';
+import { Check } from '../ui/menus';
+import { RowMenu, Skeleton } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { whoColor } from './OooMonth';
+import { PrivChip, withGrant } from './Privileges';
 
 /** People the picker shows at first; Show more adds as many, up to the server's page limit. */
 const STEP = 25, MAX = 200;
@@ -50,9 +52,12 @@ export function Members({ t, data, onAdd, back, onLeft }: { t: Team; data: P; on
     {err ? <p className="ferr" role="alert">{err}</p> : !list ? <Skeleton label="Loading" /> : !list.length ? <p className="hint" id="pt-mem-none">No one on this team yet.</p>
       : <ul className="pt-list" id="pt-mem-list">{list.map(p => <li key={p.id} className="pt-row" data-member={p.id}>
         <span className="pt-who"><Avatar p={p} /><span className="pt-nm"><span className="pt-name">{nameOf(p)}{p.id === me.id ? <span className="pt-self"> (you)</span> : null}</span>
-          <span className="pt-meta">{p.last_seen ? `Seen ${ago(p.last_seen)}` : 'Never signed in'}</span></span><RoleChip p={p} /></span>
+          <span className="pt-mm-2"><PrivChip p={p} data={data} /><span className="pt-meta">{p.last_seen ? `Seen ${ago(p.last_seen)}` : 'Never signed in'}</span></span></span><RoleChip p={p} /></span>
+        <span className="pt-mem-act">{p.can.includes('privs') ? <RowMenu id={'pt-mm-' + p.id} className="pt-mo" label={`Privileges of ${nameOf(p)}`} tip="Privileges">
+          <Check id={'pt-mm-sp-' + p.id} checked={roleLeads(p.role, p.team_id, t.id) || !!p.privs?.some(g => g.team_id === t.id)} disabled={roleLeads(p.role, p.team_id, t.id)} tip={roleLeads(p.role, p.team_id, t.id) ? 'Comes with their role' : `Create, edit, delete, start and close ${t.name}'s sprints`}
+            onSelect={() => { editPerson(p, { privs: withGrant(p.privs ?? [], t.id, !p.privs?.some(g => g.team_id === t.id)) }).catch((e: Error) => toast(e.message)) }}>Manage sprints</Check></RowMenu> : null}
         {!t.follows && p.can.includes('team') ? <IconButton icon="x" className="sm quiet" data-rm={p.id} label={`Remove ${nameOf(p)} from ${t.name}`} tip="Remove from team"
-          onClick={() => { if (losesPm(p, me)) setAsk(true); else remove(p) }} /> : <span></span>}
+          onClick={() => { if (losesPm(p, me)) setAsk(true); else remove(p) }} /> : null}</span>
         {ask && p.id === me.id ? <div className="pt-ask" role="alert"><span className="hint">{`You'll lose PM access to ${t.name}.`}</span><span className="grow"></span>
           <button className="btn sm quiet" onClick={() => setAsk(false)}>Cancel</button>
           <button className="btn sm danger" id="pt-rm-me" onClick={() => { setAsk(false); remove(p) }}>Remove me</button></div> : null}

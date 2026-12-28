@@ -3,7 +3,7 @@
 import { isoDay } from '../../../shared/dates';
 import { compute, groupOf, groupRows, inTop, prioPut, ROOT, rowOrder, rowsVisible } from './compute';
 import { dn } from './core';
-import type { Computed, Item, Plan } from './types';
+import type { Computed, Item, ItemType, Plan } from './types';
 
 /** Moves an item's target start and end (startBy, due) by n days, as the bulk bar's Shift does; an external that
  * follows another plan (xref) keeps its dates. */
@@ -49,6 +49,40 @@ export function placeMark(S: Plan, C: Computed, id: string, g: string | null, k:
   }
   if (g === null) { if (it.type === 'ms') S.msCollapsed = false; else S.extCollapsed = false }
   for (let a = g && g !== ROOT ? C.map[g] : undefined; a; a = C.map[a.parent!]) a.collapsed = false;
+}
+/** The items task, feature, milestone or external it can go in, in plan order: a task's features, a feature's objectives;
+ * for a milestone or external ("Show under") its top section (''), between objectives (ROOT), any objective or feature. */
+export function parentsOf(C: Computed, t: ItemType, ms = t === 'ms'): { id: string; lvl: number; name: string }[] {
+  const objs = (C.kids.root || []).filter(n => n.type === 'obj'), nm = (n: Item) => `${C.lbl[n.id]} ${n.name || 'Untitled'}`, fs = (o: Item) => (C.kids[o.id] || []).filter(n => n.type === 'feat');
+  if (t === 'obj') return [];
+  if (t === 'feat') return objs.map(o => ({ id: o.id, lvl: 0, name: nm(o) }));
+  if (t === 'task') return objs.flatMap(fs).map(f => ({ id: f.id, lvl: 0, name: nm(f) }));
+  return [{ id: '', lvl: 0, name: `${ms ? 'Milestones' : 'External dependencies'} section (top)` }, { id: ROOT, lvl: 0, name: 'Between objectives' }, ...objs.flatMap(o => [{ id: o.id, lvl: 0, name: nm(o) }, ...fs(o).map(f => ({ id: f.id, lvl: 1, name: nm(f) }))])];
+}
+/** The parents every one of these items can go in: none when their kinds differ, other than milestones and externals. */
+export function parentsOfAll(C: Computed, ids: readonly string[]) {
+  const ts = [...new Set(ids.flatMap(id => C.map[id]?.type ?? []))], t = ts[0]; if (!t || ts.length > 1 && !ts.every(x => x === 'ms' || x === 'ext')) return [];
+  return parentsOf(C, t).map(p => p.id === '' && ts.length > 1 ? { ...p, name: 'Their sections (top)' } : p);
+}
+/** The one of parentsOf() an item is in now. */
+export const parentNow = (it: Item) => it.type === 'ms' || it.type === 'ext' ? groupOf(it) ?? '' : it.parent ?? '';
+/** Puts an item last in group p (one of parentsOf()), and opens it. A milestone or external going back to its top
+ * section keeps its order there (#175). */
+export function setParent(S: Plan, C: Computed, id: string, p: string) {
+  const it = C.map[id]!;
+  if (it.type === 'ms' || it.type === 'ext') {
+    const g = p === '' ? null : p, at = S.items.indexOf(it);
+    placeMark(S, C, id, g, g === null ? S.items.filter((n, i) => n.type === it.type && inTop(n) && i < at).length : markRows(C, id, g).length); return;
+  }
+  placeItem(S, C, id, p, null);
+  for (let a = C.map[p]; a; a = C.map[a.parent!]) a.collapsed = false;
+}
+/** Where Move up (-1) or down (1) puts a task or feature from the end of its group: last in the parent before, first in the
+ * one after (#565); null past the plan's ends. */
+export function stepOut(C: Computed, id: string, dir: number): { p: string; ref: string | null; after: boolean } | null {
+  const it = C.map[id]!, ps = parentsOf(C, it.type), to = it.type === 'task' || it.type === 'feat' ? ps[ps.findIndex(x => x.id === it.parent) + dir] : undefined; if (!to) return null;
+  const ks = (C.kids[to.id] || []).filter(n => n.type === it.type), k = dir > 0 ? ks[0] : ks[ks.length - 1];
+  return { p: to.id, ref: k?.id ?? null, after: dir < 0 };
 }
 /** What deleting id removes, and the milestones and externals shown under it that go back to their top section. */
 export function delPlan(S: Plan, id: string) {
