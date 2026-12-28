@@ -109,7 +109,7 @@ export async function openRetro(id: string) {
   } catch (e) {
     // The server answers the same for a retro that's gone and one of another team (decisions 100, 219), so this names both.
     if (e instanceof ApiError && e.status === 404) toast('You can\'t open that retro: it\'s for a team you\'re not on, or it was deleted. Ask its facilitator to start one for Anyone signed in, or an admin to add you to the team.', { label: 'Your retros', run: showRetros });
-    else toast('Couldn\'t open that retro: ' + (e as Error).message);
+    else toast.err('Couldn\'t open that retro: ' + (e as Error).message);
     void poll();
   }
   later();
@@ -123,7 +123,7 @@ export async function newRetro(f: ({ name: string; team_id: number | null } | { 
 /** A new board with another's columns and colours, for the same team (#394); you land on it. */
 export async function cloneRetro(id: string) {
   try { await newRetro({ clone: id }); toast('Board cloned. Copy the link to bring people in.') }
-  catch (e) { toast('Couldn\'t clone the retro: ' + (e as Error).message) }
+  catch (e) { toast.err('Couldn\'t clone the retro: ' + (e as Error).message) }
 }
 export async function leaveRetro() {
   const cur = retroBoard.get(); if (!cur) return;
@@ -170,7 +170,7 @@ export async function archiveRetro(id: string, on: boolean) {
     const b = await api<Board>('POST', base(id) + '/archive', { on });
     if (retroBoard.get()?.b.id === id) newer(b);
     toast(on ? 'Retro archived.' : 'Retro back under Finished.');
-  } catch (e) { toast('Couldn\'t archive the retro: ' + (e as Error).message) }
+  } catch (e) { toast.err('Couldn\'t archive the retro: ' + (e as Error).message) }
   void poll();
 }
 /** Delete a finished retro for good. */
@@ -187,16 +187,21 @@ export const retroTemplates = () => api<{ templates: Template[] }>('GET', '/api/
 export async function saveTemplate(name: string) {
   const cur = retroBoard.get(); if (!cur) return false;
   try { await api('POST', base(cur.b.id) + '/template', { name }); toast(`Saved as the template "${name}".`); return true }
-  catch (e) { toast('Couldn\'t save the template: ' + (e as Error).message); return false }
+  catch (e) { toast.err('Couldn\'t save the template: ' + (e as Error).message); return false }
 }
 export async function deleteTemplate(t: Template) {
   try { await api('DELETE', '/api/retros/templates/' + encodeURIComponent(t.id), {}); toast(`Template "${t.name}" deleted.`); return true }
-  catch (e) { toast('Couldn\'t delete the template: ' + (e as Error).message); return false }
+  catch (e) { toast.err('Couldn\'t delete the template: ' + (e as Error).message); return false }
 }
 /** Make the action a task on the plan, with an Undo that takes it back out. */
 export async function makeTask(id: string, f: { plan: string; feature: string; owner: string }, planName: string) {
-  if (!await planReady(f.plan) || !await act(card(id) + '/task', f)) return false;
-  toast(`Task added to ${planName}.`, { label: 'Undo', run: () => { void act(card(id) + '/task', {}, 'DELETE').then(ok => { if (ok) toast('Task removed.') }) } });
+  const board = retroBoard.get()?.b.id;
+  if (!board || !await planReady(f.plan) || !await act(card(id) + '/task', f)) return false;
+  // The retro it came from, which may not be the one open by then.
+  toast(`Task added to ${planName}.`, { label: 'Undo', run: () => void api<Board>('DELETE', base(board) + card(id) + '/task', {}).then(b => {
+    if (retroBoard.get()?.b.id === board) newer(b);
+    toast('Task removed.');
+  }, (e: Error) => toast.err('Couldn\'t take the task out again: ' + e.message)) });
   return true;
 }
 

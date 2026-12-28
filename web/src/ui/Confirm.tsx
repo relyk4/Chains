@@ -9,6 +9,8 @@ import { Ico } from './Icon';
  * Cancel, the menu's button behind it, then the menu's first item. Until the next press, repeats do nothing. */
 let holding = false;
 document.addEventListener('keydown', e => { if (!e.repeat) holding = false; else if (holding) { e.preventDefault(); e.stopPropagation() } }, true);
+// The same for the press itself: a list's choice is picked on keydown, and its keypress lands on Cancel (#1030).
+document.addEventListener('keypress', e => { if (holding) e.preventDefault() }, true);
 
 /** id: the start of every id in it: -dlg, -h, -err and, unless okId says another, -ok. children: what goes and what stays. */
 export function Confirm({ id, okId = id + '-ok', title, icon, ok, danger, run, onClose, children }: {
@@ -20,7 +22,7 @@ export function Confirm({ id, okId = id + '-ok', title, icon, ok, danger, run, o
   const go = () => {
     setBusy(true); setErr('');
     run().then(close, (e: Error) => {
-      if (!no.current) { toast(e.message); close(); return }
+      if (!no.current) { toast.err(e.message); close(); return }
       setErr(e.message); setBusy(false); no.current.focus(); // the pressed button was off meanwhile and lost the focus
     });
   };

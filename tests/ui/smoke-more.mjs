@@ -881,9 +881,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const say = /Couldn't check for other people's changes: list broke/;
     w.fetch = (u, o) => /api\/plans(\?|$)/.test(String(u)) && !(o && o.method && o.method !== 'GET') ? Promise.resolve(new Response(JSON.stringify({error: 'list broke'}), {status: 500, headers: {'Content-Type': 'application/json'}})) : f0(u, o);
     await check();
-    ok(say.test($('#toast').textContent) && !$('#toast').hidden, 'a check for others\' changes that fails says why');
-    await until(() => $('#toast').hidden, 'the toast to hide', undefined, 4200); await check();
-    ok($('#toast').hidden, 'and says it only once');
+    ok(say.test($('#toast')?.textContent), 'a check for others\' changes that fails says why');
+    await until(() => !$('#toast'), 'the toast to go', undefined, 4200); await check();
+    ok(!$('#toast'), 'and says it only once');
     w.fetch = f0}
 
   // Account menu: name and theme are per browser, outside the plan
@@ -1325,6 +1325,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const say = $('#toast')?.textContent ?? '', got = (await task(me.id)).status;
       ok(!dlg() && got === other[1] && say.includes(other[0]), `picking a status there sets it and says so (${got}: ${say})`);
       $('#undo').click(); await settle(); ok((await task(me.id)).status === me.status, 'and Undo puts it back');
+      $('#toast-act').click(); await settle(); ok((await task(me.id)).status === me.status && /changed since/.test($('#toast').textContent), 'the message\'s own Undo then takes nothing else back, and says so (#1006): ' + $('#toast').textContent);
       // Typing to reach a step: a second Enter takes the value it has now, a held one takes nothing, and a new link waits for a choice.
       {const to = async w => {$('#srch-box').click(); await settle(); setv(box(), me.name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); setv(box(), w); await settle(); key('Enter', {}, box()); await settle()}, now = async () => {const t = await task(me.id); return JSON.stringify([t.status, t.owner, t.sprint, t.deps])}, was = await now(), left = [];
         for (const w of ['owner', 'status', 'sprint', 'link']) {await to(w); key('Enter', {repeat: true}, box()); await settle(); const held = !!dlg(); key('Enter', {}, box()); await settle(); left.push([w, held, !!dlg(), await now() === was]); if (dlg()) {key('Escape', {}, box()); await settle()}}
@@ -1726,8 +1727,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // Jira's own Blocked on an issue with a description: after the plan is opened again, nothing new is "up to date" (#854 review).
     await open(back); await put(S => {S.sync.scope = 'project = PLAT'; S.items.find(i => i.key === 'PLAT-12').notes = ''}); status = 'Blocked'; await open(pid); await planSet(); $('#dr [data-sa=now]').click(); await saved();
     // Opening the plan pulls by itself; it would toast "1 updated" if it thought something changed.
-    const said = $('#toast').textContent; await open(back); {const n = pulls; await open(pid); await until(() => pulls > n, 'the pull on opening the plan'); await saved()}
-    ok(said === 'Up to date with Jira.' && !$('#toast').textContent.includes('updated') && (await api('plans/' + pid)).data.items.find(i => i.key === 'PLAT-12').synced.blocked === true, 'a Blocked that Jira brought is not an update at every sync: ' + [said, $('#toast').textContent].join(' | '));
+    const said = $('#toast')?.textContent, late = () => $('#toast')?.textContent ?? ''; await open(back); {const n = pulls; await open(pid); await until(() => pulls > n, 'the pull on opening the plan'); await saved()}
+    ok(said === 'Up to date with Jira.' && !late().includes('updated') && (await api('plans/' + pid)).data.items.find(i => i.key === 'PLAT-12').synced.blocked === true, 'a Blocked that Jira brought is not an update at every sync: ' + [said, late()].join(' | '));
     w.fetch = realFetch; await open(back)}
 
   // Undo and the L key reach the page when no field has focus
@@ -1786,7 +1787,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#dec-arch').click(); await settle();
     $('#dec-del').click(); await settle(); $('#dec-del').click(); await settle(); await saved();
     ok(!(await mplan()).data.decisions?.some(x => x.id === decId) && $('#toast-act'), 'Delete asks for a second click, then offers Undo');
-    $('#toast-act').click(); await settle(); await saved();
+    // A later message, then another Undo, leave the first Undo there; each takes back its own change (#1006).
+    {const ts = () => $$('.toast').map(t => t.querySelector('.toast-m').textContent), un = t => $$('.toast').find(x => x.textContent.startsWith(t)).querySelector('.toast-act'), decs = async () => (await mplan()).data.decisions?.map(x => x.title) ?? [];
+      $('#dec-add').click(); await settle(); setv($('#dec-title'), 'Second thoughts'); await settle(); $('#dec-del').click(); await settle(); $('#dec-del').click(); await settle();
+      $('#acct-btn').click(); await settle(); $('#me').dispatchEvent(new w.Event('change', {bubbles: true})); await settle(); $('#acct-btn').click(); await settle();
+      ok(ts().length === 3 && /^Deleted Use the vendor/.test(ts()[0]) && /^Deleted Second/.test(ts()[1]) && /^Name saved/.test(ts()[2]), 'two Undos and a later message show together: ' + ts().join(' | '));
+      un('Deleted Second').click(); await settle(); await saved();
+      ok((await decs()).join() === 'Second thoughts', 'one Undo puts back its own decision only: ' + (await decs()).join());
+      w.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await settle();
+      ok(ts().length === 2 && ts()[0].startsWith('Deleted Use'), 'Esc elsewhere on the page takes no message away: ' + ts().join(' | '));
+      $('#dec-del').click(); await settle(); $('#dec-del').click(); await settle(); $('#toast .toast-x').click(); await settle();
+      ok(ts().length === 2, 'a message can be closed')}
+    $$('.toast').find(x => x.textContent.startsWith('Deleted Use')).querySelector('.toast-act').click(); await settle(); await saved();
     ok((await mplan()).data.decisions?.[0]?.id === decId && $('#dec-title')?.value === 'Use the vendor feed', 'Undo puts the decision back where it was');
     $('#dec-links [data-go]').click(); await settle();
     ok(!$('#decs') && $('#f-decs [data-dec-open]')?.textContent === 'Use the vendor feed', 'a linked item opens in the plan, and its editor lists the decision');
@@ -1930,7 +1942,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
     const asks = !!$(`[data-rm-lr="${lane.id}"]`) && $(`[data-rm-ldel="${lane.id}"]`).textContent === 'Click again to delete';
     $(`[data-rm-ldel="${lane.id}"]`).click(); await settle();
-    const seen = asks && !$('#toast').hidden && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
+    const seen = asks && $('#toast') && !$('#toast').closest('[aria-hidden]') && !$(`[data-rm-lr="${lane.id}"]`);
     $('#toast-act').dispatchEvent(new w.MouseEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); $('#toast-act').click(); await settle(); await saved();
     const r1 = (await mplan()).data.roadmap;
     ok(seen && $('#rm-lanes') && $(`[data-rm-lr="${lane.id}"]`) && r1.lanes.length === r0.lanes.length && r1.entries.length === r0.entries.length,

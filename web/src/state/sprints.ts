@@ -80,7 +80,7 @@ async function jiraFor(team: number): Promise<JiraSync | null> {
     type GlPending = Omit<JiraPending, 'jira'> & { gitlab: string | number };
     const g = await api<Omit<JiraSync, 'source' | 'board_id' | 'pending'> & { scope: string | null; pending: GlPending[] }>('GET', '/api/integrations/gitlab/sprints?team=' + team);
     return g.scope ? { ...g, source: 'gitlab', board_id: g.scope, pending: g.pending.map(({ gitlab, ...p }) => ({ ...p, jira: gitlab })) } : null;
-  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast(`Couldn't load the ${from} sprint sync: ` + (e as Error).message); return null }
+  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) toast.err(`Couldn't load the ${from} sprint sync: ` + (e as Error).message); return null }
 }
 
 let asked = 0;
@@ -97,7 +97,7 @@ async function loadSprints(): Promise<void> {
     list.team_id !== null ? jiraFor(list.team_id) : null]);
   if (n === asked) { capTable.set(t); perPerson.set(v); jiraSync.set(j?.board_id ? j : null) }
 }
-const reload = () => { loadSprints().catch((e: Error) => toast('Couldn\'t load the sprints: ' + e.message)) };
+const reload = () => { loadSprints().catch((e: Error) => toast.err('Couldn\'t load the sprints: ' + e.message)) };
 people.subscribe(reload);
 calPick.subscribe(reload);
 // An OOO change moves OOO days and flags (#106).
@@ -111,7 +111,7 @@ async function send<T>(method: string, url: string, body: unknown, what: string)
   try { out = await api<T>(method, url, body) } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 409 || e.body.error !== 'conflict') throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
-    toast(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
+    toast.err(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
   }
   await loadSprints();
   return out;
@@ -163,7 +163,7 @@ function patchRow(s: Sprint, r: CapRow, body: Partial<Record<'planned_sp' | 'com
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409) throw e;
       const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
-      toast(`${by} changed ${r.name}'s SP just now, so your change wasn't saved. Showing theirs.`);
+      toast.err(`${by} changed ${r.name}'s SP just now, so your change wasn't saved. Showing theirs.`);
     }
   };
   const p = (rowQueue.get(key) ?? Promise.resolve()).then(run, run);
@@ -184,7 +184,7 @@ export const editPi = (p: Pi, f: PiFields) => change('PATCH', '/api/pis/' + p.id
 export const deletePi = (p: Pi) => change('DELETE', '/api/pis/' + p.id, { rev: p.rev }, p.name);
 /** Copy the planned SP set by hand in the sprint before `s`. from: that sprint; n: how many people's changed here; undo:
  * puts each back (auto rows to auto), unless someone has changed it since. */
-export async function copyForward(s: Sprint): Promise<{ from: string; n: number; undo: () => Promise<void> }> {
+export async function copyForward(s: Sprint): Promise<{ from: string; n: number; undo: () => Promise<number> }> {
   const url = '/api/capacity?sprint=' + s.id, was = await api<CapTable>('GET', url), now = await api<CapTable & { copied_from: number }>('POST', `/api/capacity/${s.id}/copy`, {});
   const same = (a: CapRow, b: CapRow) => a.planned_sp === b.planned_sp && a.planned_auto === b.planned_auto;
   const moved = now.rows.flatMap(r => { const w = was.rows.find(x => x.person_id === r.person_id); return w && !same(w, r) ? [{ w, r }] : [] });
@@ -193,7 +193,9 @@ export async function copyForward(s: Sprint): Promise<{ from: string; n: number;
     from: sprints.get()?.sprints.find(x => x.id === now.copied_from)?.name ?? 'the sprint before', n: moved.length,
     undo: async () => {
       const cur = (await api<CapTable>('GET', url)).rows;
-      await Promise.all(moved.map(async ({ w, r }) => { const c = cur.find(x => x.person_id === r.person_id); if (c && same(c, r)) await setSp(s, c, 'planned_sp', w.planned_auto ? null : w.planned_sp) }));
+      const mine = moved.flatMap(({ w, r }) => { const c = cur.find(x => x.person_id === r.person_id); return c && same(c, r) ? [{ w, c }] : [] });
+      await Promise.all(mine.map(({ w, c }) => setSp(s, c, 'planned_sp', w.planned_auto ? null : w.planned_sp)));
+      return moved.length - mine.length;
     },
   };
 }

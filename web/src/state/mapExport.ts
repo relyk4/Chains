@@ -138,9 +138,9 @@ export async function exportPng(light: boolean) {
   const r = await mapImage(light);
   if (typeof r === 'string') { toast(r); return }
   const s = pngScale(r.w, r.h);
-  if (s === null) { toast(TOO_BIG); return }
+  if (s === null) { toast.err(TOO_BIG); return }
   const blob = await slice(r.img, [[0, r.w]], 0, r.h, s);
-  if (!blob) { toast(TOO_BIG); return }
+  if (!blob) { toast.err(TOO_BIG); return }
   download(fname() + '.png', blob, 'image/png');
   if (s < 2) toast(`The map is large, so the image is at ${Math.round(s * 100) / 100}× instead of 2×. For a sharper copy, export it as a PDF.`);
 }
@@ -196,7 +196,7 @@ export async function exportPdf() {
       // Print at 2× the page's pixels so text stays sharp on paper.
       const blob = await slice(r.img, xs, ys[i - 1]!, ys[i]! - ys[i - 1]!, 2 * s);
       if (undoPrint !== done) return;
-      if (!blob) { done(); toast(FAIL); return }
+      if (!blob) { done(); toast.err(FAIL); return }
       const u = URL.createObjectURL(blob); urls.push(u);
       const pg = document.createElement('section'); pg.className = 'pm-page';
       const hd = document.createElement('h1'); hd.textContent = head;
@@ -205,7 +205,7 @@ export async function exportPdf() {
     }
   }
   document.body.append(box);
-  try { await Promise.all(imgs.map(i => i.decode())) } catch { done(); toast(FAIL); return }
+  try { await Promise.all(imgs.map(i => i.decode())) } catch { done(); toast.err(FAIL); return }
   document.head.append(page); document.documentElement.classList.add('pmap');
   addEventListener('afterprint', done); mq.addEventListener('change', onMq);
   print();
