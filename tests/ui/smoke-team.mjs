@@ -551,16 +551,21 @@ try {
     ok($('#ooo-one'), 'a worked federal day can be booked like any working day'); $('#ooo-cancel').click(); await settle();
     fc().querySelector('button').click(); await settle();
     ok($('#hb-act')?.textContent === 'Took this day off after all', 'its pop-up offers to take it off after all'); $('#hb-act').click(); await settle();
-    // Inside someone's time off the holiday keeps its chip, over their block (#589)
-    const day = k => new Date(Date.parse(fd) + k * 864e5).toISOString().slice(0, 10), o = await api(SAM, 'POST', 'ooo', {start: day(-3), end: day(1), note: 'Long weekend'}); await A.refresh();
-    const sc = A.row(ids[SAM]).querySelector(`td[data-date="${fd}"]`);
-    ok(sc.dataset.fed === 'booked' && sc.querySelector('.hb-c')?.getAttribute('aria-label').endsWith('Sam Member: booked as Holiday. Details') && A.block(ids[SAM], 'Long weekend'), 'a federal holiday inside time off still shows HOL and opens its details');
-    // A refusal over it writes its days as the page does, and goes once the days change.
-    {const S = await page(SAM, html); S.$('#cal-btn').click(); await settle(); S.$('#ooo-add').click(); await settle();
-      S.commit(S.$('#ooo-start'), day(1)); await settle(); S.commit(S.$('#ooo-end'), day(2)); await settle(); S.$('#ooo-save').click(); await until(() => S.$('#ooo-err'), 'the overlap to be refused');
+    // Inside someone's time off the holiday keeps its chip, over their block (#589). The month's third Monday, and Pat,
+    // who has no start date: a holiday before a person starts isn't theirs, and Sam starts in March.
+    const at = k => days[days.indexOf(mon) + 14 + k], o = await api(PAT, 'POST', 'ooo', {start: at(-3), end: at(1), note: 'Long weekend'}); await A.refresh();
+    const sc = A.row(ids[PAT]).querySelector(`td[data-date="${at(0)}"]`);
+    ok(sc.dataset.fed === 'booked' && sc.querySelector('.hb-c')?.getAttribute('aria-label').endsWith('Pat Manager: booked as Holiday. Details') && A.block(ids[PAT], 'Long weekend'), 'a federal holiday inside time off still shows HOL and opens its details');
+    {const S = await page(PAT, html); S.$('#cal-btn').click(); await settle(); S.$('#plan-zoom [data-zoom=month]').click(); await settle(); await toMonth(S, workMonth);
+      S.row(ids[PAT]).querySelector(`td[data-date="${at(0)}"] .hb-c`).click(); await settle();
+      ok(/^Pat has time off covering .+\. To mark it worked, change the time off first\.$/.test(S.$('#hb-why')?.textContent) && !S.$('#hb-act'), 'its pop-up says to change the time off first, and offers no Worked this day: ' + S.$('#hb-why')?.textContent);
+      S.$$('.hb-pop button').find(x => x.textContent === 'Close').click(); await settle();
+      // A refusal over it writes its days as the page does, and goes once the days change.
+      S.$('#ooo-add').click(); await settle();
+      S.commit(S.$('#ooo-start'), at(1)); await settle(); S.commit(S.$('#ooo-end'), at(2)); await settle(); S.$('#ooo-save').click(); await until(() => S.$('#ooo-err'), 'the overlap to be refused');
       ok(/^That overlaps time off already booked, [A-Z][a-z]{2} \d+ to [A-Z][a-z]{2} \d+, \d{4}$/.test(S.$('#ooo-err').textContent), 'an overlap names the days in words: ' + S.$('#ooo-err').textContent);
-      S.commit(S.$('#ooo-end'), day(3)); await settle(); ok(!S.$('#ooo-err'), 'and changing the days takes the message away'); S.close()}
-    await api(SAM, 'DELETE', 'ooo/' + o.id, {}); await A.refresh();
+      S.commit(S.$('#ooo-end'), at(3)); await settle(); ok(!S.$('#ooo-err'), 'and changing the days takes the message away'); S.close()}
+    await api(PAT, 'DELETE', 'ooo/' + o.id, {}); await A.refresh();
     ok(fc()?.dataset.fed === 'booked' && flText(A.row(ids[MO])) === '1 left', 'and that books it again');
     // Holiday banking off (#222): the pop-up says why and offers nothing; the server refuses too.
     await api('ada@demo.example', 'PUT', 'floating/banking', {mode: 'off'}); await A.refresh();

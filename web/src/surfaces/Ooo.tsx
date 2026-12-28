@@ -226,7 +226,7 @@ export function Row({ p, you, bank, days, cls, hol, fed, worked, ooo, drag, setD
   for (let i = 0; i < days.length; i++) {
     const n = days[i]!, d = isoDay(n), o = shown.find(x => x.start <= d && x.end >= d);
     // A federal holiday inside a block keeps its chip, over the block (#589).
-    const chip = o && fed.has(d) && !worked.has(d) ? <FedChip p={p} day={d} name={hol.get(d)!} worked={false} bank={bank} /> : null, booked = chip ? 'booked' : undefined;
+    const chip = o && fed.has(d) && !worked.has(d) ? <FedChip p={p} day={d} name={hol.get(d)!} worked={false} bank={bank} inside /> : null, booked = chip ? 'booked' : undefined;
     if (n <= under) { cells.push(<td key={n} className={[cls(n), chip && 'fed'].filter(Boolean).join(' ') || undefined} data-date={d} data-tip={hol.get(d)} data-fed={booked}>{chip}</td>); continue }
     if (o) {
       let j = i;

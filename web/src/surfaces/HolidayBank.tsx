@@ -28,8 +28,9 @@ export function FedCell({ p, day, name, worked, bank, cls }: { p: CalPerson; day
   return <td className={'fed ' + (c ?? '')} data-date={day} data-tip={stale ? `${name} · Banking is off` : name} data-fed={worked ? 'worked' : 'booked'}><FedChip p={p} day={day} name={name} worked={worked} bank={bank} /></td>;
 }
 
-/** The day's chip and its pop-up; also over a time-off block that covers the day (#589). */
-export function FedChip({ p, day, name, worked, bank }: { p: CalPerson; day: string; name: string; worked: boolean; bank: Bank | undefined }) {
+/** The day's chip and its pop-up; also over a time-off block that covers the day (`inside`, #589), where the server
+ * refuses *Worked this day* until the time off changes, so the pop-up says that instead. */
+export function FedChip({ p, day, name, worked, bank, inside = false }: { p: CalPerson; day: string; name: string; worked: boolean; bank: Bank | undefined; inside?: boolean }) {
   const [open, setOpen] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const popCls = usePopClass('menu hb-pop'), first = p.name.split(' ')[0];
   const fd = bank?.federal.find(h => h.date === day);
@@ -39,8 +40,9 @@ export function FedChip({ p, day, name, worked, bank }: { p: CalPerson; day: str
   };
   // The banking rule (#222): off hides *Worked this day*; "after" holds it until the day has passed.
   const cal = calendar.use(), mode = cal?.bank.banking ?? 'any', early = !worked && mode === 'after' && day >= (cal?.today ?? '');
-  const offer = p.can_edit && (worked || mode !== 'off');
+  const offer = p.can_edit && !inside && (worked || mode !== 'off');
   const why = worked || !p.can_edit ? '' : mode === 'off' ? "Federal holidays can't be banked here, so this day stays booked as Holiday."
+    : inside ? `${first} has time off covering ${name}. To mark it worked, change the time off first.`
     : early ? `It can be marked worked once ${name} has passed, if ${first} had no time off that day.` : '';
   // Banking off (#222): a worked mark stays but the day isn't back in the bank, so it shows greyed.
   const stale = worked && mode === 'off';

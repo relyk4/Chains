@@ -234,7 +234,7 @@
 /* The Calendar's notes (#249): one quiet line under the toolbar, no box: the capacity change, the November Holiday
    reminder, December's payout, and the empty states. */
 .cal-note{display:flex;align-items:flex-start;gap:var(--s2);margin:0 0 var(--s3);color:var(--mute);font-size:var(--t-sm)}
-.cal-note p{flex:1;margin:0}
+.cal-note p{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 .cal-note>.ico{flex:none;margin-top:calc(var(--s1) / 2);color:var(--mute)}
 #fl-remind>.ico{color:var(--ok)}
 .cal-note.accent{padding-left:var(--s3);border-left:2px solid var(--accent)}
@@ -568,11 +568,13 @@
   .cap-t.cal-stack .cap-flag{flex-wrap:wrap;justify-content:flex-start}
   .cap-t.cal-stack .cap-flag-t{align-items:flex-start}
   .vel-pp.cal-stack,.vel-t.cal-stack{--stack-cols:3}
-  .to-mo-t.cal-stack{--stack-cols:4}
+  .to-mo-t.cal-stack{--stack-cols:3}
   .to-mo-t.cal-stack tbody td{padding:var(--s2)}
   .to-mo-t.cal-stack .to-mc{padding:0;text-align:left}
   .to-mo-t.cal-stack .to-lbl{display:none}
-  .to-mo-t.cal-stack .to-h[data-k]::before{content:attr(data-k) ": ";color:var(--mute)}
+  .to-mo-t.cal-stack .to-h{display:block;white-space:nowrap}
+  .to-mo-t.cal-stack .to-h[data-k]::before{content:attr(data-k) ":";display:block;color:var(--mute);font-size:var(--t-xs)}
+  .plan-cap .ooo-nm+.chip.cap-ncc{margin-left:0}
   .cal-stack td[data-l]::before{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .to-chip{white-space:normal}
 }
@@ -587,6 +589,7 @@
 .who-out h3{margin:0 0 var(--s1);font-size:var(--t-sm)}
 .who-out h3 .muted{font-weight:var(--w-regular)}
 .who-out ul{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);margin:0;padding:0;list-style:none;font-size:var(--t-sm)}
+.who-out li{min-width:0;overflow-wrap:anywhere}
 .who-out li.now{font-weight:var(--w-medium)}
 .who-out .hint{margin:0}
 .cal-tip-out{display:block;margin-top:var(--s1)}
