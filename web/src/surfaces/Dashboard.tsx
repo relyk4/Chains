@@ -14,7 +14,7 @@ import { DragHandle, SortableList, useSortableItem } from '../ui/dnd';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Check, Item, Sep } from '../ui/menus';
-import { Empty, RowMenu, Skeleton, Toolbar } from '../ui/parts';
+import { Empty, ErrorRetry, RowMenu, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { AddWidget, WidgetSettings } from './DashDialogs';
 import { KIND, SPRINTY, titleOf, WidgetBody } from './DashWidgets';
@@ -34,38 +34,52 @@ export function DashboardButton({ on }: { on: boolean }) {
 }
 
 /** The team's dashboard as the server has it: its name, who may change it and its default pins. */
-function useBoard(tid: number | null) {
-  const [got, setGot] = useState<{ team: number; b: Board } | null>(null);
+function useBoard(tid: number | null, me: number) {
+  const [got, setGot] = useState<{ team: number; b: Board | null; err: string } | null>(null), [tries, setTries] = useState(0);
   useEffect(() => {
     if (tid === null) return;
     let live = true;
-    api<Board>('GET', '/api/dashboard?team=' + tid).then(b => { if (live) setGot({ team: tid, b }) }, (e: Error) => { if (live) toast('Couldn\'t load the dashboard: ' + e.message) });
+    api<Board>('GET', '/api/dashboard?team=' + tid).then(b => { if (live) setGot({ team: tid, b, err: '' }) }, (e: Error) => {
+      if (!live) return;
+      setGot({ team: tid, b: null, err: e.message });
+      // Your own layout still shows, so the page doesn't say it.
+      if (cachedLayout(me, tid).w) toast('Couldn\'t load the dashboard: ' + e.message);
+    });
     return () => { live = false };
-  }, [tid]);
-  return [got?.team === tid ? got.b : null, (b: Board) => setGot({ team: b.team_id, b })] as const;
+  }, [tid, me, tries]);
+  const mine = got?.team === tid ? got : null;
+  return { b: mine?.b ?? null, err: mine?.err ?? '', setB: (b: Board) => setGot({ team: b.team_id, b, err: '' }), retry: () => { setGot(null); setTries(n => n + 1) } };
 }
 
+interface Mine { key: string; w: Widget[] | null; ready: boolean; err: string }
 type Dlg = { add: true } | { set: string } | null;
 
 export function Dashboard() {
-  const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? (p?.me.role === 'admin' ? p.teams[0]?.id : null) ?? null;
-  const [b, setB] = useBoard(tid), me = p?.me.id ?? 0, key = `${me}.${tid ?? ''}`;
-  // This person's own layout, null while they use the team's: this browser's copy first, then the server's.
-  const [mine, setMine] = useState<{ key: string; w: Widget[] | null } | null>(null);
-  if (tid !== null && mine?.key !== key) setMine({ key, w: cachedLayout(me, tid).w });
+  const p = people.use(), [team, setTeam] = useState<number | null>(null), tid = team ?? p?.me.team_id ?? (p?.me.role === 'admin' ? p.teams[0]?.id : null) ?? null, me = p?.me.id ?? 0;
+  const { b, err, setB, retry } = useBoard(tid, me), key = `${me}.${tid ?? ''}`;
+  // This person's own layout, null while they use the team's: this browser's copy first, then the server's. Nothing can
+  // be changed until the server's is here (ready): a change saves the whole layout, over one this page never saw.
+  const [mine, setMine] = useState<Mine | null>(null), [tries, setTries] = useState(0);
+  if (tid !== null && mine?.key !== key) setMine({ key, w: cachedLayout(me, tid).w, ready: false, err: '' });
   useEffect(() => {
     if (tid === null || !me) return;
     let live = true;
-    fetchLayout(tid).then(w => { if (live) setMine({ key: `${me}.${tid}`, w: reconcile(me, tid, w) }) },
-      (e: Error) => { if (live) toast('Couldn\'t load your dashboard layout, so this browser\'s copy shows: ' + e.message) });
+    fetchLayout(tid).then(w => { if (live) setMine({ key: `${me}.${tid}`, w: reconcile(me, tid, w), ready: true, err: '' }) },
+      (e: Error) => { if (live) setMine({ key: `${me}.${tid}`, w: cachedLayout(me, tid).w, ready: false, err: e.message }) });
     return () => { live = false; void flushLayouts() };
-  }, [me, tid]);
-  const own = mine?.key === key ? mine.w : null, widgets = own ?? (b ? fromPins(b.pins) : null);
+  }, [me, tid, tries]);
+  const lay = mine?.key === key ? mine : null, own = lay?.w ?? null, ready = !!lay?.ready, layErr = lay?.err ?? '';
+  // The team's default stands in only once it's known that there is no layout of one's own.
+  const widgets = own ?? (b && ready ? fromPins(b.pins) : null);
+  const again = () => {
+    if (err) retry();
+    if (tid !== null && !ready) { setMine({ key, w: cachedLayout(me, tid).w, ready: false, err: '' }); setTries(n => n + 1) }
+  };
   const [dlg, setDlg] = useState<Dlg>(null);
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), calOn = moduleOn(p, 'calendar');
   const planName = (id: string | null) => plans.find(x => x.id === id)?.name ?? arch.find(x => x.id === id)?.name ?? null;
 
-  const put = (w: Widget[] | null) => { if (tid === null) return; saveLayout(me, tid, w); setMine({ key, w }) };
+  const put = (w: Widget[] | null) => { if (tid === null || !ready) return; saveLayout(me, tid, w); setMine({ key, w, ready, err: '' }) };
   const change = (f: (l: Widget[]) => Widget[]) => { if (widgets) put(f(widgets)) };
   const edit = (id: string, x: Partial<Widget>) => change(l => l.map(w => w.id === id ? { ...w, ...x } : w));
   const remove = (w: Widget) => {
@@ -95,7 +109,7 @@ export function Dashboard() {
   if (widgets?.some(w => w.kind === 'velocity')) off.velocity = 'Already on your dashboard.';
   const teams = (p?.teams ?? []).filter(t => p?.me.role === 'admin' || t.id === p?.me.team_id);
   const editing = dlg && 'set' in dlg ? widgets?.find(w => w.id === dlg.set) ?? null : null;
-  const addBtn = <Tip tip={full && `A dashboard holds ${MAX_WIDGETS} widgets`} wrap={full}><button type="button" className="btn pri" id="db-add" disabled={!widgets || full} onClick={() => setDlg({ add: true })}><Ico n="plus" /><span className="bl">Add widget</span></button></Tip>;
+  const addBtn = <Tip tip={full && `A dashboard holds ${MAX_WIDGETS} widgets`} wrap={full}><button type="button" className="btn pri" id="db-add" disabled={!widgets || !ready || full} onClick={() => setDlg({ add: true })}><Ico n="plus" /><span className="bl">Add widget</span></button></Tip>;
 
   return <ToolPage id="dash" className="dash" icon="chart" title="Dashboard" bodyClass="dash-page">
       <Toolbar label="Dashboard">
@@ -104,20 +118,22 @@ export function Dashboard() {
         {own ? <span className="hint" id="db-own">Your layout</span> : null}
         <span className="grow"></span>
         {addBtn}
-        <RowMenu id="db-menu" triggerId="db-more" size="md" label="Dashboard options" disabled={!widgets}>
+        <RowMenu id="db-menu" triggerId="db-more" size="md" label="Dashboard options" disabled={!widgets || !ready}>
           <Item id="db-reset" disabled={!own} onSelect={reset}><Ico n="reset" />Reset to the team's layout</Item>
           {b?.can_edit ? <Item id="db-share" onSelect={share}><Ico n="users" />Make this the team's default</Item> : null}
         </RowMenu>
       </Toolbar>
       {tid === null ? <Empty id="db-noteam" icon="chart">You are not on a team yet, so there is no dashboard to show.</Empty>
+        : !widgets && (err || layErr) ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{`Couldn't load the dashboard: ${err || layErr}`}</ErrorRetry>
         : !widgets ? <ul className="dash-grid" aria-busy="true">{[1, 2, 3].map(i => <li key={i} className="dw"><div className="dw-card"><Skeleton size="fill" label="Loading the dashboard" /></div></li>)}</ul>
         : !widgets.length ? <Empty id="db-none" icon="chart" title="Your dashboard is empty" framed action={addBtn}>Add a widget to follow a plan's progress, flow or burndown, or the team's velocity.</Empty>
-        : <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
+        : <>{layErr ? <ErrorRetry id="db-err" retryId="db-retry" onRetry={again}>{`Couldn't load your dashboard layout, so this browser's copy shows. It can be changed once yours has loaded: ${layErr}`}</ErrorRetry> : null}
+        <SortableList axis="grid" ids={widgets.map(w => w.id)} onMove={(id, to) => change(l => arrayMove(l, l.findIndex(w => w.id === id), to))}
           name={id => { const w = widgets.find(x => x.id === id); return w ? titleOf(w) : '' }}
           overlay={id => { const w = widgets.find(x => x.id === id); return w ? <div className="drag-card"><Ico n={KIND[w.kind].icon} />{titleOf(w)}</div> : null }}>
-          <ul className="dash-grid" id="db-pins">{widgets.map((w, i) => <WidgetCard key={w.id} w={w} at={i} same={widgets.some(x => x !== w && titleOf(x) === titleOf(w))} last={widgets.length - 1} move={to => change(l => arrayMove(l, i, to))} team={tid} planName={planName(w.plan)}
+          <ul className="dash-grid" id="db-pins">{widgets.map((w, i) => <WidgetCard key={w.id} w={w} at={i} same={widgets.some(x => x !== w && titleOf(x) === titleOf(w))} last={widgets.length - 1} move={to => change(l => arrayMove(l, i, to))} team={tid} planName={planName(w.plan)} ready={ready}
             size={x => edit(w.id, x)} settings={() => setDlg({ set: w.id })} remove={() => remove(w)} />)}</ul>
-        </SortableList>}
+        </SortableList></>}
     {dlg && 'add' in dlg ? <AddWidget off={off} onClose={() => setDlg(null)} onAdd={w => { change(l => [...l, w]); setDlg(null) }} /> : null}
     {editing ? <WidgetSettings key={editing.id} w={editing} onClose={() => setDlg(null)} onSave={w => { edit(w.id, w); setDlg(null) }} /> : null}
   </ToolPage>;
@@ -126,8 +142,8 @@ export function Dashboard() {
 const SIZES: readonly [Width, string][] = [[1, 'Narrow: one column'], [2, 'Wide: two columns'], [3, 'Full width']];
 
 /** One widget: its header (grip, title, menu) and its chart. The grip and menu stay quiet until hover or focus. */
-function WidgetCard({ w, at, same, last, move, team, planName, size, settings, remove }: {
-  w: Widget; at: number; same: boolean; last: number; move: (to: number) => void; team: number; planName: string | null; size: (x: Partial<Widget>) => void; settings: () => void; remove: () => void;
+function WidgetCard({ w, at, same, last, move, team, planName, ready, size, settings, remove }: {
+  w: Widget; at: number; same: boolean; last: number; move: (to: number) => void; team: number; planName: string | null; ready: boolean; size: (x: Partial<Widget>) => void; settings: () => void; remove: () => void;
 }) {
   const title = titleOf(w), { setNode, style, dragging, handle } = useSortableItem(w.id, `Move ${title}`), h = `dw-${w.id}-h`;
   return <li ref={setNode} style={style} className={`dw w${w.w}${w.tall ? ' tall' : ''}${dragging ? ' drag-gap' : ''}`} data-kind={w.kind} data-id={w.id}>
@@ -137,7 +153,7 @@ function WidgetCard({ w, at, same, last, move, team, planName, size, settings, r
         <h3 className="dw-h" id={h}>{title}</h3>
         {w.plan && planName ? <span className="hint dw-plan" id={`${h}p`}>{planName}</span> : null}
         <span className="grow"></span>
-        <DragHandle {...handle} />
+        {ready ? <><DragHandle {...handle} />
         <RowMenu id={`dw-${w.id}-menu`} className="dw-more" label={`${title} options`}>
           <p className="fh">Size</p>
           {SIZES.map(([n, l]) => <Check key={n} id={`dw-${w.id}-w${n}`} checked={w.w === n} onSelect={() => size({ w: n })}>{l}</Check>)}
@@ -147,9 +163,9 @@ function WidgetCard({ w, at, same, last, move, team, planName, size, settings, r
           <Item data-act="later" disabled={at === last} onSelect={() => move(at + 1)}><Ico n="arrow-down" />Move later</Item>
           <Item data-act="settings" onSelect={settings}><Ico n="pencil" />Settings…</Item>
           <Item data-act="remove" onSelect={remove}><Ico n="x" />Remove</Item>
-        </RowMenu>
+        </RowMenu></> : null}
       </header>
-      <div className="dw-body"><WidgetBody w={w} team={team} planName={planName} fix={settings} /></div>
+      <div className="dw-body"><WidgetBody w={w} team={team} planName={planName} fix={ready ? settings : undefined} /></div>
     </section>
   </li>;
 }

@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { DUP_QUESTION, dupQuestion, MAX_QUESTIONS, MIN_ANSWERS, QUESTION_LEN, questionCols } from '../../../shared/pulse';
 import { chartLabel } from '../model/velocity';
 import { api } from '../state/api';
-import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseTeam, reopenRound, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
+import { answerRound, closeRound, deleteRound, pickPulseTeam, pulse, pulseErr, pulseTeam, reopenRound, retryPulse, saveQuestions, showHealth, startRound, type Pulse, type Round } from '../state/pulse';
 import { sprintTitle, type Sprints } from '../state/sprints';
 import { toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
@@ -14,7 +14,7 @@ import { FieldErr, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
 import { Segmented } from '../ui/controls';
 import { Item } from '../ui/menus';
-import { Card, Empty, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
+import { Card, Empty, ErrorRetry, FieldGroup, Meta, RowMenu, SectionHead, Skeleton, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { ToolPage } from './ToolPage';
 import { when } from './Retro';
@@ -31,7 +31,7 @@ export function HealthButton({ on }: { on: boolean }) {
 }
 
 export function Health() {
-  const d = pulse.use(), team = pulseTeam.use(), p = people.use(), [edit, setEdit] = useState(false);
+  const d = pulse.use(), err = pulseErr.use(), team = pulseTeam.use(), p = people.use(), [edit, setEdit] = useState(false);
   const teams = p?.me.role === 'admin' ? p.teams : p?.team ? [p.team] : [];
   return <ToolPage id="health" className="hck" icon="status" title="Health check" narrow>
       <Toolbar>
@@ -40,7 +40,8 @@ export function Health() {
         <span className="grow"></span>
         {d?.can_manage ? <button className="btn sm" id="hc-qs" onClick={() => setEdit(true)}><Ico n="pencil" />Questions</button> : null}
       </Toolbar>
-      {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty> : <Skeleton label="Loading the health check" />) : <>
+      {!d ? (p && p.me.team_id === null && !team ? <Empty id="hc-noteam" icon="users">Health checks are per team; you're not on one.</Empty>
+        : err ? <ErrorRetry id="hc-err" retryId="hc-retry" onRetry={retryPulse}>{`Couldn't load the health check: ${err}`}</ErrorRetry> : <Skeleton label="Loading the health check" />) : <>
         {d.open ? <OpenRound key={d.open.id} r={d.open} size={d.team_size} manage={d.can_manage} mine={p?.me.team_id === d.team_id} /> : <Start d={d} />}
         <Trend rounds={d.rounds} d={d} />
       </>}
