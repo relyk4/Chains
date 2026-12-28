@@ -15,7 +15,7 @@ import type { Computed, Item } from '../model/types';
 import { addHome } from '../state/actions';
 import { cell } from '../state/cell';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
-import { calNames, type CalNames } from '../state/planCal';
+import { calNames, type CalNames, sprintLbl } from '../state/planCal';
 import { mutate, setView, store, toast } from '../state/store';
 import { moduleOn, people } from '../state/team';
 import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
@@ -48,7 +48,7 @@ export function Backlog() {
   return <div id="bkv" className="bkv" hidden={!on} role="tabpanel" aria-labelledby="tab-backlog">{on ? <Body /> : null}</div>;
 }
 
-const secName = (s: string, cal: CalNames | null) => s === UNPLANNED ? 'Unplanned' : cal?.titles[s] ?? s;
+const secName = (s: string, cal: CalNames | null) => s === UNPLANNED ? 'Unplanned' : sprintLbl(cal, s);
 const label = (C: Computed, t: Item) => `${C.lbl[t.id] ?? ''} ${t.name || 'Untitled'}`.trim();
 
 function Body() {

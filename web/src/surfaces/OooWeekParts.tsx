@@ -2,7 +2,7 @@
 import type { CSSProperties, PointerEvent as RPointerEvent } from 'react';
 import { dayNum, weekday } from '../../../shared/dates';
 import { daysOff, longSpan, minTime, offCount, timeMin, WORK_FROM, WORK_TO, type DaySpec, type DayType } from '../../../shared/timeoff';
-import type { CalData, CalPerson, OooEntry } from '../state/ooo';
+import { fedCount, type CalData, type CalPerson, type OooEntry } from '../state/ooo';
 import { CheckRow } from '../ui/controls';
 import { Select } from '../ui/fields';
 import { dayRange, type Form } from './Ooo';
@@ -40,7 +40,6 @@ export function WeekAllDay({ data, days, shown, people, byId, hol, fedDays, open
   hol: Map<string, string>; fedDays: string[]; open: (f: Form) => void;
 }) {
   const lo = dayNum(days[0]!)!;
-  const workedOn = (d: string) => data.worked.filter(w => w.day === d && people.some(p => p.id === w.person_id)).map(w => byId.get(w.person_id)!);
   // All-day lanes: whole days of each entry in the days shown.
   const bars = shown.map(o => ({ o, whole: daysOff(o.days) })).filter(x => x.whole.length)
     .map(x => ({ ...x, s: dayNum(x.whole[0]!.day)!, e: dayNum(x.whole[x.whole.length - 1]!.day)! })).sort((a, b) => a.s - b.s || b.e - a.e);
@@ -49,7 +48,7 @@ export function WeekAllDay({ data, days, shown, people, byId, hol, fedDays, open
   return <div className="wk-all" style={{ gridTemplateRows: `repeat(${(fedDays.length ? 1 : 0) + Math.max(1, ends.length)}, auto)` }}>
     <span className="wk-allh" style={{ gridRow: '1 / -1' }}>all day</span>
     {fedDays.map(d => {
-      const w = workedOn(d), n = people.length - w.length;
+      const { off: n, worked: w } = fedCount(data, people, d);
       return <div key={d} className="wk-fed" style={{ ...col(days, d), gridRow: 1 }} data-fed={d}>
         <span className="wk-fedn">{`${hol.get(d)} · Holiday for ${n} of ${people.length}`}</span>
         {w.map(p => <span key={p.id} className="wk-worked" data-person={p.id}>{`${firstName(p)} working`}</span>)}

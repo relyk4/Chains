@@ -8,7 +8,7 @@ import { TYPE_KEY } from '../model/history';
 import { api, ApiError, download } from '../state/api';
 import { cell } from '../state/cell';
 import { usePlan, useStore, useView } from '../state/hooks';
-import { conflict, dtFmt, flush, restored, setView, store, toast, versionSaved } from '../state/store';
+import { conflict, dtFmt, flush, restored, setView, store, toast, toastWithBack, versionSaved } from '../state/store';
 import { useBack } from '../ui/back';
 import { PanelHeader, Segmented } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
@@ -125,7 +125,7 @@ export function SaveVersion() {
     const note = ref.current!.value.trim() || 'Saved version'; setBusy(true);
     try {
       await flush();
-      const r = await api<{ rev: number }>('POST', planUrl('versions'), { note, base_rev: store.get().cur!.rev }); versionSaved(r.rev); vdl.set(false); toast('Version saved: ' + note);
+      const r = await api<{ rev: number }>('POST', planUrl('versions'), { note, base_rev: store.get().cur!.rev }); versionSaved(r.rev); vdl.set(false); toastWithBack('Version saved: ' + note + '.');
       if (store.get().v.histOpen) { tab.set('versions'); reloadHist(); setTimeout(() => document.getElementById('ver-btn')?.focus()) }
     } catch (e) { const err = e as ApiError; if (err.status === 409) { vdl.set(false); conflict(err.body) } else toast('Could not save the version: ' + err.message) }
     finally { setBusy(false) }
