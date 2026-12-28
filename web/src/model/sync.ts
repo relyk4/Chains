@@ -168,6 +168,8 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   const apart = unlinkedSay(unlinked(P).own.map(i => i.name || 'Untitled'), st.label); if (apart) say.push(apart);
   const told = [onceSay('desc', desc, st.label), onceSay('kept', kept, st.label)].filter(Boolean);
   say.push(...told);
+  if (x.taken.length) say.push(`${few(x.taken)} ${x.taken.length === 1 ? 'is' : 'are'} in this plan as another type of item, so ${x.taken.length === 1 ? 'it was' : 'they were'} left as ${x.taken.length === 1 ? 'it is' : 'they are'}.`);
+  if (x.homeless.length) say.push(`${few(x.homeless)} ${x.homeless.length === 1 ? 'was' : 'were'} not added: ${x.homeless.length === 1 ? 'its' : 'their'} parent in ${st.label} is one of those, and has no place for ${x.homeless.length === 1 ? 'it' : 'them'} here.`);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
   const lp = b.loops.length + x.loops.length; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
   return { ...x, say, holds: say.filter(s => !told.includes(s)), once: { desc, kept } };

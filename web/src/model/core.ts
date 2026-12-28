@@ -82,7 +82,7 @@ export const okUrl = (v: unknown) => { const s = String(v ?? '').trim(); return 
 /** The ticket an item points at: its key, or for an external item, their ticket or link. */
 export const tkKey = (it: Item) => String((it.type === 'ext' ? it.ref : it.key) ?? '').trim();
 /** Where an item's ticket opens: its link override, else the plan's ticket link address plus the key. '' when none. */
-export const tkUrl = (S: Plan, it: Item) => { if (it.type === 'ms') return ''; const o = okUrl(it.url), k = tkKey(it); if (o || !k) return o; const a = okUrl(S.ticketUrl); return (it.type === 'ext' && okUrl(k)) || (a ? a + encodeURIComponent(k) : '') };
+export const tkUrl = (S: Plan, it: Item) => { const o = okUrl(it.url), k = tkKey(it); if (o || !k) return o; const a = okUrl(S.ticketUrl); return (it.type === 'ext' && okUrl(k)) || (a ? a + encodeURIComponent(k) : '') };
 
 export function sample(): Plan {
  const items: Item[] = [], ids: Record<string, string> = {}, R0 = nid(), R1 = nid(), R2 = nid(), T0 = dn(today())!, rd = (n: number) => isoDay(T0 + n);
@@ -331,7 +331,7 @@ export function norm(s: any): Plan | null {
    const c = i.custom && normCustom(fid(i.custom), fields); if (c) i.custom = c; else delete i.custom;
    // Hashes of the last pull's values (#360), for fields the plan still has.
    const raw = i.synced as Record<string, unknown> | undefined; delete i.synced;
-   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if ((raw.blocked === true || raw.blocked === 'plan') && i.type === 'task' && i.status === 'blocked') o.blocked = raw.blocked; if (raw.twin === true && !i.key.trim()) o.twin = true; if (o.notes !== undefined || o.custom || o.blocked || o.twin) i.synced = o }
+   if (raw) { const o: NonNullable<Item['synced']> = {}, hs = (v: unknown) => typeof v === 'string' && /^[0-9a-z]{1,13}$/.test(v), sc = Object.entries(fid(raw.custom) ?? {}).filter(([k, v]) => hs(v) && fields.some(f => f.id === k)) as [string, string][]; if (typeof raw.ticket === 'string' && raw.ticket.length <= 200 && raw.ticket) o.ticket = raw.ticket; if (hs(raw.notes)) o.notes = raw.notes as string; if (sc.length) o.custom = Object.fromEntries(sc); if ((raw.blocked === true || raw.blocked === 'plan') && i.type === 'task' && i.status === 'blocked') o.blocked = raw.blocked; if (raw.twin === true && !i.key.trim()) o.twin = true; if (Object.keys(o).length) i.synced = o }
  }
  // Jira mappings' plan field ids (#360), only for fields the plan has.
  const sf = sy && isObj(s.sync.fields) ? Object.entries(s.sync.fields as Record<string, unknown>).map(([k, v]) => [k.slice(0, 80), sid(v)] as const).filter(([, v]) => fields.some(f => f.id === v)).slice(0, 30) : [];

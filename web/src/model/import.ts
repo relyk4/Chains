@@ -1,7 +1,7 @@
 // CSV and .xlsx import (import.js): parsing, the column guess, building plan items from rows, and re-import matching
 // (impMatch/impApply) so importing the same file again updates instead of duplicating. Live sync reuses buildImport and
 // impApply with a field map of its own. Plain data: .xlsx's reader, which needs the page's DOMParser, is xlsx.ts.
-import { hasPs, link, mk, nid, pl, psName } from './core';
+import { hasPs, link, mk, nid, pl, psName, tkKey } from './core';
 import { compute } from './compute';
 import { loopGuard, type Edge } from './loops';
 import { dayNum, isoDay, MON } from '../../../shared/dates';
@@ -484,7 +484,45 @@ export function buildImport({ m, rows, head, place, pick, under, fields, has, fr
 /** amb: the imported items that could be more than one of the plan's (Several match): nothing is done with them. skip:
  * those, and what would be added under them. maybe: the plan's items they could be. clash: the imported items left unmatched whose ticket key is on another kind
  * of item in the plan (#663), with that item. */
-export interface Matched { idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; skip: Set<string>; maybe: Set<Item>; clash: Map<string, Item> }
+export interface Matched {
+  idm: Record<string, string>; upd: [Item, ImpItem][]; add: ImpItem[]; amb: Set<string>; skip: Set<string>; maybe: Set<Item>; clash: Map<string, Item>;
+  /** A tracker's pull only: the tickets left out because the plan has them as another kind of item (#565), and the items
+   * left out with them, which have no place without them. Both are in skip. */
+  taken: string[]; homeless: string[];
+}
+/** add without the groups that only place others and now place nothing. */
+function usedGroups(add: ImpItem[]) {
+  for (const t of ['feat', 'obj']) { const has = new Set(add.map(i => i.parent)); add = add.filter(i => !((i.auto || i.ctx) && i.type === t && !has.has(i.id))) }
+  return add;
+}
+/** For a pull: the records whose ticket is on an item that was given another kind here (#565, synced.ticket), with that
+ * item. One that only names the ticket, such as an external, holds nothing back. */
+function retyped(P: Plan, b: Built) {
+  const out = new Map<string, Item>(); if (!b.live) return out;
+  const tk = (i: Item) => tkKey(i).toLowerCase(), held = new Map(P.items.flatMap(e => e.synced?.ticket && e.synced.ticket.toLowerCase() === tk(e) ? [[tk(e), e] as const] : []));
+  if (held.size) for (const it of b.items) { const o = held.get(keyOf(it)); if (o && o.type !== it.type && !P.items.some(e => e.type === it.type && keyOf(e) === keyOf(it))) out.set(it.id, o) }
+  return out;
+}
+/** Takes the records in out (retyped()) out of x, so they are neither added again nor changed. What the pull adds under
+ * one goes where the plan's item is: in it or an ancestor that can hold it, or in an objective's first feature. */
+function leaveRetyped(P: Plan, b: Built, x: Matched, out: ReadonlyMap<string, Item>) {
+  const own = new Map(P.items.map(e => [e.id, e])), gone = new Set(out.keys());
+  for (const it of b.items) if (gone.has(it.id)) x.taken.push(it.key);
+  const home = (o: Item, t: ItemType) => {
+    for (let n: Item | undefined = o; n; n = own.get(n.parent!)) if (n.type === t) return n.id;
+    return t === 'feat' && o.type === 'obj' ? P.items.find(n => n.type === 'feat' && n.parent === o.id)?.id : undefined;
+  };
+  // Parents come first in b.items, so what a dropped feature would hold is dropped after it.
+  for (const it of b.items) {
+    if (!it.parent || gone.has(it.id) || !gone.has(it.parent) || !x.add.includes(it)) continue;
+    const o = out.get(it.parent), h = o && home(o, it.type === 'task' ? 'feat' : 'obj');
+    if (h) it.parent = h; else { gone.add(it.id); if (it.key) x.homeless.push(it.key) }
+  }
+  x.add = usedGroups(x.add.filter(i => !gone.has(i.id)));
+  // Left out as a skipped row is: no link to it, and no release only it names.
+  for (const id of gone) x.skip.add(id);
+  return x;
+}
 /** An item's labels as the import compares them: one with a comma in it is two in a file. */
 const labKeys = (ls: string[] | undefined) => normLabels((ls ?? []).flatMap(l => l.split(','))).map(labKey).join();
 /** An item's ticket key as matching compares it. */
@@ -532,7 +570,8 @@ function theSame(rs: readonly ImpItem[], es: readonly Item[], n: number, free: (
 // the file has it once too (#239). The whole file is matched, also when only some rows are picked. A ctx item only
 // places what's under it: matched, it isn't updated.
 function impMatch(P: Plan, b: Built): Matched {
-  const file = b.all ?? b.items, to = new Map<string, Item>(), taken = new Set<Item>(), amb = new Set<string>(), skip = new Set<string>(), maybe = new Set<Item>(), k = keyOf;
+  // Set aside before any match by name, or a record could give another item the ticket.
+  const apart = retyped(P, b), file = (b.all ?? b.items).filter(i => !apart.has(i.id)), to = new Map<string, Item>(), taken = new Set<Item>(), amb = new Set<string>(), skip = new Set<string>(), maybe = new Set<Item>(), k = keyOf;
   const nm = (i: Item) => i.name.trim().toLowerCase(), kind = (i: Item) => `${i.type}\n${nm(i)}`;
   // Lists in plan order, by id, key and name: a search of the whole plan for every row takes too long (#655).
   const list = <T,>(xs: readonly T[], f: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of xs) { const q = f(x); if (!q) continue; const l = m.get(q); if (l) l.push(x); else m.set(q, [x]) } return m };
@@ -566,9 +605,10 @@ function impMatch(P: Plan, b: Built): Matched {
     if (skip.has(it.id)) continue; add.push(it);
     if (!it.ctx && k(it)) { const o = byKey.get(k(it))?.find(e => e.type !== it.type); if (o) clash.set(it.id, o) }
   }
-  for (const t of ['feat', 'obj']) { const has = new Set(add.map(i => i.parent)); add = add.filter(i => !((i.auto || i.ctx) && i.type === t && !has.has(i.id))) }
+  add = usedGroups(add);
   for (const e of taken) maybe.delete(e);
-  return { idm, upd, add, amb, skip, maybe, clash };
+  const x: Matched = { idm, upd, add, amb, skip, maybe, clash, taken: [], homeless: [] };
+  return apart.size ? leaveRetyped(P, b, x, apart) : x;
 }
 /** links: the file's links the import adds, each with the item that gains it (one of the plan's, or one of add). loops:
  * those left out because, with the plan's own links and the ones before them, they would make a loop (#659), in words.

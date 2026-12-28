@@ -507,6 +507,41 @@ things:
 - **A field that kind of item doesn't have** shows a dash. Point at it to see
   why ("Milestones have one date: Target end").
 
+Rows can be changed too:
+
+- **Add**: *Add task*, *Add feature*, *Add objective*, *Add milestone* and *Add
+  external dependency*, or *Insert row* above or below in a row's ⋯ menu.
+- **Move**: drag a row by its number, pick another *Parent*, or press Alt+↑ or
+  Alt+↓ (past the end of a group it goes into the next one). In a sorted or
+  grouped view rows keep the sort's order, so only *Parent* moves them.
+- **Change type**: the *Type* column or the ⋯ menu. When the new type has no
+  place for something the item holds, it lists what goes and asks first. A
+  feature with tasks can become an objective: its tasks go in a feature inside
+  it, which takes its ticket too. An item that still holds others can't become a task, milestone or external
+  dependency. A pull from a tracker leaves an item whose type you changed as it is,
+  and says so.
+- **Duplicate** copies the item and everything in it as new work: not started,
+  without actual dates, logged hours or tickets.
+- **Delete** says how many tasks go with it, and Undo brings it all back.
+
+Several cells or rows change at once, each time as one Undo:
+
+- **Selected rows** (Shift+click their numbers, or Shift+Space on a cell and then
+  Shift+↑ ↓ for more): an edit in one of them goes to every selected row that has
+  the field and is shown; collapsed or filtered ones stay as they are. Name and
+  Ticket stay with their own row. The bar at the bottom also has *Move to*, *Type*
+  and *Duplicate*.
+- **A block of cells**: Shift+arrows, or Shift+click its far corner. Ctrl+C and
+  Ctrl+V (⌘ on a Mac) copy and paste it, also to and from a spreadsheet. Ctrl+D
+  fills its top row down, and Delete clears it. On a single cell Ctrl+D takes the
+  cell above.
+- A message says how many cells were pasted. A value that doesn't fit its cell is
+  left out, and the message names the cell and why. A code such as 1.1.4 means the
+  item it named before the paste.
+- A pasted column of dates is read one way: day first when one of them can only be
+  that (13/02/2030), else month first.
+- *Type* can't be pasted: change it from its list, which says what goes.
+
 ## Story map
 
 *Story map* (a view tab; `G` then `Y`) lays the plan out as a story map:
@@ -687,7 +722,7 @@ plan's priority list (the one *Priority* rows show on the map), then the rest.
   beside the sidebar is narrower than 900px, a click opens that side panel
   instead.
 - **Bulk changes**: tick rows to bring up the bulk bar (status, owner,
-  release, dates, delete).
+  release, parent, type, dates, duplicate, delete).
 - **Quick filters** above the list narrow it in one click: a search box (words
   or a query, as in *Query*), a chip per person who owns a task in it and
   *Unassigned*, *Active work* (hides done tasks), and *Release*, *Feature* and
