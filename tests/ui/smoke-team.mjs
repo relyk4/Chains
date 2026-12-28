@@ -1905,7 +1905,7 @@ try {
     P.$('#rt-tk-ok').click(); await live(() => P.$(`[data-card="${cid}"] .rt-task`), 'the task chip');
     const items = async () => (await api(MO, 'GET', 'plans/' + pl.id)).data.items.filter(i => i.type === 'task');
     const made = await items();
-    ok(made.length === 1 && made[0].name === 'Write the runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · To do', 'an action becomes a task under the picked feature of the picked plan');
+    ok(made.length === 1 && made[0].name === 'Write the runbook' && made[0].parent === 'f' && P.$(`[data-card="${cid}"] .rt-task`).textContent === 'Task in Retro plan · Not started', 'an action becomes a task under the picked feature of the picked plan');
     P.$('#toast-act').click(); await live(async () => (await items()).length === 0 && !P.$(`[data-card="${cid}"] .rt-task`), 'Undo taking the task back out');
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); P.$('#rt-end-ok').click();

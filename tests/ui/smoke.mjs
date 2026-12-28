@@ -111,7 +111,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       await fetch(origin + 'api/plans/' + np.id, {method: 'PATCH', headers: h, body: JSON.stringify({archived: true})});
       await fetch(origin + 'api/plans/' + np.id, {method: 'DELETE', headers: h}); d.dispatchEvent(new w.Event('visibilitychange')); await settle();
       ok(!$(`#plans [data-plan="${np.id}"]`), 'the test plan is gone again')}
-    ok($('#save [role=status]') && $('#save').tabIndex === 0 && /^Saved \w+ \d+ /.test($('#save').getAttribute('aria-label')) && $('#save').nextElementSibling === $('#hist-btn'), 'the save state is a focusable dot with a live status, left of History, its date and time in its label');
+    ok($('#save [role=status]') && $('#save').tabIndex === 0 && /^Saved \w+ \d+, /.test($('#save').getAttribute('aria-label')) && $('#save').nextElementSibling === $('#hist-btn'), 'the save state is a focusable dot with a live status, left of History, its date and time in its label');
     $('#save').click(); await until(() => $('#savep') && !/Loading/.test($('#savep').textContent), 'the save popover to load');
     ok($('#savep') && $('#savep').getAttribute('role') === 'dialog' && $('#savep').getAttribute('aria-label') && /Last change/.test($('#savep').textContent) && !/Loading/.test($('#savep').textContent) && $('#savep [data-act=open-hist]'), 'clicking the dot shows when it was saved and the last change');
     $('#savep [data-act=open-hist]').click(); await settle();
@@ -255,7 +255,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     row('1').querySelector('[data-tog]').click(); await settle();
     const h = row('1').querySelector('.lhc');
     ok(x && !into1().length && $$('#grid path.e').length < n0, 'collapsing an objective hides every line with an end inside it');
-    ok(h && +h.textContent > 0 && h.dataset.tip.startsWith(`${h.textContent} dependency links hidden while collapsed: `) && h.dataset.tip.includes(out), 'the collapsed row shows how many links it hides and names their other ends');
+    ok(h && +h.textContent > 0 && h.dataset.tip.startsWith(`${h.textContent} links hidden while collapsed: `) && h.dataset.tip.includes(out), 'the collapsed row shows how many links it hides and names their other ends');
     barOf(out).click(); await settle();
     ok(into1().length > 0 && into1().every(p => p.classList.contains('cl')), 'selecting a task draws its chain\'s lines into the collapsed row');
     press('Escape'); await settle(); press('Escape'); await settle();
