@@ -8,15 +8,18 @@
 // (synced, synced_sp). A sync changes a value only while it is still what the tracker sent before (or empty);
 // otherwise the difference is listed as pending and the PM accepts it, or not.
 import type { Database } from "bun:sqlite";
+import { renameSprints, sprintNames } from "../sprintrename";
 import { can, canSee, type Person } from "../access";
 import { logTeamChange } from "../changes";
 import { CFG } from "../config";
 import { tx } from "../db";
 import { display, personById } from "../people";
 import { capRow, overlap, ownSprint, setCap, sprintById, sprintRec, type SprintRow } from "../sprints";
+import { dayTs, handState } from "../sprintstate";
 import { err, type Reply } from "../routes";
 import { dayNum, isoDay, weekday } from "../../shared/dates";
 import { MAX_SP } from "../../shared/plan";
+import type { SprintState } from "../../shared/sprintstate";
 import { dumps, loads, lower, now, type Dict } from "../compat";
 import { recentSay } from "./common";
 import { IntError, type IntCfg } from "./http";
@@ -29,10 +32,13 @@ const FIELDS = ["name", "start", "end"] as const;
 /** A tracker assignee's done SP in one sprint; email may be a user name, matched against sign-in ids too. */
 export interface Done { email: string; name: string; sp: number }
 /** One sprint as the tracker sends it; done is null for one that hasn't started. */
-export interface ExtSprint { id: string; name: string; start: string; end: string; done: Map<string, Done> | null }
+export interface ExtSprint { id: string; name: string; start: string; end: string; done: Map<string, Done> | null;
+  /** The tracker's own state (#745), missing when it sends none known; closed: the day it was completed, when it says;
+   * planned_end: the end it was planned to have, when it closed before it. */
+  state?: SprintState; closed?: string | null; planned_end?: string | null }
 /** What a sync keeps per sprint, to compare with later: the sprint's fields and, for current and closed sprints, each
  * matched person's completed SP. */
-interface Kept { sprint_id: number; ext_id: string; name: string; start: string; end: string; sp: Record<string, number> | null }
+interface Kept { sprint_id: number; ext_id: string; name: string; start: string; end: string; sp: Record<string, number> | null; state?: SprintState; closed?: string | null; planned_end?: string | null }
 interface Result { created: number; updated: number; filled: number; unmatched: { sprint: string; who: string; sp: number }[];
   skipped: { sprint: string; why: string }[]; trimmed: { sprint: string; end: string }[]; jira: Kept[]; note?: string }
 
@@ -70,6 +76,13 @@ export function setTeamLink(con: Database, src: SprintSrc, team: number, link: s
 
 export const halves = (v: number) => Math.min(MAX_SP, Math.round(v * 2) / 2);
 
+/** Give a sprint the tracker's state and dates for it; closed_by stays empty, as nobody here closed it. */
+function setState(con: Database, id: number, j: Pick<ExtSprint, "start" | "end" | "state" | "closed" | "planned_end">): void {
+  con.query("UPDATE sprints SET started=?, closed=?, planned_end=?, started_by=NULL, closed_by=NULL WHERE id=?")
+    .run(j.state === "planned" ? null : dayTs(j.start), j.state === "closed" ? dayTs(j.closed ?? j.end) : null, j.planned_end ?? null, id);
+}
+/** What a sync remembers of a sprint, to tell later what nobody changed by hand. */
+const sent = (j: ExtSprint) => dumps({ name: j.name, start: j.start, end: j.end, ...(j.state ? { state: j.state } : {}) }, { compact: true });
 /** The day number of the last weekday on or before `d`: a sprint to Friday and one to that Sunday end on the same one. */
 const lastWeekday = (d: string) => { const n = dayNum(d)!; return n - Math.max(0, weekday(n) - 4) };
 
@@ -78,7 +91,7 @@ const lastWeekday = (d: string) => { const n = dayNum(d)!; return n - Math.max(0
 const lastDay = (j: { start: string; end: string }) => { const a = dayNum(j.start)!, z = dayNum(j.end)!; return z > a && (z - a) % 7 === 0 ? isoDay(z - 1) : j.end };
 
 /** Write a sync into the team's sprints and capacity, in one transaction; `by` is who asked (null: the background poll). */
-function apply(con: Database, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
+function apply(con: Database, src: SprintSrc, team: number, board: string, list: ExtSprint[], by: Person | null): Result {
   const ts = now(), out: Result = { created: 0, updated: 0, filled: 0, unmatched: [], skipped: [], trimmed: [], jira: [] };
   // Back-to-back sprints may share a day (one ends Wednesday, the next starts that Wednesday); Chains sprints can't
   // overlap, so the earlier one ends the day before.
@@ -89,10 +102,10 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
       out.trimmed.push({ sprint: j.name, end: j.end });
     }
   });
-  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[];
+  const people = con.query("SELECT * FROM people WHERE team_id=?").all(team) as Person[], names = sprintNames(con, team);
   const match = (d: Done) => people.find(p => (d.email && lower(p.login) === lower(d.email)) || (d.name && lower(display(p)) === lower(d.name)));
   for (const j of list) {
-    let s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as (SprintRow & { synced: string | null }) | null;
+    let s = con.query("SELECT * FROM sprints WHERE team_id=? AND ext_id=?").get(team, j.id) as SprintRow | null;
     if (!s) {
       const hit = con.query('SELECT * FROM sprints WHERE team_id=? AND start<=? AND "end">=? ORDER BY start').all(team, j.end, j.start) as SprintRow[];
       // Only a sprint typed by hand for the same working days is the tracker's sprint (decision 88): trackers often run
@@ -114,24 +127,28 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
         logTeamChange(con, by, "sprint", id, team, sprintRec(hit[0]!), sprintRec(sprintById(con, id)!), ts);
       } else {
         id = Number(con.query('INSERT INTO sprints(team_id, name, start, "end", ext_id, board_id, created, updated, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .run(team, j.name, j.start, j.end, j.id, board, ts, ts, dumps({ name: j.name, start: j.start, end: j.end }, { compact: true })).lastInsertRowid);
+          .run(team, j.name, j.start, j.end, j.id, board, ts, ts, sent(j)).lastInsertRowid);
+        if (j.state) setState(con, id, j);
         out.created++;
         logTeamChange(con, by, "sprint", id, team, null, sprintRec(sprintById(con, id)!), ts);
       }
-      s = con.query("SELECT * FROM sprints WHERE id=?").get(id) as SprintRow & { synced: string | null };
+      s = con.query("SELECT * FROM sprints WHERE id=?").get(id) as SprintRow;
     }
     // Each field follows the tracker while it still holds what the tracker sent last time; a hand-typed one waits for the PM.
     const was: Dict = s.synced ? (loads(s.synced) as Dict) : {};
     const next = { name: s.name, start: s.start, end: s.end };
     for (const f of FIELDS) if (s[f] !== j[f] && was[f] === s[f]) next[f] = j[f];
     if ((next.start !== s.start || next.end !== s.end) && overlap(con, team, next.start, next.end, s.id)) [next.start, next.end] = [s.start, s.end];
-    if (FIELDS.some(f => next[f] !== s[f]) || s.board_id !== board) {
+    // Its state too (#745): followed while nobody here started or closed it since the tracker last said.
+    const have = handState(s), follow = j.state !== undefined && j.state !== have && (was.state === undefined ? s.started === null && s.closed === null : was.state === have);
+    if (follow) setState(con, s.id, j);
+    if (FIELDS.some(f => next[f] !== s[f]) || s.board_id !== board || follow) {
       con.query('UPDATE sprints SET name=?, start=?, "end"=?, board_id=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, board, ts, s.id);
-      if (FIELDS.some(f => next[f] !== s[f])) out.updated++;
+      if (FIELDS.some(f => next[f] !== s[f]) || follow) out.updated++;
       logTeamChange(con, by, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
     }
-    con.query("UPDATE sprints SET synced=? WHERE id=?").run(dumps({ name: j.name, start: j.start, end: j.end }, { compact: true }), s.id);
-    const row = sprintById(con, s.id)!, kept: Kept = { sprint_id: s.id, ext_id: j.id, name: j.name, start: j.start, end: j.end, sp: null };
+    con.query("UPDATE sprints SET synced=? WHERE id=?").run(sent(j), s.id);
+    const row = sprintById(con, s.id)!, kept: Kept = { sprint_id: s.id, ext_id: j.id, name: j.name, start: j.start, end: j.end, sp: null, ...(j.state ? { state: j.state, closed: j.closed ?? null, planned_end: j.planned_end ?? null } : {}) };
     out.jira.push(kept);
     if (!j.done) continue;
     // Completed SP: every member's done SP (0 with none); tracker people who match nobody are listed for the PM.
@@ -152,6 +169,8 @@ function apply(con: Database, team: number, board: string, list: ExtSprint[], by
       }
     }
   }
+  // Together, once every sprint has its name: in a renumbering each new name was still the next sprint's.
+  renameSprints(con, by, team, names, src.label);
   return out;
 }
 
@@ -189,7 +208,7 @@ async function syncTeam(src: SprintSrc, team: number, by: Person | null, manual 
       if (linkRow(con, src, team)?.link !== b.link) return;
       const at = now();
       if (list) {
-        const res = typeof list === "string" ? { ...apply(con, team, b.link, [], null), note: list } : apply(con, team, b.link, list, by && personById(con, by.id));
+        const res = typeof list === "string" ? { ...apply(con, src, team, b.link, [], null), note: list } : apply(con, src, team, b.link, list, by && personById(con, by.id));
         con.query(`UPDATE ${src.table} SET ts=?, result=?, error=NULL, error_ts=NULL WHERE team_id=?`).run(at, dumps(res, { compact: true }), team);
       } else con.query(`UPDATE ${src.table} SET error=?, error_ts=? WHERE team_id=?`).run(error, at, team);
     });
@@ -223,6 +242,7 @@ function state(con: Database, src: SprintSrc, team: number, me: Person): Dict {
     // A whole-weeks sprint's end is the next one's first day: not offered over a last day that already matches it.
     const ends = s.start === k.start && lastDay(k) !== k.end && lastWeekday(s.end) === lastWeekday(lastDay(k));
     for (const f of FIELDS) if (s[f] !== k[f] && !(f === "end" && ends)) pending.push({ sprint_id: s.id, sprint: s.name, field: f, have: s[f], [src.key]: k[f] });
+    if (k.state && k.state !== handState(s)) pending.push({ sprint_id: s.id, sprint: s.name, field: "state", have: handState(s), [src.key]: k.state });
     for (const [pid, v] of Object.entries(k.sp ?? {})) {
       const p = personById(con, Number(pid)), have = capRow(con, s.id, Number(pid))?.completed_sp ?? null;
       if (p && have !== v) pending.push({ sprint_id: s.id, sprint: s.name, field: "completed_sp", person_id: p.id, name: display(p), have, [src.key]: v });
@@ -234,7 +254,7 @@ function state(con: Database, src: SprintSrc, team: number, me: Person): Dict {
     ...(res?.note ? { note: res.note } : {}) };
 }
 
-/** Accept one pending value: a sprint's name, start or end, or a person's completed SP. */
+/** Accept one pending value: a sprint's name, start, end or state, or a person's completed SP. */
 function accept(con: Database, src: SprintSrc, team: number, me: Person, b: Dict): Reply | null {
   const res = loads(linkRow(con, src, team)?.result ?? "null") as Result | null;
   const k = res?.jira.find(x => x.sprint_id === b.sprint_id);
@@ -248,14 +268,23 @@ function accept(con: Database, src: SprintSrc, team: number, me: Person, b: Dict
     setCap(con, me, s, p, { completed_sp: v, synced_sp: v }, ts);
     return null;
   }
+  if (b.field === "state" && k.state) {
+    if (k.state === handState(s)) return null;
+    setState(con, s.id, k);
+    con.query("UPDATE sprints SET updated=?, rev=rev+1 WHERE id=?").run(ts, s.id);
+    logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
+    return null;
+  }
   const f = FIELDS.find(x => x === b.field);
-  if (!f) return err(400, "field must be name, start, end or completed_sp");
+  if (!f) return err(400, "field must be name, start, end, state or completed_sp");
   const next = { name: s.name, start: s.start, end: s.end, [f]: k[f] };
   if (next.end < next.start) return err(400, "end can't be before start");
   const clash = overlap(con, team, next.start, next.end, s.id);
   if (clash) return clash;
   if (next[f] === s[f]) return null;
+  const names = sprintNames(con, team);
   con.query('UPDATE sprints SET name=?, start=?, "end"=?, updated=?, rev=rev+1 WHERE id=?').run(next.name, next.start, next.end, ts, s.id);
+  renameSprints(con, me, team, names);
   logTeamChange(con, me, "sprint", s.id, team, sprintRec(s), sprintRec(sprintById(con, s.id)!), ts);
   return null;
 }

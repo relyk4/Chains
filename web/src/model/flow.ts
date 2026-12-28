@@ -38,6 +38,12 @@ export function percentile(xs: readonly number[], p: number): number | null {
   return s[Math.max(0, Math.ceil(p / 100 * s.length) - 1)]!;
 }
 
+/** The average finished per whole week, to one decimal; null when no week is whole. */
+export function perWeek(weeks: readonly FlowWeek[]): number | null {
+  const w = weeks.filter(x => !x.part);
+  return w.length ? Math.round(w.reduce((s, x) => s + x.n, 0) / w.length * 10) / 10 : null;
+}
+
 /** Each day from `from` to `to` (YYYY-MM-DD), inclusive. */
 export function dayRange(from: string, to: string): string[] {
   const a = dayNum(from), b = dayNum(to), out: string[] = [];
@@ -60,13 +66,16 @@ export function cumulativeFlow(items: readonly Item[], rows: readonly LogRow[], 
   });
 }
 
-/** Throughput: tasks finished in each whole week (Monday first) from the first Monday on or after `from` to `to` (the
- * last week may be the one running); `done` is each task's finish day. A part week at the start would read as a dip. */
-export function throughput(done: readonly string[], from: string, to: string): { week: string; n: number }[] {
+/** A week's finished tasks. part: its working days aren't all in the range, or not all over yet. */
+export interface FlowWeek { week: string; n: number; part?: true }
+
+/** Throughput: tasks finished in each week (Monday first) from the first Monday on or after `from` to `to`; `done` is
+ * each task's finish day. A part week at the start would read as a dip, so it is left out; one at the end is marked. */
+export function throughput(done: readonly string[], from: string, to: string, day: string): FlowWeek[] {
   const f = dayNum(from), b = dayNum(to);
   if (f === null || b === null) return [];
-  const a = f + (7 - weekday(f)) % 7, out: { week: string; n: number }[] = [];
-  for (let w = a; w <= b; w += 7) out.push({ week: isoDay(w), n: 0 });
+  const a = f + (7 - weekday(f)) % 7, out: FlowWeek[] = [], full = Math.min(b, dayNum(day)! - 1);
+  for (let w = a; w <= b; w += 7) out.push({ week: isoDay(w), n: 0, ...(w + 4 > full ? { part: true } : {}) });
   for (const d of done) {
     const n = dayNum(d);
     if (n === null || n < a || n > b) continue;
