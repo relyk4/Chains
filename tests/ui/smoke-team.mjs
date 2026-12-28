@@ -1410,6 +1410,9 @@ try {
     ok(G.$$('.lr [data-oo]').length === 1 && G.$('.lr[data-id=t1] [data-oo]')?.textContent === 'Owner out' && G.$('.b[data-id=t1]').dataset.tip.includes('Owner out: Mo M is out '), 'the map flags the task whose owner is out, with when in the tip');
     G.$('[data-view=grid]').click(); await settle();
     ok(G.$$('#gridv [data-oo]').length === 1, 'the grid flags it');
+    G.$('#gvf-btn').click(); await settle();
+    ok(G.$('#gvf [data-fs=owner]')?.closest('.fo').textContent === 'Owner out1', 'and its Filter says how many tasks Owner out covers, as the toolbar\'s does (#997)');
+    G.$('#gvf-btn').click(); await settle();
     G.$('.tabs [data-view=gantt]').click(); await settle();
     ok(G.$$('#ganttv [data-oo]').length === 1, 'the Gantt flags it');
     G.$('[data-view=map]').click(); await settle();
