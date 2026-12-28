@@ -27,7 +27,7 @@ export function FieldMap({ map, locked, dirty }: { map: readonly FieldMapRow[]; 
   return <>
     <h5 className="ifm-h">Custom fields<Info id="ifm-info" label="About custom field mappings"><p className="infot">Name the Jira field by its id (customfield_10042) or as Jira shows it. A sync makes a plan field of that name where a plan lacks one and remembers it, so renaming it in the plan keeps it linked. Jira never overwrites text written in the plan, and a choice field&apos;s choices only grow. With <i>Write back</i>, Send changes also updates the field in Jira.</p></Info></h5>
     <p className="hint">Each Jira field fills a custom field on the items of every synced plan.</p>
-    {rows.length ? <ul className="ifm-rows">{rows.map(r => <li key={r.k} className="ifm-row" data-ifm="">
+    {rows.length ? <ul className="stack ifm-rows">{rows.map(r => <li key={r.k} className="ifm-row" data-ifm="">
       <label className="field">Jira field<input data-ifm-j="" value={r.jira} placeholder="customfield_10042" autoComplete="off" disabled={locked} onChange={e => set(r.k, { jira: e.target.value })} /></label>
       <label className="field">Plan field<input data-ifm-n="" value={r.name} maxLength={80} placeholder={AC} autoComplete="off" disabled={locked} onChange={e => set(r.k, { name: e.target.value })} /></label>
       <label className="field">Type<Select data-ifm-t="" value={r.type} disabled={locked} onChange={v => set(r.k, { type: v as CFieldType })} options={CF_TYPES.map(([v, l]) => ({ v, l }))} /></label>

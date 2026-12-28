@@ -37,7 +37,9 @@ button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radiu
 .card-p{display:flex;flex-direction:column;gap:var(--s1);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .card-p>b{color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
 .card>.field{margin-top:0}
-.cards{display:flex;flex-direction:column;gap:var(--s3);margin:0;padding:0;list-style:none}
+/* Plain stacked lists: .stack for rows, .cards with more room. Lists named by a page's own class join the group here. */
+.stack,.cards,.pk-list,.rt-carried ul,.rt-cards,.rt-group,.rt-thread ul,.su-blockers{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
+.cards,.rt-cards,.rt-group,.rt-thread ul{gap:var(--s3)}
 
 /* Meta: a small muted line, an icon leading it. */
 .meta{display:inline-flex;align-items:center;gap:var(--s2);margin:0;color:var(--mute);font-size:var(--t-sm)}

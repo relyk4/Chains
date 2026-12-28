@@ -89,7 +89,7 @@ async function syncNow() {
   } catch (e) {
     const err = e as ApiError;
     if (err.body?.int && err.status !== 429) last.set(err.body as SyncState);
-    toast(err.status === 429 ? err.message : 'Sync failed: ' + err.message);
+    toast.err(err.status === 429 ? err.message : 'Sync failed: ' + err.message);
   } finally { going.set(was) }
 }
 function pushOpen() {
@@ -110,7 +110,7 @@ async function send() {
     // Pull again so the plan compares against what the tracker now holds; the send summary is the toast that stays.
     await syncNow(); reloadHist();
     toast(sentSay(o.label, o.changes.length + o.create.length, r.results));
-  } catch (e) { toast('Could not send: ' + (e as Error).message) } finally { going.set(null) }
+  } catch (e) { toast.err('Could not send: ' + (e as Error).message) } finally { going.set(null) }
 }
 
 function SendChanges() {

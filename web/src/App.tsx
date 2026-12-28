@@ -2,7 +2,7 @@
 // select on (web/ARCHITECTURE.md).
 import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { useStore } from './state/hooks';
-import { boot, conflictKeep, conflictLoad, pollBusyWhen, setView, store, toastClear } from './state/store';
+import { boot, conflictKeep, conflictLoad, pollBusyWhen, setView, store } from './state/store';
 import { download } from './state/api';
 import { fileSafe } from './model/fileName';
 import { exportText } from './model/export';
@@ -12,6 +12,7 @@ import { openSettings, useSettingsRoute } from './state/route';
 import { usePage, type Page } from './state/page';
 import { setFull } from './state/actions';
 import { Calendar } from './surfaces/Calendar';
+import { Toasts } from './ui/Toasts';
 import { Poker } from './surfaces/Poker';
 import { Decisions } from './surfaces/Decisions';
 import { Roadmap } from './surfaces/Roadmap';
@@ -31,6 +32,7 @@ import { QuickEdit } from './surfaces/QuickEdit';
 import { BulkBar } from './surfaces/Bulk';
 import { ContextMenus } from './surfaces/ContextMenus';
 import { Main } from './surfaces/Main';
+import { NewsCard, NewsPage } from './surfaces/News';
 import { PanelEdge } from './surfaces/PanelEdge';
 import { Rail, startPlan } from './surfaces/Rail';
 import { Settings } from './surfaces/Settings';
@@ -123,14 +125,6 @@ function SaveAlert() {
     <span>{save.text + (save.retry ? ' Your changes are kept in this tab and saved as soon as saving works again. Keep this tab open until then.' : '')}</span></div>;
 }
 
-function Toast() {
-  const t = useStore(s => s.toast);
-  // The live region is always there, so a toast that appears is announced; only the box inside it hides. An open dialog
-  // hides the rest of the page from screen readers, but not what says aria-live (#599).
-  return <div role="status" aria-live="polite"><div id="toast" className="toast" hidden={!t}>{t?.msg}
-    {t?.act ? <button className="btn sm toast-act" id="toast-act" onClick={() => { const run = t.act!.run; toastClear(); run() }}>{t.act.label}</button> : null}</div></div>;
-}
-
 /** Skip to main content: its href names the screen's <main> (or the plan's views), so the link always has a target. */
 function SkipLink() {
   const [to, setTo] = useState('views');
@@ -154,7 +148,7 @@ function SkipLink() {
 }
 
 /** Each page in the browser tab's words; the plan's own views are just the plan. */
-const PAGE_NAME: Record<Page, string> = { plan: '', item: 'Item', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard',
+const PAGE_NAME: Record<Page, string> = { plan: '', item: 'Item', settings: 'Settings', poker: 'Scrum poker', retro: 'Retrospectives', standup: 'Standup', health: 'Health check', ideas: 'Ideas', dashboard: 'Dashboard', news: 'What\'s new',
   pio: 'Objectives', calendar: 'Calendar', decisions: 'Decision log', raid: 'Risks & issues', report: 'Status report', roadmap: 'High-level roadmap', portfolio: 'Portfolio' };
 /** The browser tab, its bookmarks and history say which plan and page this is (#642): "Decision log · Q1 · Relyk Chains". */
 function useTabTitle(page: Page, gated: boolean) {
@@ -180,7 +174,7 @@ export function App() {
     <div className={cls} id="app">
       <Rail openSettings={() => openSettings()} openImport={() => setView({ importOpen: true })} />
       <div className="scrim" id="scrim" onClick={() => setView({ railOpen: false })}></div>
-      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'item' ? <ItemPage /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
+      {bootErr !== null ? <Unloaded err={bootErr} /> : loading ? <Loading /> : set !== null ? <Settings sec={set} /> : page === 'item' ? <ItemPage /> : page === 'poker' ? <Poker /> : page === 'retro' ? <Retro /> : page === 'standup' ? <Standup /> : page === 'health' ? <Health /> : page === 'ideas' ? <Ideas /> : page === 'dashboard' ? <Dashboard /> : page === 'news' ? <NewsPage /> : page === 'pio' ? <ObjectivesPage /> : page === 'calendar' ? <Calendar /> : page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={report} plan={report} /> : page === 'roadmap' ? <Roadmap /> : page === 'portfolio' ? <Portfolio /> : none ? <NoPlans /> : <Main />}
     </div>
     <Editor openSettings={() => openSettings()} planPage={page === 'plan'} />
     <QuickEdit />
@@ -193,6 +187,7 @@ export function App() {
     </div>
     <BulkBar />
     <HitBar />
+    {bootErr !== null || loading ? null : <NewsCard page={page} />}
     <ContextMenus />
     <Import />
     <SaveVersion />
@@ -204,7 +199,7 @@ export function App() {
     <SyncRunner settingsOpen={set !== null} showSettings={() => openSettings('int')} />
     <Conflict />
     <SaveAlert />
-    <Toast />
+    <Toasts />
     {/* The description every map and Gantt row points to (aria-describedby). */}
     <span id="row-hint" hidden>Press Enter to open</span>
     <TipLayer />

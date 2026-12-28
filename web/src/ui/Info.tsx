@@ -6,14 +6,14 @@
 import * as PO from '@radix-ui/react-popover';
 import { useEffect, useId, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import { Ico } from './Icon';
-import { inFlow, POP_PAD, usePopClass } from './menus';
+import { PopBody } from './menus';
 
 const OPEN = 400, CLOSE = 150;
 
 /** label: the button's accessible name ("About sizes and zoom"); children: the explanation; id: the popover's id
  * (its button gets `${id}-btn`); className: extra classes for the button. */
 export function Info({ label, children, id, className, side = 'bottom' }: { label: string; children: ReactNode; id?: string; className?: string; side?: 'top' | 'bottom' | 'left' | 'right' }) {
-  const [open, setOpen] = useState(false), pinned = useRef(false), timer = useRef(0), cls = usePopClass('menu infop'), own = useId(), cid = id ?? own, did = useId();
+  const [open, setOpen] = useState(false), pinned = useRef(false), timer = useRef(0), own = useId(), cid = id ?? own, did = useId();
   useEffect(() => () => clearTimeout(timer.current), []);
   const later = (o: boolean, ms: number) => { clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(o), ms) };
   const enter = (e: RPointerEvent) => { if (e.pointerType === 'mouse') later(true, open ? 0 : OPEN) };
@@ -27,13 +27,10 @@ export function Info({ label, children, id, className, side = 'bottom' }: { labe
         onClick={e => { e.preventDefault(); clearTimeout(timer.current); if (open && !pinned.current) pinned.current = true; else { pinned.current = !open; setOpen(!open) } }}>
         <Ico n="info" /></button>
     </PO.Trigger>
-    <PO.Portal>
-      <PO.Content id={cid} className={cls} aria-label={label} side={side} align="start" sideOffset={6} collisionPadding={POP_PAD} style={inFlow('popover')}
-        onPointerEnter={enter} onPointerLeave={leave}
-        onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
-        {children}
-      </PO.Content>
-    </PO.Portal>
+    <PopBody id={cid} className="menu infop" aria-label={label} side={side} sideOffset={6} onPointerEnter={enter} onPointerLeave={leave}
+      onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+      {children}
+    </PopBody>
     {/* aria-hidden: read only as the description, not again as the header or row text it sits in. */}
     <div className="vh" id={did} aria-hidden="true">{children}</div>
   </PO.Root>;

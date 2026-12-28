@@ -28,8 +28,7 @@ import { Fcs, KindGlyph, Tk } from './rowbits';
 import { FollowedCell, XrefFlag } from './Xref';
 import { K, LS } from '../state/prefs';
 import { kl } from '../state/platform';
-import { inFlow, usePopClass } from '../ui/menus';
-import * as PO from '@radix-ui/react-popover';
+import { PopAt } from '../ui/menus';
 import { blockText, cellVal, DATES, depsText, fld, parseBlock, toText, type Put } from '../model/cells';
 import { alsoSay, clearCells, putBlock, putCell, putMany, setStep } from '../state/cells';
 import { usePeopleList } from './ItemEditor';
@@ -366,7 +365,7 @@ type EdProps = { 'aria-label': string; onBlur: () => void };
 /** The Notes editor: a text area in a pop-up anchored under the cell, growing with the text up to half the window. Enter
  * adds a line; Ctrl/Cmd+Enter commits and moves down, Tab across, Esc cancels, and leaving it (a click away) commits. */
 function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string; setVal: (v: string) => void; commit: (mv: [number, number] | null) => void; cancel: () => void }) {
-  const ta = useRef<HTMLTextAreaElement | null>(null), cls = usePopClass('menu gnote');
+  const ta = useRef<HTMLTextAreaElement | null>(null);
   // Grown to fit as it opens and after each change. The box focuses itself as it attaches, with the caret at the end.
   useLayoutEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = e.scrollHeight + 'px' } }, [val]);
   const attach = (el: HTMLTextAreaElement | null) => { if (el && !ta.current) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length) } ta.current = el };
@@ -378,12 +377,10 @@ function NotesBox({ p, val, setVal, commit, cancel }: { p: EdProps; val: string;
   };
   // Radix's own dismissal is ignored: blur commits, Esc cancels, both through the handlers above. The anchor covers the
   // cell, and a press on it (the second click of a double click) keeps focus in the box rather than moving it to the Grid.
-  return <PO.Root open modal={false}>
-    <PO.Anchor asChild><span className="gnote-a" onMouseDown={e => e.preventDefault()}>{val.split('\n')[0]}</span></PO.Anchor>
-    <PO.Portal><PO.Content className={cls} aria-label={p['aria-label']} side="bottom" align="start" sideOffset={2} collisionPadding={8} style={inFlow('popover')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
-      <textarea ref={attach} aria-label={p['aria-label']} value={val} rows={3} onChange={e => setVal(e.target.value)} onKeyDown={key} onBlur={p.onBlur} />
-    </PO.Content></PO.Portal>
-  </PO.Root>;
+  return <PopAt at={<span className="gnote-a" onMouseDown={e => e.preventDefault()}>{val.split('\n')[0]}</span>} className="menu gnote" aria-label={p['aria-label']} sideOffset={2} collisionPadding={8}
+    onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+    <textarea ref={attach} aria-label={p['aria-label']} value={val} rows={3} onChange={e => setVal(e.target.value)} onKeyDown={key} onBlur={p.onBlur} />
+  </PopAt>;
 }
 
 /** The selected cell's id: the table keeps focus and names it, so a screen reader reads the cell as arrows move (#610). */
@@ -480,8 +477,10 @@ export function Grid() {
   // An editor or popover goes with its row or column (its status filtered out, the item's adding undone), or the Grid would
   // keep waiting for it to close. Focus went with it, so it comes back to the Grid.
   const gone = !!opened && !(items.some(i => i.id === opened.id) && cols.some(c => c.k === opened.k)), ed = gone ? null : opened, lost = useRef(false);
+  // Focus leaving a box for something else, which gets it only after the box has closed: a press on the plan's title.
+  const going = useRef(false);
   if (gone) setEd(null);
-  useLayoutEffect(() => { if (ed) lost.current = true; else if (lost.current) { lost.current = false; if (on && (!document.activeElement || document.activeElement === document.body)) focusGrid() } });
+  useLayoutEffect(() => { if (ed) lost.current = true; else if (lost.current) { lost.current = false; if (on && !going.current && (!document.activeElement || document.activeElement === document.body)) focusGrid() } });
   /** The rows and columns an action on cells takes: the block, else the selected cell's column in every shown row selected
    * with it, else that cell. many: selected rows, which may have others between them. */
   const target = (): (Rng & { many?: boolean }) | null => {
@@ -519,7 +518,8 @@ export function Grid() {
     const top = C.map[rows[0]!]!; putBlock(cellsOf({ rows: rows.slice(1), cols: t.cols }).map(c => ({ ...c, t: toText(S, C, top, c.k) })), 'filled', t.many ? hiddenSay() : []);
   };
   const edit = (s: Sel | null, initial?: string) => { if (s && (cellEditable(C.map[s.id], s.k, ro) || cellOpens(C.map[s.id], s.k, ro))) setEd({ ...s, initial }) };
-  const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s); focusGrid() };
+  // Focus comes back in the layout effect above, if nothing else took it: Filter or More, opened by the click that closed this.
+  const done = (s: Sel) => (mv: [number, number] | null) => { setEd(null); if (mv) move(mv[0], mv[1], s) };
   const add = (type: ItemType, parent?: string) => {
     const it = addRow(type, parent);
     if (!store.get().plan.C.map[it.id]) return; // refused (view only, or a field lock), and said so
@@ -598,8 +598,15 @@ export function Grid() {
   const args = useMemo(() => ({ S: P.S, C: P.C, cols, flat, shut, msel, gwrap, ro, drag: !!dragRows }), [P, cols, flat, shut, msel, gwrap, ro, dragRows]);
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onCopy={onCopy} onPaste={onPaste}
+<<<<<<< HEAD
       onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}>
     {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-rowcount={rows.length + 1} aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}<Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} pins={[gsel?.id, corner?.id, ed?.id, qe ?? undefined]} look={(V.dense ? 'dense' : '') + (gwrap ? 'wrap' : '')} /></table> : null}
+=======
+      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}
+      onFocusCapture={() => { going.current = false }} onBlurCapture={e => { going.current = !!e.relatedTarget }}>
+    {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}
+      <tbody><Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} /></tbody></table> : null}
+>>>>>>> origin/main
     <Hsb />
   </div>;
 }
