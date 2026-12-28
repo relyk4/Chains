@@ -83,6 +83,12 @@ const poker = (revealed: boolean): Prep => async c => {
   c.hash = '#poker=' + id;
 };
 /** Signed in as Pat, the team's PM. */
+/** Three chat messages (one each, under the send limit when states follow each other) in the meeting `prep` opened; `room` names it. */
+const chatty = (prep: Prep, room: (c: Ctx) => string): Prep => async c => {
+  await prep(c);
+  for (const [who, text] of [[PAT, 'Morning all. Notes for the first one: https://example.com/wiki/extract'], [SAM, 'Is the validation part of it?'], [MO, 'No, that is the next story.\nThis one only loads the feed.']] as const) await api(c.url, 'chat/' + room(c), 'POST', { text }, who);
+};
+const openChat = async (p: Page) => { await p.click('#chat-btn'); await p.waitForSelector('.chat-m'); await p.waitForTimeout(300) };
 const asPat: Prep = c => { c.init['planner.demo'] = PAT; return Promise.resolve() };
 /** Pat on the team's sample plan, put in the team while the state runs, so its Backlog has the Calendar's sprints. */
 const teamPlan: Prep = async c => {
@@ -225,6 +231,22 @@ const STATES: State[] = [
     if (!fed) await press('#to-mo-fed')(p);
     await p.evaluate(() => document.getElementById('to-months')!.scrollIntoView()); await p.waitForTimeout(300) } }))),
   { name: 'poker-voting', team: true, prep: poker(false), run: async p => { await p.waitForSelector('#pk-table .pk-seat.me'); await p.waitForTimeout(300) } },
+  // The chat beside a round (#863), with a message from three people and a link.
+  { name: 'poker-chat', team: true, prep: chatty(poker(false), c => 'poker:' + c.hash.split('=')[1]), run: openChat },
+  // The same in a retro with hidden cards.
+  { name: 'retro-chat', team: true, prep: chatty(async c => {
+    const { id } = await api<{ id: string }>(c.url, 'retros', 'POST', { name: 'Sprint 13 retro' }, SAM);
+    c.undo.push(async () => { await api(c.url, `retros/${id}/finish`, 'POST', {}, SAM); await api(c.url, 'retros/' + id, 'DELETE', {}, SAM) });
+    for (const [col, text] of [['well', 'Fast reviews'], ['improve', 'Flaky tests']]) await api(c.url, `retros/${id}/cards`, 'POST', { col, text }, SAM);
+    c.hash = '#retro=' + id;
+  }, c => 'retro:' + c.hash.split('=')[1]), run: openChat },
+  // Its emoji picker, a message with reactions, and one of only emoji.
+  { name: 'poker-chat-emoji', team: true, prep: async c => {
+    await poker(false)(c);
+    const u = 'chat/poker:' + c.hash.split('=')[1], { messages: [m] } = await api<{ messages: { id: number }[] }>(c.url, u, 'POST', { text: 'The feed is loading again' }, PAT);
+    for (const [who, emoji] of [[SAM, '🎉'], [MO, '🎉'], [PAT, '🎉'], [SAM, '❤️']] as const) await api(c.url, `${u}/${m!.id}/reactions`, 'POST', { emoji, on: true }, who);
+    await api(c.url, u, 'POST', { text: '🎉👏' }, SAM);
+  }, run: async p => { await openChat(p); await p.click('#chat-emoji-b'); await p.waitForSelector('#chat-emoji-q'); await p.waitForTimeout(300) } },
   { name: 'retro-lobby', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.waitForTimeout(150) } },
   // Before #394 the lobby has no list view: the reference page shows its lobby as is.
   { name: 'retro-lobby-list', team: true, prep: retros, run: async p => { await press('#rt-btn')(p); await p.waitForSelector('#rt-boards [data-join]'); await p.evaluate(() => document.querySelector<HTMLElement>('[data-rtview="list"]')?.click()); await p.waitForTimeout(150) } },
