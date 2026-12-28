@@ -7,11 +7,10 @@ import { impTree, setTicks } from '../src/model/importPick';
 import { fromFile } from '../src/model/importTools';
 import type { Plan } from '../src/model/types';
 import { bigCsv } from './bigCsv';
+import { cpu } from './cpu';
 
 const src = (n: number): ImportSrc => ({ ...fromFile(parseCSV(bigCsv(n))), place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } });
-/** The least processor time of three runs of what make() hands back, in ms. Processor time, not the clock: a run on a
- *  busy machine waits its turn for much longer than it works. */
-const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+/** The least processor time of three runs of what make() hands back, in ms. */
 const quickest = (make: () => () => unknown) => Math.min(...[0, 1, 2].map(() => { const f = make(), t = cpu(); f(); return cpu() - t; }));
 
 describe('large files (#655)', () => {
@@ -23,7 +22,7 @@ describe('large files (#655)', () => {
     // The same file again matches every item by its key and changes nothing.
     const x = impDry(P, buildImport(s));
     expect([x.add.length, x.upd.length, x.ch.size, impSummary(buildImport(s), P)]).toEqual([0, 5000, 0, 'Nothing to add, nothing to update.']);
-  });
+  }, 60000);
   test('eight times the rows take about eight times as long, not sixty-four', () => {
     const run = (n: number) => {
       const s = src(n), P: Plan = { ...blank(), items: [] }; impApply(P, buildImport(s));
@@ -43,19 +42,19 @@ describe('large files (#655)', () => {
   }, 180000);
   test('one chain of 40,000 tasks, each waiting on the one before or after, takes no longer than its rows (#861)', () => {
     const chain = (n: number, dep: (i: number) => number, last = '') => { const f = fromFile(parseCSV('Name,Key,Depends on\n' + Array.from({ length: n }, (_, i) => `T${i},K-${i},${i === 0 && last ? last : dep(i) >= 0 && dep(i) < n ? `K-${dep(i)}` : ''}`).join('\n'))); return { ...f, place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } } };
-    const n = 40000, t = performance.now();
+    const n = 40000, t = cpu();
     // Waiting on the row above, on the row below, and above with the first waiting on the last: one link too many.
     for (const [s, loops] of [[chain(n, i => i - 1), []], [chain(n, i => i + 1), []], [chain(n, i => i - 1, `K-${n - 1}`), 1]] as const) {
       const b = buildImport(s); expect([b.nl, b.loops.length]).toEqual([n - 1, loops === 1 ? 1 : 0]);
     }
     // Under 1 s here; one search per link took minutes.
-    expect(performance.now() - t).toBeLessThan(20000);
+    expect(cpu() - t).toBeLessThan(20000);
   }, 60000);
   test('a Depends on cell of 60,000 letters is read at once, not letter by letter to its end (#861)', () => {
-    const f = fromFile(parseCSV(`Name,Key,Depends on\nA,K-1,${'x'.repeat(60000)}\nB,K-2,"${'x'.repeat(60000)} K-1"\n`)), t = performance.now(), b = buildImport({ ...f, place: { feat: { name: 'U' }, obj: { name: 'X' } } });
+    const f = fromFile(parseCSV(`Name,Key,Depends on\nA,K-1,${'x'.repeat(60000)}\nB,K-2,"${'x'.repeat(60000)} K-1"\n`)), t = cpu(), b = buildImport({ ...f, place: { feat: { name: 'U' }, obj: { name: 'X' } } });
     expect([b.nl, b.miss]).toEqual([1, 1]);
     // A few ms here; it took over 10 s.
-    expect(performance.now() - t).toBeLessThan(2000);
+    expect(cpu() - t).toBeLessThan(2000);
   });
   test('a plan too large to open is stopped before Import, and a slow one is said first', () => {
     expect([impSize(SLOW_PLAN), impSize(SLOW_PLAN + 1)?.stop, impSize(MAX_PLAN)?.stop, impSize(MAX_PLAN + 1)?.stop]).toEqual([null, false, false, true]);

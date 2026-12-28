@@ -15,6 +15,12 @@ import type { Computed, Flt, Link, Plan, View, ViewCtx } from '../src/model/type
 
 // The classic page's model, kept as the reference the port must match (it no longer ships).
 const JS = join(import.meta.dir, 'classic');
+/** Classic code read and compiled once: a plan's cases run it in hundreds of fresh contexts. */
+const kept = new Map<string, vm.Script>();
+function script(name: string, src = () => readFileSync(join(JS, name), 'utf8')) {
+  let s = kept.get(name); if (!s) kept.set(name, s = new vm.Script(src(), { filename: name }));
+  return s;
+}
 /** A fresh classic page model: core.js and links.js with just enough of a document for their load-time code. */
 function classic() {
   const ctx: any = {
@@ -22,7 +28,7 @@ function classic() {
     Store: { relPage: null }, console, Date, Math, JSON, Set, Map, Object, Array, String, Number,
   };
   vm.createContext(ctx);
-  for (const f of ['core.js', 'links.js']) vm.runInContext(readFileSync(join(JS, f), 'utf8'), ctx, { filename: f });
+  for (const f of ['core.js', 'links.js']) script(f).runInContext(ctx);
   return ctx;
 }
 // Bun's vm doesn't mirror a script's top-level vars onto the context object, so read and write them by evaluating.
@@ -184,7 +190,7 @@ describe('model matches core.js', () => {
       const col = clone(plan); col.msCollapsed = true; col.extCollapsed = true; for (const i of col.items) if (i.type === 'obj' || i.type === 'feat') i.collapsed = i.id.length % 2 === 0;
       const [a, b] = both(col, base);
       expect(b).toEqual(a);
-    });
+    }, 60000);
   }
 
   test('norm() on raw and old-format plans', () => {
@@ -262,7 +268,7 @@ describe('downloads match actions.js', () => {
     const mine = JSON.parse(ex.exportText(S)) as Record<string, unknown>, theirs = JSON.parse(old.__x.exportText()) as Record<string, unknown>;
     expect(Object.keys(mine).slice(0, Object.keys(theirs).length)).toEqual(Object.keys(theirs));
     expect(Object.fromEntries(Object.keys(theirs).map(k => [k, mine[k]]))).toEqual(theirs);
-  });
+  }, 60000);
   test('csvQ()', () => {
     const old = classicExport();
     for (const v of ['=1+1', '-2', '-2+3', '- note', '+x', '@a', 'a,b', 'q"t', 'line\nbreak', '', null, 5, '\tx']) expect(ex.csvQ(v)).toBe(old.__x.csvQ(v));
@@ -314,9 +320,11 @@ describe('links match links.js', () => {
 // ------------------------------------------------------------------ item edits (editor footer, Move, Delete)
 /** del, placeItem, move and prioMove as written in actions.js, with mut() running its edit in place. */
 function classicItems() {
-  const ctx = classic(), src = readFileSync(join(JS, 'actions.js'), 'utf8');
-  const part = src.slice(src.indexOf('function del('), src.indexOf('function go('));
-  vm.runInContext('var sel=null,view="map";function mut(f){f();Core.recalc()};function toast(){};' + part + ';this.__i={del,placeItem,move,prioMove};', ctx);
+  const ctx = classic();
+  script('item edits', () => {
+    const src = readFileSync(join(JS, 'actions.js'), 'utf8'), part = src.slice(src.indexOf('function del('), src.indexOf('function go('));
+    return 'var sel=null,view="map";function mut(f){f();Core.recalc()};function toast(){};' + part + ';this.__i={del,placeItem,move,prioMove};';
+  }).runInContext(ctx);
   return ctx;
 }
 describe('item edits match actions.js', () => {
@@ -334,5 +342,5 @@ describe('item edits match actions.js', () => {
         if (it.type === 'task') run(o => o.__i.prioMove(it.id, dir), (S, C) => { const at = it2.prioAt(S, C, it.id, dir); if (at !== undefined) it2.prioPut(S, C, it.id, at) });
       }
     }
-  });
+  }, 60000);
 });

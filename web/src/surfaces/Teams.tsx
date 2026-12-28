@@ -39,7 +39,7 @@ function TeamDialog({ t, data, onClose }: { t: Team; data: P; onClose: () => voi
   const [asking, setAsking] = useState<Team | null>(null), [busy, setBusy] = useState(false);
   const ask = () => {
     setBusy(true);
-    void api<Team[]>('GET', '/api/teams').then(ts => setAsking(ts.find(x => x.id === t.id) ?? t), (e: Error) => toast(e.message)).finally(() => setBusy(false));
+    void api<Team[]>('GET', '/api/teams').then(ts => setAsking(ts.find(x => x.id === t.id) ?? t), (e: Error) => toast.err(e.message)).finally(() => setBusy(false));
   };
   const del = async (x: Team) => { if (await deleteTeam(x)) { onClose(); toast(`Team "${x.name}" deleted.`) } };
   const leave = () => { setAdding(false); setPicked(false); setBack(true) };
@@ -83,7 +83,7 @@ function NewTeam({ onDraft, warn }: { onDraft: (name: string) => void; warn: boo
   const close = () => { setName(''); setOpen(false); refocus.current = true };
   useLayoutEffect(() => { if (!open && refocus.current) { refocus.current = false; opener.current?.focus() } }, [open]);
   const add = () => { const n = name.trim(); if (n) void orToast(addTeam(n).then(close)) };
-  useEffect(() => { onDraft(name.trim()) }, [name, onDraft]);
+  useLayoutEffect(() => { onDraft(name.trim()) }, [name, onDraft]); // see PiForm in Plan.tsx
   useEffect(() => () => onDraft(''), [onDraft]);
   if (!open && !name) return <button ref={opener} className="btn sm pri" id="pt-new-open" onClick={() => setOpen(true)}><Ico n="plus" />New team</button>;
   return <div className="pt-newt"><div className="pt-add"><input id="pt-new" placeholder="New team name" aria-label="New team name" autoFocus value={name} onChange={e => setName(e.target.value)}
@@ -97,7 +97,7 @@ export function TeamsTab({ data, onDraft, warn }: { data: P; onDraft: (name: str
   // Everyone listed, for each team's PMs; again whenever the lists change.
   useEffect(() => {
     let live = true;
-    listedPeople().then(r => { if (live) setEveryone(r) }).catch((e: Error) => toast('Couldn\'t load the teams\' PMs: ' + e.message));
+    listedPeople().then(r => { if (live) setEveryone(r) }).catch((e: Error) => toast.err('Couldn\'t load the teams\' PMs: ' + e.message));
     return () => { live = false };
   }, [data]);
   const groups = data.settings.groups, cur = data.teams.find(t => t.id === open);

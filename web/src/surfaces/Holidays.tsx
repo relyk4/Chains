@@ -2,7 +2,7 @@
 // for everyone to read. Admins turn a holiday off for that year, turn it back on, add a day off with a name, or
 // remove one; the server checks it and logs it (#135), and the change shows for everyone. Floating holidays (#149):
 // an admin sets how many everyone gets a year, and a PM or admin gives one person a different number.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { addDayOff, dropOverride, holidayYears, turnOff, wantYear, type YearHolidays } from '../state/holidays';
 import { calendar, setBanking, setFloatDefault, setFloatOwn, type Banking } from '../state/ooo';
 import { toast } from '../state/store';
@@ -19,7 +19,7 @@ import { numIn } from '../model/numText';
 const WD = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
 const when = (d: string) => `${WD.format(new Date(d + 'T00:00:00Z'))}, ${dayRange(d, d)}`;
 /** Run a change; its error, if any, goes to a toast. */
-const run = (p: Promise<void>) => { p.catch((e: Error) => toast(e.message)) };
+const run = (p: Promise<void>) => { p.catch((e: Error) => toast.err(e.message)) };
 
 export function HolidaysDialog({ year: start, onClose }: { year: number; onClose: () => void }) {
   const [year, setYear] = useState(start), data = holidayYears.use().get(year), [dirty, setDirty] = useState(false);
@@ -64,7 +64,7 @@ function Year({ data, onDirty }: { data: YearHolidays; onDirty: (d: boolean) => 
 function AddDay({ year, onDirty }: { year: number; onDirty: (d: boolean) => void }) {
   const [date, setDate] = useState(''), [name, setName] = useState(''), [err, setErr] = useState('');
   // A half-filled day off holds the dialog against a backdrop click (#211).
-  useEffect(() => { onDirty(!!date || !!name.trim()) }, [date, name, onDirty]);
+  useLayoutEffect(() => { onDirty(!!date || !!name.trim()) }, [date, name, onDirty]); // see PiForm in Plan.tsx
   useEffect(() => () => onDirty(false), [onDirty]);
   const add = () => {
     if (!date || !name.trim()) { setErr('Pick a day and give it a name.'); return }

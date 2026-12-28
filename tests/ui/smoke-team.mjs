@@ -587,6 +587,8 @@ try {
       A.ptr(col(wed), 'pointerdown', {clientX: cx(), clientY: y(14)}); wptr('pointermove', {clientX: cx(), clientY: y(16)}); await settle();
       const marked = !!$('#ooo-week .wk-add'); stop(); wptr('pointerup', {clientX: cx(), clientY: y(16)}); await settle();
       ok(marked && !$('#ooo-week .wk-add') && !$('#ooo-dlg'), `and ${how} while marking hours opens no form`)}
+    // Three from the steps above are up, and the next would wait for a place.
+    for (const x of $$('.toast-x')) x.click();
     A.ptr(blk(), 'pointerdown', {clientX: cx(), clientY: y(10)}); wptr('pointermove', {clientX: cx(), clientY: y(12)}); await settle();
     wptr('pointerup', {clientX: cx(), clientY: y(12)}); await settle();
     e = await st();
@@ -600,6 +602,7 @@ try {
     // the entry lacks it).
     const thu = days[days.indexOf(wed) + 1];
     let mix = await api(MO, 'POST', 'ooo', {start: wed, end: thu, note: 'Mixed', days: [{day: wed, type: 'ooo', from: '10:00', to: '12:00'}, {day: thu, type: 'holiday'}]}); await A.refresh();
+    for (const x of $$('.toast-x')) x.click();
     $('#wk-holiday').click(); await settle();
     A.ptr($(`#ooo-week .wk-b[data-ooo="${mix.id}"] .wk-edge`), 'pointerdown', {clientX: cx(), clientY: y(12)}); wptr('pointermove', {clientX: cx(), clientY: y(13)}); await settle();
     wptr('pointerup', {clientX: cx(), clientY: y(13)}); await settle();
@@ -768,6 +771,16 @@ try {
       B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
       {const ov = B.$('#pi-dlg').parentElement; B.ptr(ov, 'pointerdown'); B.ptr(ov, 'click'); await settle()}
       ok(B.$('#pi-name')?.value === 'PI X' && /unsaved changes/.test(B.$('#pi-dlg .dlg-nudge').textContent), 'a click outside the PI form keeps what was typed and says there are unsaved changes (#992)');
+      await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); const asked = B.$('#pi-drop-dlg p')?.textContent;
+      {const key = t => !B.d.activeElement.dispatchEvent(new B.w.KeyboardEvent(t, {key: 'Enter', bubbles: true, cancelable: true})), same = key('keypress'); key('keydown');
+        ok(same && !key('keypress'), 'the Enter that picked the PI doesn\'t also press Cancel; the next one does (#1030)')}
+      await cancel(B);
+      ok(/^What you changed in the new PI isn't saved yet/.test(asked) && !B.$('#pi-drop-dlg') && B.$('#pi-name').value === 'PI X' && B.d.activeElement?.id === 'pi-pick', 'picking another PI asks before it drops what was typed, and Cancel keeps it, back on the list (#1030)');
+      B.$('#pi-cap').click(); await settle(); const asksCap = !!B.$('#pi-drop-dlg'); if (asksCap) await cancel(B);
+      ok(asksCap && B.$('#pi-name')?.value === 'PI X' && B.$('#cal-tab-team').getAttribute('aria-selected') === 'true', 'the Capacity tab link asks too, and Cancel stays (#1030)');
+      await B.pick(B.$('#pi-pick'), String(pis0[0].id)); await settle(); B.$('#pi-drop-ok').click(); await settle();
+      ok(B.$('#pi-name').value === p1 && !B.$('#pi-drop-dlg'), 'Drop changes shows the PI picked (#1030)');
+      await B.pick(B.$('#pi-pick'), 'new'); B.typeTo(B.$('#pi-name'), 'PI X'); await settle();
       const theirs = B.$$('#pi-sprints [data-sprint]').find(r => r.parentElement.textContent.includes('in ' + p1));
       theirs.click(); await settle(); B.$('#pi-save').click(); await settle();
       ok(B.$('#pi-dlg') && B.$('#pi-move')?.textContent.includes(`in ${p1}, which keeps`) && B.$('#pi-save').textContent === 'Move and save' && (await api(PAT, 'GET', 'pis')).pis.length === pis0.length,
@@ -1164,7 +1177,7 @@ try {
   await A.as(MO); $('#db-btn').click(); await until(() => $('#db-pins'), 'the dashboard as Mo');
   ok(!$('#db-team') && $$('#db-pins .dw').length > 0, 'after switching person the dashboard is their own team\'s, not the one picked before (#679)');
   await calMonth();
-  ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast').textContent), 'switching person goes back to their own team');
+  ok($$('#ooo-grid tbody tr').length === 4 && !/Couldn't load/.test($('#toast')?.textContent), 'switching person goes back to their own team');
 
   // sprints and capacity (#105): the PM adds a sprint, copies SP forward and sets it; members don't get the tab (#429)
   const D = await page(PAT, html);
@@ -2033,6 +2046,8 @@ try {
     ok(true, 'Undo takes the new task back out of the plan');
     P.$('[data-colmenu=improve]').click(); await settle(); P.$('[data-rmcol=improve]').click(); await settle(); await asks(P, 'rt-rmcol', 'Remove column');
     P.$('#rt-rmcol-ok').click(); await until(() => !P.$('[data-col=improve]') && !P.$('#rt-rmcol-ok'), 'the column gone'); await kept(P, 'Removing a column');
+    {const at = 'retros/' + (await api(MO, 'GET', 'retros')).boards[0].id; await api(MO, 'POST', at + '/columns', {name: 'Spare'}); const col = await until(() => P.$$('.rt-col').find(c => c.querySelector('h3')?.textContent === 'Spare')?.dataset.col, 'the empty column');
+      P.$(`[data-colmenu="${col}"]`).click(); await settle(); P.$(`[data-rmcol="${col}"]`).click(); await until(() => !P.$(`[data-col="${col}"]`), 'the empty column gone'); await kept(P, 'Removing an empty column')} // #1030
     P.$('#rt-more').click(); await settle(); P.$('#rt-finish').click(); await settle(); await asks(P, 'rt-end', 'Finish retro'); P.$('#rt-end-ok').click();
     await live(() => P.$('#rt-done') && !P.$('.rt-add'), 'the finished board'); await settle();
     ok(!P.$('.rt-add') && !Q.$('#rt-reveal'), 'a finished board is read-only');

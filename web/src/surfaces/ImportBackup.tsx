@@ -57,7 +57,7 @@ export function BackupPick({ bk, say }: { bk: Backup; say: (m: string) => void }
   const go = async () => {
     setBusy(true); let done = 0, err = '';
     try { for (const p of pick) { await db.create(p.name, p.data); done++ } } catch (e) { err = (e as Error).message }
-    await reloadPlans().catch((e: Error) => toast('Could not load the plan list again: ' + e.message));
+    await reloadPlans().catch((e: Error) => toast.err('Could not load the plan list again: ' + e.message));
     if (err) { setBusy(false); say(`Restored ${done} of ${pl(pick.length, 'plan')}, then the server refused one: ${err}`); return }
     const team = bk.team && withTeam ? await restoreTeam(bk.team) : '';
     setView({ importOpen: false }); toast(restoredSay(done, bk.plans.length, bad.map(p => p.name), ok.length - done) + team);
