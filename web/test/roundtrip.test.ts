@@ -47,7 +47,7 @@ describe('the CSV download imports back (#661)', () => {
     expect(s.tool?.name).toBe('Relyk Chains');
     const P: Plan = { ...blank(), items: [] }; impApply(P, b);
     expect(shape(P, calc(P))).toEqual(shape(S, C));
-    expect([b.miss, b.loop, b.unread, b.items.filter(i => i.auto).length]).toEqual([0, 0, 0, 0]);
+    expect([b.miss, b.loops.length, b.unread, b.items.filter(i => i.auto).length]).toEqual([0, 0, 0, 0]);
   });
   test('the ticket keys are in a column whatever Item IDs shows, and a link to 1.1.1 is not read as row 1', () => {
     for (const ids of ['outline', 'key'] as const) {

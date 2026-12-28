@@ -38,7 +38,7 @@ const src = (rows: string[][], objName: string, m?: im.FieldMap) => ({ head: row
 // What the classic import.js has no counterpart for (the preview's row map, links cut by picking rows, rows placed by
 // place, the counts of dates left out, #653) is left out.
 // import.js counts a link left out for making a loop with the missing entries; the port counts it on its own (#659).
-const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loop ?? 0), loop: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, held: undefined, all: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
+const builtOut = (b: any) => canon({ ...b, miss: b.miss + (b.loops?.length ?? 0), loops: undefined, cut: undefined, rowItem: undefined, rowDeps: undefined, refs: undefined, loose: undefined, at: undefined, dup: undefined, held: undefined, all: undefined, unread: undefined, endFirst: undefined }, b.items, b.rels);
 
 const jira = readFileSync(join(ROOT, 'tests', 'jira-export.csv'), 'utf8');
 const smp = () => core.norm(core.sample())!;
@@ -103,9 +103,9 @@ describe('a link that would make a loop with the plan\'s own links (#659)', () =
   test('A waits on C from the file is left out and counted; the summary\'s links are the links the plan gains', () => {
     const P = plan(), n0 = nLinks(P), b = im.buildImport(csv('Summary,Issue key,Depends on\nA v2,UDM-11,UDM-22\nC,UDM-22,\nD,UDM-30,UDM-11\n', by(P, 'UDM-1').id));
     expect(im.impSummary(b, P)).toBe('Will add 1 task to Epic and 1 link. No objectives or features created. 1 already in this plan will be updated.');
-    expect(im.impNotes(b, im.impDry(P, b))).toContain('1 link would make a loop and will be skipped.');
+    expect(im.impNotes(b, im.impDry(P, b))).toContain('1 link would make a loop and will be skipped: UDM-11 waits on UDM-22.');
     const x = im.impApply(P, b);
-    expect([x.loop, nLinks(P) - n0, waits(P, 'UDM-11'), waits(P, 'UDM-30'), by(P, 'UDM-11').name, looped(P)]).toEqual([1, 1, [], ['UDM-11'], 'A v2', false]);
+    expect([x.loops, nLinks(P) - n0, waits(P, 'UDM-11'), waits(P, 'UDM-30'), by(P, 'UDM-11').name, looped(P)]).toEqual([['UDM-11 waits on UDM-22'], 1, [], ['UDM-11'], 'A v2', false]);
     // The preview's Result column: C is unchanged, as the link to it wasn't made.
     const Q = plan(), b2 = im.buildImport(csv('Summary,Issue key,Depends on\nA,UDM-11,UDM-22\nC,UDM-22,\n')), r = im.impResults(Q, b2);
     expect(b2.items.filter(i => i.key).map(i => r.get(i.id)!.same)).toEqual([true, true]);
@@ -115,18 +115,49 @@ describe('a link that would make a loop with the plan\'s own links (#659)', () =
     const P = plan(), b = im.buildImport(csv('Summary,Issue key,Depends on\nA,UDM-11,UDM-40\nN,UDM-40,UDM-22\nC,UDM-22,\n', by(P, 'UDM-1').id));
     expect(im.impSummary(b, P)).toMatch(/^Will add 1 task to Epic and 1 link\./);
     const x = im.impApply(P, b);
-    expect([x.loop, waits(P, 'UDM-11'), waits(P, 'UDM-40'), looped(P)]).toEqual([1, ['UDM-40'], [], false]);
+    expect([x.loops, waits(P, 'UDM-11'), waits(P, 'UDM-40'), looped(P)]).toEqual([['UDM-40 waits on UDM-22'], ['UDM-40'], [], false]);
   });
   test('a feature that would wait on what waits on its own task is caught', () => {
     const P = plan(), b = im.buildImport(csv('Summary,Issue key,Issue Type,Depends on\nEpic,UDM-1,Epic,UDM-22\nC,UDM-22,Story,\n'));
     const x = im.impApply(P, b);
-    expect([x.loop, by(P, 'UDM-1').deps, looped(P)]).toEqual([1, [], false]);
+    expect([x.loops, by(P, 'UDM-1').deps, looped(P)]).toEqual([['UDM-1 waits on UDM-22'], [], false]);
   });
   test('a link that makes no loop still comes in, and a loop inside the file says the same thing', () => {
     const P = plan(), x = im.impApply(P, im.buildImport(csv('Summary,Issue key,Depends on\nC,UDM-22,UDM-11\nA,UDM-11,\n')));
-    expect([x.loop, waits(P, 'UDM-22')]).toEqual([0, ['UDM-21', 'UDM-11']]);
+    expect([x.loops, waits(P, 'UDM-22')]).toEqual([[], ['UDM-21', 'UDM-11']]);
     const b = im.buildImport(csv('Summary,Issue key,Depends on\nA,K-1,K-2\nB,K-2,K-1\n'));
-    expect([b.nl, b.loop, b.miss, im.impNotes(b).filter(n => /link|dependency/.test(n))]).toEqual([1, 1, 0, ['1 link would make a loop and will be skipped.']]);
+    expect([b.nl, b.loops, b.miss, im.impNotes(b).filter(n => /link|dependency/.test(n))]).toEqual([1, ['K-2 waits on K-1'], 0, ['1 link would make a loop and will be skipped: K-2 waits on K-1.']]);
+  });
+});
+
+describe('small things around links (#861)', () => {
+  const build = (t: string) => { const r = im.parseCSV(t); return im.buildImport({ head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!, r.slice(1)), place: { feat: { name: 'Ungrouped' }, obj: { name: 'X' } } }) };
+  test('a task that depends on itself is a loop of one, not a dependency that names no item', () => {
+    const b = build('Name,Key,Depends on\nSelf loop,UDM-50,UDM-50\nNo key,,2\n');
+    expect([b.miss, im.impNotes(b)]).toEqual([0, ['2 links would make a loop and will be skipped: UDM-50 waits on itself, No key waits on itself.']]);
+    // Into a plan, a row matched by its name may name the plan's own key for it.
+    const P: Plan = { ...core.blank(), items: [] }; im.impApply(P, build('Name,Key,Feature\nA,K-1,F\n'));
+    const c = build('Name,Feature,Depends on\nA,F,K-1\n');
+    expect([im.impNotes(c, im.impDry(P, c)), im.impIdle(im.impDry(P, c))]).toEqual([['1 link would make a loop and will be skipped: K-1 waits on itself.'], true]);
+  });
+  test('a link Jira names on both of its rows is named once, and more than five are counted', () => {
+    const b = build('Summary,Issue key,Inward issue link (Blocks),Outward issue link (Blocks)\nA,K-1,K-2,K-2\nB,K-2,K-1,K-1\n');
+    expect([b.nl, b.loops]).toEqual([1, ['K-2 waits on K-1']]);
+    const many = build('Name,Key,Depends on\n' + [1, 2, 3, 4, 5, 6, 7].map(i => `T${i},K-${i},K-${i}`).join('\n'));
+    expect(im.impNotes(many)[0]).toMatch(/^7 links would make a loop and will be skipped: K-1 waits on itself, .*, K-5 waits on itself and 2 more\.$/);
+  });
+  test('headings Blocks, Predecessor and Successors are read, and Successors keeps the link type', () => {
+    const fields = (h: string[]) => { const m = im.guessMap(h); return [m.deps, m.blocks] };
+    expect([['Name', 'Blocks'], ['Name', 'Predecessor'], ['Name', 'Successors'], ['Name', 'Blocked by', 'Blocks']].map(fields)).toEqual([[-1, 1], [1, -1], [-1, 1], [1, 2]]);
+    // Only the inward column: "Blocks" inside its heading is not the other end of the link.
+    expect(fields(['Summary', 'Inward issue link (Blocks)', 'Inward issue link (Blocks deploy)'])).toEqual([1, -1]);
+    const b = build('Task name,Successors\nDesign,"2SS, 3"\nBuild,\nShip,\n'), t = (n: string) => b.items.find(i => i.name === n)!;
+    expect(['Build', 'Ship'].map(n => t(n).deps.map(l => [l.id === t('Design').id, l.type]))).toEqual([[[true, 'SS']], [[true, 'FS']]]);
+  });
+  test('impIdle(): only a file that changes nothing at all is nothing to import; a new release is something', () => {
+    const P: Plan = { ...core.blank(), items: [] }, t = 'Name,Key,Feature,Release\nA,K-1,F,\n'; im.impApply(P, build(t));
+    const idle = (s: string) => { const b = build(s); return im.impIdle(im.impDry(P, b)) };
+    expect([idle(t), idle(t.replace('A,', 'A v2,')), idle(t + 'B,K-2,F,\n'), idle(t.replace(',F,', ',F,R1'))]).toEqual([true, false, false, false]);
   });
 });
 
@@ -195,7 +226,7 @@ describe('importing again into this plan (#663)', () => {
     expect([im.impSummary(make(), P), im.impDry(P, make()).found]).toEqual(['Nothing to add, nothing to update.', 2]);
     // Blocks gives the plan's own task the link, which is a change to it; one that would close a loop is left out.
     const c = top('Name,Key,Type,Feature,Depends on,Outward issue link (Blocks)\nSchema v2,UDM-70,Story,Query API,,UDM-12\nLoop,UDM-71,Story,Query API,UDM-22,UDM-21\n'), x = im.impApply(P, c);
-    expect([waits('UDM-12'), waits('UDM-71'), waits('UDM-21'), x.loop, x.ch.size]).toEqual([[['UDM-70', 'FS']], [['UDM-22', 'FS']], [['UDM-11', 'FS']], 1, 1]);
+    expect([waits('UDM-12'), waits('UDM-71'), waits('UDM-21'), x.loops, x.ch.size]).toEqual([[['UDM-70', 'FS']], [['UDM-22', 'FS']], [['UDM-11', 'FS']], ['UDM-21 waits on UDM-71'], 1]);
   });
   test('only a whole entry is a key of the plan\'s, and a number is a key of the file\'s, else the plan\'s, else a row\'s number (#862)', () => {
     const P = plan(), file = (t: string) => { const r = im.parseCSV(t); return im.buildImport({ head: r[0]!, rows: r.slice(1), m: im.guessMap(r[0]!, r.slice(1)), place: made }) };
@@ -203,10 +234,10 @@ describe('importing again into this plan (#663)', () => {
     expect(got(P, 'Name,Key,Depends on\nA,K-1,"acme/udm-22#14, see UDM-21, UDM-21 first"\n')).toEqual([0, 3, 0, []]);
     expect(got(P, 'Name,Key,Depends on\nA,K-1,"UDM-22SS +2d, udm-21 FF"\n')).toEqual([0, 2, 2, [['UDM-22', 'SS'], ['UDM-21', 'FF']]]);
     // Smartsheet and MS Project: tickets numbered 1001…, Predecessors by row. So too with one such key among Jira's.
-    for (const k of ['1001', 'K-1']) expect(got(P, `Name,Key,Predecessors\nA,${k},\nB,1002,1\nC,1003,"2SS, 1003"\n`)).toEqual([2, 1, 0, [['new', 'FS'], ['new', 'SS']]]);
+    for (const k of ['1001', 'K-1']) expect(got(P, `Name,Key,Predecessors\nA,${k},\nB,1002,1\nC,1003,"2SS, 1003"\n`)).toEqual([2, 0, 0, [['new', 'FS'], ['new', 'SS']]]);
     // Tickets numbered 1, 2…: "2" is the plan's ticket 2, not the file's second row; "1" is nobody's, so the first row.
     by(P, 'UDM-22').key = '2'; expect(got(P, 'Name,Key,Depends on\nA,7,2\nB,8,"7, 1"\nC,9,1\n')).toEqual([2, 0, 0, [['new', 'FS'], ['new', 'FS'], ['2', 'FS']]]);
-    expect(im.impDry(P, file('Name,Key,Depends on\nA,7,2\nB,8,7\n')).loop + file('Name,Key,Depends on\nA,7,2\nB,8,7\n').loop).toBe(0);
+    const lp = file('Name,Key,Depends on\nA,7,2\nB,8,7\n'); expect([im.impNotes(lp).length, im.impNotes(lp, im.impDry(P, lp))]).toEqual([1, []]);
     // The row's own key as well as its number: that link stays beside the one to the plan's ticket.
     expect(got(P, 'Name,Key,Depends on\nA,7,"2, 8"\nB,8,\n')).toEqual([1, 0, 0, [['new', 'FS'], ['2', 'FS']]]);
     // Two of the plan's tasks with one key: neither is linked, and it is said.

@@ -169,7 +169,7 @@ export function syncApply(P: Plan, st: SyncState & { records: SyncRec[] }): Matc
   const told = [onceSay('desc', desc, st.label), onceSay('kept', kept, st.label)].filter(Boolean);
   say.push(...told);
   // A link the tracker has that would make a loop with the plan's own is left out, as Import leaves it (#659).
-  const lp = b.loop + x.loop; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
+  const lp = b.loops.length + x.loops.length; if (lp) say.push(`${pl(lp, 'link')} from ${st.label} would make a loop and ${lp === 1 ? 'was' : 'were'} skipped.`);
   return { ...x, say, holds: say.filter(s => !told.includes(s)), once: { desc, kept } };
 }
 /** What only one pull can tell (#666), as keys: issues whose description changed under our notes, and mapped fields

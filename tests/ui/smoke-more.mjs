@@ -1352,9 +1352,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(jd.name === 'relyk-chains-jira-export-jira.csv', 'More > Download for Jira (CSV) saves ' + jd.name);
     await drop(jd.text, 'jira-again.csv'); await toCur();
     ok($('#impsum').textContent === 'Nothing to add, nothing to update.', 'importing the Jira download into the same plan matches every item: ' + $('#impsum').textContent);
-    $('#impgo').click(); await saved();
-    const p2 = await plan();
-    ok(JSON.stringify(p2.items) === JSON.stringify(p.items) && p2.releases.length === 2, 'and changes nothing');
+    ok($('#impgo').disabled, 'and Import is off, with nothing to import');
+    $('#impclose').click(); await settle();
     $('#app-set').click(); await settle(); $('#ap-sample').click(); await saved();
     const sp = await plan(), sd = await grab('jira'), srows = parseCSV(sd.text), sh = srows[0], lab = srows.filter(r => r.some((v, i) => sh[i] === 'Labels' && v === 'relyk-milestone')).length;
     ok(lab === sp.items.filter(i => i.type === 'ms').length && srows.some(r => /-- Relyk Chains --\n[^]*\(SS/.test(r[sh.indexOf('Description')])), 'milestones go out labelled and SS links as description text');
@@ -1435,9 +1434,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     // A link that would make a loop with the plan's own links (#659): C waits on B waits on A, then a file says A waits on C.
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,\nB,L-21,Story,L-1,L-11\nC,L-22,Story,L-1,L-21\n'); await pick($('#im-dest'), 'cur'); $('#impgo').click(); await saved();
     await paste('Summary,Issue key,Issue Type,Parent,Inward issue link (Blocks)\nLoop,L-1,Epic,,\nA,L-11,Story,L-1,L-22\nC,L-22,Story,L-1,\n'); await pick($('#im-dest'), 'cur');
-    ok(/^Nothing to add, nothing to update\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped\./.test($('#impnote').textContent), 'a link that would make a loop with the plan\'s links is counted as skipped, not as added: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
-    $('#impgo').click(); await saved();
-    ok((await plan()).items.find(i => i.key === 'L-11').deps.length === 0, 'and Import leaves it out');
+    ok(/^Nothing to add, nothing to update\./.test($('#impsum').textContent) && /1 link would make a loop and will be skipped: L-11 waits on L-22\./.test($('#impnote').textContent) && $('#impgo').disabled, 'a link that would make a loop with the plan\'s links is named as skipped, not added, and Import is off: ' + $('#impsum').textContent + ' ' + $('#impnote').textContent);
     // Importing again (#663), with the fixtures in tests/imports: the counts are of what changes, Only new keeps a new
     // task's link to a task of the plan, and a key twice in the file or on another kind of item is flagged.
     await paste(again('again-plan.csv')); $('#impgo').click(); await saved();
