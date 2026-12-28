@@ -1,7 +1,8 @@
 // Page parts every module draws the same way (docs/DESIGN.md, Parts; styles/parts.css). Each takes id, className,
 // data-* and aria-* and puts them on its outer element, so tests keep their selectors. The page shell itself is
 // surfaces/ToolPage.tsx: it needs the app bar.
-import { useId, type HTMLAttributes, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
+import { toHeading } from './back';
 import { Count, IconButton } from './controls';
 import { cx } from './cx';
 import { Ico } from './Icon';
@@ -70,11 +71,17 @@ export function Empty({ icon, title, level = 3, action, framed, className, child
   </div>;
 }
 
-/** Something failed to load: what went wrong, said as an alert, and Try again. children are inline (inside a <p>). */
-export function ErrorRetry({ onRetry, retryId, className, children, ...rest }: Pass & { onRetry: () => void; retryId?: string; children: ReactNode }) {
+/** Something failed to load: what went wrong, said as an alert, and Try again. children are inline (inside a <p>). busy: asked
+ *  again, and waiting; the button keeps the focus meanwhile, and once it goes its section's heading has it. */
+export function ErrorRetry({ onRetry, retryId, busy, className, children, ...rest }: Pass & { onRetry: () => void; retryId?: string; busy?: boolean; children: ReactNode }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const b = btn.current!, d = b.ownerDocument, near = b.closest('section, [role="dialog"], main');
+    return () => { if (d.activeElement === b) queueMicrotask(() => { if (d.activeElement === d.body) toHeading(d, near) }) };
+  }, []);
   return <div role="alert" {...rest} className={cx('empty-state', 'empty-block', 'err', className)}>
     <Ico n="alert" /><p>{children}</p>
-    <button type="button" className="btn sm" id={retryId} onClick={onRetry}><Ico n="reset" />Try again</button>
+    <button type="button" className="btn sm" id={retryId} ref={btn} aria-disabled={busy || undefined} onClick={busy ? undefined : onRetry}><Ico n="reset" />Try again</button>
   </div>;
 }
 
@@ -82,6 +89,13 @@ export function ErrorRetry({ onRetry, retryId, className, children, ...rest }: P
  *  status. size 'fill' grows to its container (a widget); 'block' (default) holds a tile's height. */
 export function Skeleton({ label, size = 'block', className, ...rest }: Pass & { label: string; size?: 'block' | 'fill' }) {
   return <div role="status" {...rest} className={cx('skel', 'skel-' + size, className)}><span className="vh">{label}</span></div>;
+}
+
+/** Waiting for `of` (state/useLoad.ts), or why it failed with Try again, over what an earlier read brought; nothing once it
+ *  is in. what: as in "Couldn't load the workload". */
+export function LoadState({ of, what, size, ...rest }: Pass & { of: { data: unknown; err: string; busy: boolean; retry: () => void }; what: string; size?: 'block' | 'fill' }) {
+  return of.err ? <ErrorRetry {...rest} busy={of.busy} onRetry={of.retry}>{`Couldn't load ${what}: ${of.err}`}</ErrorRetry>
+    : of.data === null ? <Skeleton label={`Loading ${what}`} size={size} /> : null;
 }
 
 /** A field made of several controls (a segmented choice, a list of rows): its label is a span. Children given as a
