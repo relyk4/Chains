@@ -11,6 +11,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   const planSet = async () => {$('#more-btn').click(); await settle(); $('#more [data-m=plan]').click(); await settle()};
   const id = w.localStorage.getItem('planner.last'), plan = () => api('plans/' + encodeURIComponent(id));
   const mplan = () => api('plans/' + encodeURIComponent(w.localStorage.getItem('planner.last')));
+  // One of the toolbar's View options for the tab that shows (#1085).
+  const viewPick = async sel => {$('#vw-btn').click(); await settle(); $('#vwl ' + sel).click(); await settle()};
   // The open plan's address on the tab that is showing (#649).
   const TABW = {rel: 'releases', story: 'story-map', raid: 'risks'}, planAt = (t = $('[role=tab][data-view][aria-selected=true]').dataset.view) => `#plan/${w.localStorage.getItem('planner.last')}/${TABW[t] ?? t}`;
   const PE = w.PointerEvent || w.MouseEvent;
@@ -366,9 +368,14 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok($('#toast').textContent === say && $('#ganttv .tmk[data-tdrag]').style.left === x1, 'Alt + arrow on a milestone, which has no end of its own, changes and says nothing (#610)')}
     const t = codes('#ganttv .tll');
     ok(t.indexOf('X5') > t.indexOf('1.2.3') && t.indexOf('X5') < t.indexOf('1.3'), 'the Gantt shows it under the same feature');
-    $('#ganttv [data-tl=z-months]').click(); await settle();
-    ok($('#ganttv [data-tl=z-months]').getAttribute('aria-pressed') === 'true' && $$('#ganttv .tlu.up').length > 0, 'the Gantt timescale switches to months');
-    $('#ganttv [data-tl=z-weeks]').click(); await settle()}
+    // The Gantt's scale, swimlanes and Suggest dates are in the toolbar's View, not on a line of the Gantt's own (#1085).
+    await viewPick('#tl-z-months'); $('#vw-btn').click(); await settle();
+    ok(!$('#ganttv [data-tl]') && !$('#ganttv #sched-open') && $('#tl-z-months').getAttribute('aria-checked') === 'true' && $$('#ganttv .tlu.up').length > 0, 'the Gantt timescale switches to months, from the toolbar\'s View');
+    press('Escape'); await settle(); await viewPick('#tl-z-weeks');
+    await viewPick('#tl-l-owner'); await saved(); const lanes = (await plan()).data.tl.lanes; await viewPick('#tl-l-none'); await saved();
+    await viewPick('#sched-open');
+    ok(lanes === 'owner' && !(await plan()).data.tl.lanes && $('#sched-dlg'), 'View on the Gantt also holds its swimlanes and Suggest dates');
+    $('#sched-discard').click(); await settle()}
   $('[data-view=map]').click(); await settle();
 
   // Grid views (#187): hide Notes and sort by Due, save it as my view, reload, share it, filter and group, back to Default
@@ -377,6 +384,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     const h0 = heads(), pid = w.localStorage.getItem('planner.last'), btn = () => $('#gv-btn').textContent;
     ok(btn().startsWith('Saved view:') && btn().includes('Default') && !btn().includes('edited') && h0.startsWith('name,') && h0.includes('notes') && !$('#gvchips') && $('#gridv tr.addr'), 'the Grid opens on the Default saved view: every column and the breakdown');
     $('#gvf-btn').click(); await settle(); $('#gvf [data-fs=done]').click(); await settle();
+    ok($('.tools #gvf-btn') && !$('.gvbar #gvf-btn') && $('#gvf-btn').compareDocumentPosition($('#vw-btn')) & 4 && $('#rows-sw').compareDocumentPosition($('#gvf-btn')) & 4, 'the Grid\'s Filter sits in the toolbar, where Filter is on every tab, not on the Grid\'s own line (#1085)');
     ok($('#flt-btn').hidden && !$('#gvf [data-gvf^="status:"]') && $('#gvf-btn .cnt')?.textContent === '1' && !$$('#gridv td[data-k=status]').some(t => t.textContent.includes('Done')), 'on the Grid there is one Filter: in Default its one Status list is the status filter, and unticking Done hides done tasks');
     $('#gvf [data-gvf="type:task"]').click(); await settle();
     const two = $('#gvf-btn .cnt')?.textContent; $('#gvf-clear').click(); await settle();
@@ -458,19 +466,23 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
 
   // A task's Team (#608): set in its Details, it gives Metrics its Team picker
   {const row = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c);
-    $('[data-view=metrics]').click(); await settle();
-    const before = !!$('#met-team');
+    // Range and Team are in the toolbar's View on Metrics (#1085): a panel, since they pick from lists.
+    const view = async () => {$('#vw-btn').click(); await settle()}, shut = async () => {if ($('#vwl')) {$('#vw-btn').click(); await settle()}};
+    $('[data-view=metrics]').click(); await settle(); await view();
+    const before = !!$('#met-team'), range = !!$('#vwl #met-range') && !$('#metv #met-range'); await shut();
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     const has = !!$('#f-team');
     if (has) {typeTo($('#f-team'), 'Data platform  '); $('#f-team').blur(); await saved()}
     const t = (await mplan()).data.items.find(i => i.name === $('#f-name').value);
-    $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle();
-    ok(!before && has && t?.team === 'Data platform' && $('#met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
+    $('#dr [data-act=close]').click(); $('[data-view=metrics]').click(); await settle(); await view();
+    ok(!before && has && t?.team === 'Data platform' && $('#vwl #met-team'), 'a task\'s Team, typed in its Details, is saved without the spaces after it and brings up the Metrics Team picker (#608, #833)');
+    ok(range && !$('#vw-btn').disabled && $('#flt-btn').disabled && $('#met-what').textContent === 'Last 12 weeks', 'on Metrics the range and team are picked in the toolbar\'s View, and the page says what is picked');
+    await shut();
     {const days = () => $$('#met-cfd .met-day'), stops = () => days().filter(e => e.tabIndex === 0).length;
       if (days().length) {const n0 = days().length; days()[0].focus(); await settle(); const one = stops() === 1 && days()[0].tabIndex === 0;
-        await pick($('#met-range'), '4'); await settle();
-        ok(one && days().length < n0 && stops() === 1, 'a chart keeps its one Tab stop when a shorter range drops the day it was on (#610)');
-        await pick($('#met-range'), '12'); await settle()}
+        await view(); await pick($('#met-range'), '4'); await settle();
+        ok(one && days().length < n0 && stops() === 1 && $('#met-what').textContent === 'Last 4 weeks', 'a chart keeps its one Tab stop when a shorter range drops the day it was on (#610)');
+        if (!$('#vwl')) await view(); await pick($('#met-range'), '12'); await settle(); await shut()}
       else ok(false, 'the Metrics page has a cumulative flow chart to test')}
     $('[data-view=map]').click(); await settle(); row('1.1.2').click(); await settle();
     if (has) {typeTo($('#f-team'), ''); await settle()}
@@ -662,6 +674,21 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   {const b = $('#smv .sm-add'); b.focus(); b.click(); await settle(); const a = w.document.activeElement;
     ok(a?.id === 'f-name' && a.value === 'New task' && a.selectionStart === 0 && a.selectionEnd === 8, 'the Story map\'s + Add puts focus in the new task\'s Name, selected (#607)');
     $('#undo').click(); await settle()}
+  // One toolbar (#1085): View holds each tab's options, so the Board, the Backlog and the Story map keep no gear or
+  // menu of their own for them, and View is on for every tab.
+  {$('[data-view=board]').click(); await settle(); await viewPick('#kn-ln-owner');
+    await saved(); const lanes = $$('#kanv .kn-lane').length, by = (await plan()).data.board?.lanes; await viewPick('#kn-ln-none'); await saved();
+    $('#vw-btn').click(); await settle(); const cols = !!$('#vwl #kn-add') && !!$('#vwl [data-act=statuses]'); press('Escape'); await settle();
+    ok(!$('#kn-opts-btn') && lanes > 1 && by === 'owner' && !(await plan()).data.board?.lanes && cols, 'the Board\'s swimlanes, Add column and Edit statuses are in the toolbar\'s View');
+    $('[data-view=backlog]').click(); await settle(); const rows = () => $$('#bkv .bk-row').length, n0 = rows();
+    await viewPick('#bk-col'); const n1 = rows(); await viewPick('#bk-exp');
+    ok(!$('#bk-more-btn') && n0 > 0 && n1 === 0 && rows() === n0, 'the Backlog\'s Collapse and Expand all sections are in View too');
+    $('[data-view=story]').click(); await settle(); const rowsBy = () => $('#smv .sm-feats .sm-corner').textContent;
+    await viewPick('#sm-slice-sprint'); const by2 = rowsBy(); await viewPick('#sm-slice-rel'); await viewPick('#sm-dense'); const dense = !!$('#smv .sm-scroll.dense'); await viewPick('#sm-dense');
+    ok(!$('[data-act=sm-opts]') && by2 === 'Sprints' && rowsBy() === 'Releases' && dense && !$('#smv .sm-scroll.dense'), 'and so are the Story map\'s slices and Compact cards');
+    $('[data-view=rel]').click(); await settle(); $('#vw-btn').click(); await settle();
+    ok($$('#vwl [role^=menuitem]').map(e => e.id).join() === 'vw-find', 'on Releases, which has no options, View still opens, with Find an item');
+    press('Escape'); await settle()}
   $('[data-view=map]').click(); await settle();
   ok($$('#grid .hdr .rmk').length === 3 && $$('#grid .chart .rgl').length === 3 && $('#grid .rlh .ow')?.textContent === '1 of 3 released' && !$$('#grid .ch').some(c => c.textContent.includes('R0 Foundations')), 'the map header shows a triangle per release, each with its line down the map, and no release text in the step headers');
   $('#grid .rmk.planned').click(); await settle();

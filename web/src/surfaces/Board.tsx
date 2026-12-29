@@ -23,7 +23,7 @@ import { Item, Pop, Sep } from '../ui/menus';
 import { Empty, RowMenu, Toolbar } from '../ui/parts';
 import { Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { BoardMenu, ColDialogHost, ColHead, moveCol, noDelete } from './BoardCols';
+import { ColDialogHost, ColHead, moveCol, noDelete } from './BoardCols';
 import { openItem } from './QuickEdit';
 import { fcol } from './rowbits';
 
@@ -72,7 +72,6 @@ function Body() {
     <Toolbar label="Board">
       {names.length ? <label className="kn-f"><span>Sprint</span><Select id="kn-sprint" aria-label="Sprint" value={sprint} options={opts} onChange={v => setView({ bdSprint: v })} /></label> : null}
       <span className="muted kn-n">{`${total} ${total === 1 ? 'task' : 'tasks'}`}</span>
-      <BoardMenu S={S} by={by} />
     </Toolbar>
     <div className="kn-scroll" role="region" aria-label="Board" tabIndex={-1}>
       <SortableList ids={cols.map(s => s.id)} axis="x" onMove={(id, to) => { const t = cols[to]; if (edit && t) moveCol(id, t.id) }} name={nameOf}

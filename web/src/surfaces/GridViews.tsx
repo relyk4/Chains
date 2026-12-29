@@ -78,7 +78,10 @@ function filterOpts(S: Plan, C: Computed): Record<ArrK, [string, string][]> {
 }
 const F_NAMES: Record<ArrK, string> = { status: 'Status', st: 'Task status', type: 'Type', owner: 'Owner', rel: 'Release', pi: 'PI', sprint: 'Sprint', label: 'Label', under: 'Objective / Feature', flags: 'Flags' };
 
-function Filter({ V }: { V: GridView }) {
+/** The Grid's Filter, in the toolbar where every other tab's Filter is (#1085, decision 293). What it holds is the
+ *  Grid view's own filter, saved with the view (decision 101). */
+export function GridFilter() {
+  const V = useGridView().V;
   const { S, C } = usePlan(), flt = useView().flt, ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), def = V.id === DEFAULT_ID;
   const f = V.filt, n = filtCount(f) + (def ? fltN(liveFlt(S, flt), ooOn, who) : 0), opts = filterOpts(S, C);
   const has = (k: ArrK, x: string) => { const on: readonly string[] = f[k] ?? []; return on.includes(x) };
@@ -134,7 +137,6 @@ export function GridViewBar() {
     </span> : null}
     <span className="tsep"></span>
     <Columns V={g.V} />
-    <Filter V={g.V} />
     <Group V={g.V} />
     <GridViewChips V={g.V} />
     {ask ? <NameDialog ask={ask} close={() => setAsk(null)} /> : null}

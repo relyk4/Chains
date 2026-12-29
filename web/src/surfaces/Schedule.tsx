@@ -1,4 +1,4 @@
-// Suggest dates (#408), from the Gantt's header: a preview of target start and end dates for the open tasks
+// Suggest dates (#408), from the Gantt's View menu: a preview of target start and end dates for the open tasks
 // (model/schedule.ts). Nothing changes until Apply, which is one mutate(), so one Undo step.
 import { useMemo, useState } from 'react';
 import { fd, pl } from '../model/core';
@@ -7,7 +7,8 @@ import { applySchedule, suggestSchedule } from '../model/schedule';
 import type { Item } from '../model/types';
 import { dayNum } from '../../../shared/dates';
 import { ownerOf } from '../../../shared/ownerout';
-import { useCanEdit, usePlan, useStore } from '../state/hooks';
+import { cell } from '../state/cell';
+import { usePlan, useStore } from '../state/hooks';
 import { holidayYears, overridesOf } from '../state/holidays';
 import { mutate, toast } from '../state/store';
 import { DialogShell } from '../ui/Dialog';
@@ -25,13 +26,12 @@ function outDays(d: OwnerOutData, from: number, to: number): (t: Item) => Readon
   return t => by.get(ownerOf(t, d.people)?.id ?? -1) ?? new Set();
 }
 
-export function SuggestDates() {
-  const [open, setOpen] = useState(false);
-  if (!useCanEdit()) return null;
-  return <>
-    <button type="button" className="btn sm" id="sched-open" onClick={() => setOpen(true)}><Ico n="calendar" />Suggest<span className="tl-w">{' dates'}</span></button>
-    {open ? <ScheduleDlg onClose={() => setOpen(false)} /> : null}
-  </>;
+const open = cell(false);
+/** Opens Suggest dates: the Gantt's View menu offers it to whoever can edit the plan. */
+export const openSchedule = () => open.set(true);
+/** Mounted with the plan: the Suggest dates dialog while open. */
+export function ScheduleHost() {
+  return open.use() ? <ScheduleDlg onClose={() => open.set(false)} /> : null;
 }
 
 function ScheduleDlg({ onClose }: { onClose: () => void }) {

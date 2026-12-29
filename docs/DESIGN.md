@@ -352,8 +352,12 @@ The plan tools above the view (decision 173, which replaces 16 and 44): one row,
 (`#tab-more-btn`) after the tab list, and the chosen view always stays a tab. The tools (`.tools`) are pinned right
 in one order on every view: the map's Rows switch, Filter, View, map zoom (`#zm-grp`), then Add, Undo, Legend and
 Full screen (`.zm`), so Undo and the controls after it sit at the same place on every view. A tool that does nothing
-on the current view is off with a tooltip saying why (Filter on Releases and Metrics, View on the list views), not
-hidden; the Grid, whose own Filter menu sits under the toolbar, leaves the toolbar's Filter out; only the map's own controls (Rows, zoom) leave other views. A toolbar under
+on the current view is off with a tooltip saying why (Filter on Releases and Metrics), not
+hidden; only the map's own controls (Rows, zoom) leave other views. View is on for every view and holds that view's
+options (`ViewMenu.tsx`, decision 293): a view adds no gear, ⋯ or line of buttons of its own for them. It is a menu
+of items and checks; where an option picks from a list (Metrics' range and team) the same button opens a small panel
+of labelled `Select`s (`.vw-form`). On the Grid, the Grid view's own Filter (`#gvf-btn`, decision 101) takes the
+toolbar Filter's place, so Filter is at one spot on every view. A toolbar under
 1000px wide (a container query) shows the tools icon-only, their words kept in a `.tbl` span for screen readers and in
 each tooltip; on phones only the chosen view tab keeps its name, and the map's zoom moves into the View menu. The tab
 row always keeps the chosen tab and More; when that leaves the tools no room, they take a second row, still at the
@@ -740,8 +744,8 @@ blue (each with `-ink` for text, step 12 in light where step 11 is under 4.5:1, 
 `-soft`), overdue `.chip.late.bad`. A status chip is `.chip.log-st`.
 
 ### Board `.kanv` (`lists.css`, #374)
-The Board view: a bar (`.kn-bar`: the sprint `Select`, the swimlanes
-`Segmented`, the task count), then one grid of four equal columns, at least
+The Board view: a bar (`.kn-bar`: the sprint `Select` and the task count; swimlanes
+and columns are in the toolbar's View), then one grid of four equal columns, at least
 `--kn-col-w` wide, that scrolls sideways past what fits, snapping to a column.
 Column heads (`.kn-ch`, on `--chrome`) carry the status glyph, the name, a
 `Count` (`late` past the WIP limit, with `/ n` beside it) and a quiet ⋯
