@@ -2,6 +2,7 @@
 // .tl root: the header buttons ([data-tl]), selecting a row or bar (click, Enter, Space) and dragging bar dates
 // (drag.js tdMove/tdEnd, including drawing a bar for an undated task, and an objective's or feature's own Start and Due,
 // which Arrow keys also step).
+import { placeOf } from '../ui/hold';
 import { FOLLOWED_HINT } from '../../../shared/xref';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
@@ -293,7 +294,7 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), sel = useStore(s => s.v.sel), cur = useStore(s => s.cur?.id);
   // Tab goes down the labels, then along the bars.
   const rl = useMemo((): RowList => ({ ids: L.ids, kind: () => 'row', stops: [() => true, i => { const n = L.list[i]!; return isHead(n) ? !!n.hid?.length : tlItemDates(P.C, n).length > 0 }] }), [L, P]);
-  const { on, parts, measure, shown } = useRows(rl, box, { root: inner, all: full && L.open ? list.length : 0, pins: [sel ?? undefined], guess: () => L.RH2, place: 'gantt ' + cur, under: () => inner.current?.querySelector('.tla')?.getBoundingClientRect().bottom ?? 0 });
+  const { on, parts, measure, shown } = useRows(rl, box, { root: inner, all: full && L.open ? list.length : 0, pins: [sel ?? undefined], guess: () => L.RH2, place: placeOf(cur, 'gantt'), under: () => inner.current?.querySelector('.tla')?.getBoundingClientRect().bottom ?? 0 });
   useLayoutEffect(() => { if (!full) return; shownRows.gantt = shown; return () => { delete shownRows.gantt } }, [full, shown]);
   // Rows drawn while the Gantt is scrolled sideways: their pinned labels follow.
   useLayoutEffect(() => { if (on) hsFit('gantt') });
