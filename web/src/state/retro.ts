@@ -8,7 +8,7 @@ import { cell } from './cell';
 import { pollChat } from './chat';
 import { copyLink } from './clipboard';
 import { planReady } from './serverEdit';
-import { dragBusy, orToast, POLL_MS, setView, store, toast } from './store';
+import { dragBusy, orToast, POLL_MS, setView, store, toast, whenShown } from './store';
 import { moduleOn, people } from './team';
 import type { RetroCol } from '../../../shared/retro';
 
@@ -99,8 +99,8 @@ const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 
 export function showRetros() {
   setView({ retro: true, tool: null, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
-  void poll();
 }
+whenShown(v => v.retro, () => void poll());
 export async function openRetro(id: string) {
   try {
     put(await api<Board>('POST', base(id) + '/join', {}));
