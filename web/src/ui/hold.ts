@@ -113,11 +113,13 @@ export function openTab(place: string, side: Sideways): () => void {
   // Drawn in steps, the page may be too short to get there at first. Until it is, unless something else scrolls it or a long list takes over.
   const ro = new ResizeObserver(() => { if (Math.abs(at - to) < 1 || Math.abs(scrollY - at) >= 1 || page?.on) ro.disconnect(); else go() });
   if (Math.abs(at - to) >= 1) ro.observe(document.body);
-  const end = setTimeout(() => ro.disconnect(), 1000);
+  // Nor is the browser to make up for what settles above, as the toolbar taking a second row: the place counts from the page's top.
+  const root = document.documentElement.style, done = () => { ro.disconnect(); root.overflowAnchor = '' }, end = setTimeout(done, 1000);
+  root.overflowAnchor = 'none';
   const keep = () => { if (!stepping && Math.abs(scrollY - at) >= 1) { ro.disconnect(); y = at = scrollY } };
   stepping = 0;
   addEventListener('scroll', keep, { passive: true });
-  return () => { removeEventListener('scroll', keep); clearTimeout(end); ro.disconnect(); places.set(place, { part: '', id: '', y: 0, scroll: y, starts: {}, x: side.get(), tall: {} }) };
+  return () => { removeEventListener('scroll', keep); clearTimeout(end); done(); places.set(place, { part: '', id: '', y: 0, scroll: y, starts: {}, x: side.get(), tall: {} }) };
 }
 
 /** A list is about to be drawn: the next settle() looks again. */
