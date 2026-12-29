@@ -55,12 +55,30 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await dblPress();
     ok(gw() === 320 && !saved() && isOpen(), 'double-clicking the edge resets it to 320px and keeps the editor open');
     $('#dr [data-act=close]').click(); await settle()}
+  // Another column's edge (#1046): Esc and a cancelled pointer put its width back; let go, it stays; two presses reset it
+  {const th = () => $('#gridv th[data-col=due]'), wide = () => th().style.width, edge = () => th().querySelector('.gcw.sep'), was = wide();
+    const drag = async (stop, el = edge()) => {fire(el, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); const on = wide(); if (stop === 'esc') d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); else if (stop) fire(w, stop, 300, 5); if (stop !== 'pointerup') await settle(); const then = wide(); fire(w, 'pointerup', 300, 5); await settle(); return on === '200px' && then === was && wide() === was};
+    ok(await drag('pointercancel') && await drag('esc'), 'a column resize that is cancelled, or stopped with Esc, puts the width back');
+    const twin = th().nextElementSibling.querySelector('.gcw.nx');
+    fire(twin, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); fire(w, 'pointerup', 300, 5); await settle();
+    ok(wide() === '200px' && edge().getAttribute('aria-valuenow') === '200', 'a column resized from the half of its edge in the next header keeps its new width');
+    for (let i = 0; i < 2; i++) {fire(edge(), 'pointerdown', 100, 5); fire(w, 'pointerup', 100, 5)} await settle();
+    ok(wide() === was, 'pressing a column\'s edge twice puts its own width back')}
   // A column drag released off the headers gets no click; the next sort click must still sort.
   {const th = $('#gridv th[data-col=prio]'); d.elementFromPoint = () => d.body;
     fire(th, 'pointerdown', 100, 5); fire(th, 'pointermove', 140, 5); fire(th, 'pointerup', 140, 5); await settle(); delete d.elementFromPoint;
     pclick($('#gridv [data-sort=due]')); await settle();
     ok($('#gridv th[data-col=due]').getAttribute('aria-sort') === 'ascending', 'a sort click after a column drag that dropped nowhere still sorts');
     $('#gridv [data-sort=due]').click(); await settle(); $('#gridv [data-sort=due]').click(); await settle()}
+  // A finger's sideways swipe on a header scrolls the Grid (#1046); a mouse's drag moves the column.
+  {const cols = () => $$('#gridv th[data-col]').map(t => t.dataset.col), was = cols(), over = $(`#gridv th[data-col=${was[2]}]`), view = JSON.stringify(was);
+    const drag = async pointerType => {const th = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => over;
+      at(th, 'pointerdown', 100, 5, {pointerType}); at(w, 'pointermove', 210, 5, {pointerType}); const taken = d.documentElement.classList.contains('gcdrag'); at(w, 'pointerup', 210, 5, {pointerType}); await settle(); delete d.elementFromPoint; return taken};
+    ok(!await drag('touch') && JSON.stringify(cols()) === view, 'swiping sideways on a column header by touch leaves the column where it is');
+    ok(await drag('mouse') && cols()[1] === was[2] && cols()[2] === was[1], 'the same with a mouse moves the column');
+    const back = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => $(`#gridv th[data-col=${was[2]}]`);
+    at(back, 'pointerdown', 210, 5); at(w, 'pointermove', 100, 5); at(w, 'pointerup', 100, 5); await settle(); delete d.elementFromPoint;
+    ok(JSON.stringify(cols()) === view, 'and dragging it back restores the order')}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'grid dependencies show the ID and link type');
@@ -333,6 +351,19 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle();
     at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); at(w, 'pointermove', 65, 5); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
     ok(!drew, 'a press on the empty part of a feature\'s row draws no dates while its tasks have some');
+    $('[data-view=grid]').click(); await settle();
+    // A mouse's drag on a row without dates draws them; a finger's is a swipe, which only scrolls (#1077).
+    await typeIn(cell('1.1.3', 'startBy'), ''); await typeIn(cell('1.1.3', 'due'), ''); await saved();
+    $('[data-view=gantt]').click(); await settle(); $('#vw-btn').click(); await settle(); const dated = $('#vwl #tl-only').getAttribute('aria-checked'); $(dated === 'true' ? '#vwl #tl-only' : '#vw-btn').click(); await settle();
+    const pane = () => $('#ganttv .tlp'), drawn = () => !!$('#ganttv .tk.draw'), dates = async () => JSON.stringify((await mplan()).data.items.map(i => [i.id, i.startBy || '', i.due || '']));
+    const drag = (y, pointerType) => {at(pane(), 'pointerdown', 50, y, {pointerType}); at(w, 'pointermove', 110, y, {pointerType}); const hit = drawn(); w.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); return hit};
+    let y = 2; while (y < 3000 && !drag(y, 'mouse')) y += 10;
+    ok(y < 3000 && !drawn(), 'dragging a mouse along a Gantt row without dates draws them, and Esc takes them away');
+    await saved(); const was = await dates();
+    at(pane(), 'pointerdown', 50, y, {pointerType: 'touch'}); at(w, 'pointermove', 110, y, {pointerType: 'touch'}); const swiped = drawn(); at(w, 'pointerup', 110, y, {pointerType: 'touch'}); await settle(); await saved();
+    ok(!swiped && await dates() === was, 'swiping along it by touch draws nothing and saves nothing');
+    if (dated === 'true') await viewPick('#tl-only');
+    $('#undo').click(); await settle(); $('#undo').click(); await settle(); await saved();
     $('[data-view=grid]').click(); await settle()}
   // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
   // picked tasks' actual dates, one Undo each
@@ -737,11 +768,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     t.blur(); await settle(); $('#undo').click(); await saved();
     ok((await plan()).data.title === 'Sample plan' && !t.getAttribute('aria-invalid'), 'Undo puts the name back')}
   const nPlans = $$('#plans [data-plan]').length;
-  {const q = $('#plan-q');
-    setv(q, 'zzz'); await settle();
-    ok($('#plans .pe')?.textContent === 'No plans match.', 'plan search says when nothing matches');
-    setv(q, ''); await settle();
-    ok($$('#plans [data-plan]').length === nPlans, 'clearing it lists every plan')}
+  // #1090: the sidebar's Search opens the search dialog, which finds plans by name and offers the latest with nothing typed.
+  {const b = $('#rail-srch'), find = async q => {setv($('#qf .qf-q'), q); await settle(); return $$('#qf-list [data-g=pl] [role=option]').map(o => o.getAttribute('aria-label'))};
+    const x = await api('plans', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Harbour works 2031', data: {title: 'Harbour works 2031', items: []}})});
+    ok(b.textContent === $('#srch-box').textContent && b.tagName === 'BUTTON', 'the sidebar and the app bar have the same Search button');
+    b.focus(); b.click(); await until(() => $('#qf'), 'search');
+    const none = await find('zzz'), all = await find('sample plan'), key = k => $('#qf .qf-q').dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+    ok(!none.length && all[0]?.startsWith('Plan Sample plan') && /Open now/.test(all[0]) && $('#qf-list [data-g]').dataset.g === 'pl', `it finds a plan by name, first when the name is typed in full (${all})`);
+    key('Escape'); await settle(); await settle(); ok(!$('#qf') && d.activeElement === b, 'Esc puts the focus back on it');
+    await api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived: true})});
+    b.click(); await until(() => $('#qf'), 'search'); await find('2031 harb'); await until(() => $('#qf-list [data-g=pl]'), 'the archived plan in search');
+    ok(/^Plan Harbour works 2031, Archived$/.test($('#qf-list [data-g=pl] [role=option]').getAttribute('aria-label')), 'an archived plan is found too, by its words in any order, and says so'); key('Escape'); await settle();
+    await api('plans/' + x.id, {method: 'DELETE', headers: {'Content-Type': 'application/json'}})}
   ok($('#plans .rli.on[data-plan] .pdot + .rln + .rlt') && $$('#plans .rli[data-plan] .pdot + .rln + .rlt').length === nPlans, 'every plan in the sidebar has one row anatomy: dot, name, trailing note');
   // a scenario compared with its live plan (#518): one comparison bar, nested in the scenario bar, hidden on Releases
   $('#more-btn').click(); await settle(); $('#more [data-m=scn]').click(); await until(() => $('#sc-name'), 'the Scenarios dialog');
@@ -782,10 +820,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived: true})});
     $('#rail-plans').open = false; await settle();
     $('#show-arch').click(); await until(() => $(`#plans [data-plan="${x.id}"]`), 'the archived list');
-    typeTo($('#plan-q'), 'zzz'); await until(() => $('#plans .pe'), 'no match');
-    ok($('#rail-plans').open && $('#plans .pe').textContent === 'No plans match.', 'a search opens the folded list and says when nothing matches');
-    typeTo($('#plan-q'), ''); await settle();
-    $(`#plans [data-plan="${x.id}"]`).click(); await until(() => $('#ttl').value === 'Throwaway', 'the archived plan');
+    $('#rail-plans').open = true; await settle();
+    $('#rail-srch').click(); await until(() => $('#qf .qf-q'), 'search'); typeTo($('#qf .qf-q'), 'Throwaway'); await settle(); $('#qf-list [data-g=pl] [role=option]').click(); await until(() => $('#ttl').value === 'Throwaway', 'the archived plan');
     $('#more-btn').click(); await settle();
     ok($('#arch-badge') && $('#more [data-m=unarch]') && !$('#more [data-m=arch]'), 'an archived plan open is marked, with Restore in More');
     $('#more [data-m=del]').click(); await until(() => $('#pdel-yes'), 'the question');
@@ -814,7 +850,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await until(() => $('#cf-theirs'), 'the comparison of the two copies');
     ok(/Plan name .+ → .+ \(theirs\) \(you both changed this\)/.test($('#cf-theirs').textContent) && /Plan name .+ → Conflict edit/.test($('#cf-mine').textContent) && /Keeping yours puts back what Smoke test changed above/.test($('#cf-how').textContent),
       'the dialog lists what each copy changed, marks what both changed, and says Keep mine puts theirs back (#690): ' + $('#cf-theirs').textContent);
-    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement?.id === 'cf-dl', 'the highlighted button, with the focus, is Download my copy, which drops nothing (#772)');
+    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement === $('#cfd .dlg'), 'the highlighted button is Download my copy, which drops nothing (#772); the dialog has the focus, so a key typed in passing presses nothing');
+    {const e = new w.KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true}); d.activeElement.dispatchEvent(e); await settle();
+      ok(e.defaultPrevented && t.value === 'Conflict edit', 'Ctrl+Z over the dialog changes nothing under it, and the browser does not undo the typing there either')}
     $('#undo').click(); await saved();
     ok(puts === 1 && $('#cfd'), `autosave holds while the conflict dialog is open (${puts} PUT)`);
     {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
@@ -854,7 +892,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await check();
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
     // Carrying a card (#972): someone else deletes the one above it; that waits for the drop, which then moves nothing.
-    {$('[data-view=story]').click(); await settle();
+    {$('[data-view=story]').click(); await saved(); puts = 0; // the switch of view is saved too
       const was = await (await fetch(url)).json(), list = $$('#smv .stack').find(l => l.querySelectorAll('.sm-card').length > 1), [first, second] = [...list.querySelectorAll('.sm-card')].map(c => c.dataset.id);
       const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})})};
       const space = async () => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code: 'Space', key: ' ', bubbles: true, cancelable: true})); await settle()}, card = i => $(`#smv .sm-card[data-id="${i}"]`);
@@ -881,14 +919,30 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const task = i => ({id: 'lg' + i, type: 'task', parent: feat, name: 'Long ' + i, status: 'open'}), long = Array.from({length: 400}, (_, i) => task(i)), rest = was.data.items;
       const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})}); await check()};
       const to = async y => {Object.defineProperty(w, 'scrollY', {value: y, configurable: true}); w.dispatchEvent(new w.Event('scroll')); await settle()}, went = () => w.scrolls.at(-1)?.[0]?.top;
+      const st = w.scrollTo; w.scrollTo = o => {st(o); if (o?.top !== undefined) Object.defineProperty(w, 'scrollY', {value: o.top, configurable: true})};
       Object.defineProperty(P, 'offsetHeight', {configurable: true, get() {return this.tagName === 'TR' ? 36 : 0}});
+      const T = w.HTMLTableSectionElement.prototype; T.getBoundingClientRect = () => ({top: -w.scrollY, bottom: 0, left: 0, right: 0, width: 0, height: 0});
       await put([...long, ...rest]); $('[data-view=grid]').click(); await settle(); await to(7200);
       ok($$('#gridv tbody tr').length < 100 && $('#gridv .gt').getAttribute('aria-rowcount') > 400, 'a long Grid draws only the rows near the window, and says how many there are');
       w.scrolls.length = 0; await put([...Array.from({length: 5}, (_, i) => task('new' + i)), ...long, ...rest]);
       ok(went() === 7200 + 5 * 36, 'rows another person adds above move the page with them, so the rows being read stay put: ' + went()); await to(went());
       $('[data-view=rel]').click(); await settle(); await to(0); w.scrolls.length = 0; $('[data-view=grid]').click(); await settle();
       ok(went() === 7200 + 5 * 36, 'back from another view, the Grid is where it was left: ' + went());
-      await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); Object.defineProperty(w, 'scrollY', sy); $('[data-view=map]').click(); await settle()}
+      await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); delete T.getBoundingClientRect; Object.defineProperty(w, 'scrollY', sy); w.scrollTo = st; $('[data-view=map]').click(); await settle()}
+    // Every tab opens where it was left on this visit, down and sideways, and at its top the first time.
+    {const st = w.scrollTo, sy = Object.getOwnPropertyDescriptor(w, 'scrollY'), at = y => Object.defineProperty(w, 'scrollY', {value: y, configurable: true}), box = () => $('#kanv .kn-scroll');
+      const to = async y => {at(y); w.dispatchEvent(new w.Event('scroll')); await settle()}, go = async t => {$(`#tab-${t}`).click(); await settle()}, across = (e, x) => {e.scrollLeft = x; e.dispatchEvent(new w.Event('scroll'))};
+      w.scrollTo = o => {if (o?.top !== undefined) at(o.top)};
+      await to(900); await go('board'); across(box(), 240); await to(300);
+      await go('map'); const map = w.scrollY; await go('board');
+      ok(map === 900 && w.scrollY === 300 && box().scrollLeft === 240, `the Board and the Map come back to where each was left: ${[map, w.scrollY, box().scrollLeft]}`);
+      // Back: the browser scrolls for the page it goes to while this one still shows.
+      w.dispatchEvent(new w.PopStateEvent('popstate')); await to(50); await go('map'); await go('board');
+      ok(w.scrollY === 300, 'a scroll the browser makes on Back is not taken for the place of the page being left: ' + w.scrollY);
+      await go('report'); const desk = () => $('#rpt .rpt-stage'); desk().scrollTop = 120; desk().dispatchEvent(new w.Event('scroll')); await go('map'); await go('report');
+      ok(desk().scrollTop === 120, 'the report, which scrolls in its own box, comes back to where it was left: ' + desk().scrollTop);
+      await go('map'); $(`#grid .lr[data-id="${tid}"]`).click(); await saved(); puts = 0; // the report closed the open item
+      await to(0); await to(0); w.scrollTo = st; if (sy) Object.defineProperty(w, 'scrollY', sy); else delete w.scrollY}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
         if (xref) x.xref = xref; else delete x.xref;
@@ -953,6 +1007,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(d.activeElement === all()[0], 'Tab stays in the open drawer');
     d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     ok(!$('#app').classList.contains('railopen') && d.activeElement === $('#rail-tg') && $('#rail-tg').getAttribute('aria-expanded') === 'false', 'Esc closes it and focus goes back to its button');
+    $('#rail-tg').click(); await settle(); $('#rail-srch').focus(); $('#rail-srch').click(); await until(() => $('#qf'), 'search from the drawer'); await settle();
+    const gone = !$('#app').classList.contains('railopen'); $('#qf .qf-q').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle(); await settle();
+    ok(gone && !$('#qf') && ['rail-tg', 'rail-srch'].includes(d.activeElement.id), `Search in the drawer closes the drawer, and Esc keeps the focus on the page (${d.activeElement.id})`);
     $('#app-set').click(); await settle()}
   {const pn = k => $('#ap-' + k), secs = () => $$('#apd section[data-apsec]').map(s => s.dataset.apsec).join();
     ok(secs() === 'gen,map,plans,int' && $$('#apd .apsec-sc').map(e => e.textContent).join() === 'This browser,This browser,This server,This server' && $$('#apd .setp-idx [data-api]').map(b => b.dataset.api).join() === 'gen,map,plans,int', 'Settings is one column of sections, each saying whose settings they are');
@@ -1404,6 +1461,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         await go('go to dependency map');
         ok(seen.every(Boolean), `Go to History and Plan settings take the place of an open item, in the panel or on its page (${seen})`);
         key('Escape', {}, d.body); await settle(); key('Escape', {}, d.body); await settle()}
+      // Search over another layer, and a change made from it: the focus goes back where it was, or to the button of what closed meanwhile.
+      {const lr = () => $(`#grid .lr[data-id="${me.id}"]`), at = () => d.activeElement === lr() ? 'row' : d.activeElement?.id || d.activeElement?.tagName, esc = async () => {key('Escape'); await settle(); await settle()}, find = async () => {key('k', {ctrlKey: true}); await settle()}, was = w.localStorage.getItem('planner.clickopens'), got = [];
+        w.localStorage.setItem('planner.clickopens', 'quick'); lr().click(); await until(() => $('#qe'), 'quick edit'); await settle();
+        await find(); await esc(); got.push(at()); await esc(); got.push(at());
+        if (was === null) w.localStorage.removeItem('planner.clickopens'); else w.localStorage.setItem('planner.clickopens', was);
+        $('#flt-btn').click(); await settle(); await find(); await esc(); got.push(at());
+        lr().focus(); lr().dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 5, clientY: 5})); await until(() => $('#cm'), 'the menu'); await settle(); await find(); await esc(); got.push(at());
+        d.activeElement.blur(); const bar = $(`#grid .b[data-id="${me.id}"]`); bar.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 5, clientY: 5})); await until(() => $('#cm'), 'the menu'); await settle(); await esc(); got.push(at());
+        ok(got.join() === 'q-name,row,flt-btn,row,row', `search over quick edit, the Filter and the right-click menu gives the focus back (${got})`);
+        const change = async (step, v) => {await find(); setv(box(), name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); row(step).click(); await settle(); setv(box(), v); await settle(); key('Enter', {}, box()); await settle(); await settle()};
+        lr().focus(); await change('Change status…', other[0]); const st = at(); await change('Change owner…', 'Zoe'); const ow = at(), t = await task(me.id);
+        $('#tab-backlog').click(); await settle(); const bk = () => $(`#bkv .bk-row[data-id="${me.id}"] .bk-name`); bk()?.focus(); await change('Move to sprint…', 'Sprint Z'); const sp = !!bk() && d.activeElement === bk();
+        const pts = () => $(`#bkv .bk-row[data-id="${me.id}"] [aria-controls="bk-pt-${me.id}"]`); pts().focus(); await change('Move to sprint…', 'Sprint Y'); const pt = !!pts() && d.activeElement === pts();
+        for (let i = 0; i < 4; i++) {$('#undo').click(); await settle()} $('#tab-map').click(); await settle();
+        ok(st === 'row' && ow === 'row' && sp && pt && t.owner === 'Zoe' && t.status === other[1], `a change made from search leaves the focus where search was opened, a Backlog row that moved included (${st}, ${ow}, ${sp}, ${pt})`)}
+      // The item goes while its actions, or the rows for the selected item, are up: nothing is marked, so Enter does nothing.
+      {const count = async () => (await saved(), (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.length), marked = () => $('#qf-list [aria-selected=true]')?.textContent, seen = [];
+        for (const step of [true, false]) {
+          d.activeElement.blur(); key('n', {}, d.body); await settle(); await settle(); const n = await count(); d.activeElement.blur(); key('k', {ctrlKey: true}, d.body); await settle();
+          if (step) {row('Change status…').click(); await settle()}
+          $('#undo').click(); await settle(); const m = marked(), says = head(); key('Enter', {}, box()); await settle(); seen.push([m ?? '-', says, !!dlg(), await count() - n].join('/')); key('Escape', {}, box() ?? d.body); await settle(); key('Escape', {}, d.body); await settle()}
+        ok(seen.join() === '-/This item was deleted/true/-1,-//true/-1', `an item deleted while search is on it: search says so and Enter adds nothing (${seen})`)}
       // Go to every settings section there is (commands.ts keeps their names).
       $('#srch-box').click(); await settle(); setv(box(), '>settings:'); await settle(); $('#qf-list [data-g=cmd-set] .qf-more')?.click(); await settle();
       const go = $$('#qf-list [data-g=cmd-set] .qf-nm').map(e => e.textContent.replace('Settings: ', ''));
@@ -1920,9 +1999,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rm-undo').click(); await settle(); await saved();
     ok(!(await mplan()).data.roadmap.entries.some(e => e.id === star.id) && !$('#rm-redo').disabled, 'its Undo takes it away again, and Redo stays on until the next change');
     // The keys in a text field: the field's own only once typed in
-    {const has = async () => (await mplan()).data.roadmap.entries.some(e => e.id === star.id), box = d.querySelector('.rq'), k = async shiftKey => {press('z', box, {ctrlKey: true, shiftKey}); await settle(); await saved()};
+    {const has = async () => (await mplan()).data.roadmap.entries.some(e => e.id === star.id), box = d.body.appendChild(d.createElement('input')), k = async shiftKey => {press('z', box, {ctrlKey: true, shiftKey}); await settle(); await saved()};
       box.focus(); await k(true); const back = await has(); await k(false); const gone = !(await has());
-      typeTo(box, 'zz'); await k(true); const own = !(await has()); typeTo(box, ''); box.blur(); await settle();
+      typeTo(box, 'zz'); await k(true); const own = !(await has()); box.remove(); await settle();
       ok(back && gone && own, 'in a text field with nothing typed Ctrl+Shift+Z and Ctrl+Z change the plan; once typed in they leave it alone')}
     // A linked milestone's day is the plan's (#571): the arrow keys ask, then change its due date there; Undo puts it back
     {$(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=ms]`).click(); await settle();
@@ -2061,6 +2140,20 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#raid-link').click(); await settle(); $('#raid-links button[data-dlink]').click(); await settle(); await saved();
     const r = (await mplan()).data.raid?.[0];
     ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-ul .log-row').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
+    ok($('#raid-h').parentElement.querySelector('.cnt').textContent === `${r && $$('#raid-ul .log-row').length} open`, 'the heading counts the open entries, as the tab does');
+    // On a phone (jsdom lays nothing out, so the sizes are made up): a tab opens at its top, an entry with its top in sight,
+    // and Back goes to the list where it was left.
+    {const mm = w.matchMedia, st = w.scrollTo, sy = Object.getOwnPropertyDescriptor(w, 'scrollY'), at = y => Object.defineProperty(w, 'scrollY', {value: y, configurable: true}), E = w.Element.prototype, box0 = E.getBoundingClientRect;
+      w.matchMedia = q => ({matches: q === '(max-width:900px)', addEventListener() {}, removeEventListener() {}}); w.scrollTo = o => at(o.top);
+      E.getBoundingClientRect = function () {return this.id === 'raid-pane' ? new w.DOMRect(0, -500, 390, 900) : box0.call(this)};
+      $('#raid-back').click(); $('#tab-grid').click(); await settle(); at(640); $('#tab-raid').click(); await settle();
+      ok(w.scrollY === 0, 'Risks & issues opens at its top, wherever the Grid was scrolled to');
+      const row = $('#raid-ul .log-row'), id = row.dataset.raid; at(640); w.dispatchEvent(new w.Event('scroll')); row.focus(); row.click(); await settle();
+      ok(w.scrollY === 640 - 500 - 8 && d.activeElement.id === 'raid-back', `an entry opened from down the list shows from its top, the focus on Back (scrolled to ${w.scrollY})`);
+      $('#raid-back').click(); await settle();
+      ok(w.scrollY === 640 && d.activeElement.dataset.raid === id, `Back returns to the list where it was left, on that row (scrolled to ${w.scrollY})`);
+      w.matchMedia = mm; w.scrollTo = st; E.getBoundingClientRect = box0; if (sy) Object.defineProperty(w, 'scrollY', sy); else delete w.scrollY;
+      $('#raid-ul .log-row').click(); await settle()}
     ok($('#raid-ul .log-row.on .chip.late.bad') && $('#raid-ul .log-row.on .chip.raid-ty[data-tone=risk]'), 'an open entry past its due date shows as overdue in the list, with its type chip');
     $('#raid-st [data-st=closed]').click(); await settle();
     ok(!$('#raid-ul .log-row.on') && $('#raid-none')?.textContent === 'No entries match these filters.', 'the Open filter hides a closed entry');

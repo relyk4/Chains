@@ -78,7 +78,7 @@ function filterOpts(S: Plan, C: Computed): Record<ArrK, [string, string][]> {
 }
 const F_NAMES: Record<ArrK, string> = { status: 'Status', st: 'Task status', type: 'Type', owner: 'Owner', rel: 'Release', pi: 'PI', sprint: 'Sprint', label: 'Label', under: 'Objective / Feature', flags: 'Flags' };
 
-/** The Grid's Filter, in the toolbar where every other tab's Filter is (#1085, decision 293). What it holds is the
+/** The Grid's Filter, in the toolbar where every other tab's Filter is (#1085, decision 296). What it holds is the
  *  Grid view's own filter, saved with the view (decision 101). */
 export function GridFilter() {
   const V = useGridView().V;

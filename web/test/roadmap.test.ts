@@ -412,6 +412,12 @@ describe('rmLayout packs entries clear of each other', () => {
     const tall = lane(200, [ent('far', 'bar', 'abc', 0, 30, { y: 400 })]);
     expect([tall.h, tall.auto]).toEqual([400 + RMS.BAR + RMS.PAD, 400 + RMS.BAR + RMS.PAD]);
   });
+  test("on a phone a lane is tall enough for its name under its buttons, up to three lines", () => {
+    const h = (name: string, width: number) => rmLayout({ lanes: [{ id: 'l', name, color: 'blue', folded: false, entries: [] }], rag: 'green', auto: true, lo: 0, hi: 100, T: 50, zoom: 'month' }, width).lanes[0]!.h;
+    const one = h('Rollout', 360), two = h('Platform and data', 360), three = h('Platform and data ingest for every team and region', 360);
+    expect([two - one, three - one]).toEqual([19, 38]);
+    expect(h('Platform and data ingest for every team and region', 1200)).toBe(RMS.MIN_H);
+  });
   test('days and weeks zoom in: a day is at least 24 and 6 pixels wide', () => {
     const ppd = (zoom: RmShownAll['zoom']) => rmLayout({ lanes: [], rag: 'green', auto: true, lo: 0, hi: 1000, T: 0, zoom }, RMS.LW + 100).ppd;
     expect([ppd('day'), ppd('week'), ppd('month')]).toEqual([24, 6, 3.4]);

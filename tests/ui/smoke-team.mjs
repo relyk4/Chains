@@ -138,6 +138,21 @@ try {
     await T.reload(); await until(() => cur('#rt-btn'), 'Retrospectives after a reload');
     ok(!cur('#pk-btn') && T.w.location.hash === '#team/retros', 'a reload on Retrospectives stays on Retrospectives');
     T.close()}
+  // A form with something typed holds Back and Forward, and the history stays as it was (#1097).
+  {const T = await page(MO, html, '#team/poker'), h = () => T.w.location.hash, to = (x, step) => {step(); return until(() => h() === x, x).then(settle)}; await until(() => T.$('#pk-new'), 'Scrum poker');
+    T.$('#rt-btn').click(); await settle(); T.$('#su-btn').click(); await settle();
+    const n = T.w.history.length, back = () => T.w.history.back(), fwd = () => T.w.history.forward(), held = async step => {
+      T.w.document.querySelectorAll('.dlg-nudge span').forEach(e => e.dataset.old = ''); step(); await until(() => T.$('.dlg-nudge span:not([data-old])'), 'the nudge'); await until(() => h() === '#team/retros', 'the address again'); await settle()};
+    await to('#team/retros', back); T.$('#rt-new').click(); await settle(); T.typeTo(T.$('#rt-name'), 'Ours'); await settle();
+    await held(fwd); await held(back); await held(() => {back(); back()});
+    ok(T.$('#rt-name')?.value === 'Ours' && /unsaved changes/.test(T.$('.dlg-nudge').textContent) && T.w.history.length === n, 'Forward and Back keep a new retro\'s typed name on screen, with no step added');
+    T.typeTo(T.$('#rt-name'), ''); await settle();
+    ok(T.$('#rt-name') && !T.$('.dlg-nudge').textContent, 'the hint goes once the name is as it was');
+    await to('#team/poker', back);
+    ok(!T.$('#rt-name') && T.$('#poker'), 'then Back closes the form and goes to the page before');
+    await to('#team/retros', fwd); await to('#team/standup', fwd);
+    ok(T.w.history.length === n, 'and the pages Forward leads to are still there');
+    T.close()}
 
   // #836 and #770: behind a sign-in a person with no plans gets a starter plan, once, that only they (and admins) see;
   // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
@@ -159,6 +174,9 @@ try {
     N0.close(); await gone(NIA, hers.id);
     const N = await page(NIA, html);
     ok(none(N) && (await plans(NIA)).length === 0 && (await plans(ADA)).map(p => p.id).join() === sp.id, 'someone who has had their starter plan and has no plans gets the empty state; no plan is made for them');
+    N.$('#rail-srch').click(); await until(() => N.$('#qf .qf-q'), 'Search with no plan'); await settle();
+    ok(N.$('#qf-list [role=option]') && !N.$('#qf-list [data-g=pr]'), 'the sidebar\'s Search opens with no plan open too (#1090)');
+    N.$('#qf .qf-q').dispatchEvent(new N.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     // Given a plan, it opens at the page's next check. Taken away again (her last), the page says why and makes none.
     const team = (await api(MO, 'GET', 'people')).find(p => p.id === ids[MO]).team_id, from = asked.length;
     await api(ADA, 'PATCH', `plans/${sp.id}`, {team});
@@ -397,6 +415,9 @@ try {
   $('#ooo-cancel').click(); await settle();
   $('#ooo-add').click(); await settle();
   A.commit($('#ooo-start'), mon); await settle(); A.commit($('#ooo-end'), wed); A.typeTo($('#ooo-note'), 'Vacation'); await settle();
+  // The browser's Back is held the same way (#649).
+  {const h = A.w.location.hash; A.w.history.back(); await until(() => $('#ooo-dlg.nudge'), 'the nudge'); await settle();
+    ok(A.w.location.hash === h && $('#ooo-note').value === 'Vacation' && /unsaved changes/.test($('.dlg-nudge').textContent), 'Back keeps a changed form open and says why, at its own address')}
   await clickBackdrop();
   ok($('#ooo-dlg.nudge') && $('.dlg-nudge')?.textContent === 'You have unsaved changes: Save or Cancel' && $('#ooo-note').value === 'Vacation', 'a click on the backdrop keeps a changed form open and says why');
   ok($('#ooo-uses').textContent === 'This uses 3 PTO days' && $$('#ooo-daylist li').length === 3 && $('#ooo-setall [data-type=pto][aria-pressed=true]'), 'the form lists each day, PTO by default, and counts them: ' + $('#ooo-uses').textContent);
@@ -1134,12 +1155,16 @@ try {
     C.$('#pt-team-close').click(); await settle();
     C.$('#pt-tab-people').click(); await until(() => C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`), 'the People tab\'s ticks');
     C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`).click(); await until(() => C.$('#pt-bulk-rm'), 'the bulk bar');
+    // The list is read again after each change; the second is made before it has come, and is still this page's own.
+    const f1 = C.w.fetch; let come; const held = new Promise(r => {come = r});
+    C.w.fetch = async (u, o) => {const r = await f1(u, o); if (String(u).includes('api/people?')) await held; return r};
     C.$('#pt-bulk-rm').click(); (await until(() => C.$('#pt-bulk-go'), 'the bulk dialog')).click();
     await until(async () => (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).team_id === null, 'Sam off his team in bulk');
     await until(() => !C.$('#pt-bulk'), 'the selection cleared');
     C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`).click(); await until(() => C.$('#pt-bulk-move'), 'the bulk bar');
     C.$('#pt-bulk-move').click(); (await until(() => C.$('#pt-bulk-go'), 'the bulk dialog')).click();
     await until(async () => (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).team_id !== null, 'Sam moved back in bulk');
+    come(); C.w.fetch = f1;
     ok(await until(() => !C.$('#pt-bulk'), 'the bulk bar to go'), 'an admin removes and moves people in bulk from the People tab');
     C.$('#ap-x').click(); await settle()}
   {// #489: Pat (the PM) takes Mo off the team, then adds him back; the picker offers only people with no team.
@@ -2168,6 +2193,21 @@ try {
       A2.close(); G.close()}
     P.close()}
 
+  // A team page loads and keeps up however it is reached: its address, Back or Forward; once left it asks no more.
+  {await api('ada@demo.example', 'PATCH', 'modules/health', {on: true});
+    const LIVE = [['ideas', '/api/ideas?'], ['standup', '/api/standups?'], ['health', '/api/pulse?'], ['poker', '/api/poker'], ['retros', '/api/retros']], POLLED = 4000;
+    const T = await page(MO, html, '#portfolio'); let from = 0;
+    const got = path => asked.slice(from).filter(u => u.includes(path)).length, mark = () => {from = asked.length}, loaded = (path, n, how) => until(() => got(path) >= n, how, undefined, POLLED);
+    for (const [name, path] of LIVE) {
+      mark(); T.w.location.hash = '#team/' + name; await loaded(path, 2, `${name} by its address`); await settle();
+      T.w.history.back(); await until(() => T.$('#pf'), 'Portfolio'); await settle(); mark();
+      for (let i = 0; i < 3; i++) T.w.document.dispatchEvent(new T.w.Event('visibilitychange'));
+      if (path.endsWith('?')) ok(!got(path), `${name}, once left, asks for nothing`);
+      mark(); T.w.history.forward(); await loaded(path, 2, `${name} by Forward`); ok(true, `${name} loads and keeps up when reached by its address and by Forward`);
+      mark(); await T.reload(); await loaded(path, 2, `${name} after a reload`); ok(!T.$('main .skel'), `and after a reload`);
+      T.w.location.hash = '#portfolio'; await until(() => T.$('#pf'), 'Portfolio'); await settle();
+    }
+    T.close()}
   // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
   {await api('ada@demo.example', 'PATCH', 'modules/health', {on: true});
     const P = await page(MO, html);
@@ -2344,6 +2384,7 @@ try {
     V.$('#srch-box').click(); await until(() => V.$('#qf .qf-q'), 'Search');
     const find = async q => {V.typeTo(V.$('#qf .qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
     ok(/Go to Grid/.test(acts) && !/New task|New decision|New risk/.test(acts), 'Search offers a viewer no New commands');
+    await find('look only'); ok(/, View only|Open now, View only/.test(V.$('#qf-list [data-g=pl] [role=option]')?.getAttribute('aria-label')), 'a plan you can only view is found by name, and marked (#1090)');
     key(V.$('#qf .qf-q'), 'Escape'); await settle();
     V.$('[data-view=grid]').click(); await until(() => V.$('#gridv td[data-k=name]'), 'the viewer\'s Grid');
     ok(!V.$('#gridv [data-add]') && !V.$('#gridv [data-gadd]') && /Beta/.test(V.$('#gridv').textContent), 'a viewer\'s Grid has no Add rows or links');

@@ -1,4 +1,4 @@
-// The toolbar's View menu (#1085, decision 293): the one place for the options of the tab that is showing, so no tab
+// The toolbar's View menu (#1085, decision 296): the one place for the options of the tab that is showing, so no tab
 // keeps a gear, a ⋯ or a line of buttons of its own for them. What a tab offers is defined beside the tab (BoardOpts,
 // BacklogOpts, StoryOpts, MetricsOpts); the map's, the Grid's and the Gantt's are here, as they always were.
 import { ZO } from '../model/core';

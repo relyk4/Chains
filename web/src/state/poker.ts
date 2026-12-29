@@ -6,7 +6,7 @@ import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
 import { copyLink } from './clipboard';
-import { orToast, POLL_MS, setView, store, toast } from './store';
+import { orToast, POLL_MS, setView, store, toast, whenShown } from './store';
 import { moduleOn, people } from './team';
 
 export interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
@@ -42,13 +42,13 @@ export const pokerSession = cell<{ s: Session; at: number } | null>(null);
 const SESSION_MS = 1000, LIST_MS = 3000;
 const on = () => moduleOn(people.get(), 'poker');
 const base = (id: string) => '/api/poker/' + encodeURIComponent(id);
-const gone = () => { pokerSession.set(null); if (location.hash.startsWith('#poker=')) history.replaceState(null, '', location.pathname + location.search) };
+const gone = () => { pokerSession.set(null); if (location.hash.startsWith('#poker=')) history.replaceState(history.state, '', location.pathname + location.search) };
 
 let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = -Infinity;
 function later() {
   clearTimeout(pollT);
   if (!on() || document.visibilityState === 'hidden') return;
-  pollT = setTimeout(() => void poll(), pokerSession.get() ? SESSION_MS : store.get().v.poker ? LIST_MS : POLL_MS);
+  pollT = setTimeout(() => void poll(), !store.get().v.poker ? POLL_MS : pokerSession.get() ? SESSION_MS : LIST_MS);
 }
 async function poll() {
   clearTimeout(pollT);
@@ -93,13 +93,13 @@ const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 
 export function showPoker() {
   setView({ poker: true, calendar: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
-  void poll();
 }
+whenShown(v => v.poker, () => void poll());
 export async function joinSession(id: string) {
   try {
     const s = await api<Session>('POST', base(id) + '/join', {});
     pokerSession.set({ s, at: performance.now() });
-    history.replaceState(null, '', '#poker=' + s.id);
+    history.replaceState(history.state, '', '#poker=' + s.id);
     if (!store.get().v.poker) showPoker();
   } catch (e) { toast.err('Couldn\'t join that session: ' + (e as Error).message); void poll() }
   later();
@@ -107,7 +107,7 @@ export async function joinSession(id: string) {
 export async function newSession(name: string) {
   const s = await api<Session>('POST', '/api/poker', { name });
   pokerSession.set({ s, at: performance.now() });
-  history.replaceState(null, '', '#poker=' + s.id);
+  history.replaceState(history.state, '', '#poker=' + s.id);
   later();
 }
 export async function leaveSession() {

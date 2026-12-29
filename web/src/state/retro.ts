@@ -8,7 +8,7 @@ import { cell } from './cell';
 import { pollChat } from './chat';
 import { copyLink } from './clipboard';
 import { planReady } from './serverEdit';
-import { dragBusy, orToast, POLL_MS, setView, store, toast } from './store';
+import { dragBusy, orToast, POLL_MS, setView, store, toast, whenShown } from './store';
 import { moduleOn, people } from './team';
 import type { RetroCol } from '../../../shared/retro';
 
@@ -46,7 +46,7 @@ const BOARD_MS = 1000, LIST_MS = 3000;
 const on = () => moduleOn(people.get(), 'retros');
 const base = (id: string) => '/api/retros/' + encodeURIComponent(id);
 const HASH = /^#retro=([\w-]{1,64})$/;
-const gone = () => { retroBoard.set(null); if (location.hash.startsWith('#retro=')) history.replaceState(null, '', location.pathname + location.search) };
+const gone = () => { retroBoard.set(null); if (location.hash.startsWith('#retro=')) history.replaceState(history.state, '', location.pathname + location.search) };
 const put = (b: Board) => retroBoard.set({ b, at: performance.now() });
 /** A reply only lands when it is newer than the board shown, so a slow poll can't undo your own change on screen. */
 const newer = (b: Board) => { const cur = retroBoard.get(); if (!cur || cur.b.id !== b.id || b.rev > cur.b.rev) put(b) };
@@ -99,12 +99,12 @@ const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 
 export function showRetros() {
   setView({ retro: true, tool: null, poker: false, calendar: false, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
-  void poll();
 }
+whenShown(v => v.retro, () => void poll());
 export async function openRetro(id: string) {
   try {
     put(await api<Board>('POST', base(id) + '/join', {}));
-    history.replaceState(null, '', '#retro=' + id);
+    history.replaceState(history.state, '', '#retro=' + id);
     if (!store.get().v.retro) showRetros();
   } catch (e) {
     // The server answers the same for a retro that's gone and one of another team (decisions 100, 219), so this names both.
@@ -117,7 +117,7 @@ export async function openRetro(id: string) {
 export async function newRetro(f: ({ name: string; team_id: number | null } | { sprint_id: number }) & { template?: string } | { clone: string }) {
   const b = await api<Board>('POST', '/api/retros', f);
   put(b);
-  history.replaceState(null, '', '#retro=' + b.id);
+  history.replaceState(history.state, '', '#retro=' + b.id);
   later();
 }
 /** A new board with another's columns and colours, for the same team (#394); you land on it. */

@@ -14,6 +14,22 @@ export function palNow(c: string) {
   for (const p of PAL_OLD) { const i = p.indexOf(c); if (i >= 0) return PAL[i]! }
   return c;
 }
+/** How strong text of one luminance reads on a ground of another: APCA's Lc, as in test/colour.ts. */
+function lc(text: string, ground: string) {
+  const y = (h: string) => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.4), v = 0.2126729 * r! + 0.7151522 * g! + 0.072175 * b!; return v < 0.022 ? v + (0.022 - v) ** 1.414 : v };
+  const t = y(text), g = y(ground);
+  return 114 * (g > t ? g ** 0.56 - t ** 0.57 : t ** 0.62 - g ** 0.65) - 2.7;
+}
+const WHITE = '#ffffff', DARK = '#111113';
+/** A name on a bar of this colour in dark mode (#1094): its words, white or near-black, and the fill, made deeper when neither
+ * reaches Lc 60 on it. White does on every PAL colour, also as tokens.css retunes them. */
+export function onFill(c: string): { words: string; fill: string } {
+  if (PAL.includes(c) || lc(WHITE, c) >= 60) return { words: WHITE, fill: c };
+  if (lc(DARK, c) >= 60) return { words: DARK, fill: c };
+  let fill = c;
+  for (let k = 0.98; lc(WHITE, fill) < 60; k -= 0.02) fill = '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  return { words: WHITE, fill };
+}
 /** A shown colour as CSS: a PAL colour becomes its --pal-N token, so dark mode can retune it (#158); any other is kept. */
 export function palCss(c: string) {
   const i = PAL.indexOf(c);

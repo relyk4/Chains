@@ -7,7 +7,7 @@ body:has(.ov) .news-card{display:none}
 .news-card>p{margin:0}
 .news-t{display:flex;align-items:center;gap:var(--s2);font-weight:var(--w-medium)}
 .news-t .ico{color:var(--accent)}
-.news-p{color:var(--mute);font-size:var(--t-sm);overflow-wrap:anywhere}
+.news-p{color:var(--mute);font-size:var(--t-md);overflow-wrap:anywhere}
 .news-card .btns{margin-top:var(--s1)}
 :root:has(.news-card) .main>.content{padding-bottom:calc(var(--news-h,0px) + 2*var(--s5))}
 .card-hd>h3.card-t{margin:0;font-size:var(--t-lg)}
@@ -19,7 +19,8 @@ body:has(.ov) .news-card{display:none}
 .news-pic img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-md);background:var(--wash)}
 .news-pic .btn{position:absolute;right:var(--s2);bottom:var(--s2);background:var(--raised)}
 @media(max-width:600px){.news-card{right:var(--s4);bottom:var(--s4)}}
-.tour-at{position:fixed;z-index:var(--z-lift);pointer-events:none}
+/* Over the app bar and the sidebar, whose controls it rings too; under the phone's menu and every dialog. */
+.tour-at{position:fixed;z-index:var(--z-scrim);pointer-events:none}
 .tour-at.none{left:50%;top:15vh}
 .tour-ring{position:absolute;inset:0 0 auto;border-radius:var(--r-md);outline:2px solid var(--accent);outline-offset:3px;box-shadow:0 0 0 7px var(--accent-soft)}
 .menu.tour{gap:var(--s2);width:min(var(--news-w),calc(100vw - 2*var(--s4)));min-width:0;max-height:var(--radix-popover-content-available-height);padding:var(--s4)}

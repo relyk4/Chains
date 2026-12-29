@@ -6,9 +6,14 @@ import type { CSSProperties, ReactNode } from 'react';
 import { RM_SIZE, symDefault } from '../model/roadmap';
 import { arrowHead, barTip, besideGap, chartName, labelScale, LBL_OUT, RM_GLYPH, rmWhen, RMS, subLine, subText, type RmArrowLaid, type RmShown } from '../model/roadmapView';
 import type { RmLabelAt, RmSymShape } from '../model/types';
-import { palCss } from '../styles/palette';
+import { onFill, palCss } from '../styles/palette';
 
 export const tone = (c: string, ink?: string) => ({ '--c': palCss(c), ...(ink ? { '--ink-own': palCss(ink) } : {}) }) as CSSProperties;
+/** A bar's colours: tone(), and in dark mode the fill and words that read on it. */
+export function barTone(c: string, ink?: string) {
+  const { words, fill } = onFill(c);
+  return { ...tone(c, ink), '--cf': `light-dark(${palCss(c)},${palCss(fill)})`, '--on': `light-dark(var(--onfill),${words})` } as CSSProperties;
+}
 
 /** The fill's paint server, defined inside the entry so it takes the entry's --c: diagonal stripes or a fade. */
 function Paint({ id, fill, down }: { id: string; fill: RmShown['fill']; down?: boolean }) {

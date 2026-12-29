@@ -10,6 +10,7 @@
     "test": "bun test server shared && cd web && bun test",
     "test:api": "bun test --parallel tests/api",
     "test:ui": "cd tests/ui && npm ci --ignore-scripts && node run.mjs",
+    "bench:lists": "bun tests/visual/lists.ts",
     "typecheck": "tsc -p tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/root.tsbuildinfo && cd web && bun run typecheck",
     "lint": "eslint . --max-warnings 0",
     "lint:quick": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",

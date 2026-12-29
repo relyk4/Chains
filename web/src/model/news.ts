@@ -101,7 +101,7 @@ export const ENTRIES: readonly Entry[] = [
         text: 'Click a task to open it. Under Links, choose what it waits on, and the line is drawn for you.' },
       { id: 'dates', go: 'gantt', at: '.tk[data-tdrag]', title: 'Set the dates', need: { edit: true, items: true },
         text: 'On the Gantt each bar is a task. Drag a bar to move it, or either end to change how long it takes.' },
-      { id: 'search', go: 'map', at: '#srch-box', title: 'Find anything',
+      { id: 'search', go: 'map', at: '#rail-srch, #srch-box', title: 'Find anything',
         text: 'Search finds plans, tasks and people, and does things too: type what you want to do.' },
       { id: 'keys', go: 'map', at: '#srch-box', title: 'Faster with the keyboard', need: { mouse: true },
         text: 'Press ? on any page to see every keyboard shortcut. What\'s new, at the foot of the sidebar, has this tour again.' },
@@ -166,6 +166,34 @@ export const ENTRIES: readonly Entry[] = [
     steps: [
       { id: 'undo', go: 'map', at: '#undo', title: 'Two ways back', pic: 0,
         text: 'Undo in a message at the bottom takes back what it says; F8 goes to the newest one. When it has gone, this button goes back one edit at a time.' },
+    ] },
+  { id: 'sidebar-search', kind: 'update', date: '2026-12-29', title: 'Search from the sidebar', need: {},
+    text: 'Search is now a button at the top of the sidebar, on every page. It finds your plans too, archived ones as well.',
+    pictures: [{ name: 'sidebar-search', alt: 'The Search button at the top of the sidebar, under New plan, Import and Export' }],
+    steps: [
+      { id: 'search', go: 'map', at: '#rail-srch, #srch-box', title: 'Search', pic: 0,
+        text: 'Press it and type part of a name: a task, a person or another plan. It opens the same search as Ctrl+K (Cmd+K on a Mac).' },
+    ] },
+  { id: 'plan-tabs', kind: 'update', date: '2026-12-29', title: 'Logs, report and roadmap are tabs of the plan', need: {},
+    text: 'The Decision log, Risks & issues, Status report and High-level roadmap moved from the sidebar to the plan\'s row of tabs. Downloads moved too: Export is beside Import in the sidebar.',
+    pictures: [{ name: 'plan-tabs', alt: 'The plan\'s tabs with More open: Decision log, Risks & issues, Status report and High-level roadmap are in it' }],
+    steps: [
+      { id: 'tab', go: 'roadmap', at: '#tab-roadmap', title: 'A tab like the others', pic: 0,
+        text: 'The roadmap, the logs and the report are at the end of this row. Tabs that don\'t fit are under More.' },
+    ] },
+  { id: 'page-links', kind: 'update', date: '2026-12-29', title: 'Back, bookmarks and links to any page', need: {},
+    text: 'Your browser\'s Back and Forward go through the pages you looked at, and Reload keeps your place. Bookmark a page, or copy its address for someone who can open the plan.',
+    pictures: [{ name: 'page-links', alt: 'A browser\'s Back button and address bar over the plan\'s Decision log, with the address of that page in it' }],
+    steps: [
+      { id: 'address', go: 'grid', at: '#tab-grid', title: 'This page has an address', pic: 0,
+        text: 'It is in your browser\'s address bar now: copy it to send someone here. Then press Back to go to where you were.' },
+    ] },
+  { id: 'dark-mode', kind: 'update', date: '2026-12-29', title: 'Dark mode is easier to read', need: {},
+    text: 'In dark mode, words stand out more and the lines round them less. In both themes, small text is larger and fewer things are bold.',
+    pictures: [{ name: 'dark-mode', alt: 'A plan\'s Backlog in dark mode: two sprints with their dates and points' }],
+    steps: [
+      { id: 'theme', go: 'map', at: '#acct-btn, #rail-tg', title: 'Choose your theme', pic: 0,
+        text: 'Press your name at the foot of the sidebar and pick Light, Dark or System, which follows your computer.' },
     ] },
 ];
 

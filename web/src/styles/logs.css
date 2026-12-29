@@ -11,7 +11,12 @@
 .pph{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm)}
 .app.fullmap .pgm :is(.toolbar,.pph){display:none}
 @media (max-width:900px),(max-height:700px){.main.pgm{height:auto;overflow:visible}}
-@media (max-width:900px){.pph .bl{display:none}}
+/* A phone (decision 289): only Undo, the one tool that works here, on the tabs' line; the summary in one line, Details having
+   the rest of it; and the page's line closer to both. */
+@media(max-width:600px){
+ .pgm .tools>:not(#undo),.pgm .smry :is(.att,.asof){display:none}
+ .pgm>.content{gap:var(--s3)}
+}
 
 /* ======================================================================= The logs (#355)
    The Decision log (#330) and Risks & issues (#328) share one layout (surfaces/logparts.tsx): the head line with the
@@ -35,7 +40,7 @@
 .log-row[data-tone].on{box-shadow:inset var(--bar-w) 0 0 var(--tone,var(--accent-line)),0 0 0 1px var(--accent)}
 /* Decision statuses: the row edge with a faint wash of its colour from that edge, a line atop the panel, the chips. */
 :is(.log-row,.log-ph)[data-tone=proposed]{--tone:var(--accent-line);--tone-soft:var(--accent-soft)}
-:is(.log-row,.log-ph)[data-tone=decided]{--tone:var(--ok);--tone-soft:var(--ok-soft)}
+:is(.log-row,.log-ph)[data-tone=decided]{--tone:var(--ok-mark);--tone-soft:var(--ok-soft)}
 :is(.log-row,.log-ph)[data-tone=superseded]{--tone:var(--line);--tone-soft:var(--pane)}
 .log-row:is([data-tone=proposed],[data-tone=decided],[data-tone=superseded]):not(.arch){background:linear-gradient(90deg,var(--tone-soft),var(--bg) var(--log-wash))}
 .log-ph[data-tone]{margin:calc(-1 * var(--s4)) calc(-1 * var(--s6)) 0;padding:var(--s3) var(--s6);box-shadow:inset 0 var(--bar-w) 0 var(--tone)}
@@ -78,7 +83,7 @@
 .log-seg>button[aria-pressed=true]{color:var(--tone-ink,var(--tone,var(--accent)));background:var(--tone-soft,var(--pick));box-shadow:inset 0 0 0 1px var(--tone,var(--pick-line))}
 .log-seg>button[data-st=all][aria-pressed=true]{color:var(--ink);background:var(--pick);box-shadow:inset 0 0 0 1px var(--pick-line)}
 .log-seg>button[data-st=proposed]{--tone:var(--accent-line);--tone-ink:var(--accent);--tone-soft:var(--accent-soft)}
-.log-seg>button[data-st=decided]{--tone:var(--ok);--tone-soft:var(--ok-soft)}
+.log-seg>button[data-st=decided]{--tone:var(--ok-mark);--tone-ink:var(--ok);--tone-soft:var(--ok-soft)}
 .log-seg>button:is([data-st=superseded],[data-st=closed]){--tone:var(--mute);--tone-soft:var(--pane)}
 .log-seg>button[data-rt=risk]{--tone:var(--raid-risk);--tone-ink:var(--raid-risk-ink);--tone-soft:var(--raid-risk-soft)}
 .log-seg>button[data-rt=issue]{--tone:var(--raid-issue);--tone-ink:var(--raid-issue-ink);--tone-soft:var(--raid-issue-soft)}
@@ -94,6 +99,12 @@
 /* An item's RAID flag (.raid-f) is a quiet chip, .chip.late.bad while an open entry is overdue. */
 .lr>.chip.raid-f{flex:none}
 .raid-tip{white-space:pre-line}
+
+/* A short but wide window: the page scrolls with the list, and the entry stays beside it, scrolling on its own. */
+@media (min-width:901px) and (max-height:700px){
+ .log-body{overflow:clip}
+ .log-pane{position:sticky;top:calc(var(--stk,0px) + var(--s3));align-self:start;max-height:calc(100dvh - var(--stk,0px) - var(--s5))}
+}
 
 @media (max-width:900px){
  .lr .raid-w,.tll .raid-w{display:none}

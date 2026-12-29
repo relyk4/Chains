@@ -1,18 +1,24 @@
 // The modal dialog shell (docs/DESIGN.md, Dialog): Radix Dialog on the classic markup, .ov the backdrop (with the
 // dialog's classic id) and .dlg the box. Every dialog picks what closes it (#211):
-// - 'backdrop': Esc, its buttons and a click or tap on the backdrop itself (Settings, Holidays, Import's empty form);
-// - 'form': the same while `dirty` is false; once something changed, a backdrop click is refused with a nudge on the
-//   buttons and the hint "You have unsaved changes: Save or Cancel";
+// - 'backdrop': Esc, its buttons and a click or tap on the backdrop itself; once a text field in it was changed, a
+//   backdrop click is refused with a nudge on the buttons and the hint "You have unsaved changes: Save or Cancel";
+// - 'form': the same, but `dirty` says whether something changed: for a form with more to lose than typed text, or one
+//   that stays open after it saves;
 // - 'any': also any click outside (Quick find and the shortcuts list);
 // - 'none': only its buttons (the save conflict, which must be answered).
+// The browser's Back and Forward do what a click on the backdrop does (state/dialogs.ts).
 // Only the backdrop itself counts: a click in a menu or date picker opened from the dialog, or in a dialog stacked over
 // it, lands outside the box but not on this backdrop, so it never closes the dialog under it. While such a pop-up is
 // open, a backdrop click closes only the pop-up.
 import * as Dialog from '@radix-ui/react-dialog';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { dialogs, type OpenDialog } from '../state/dialogs';
 import { useBack } from './back';
 import { IconButton } from './controls';
 import { InDialog } from './menus';
+
+/** What is typed in for keeps: not a search, nor a choice. */
+const TYPED = 'textarea:not([readonly]),input:not([readonly],[type=search],[type=checkbox],[type=radio],[type=file],[type=button])';
 
 type Outside = { preventDefault: () => void; target: EventTarget | null };
 
@@ -22,7 +28,11 @@ export function focusCancel(e: Event) {
   if (no) { e.preventDefault(); no.focus() }
 }
 
-export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, live = false, onEscape, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
+/** onOpenAutoFocus for a dialog that opens by itself: the focus goes to the dialog, so a key meant for the field someone
+ * was typing in presses nothing; Tab goes to its first button. */
+export function focusBox(e: Event) { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }
+
+export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty, live = false, onEscape, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
   open: boolean; onClose?: () => void; ovId?: string; top?: boolean; className?: string; id?: string;
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;
   /** Esc goes here instead of closing: 'nudge' shows the unsaved-changes nudge (dismiss 'form'). */
@@ -32,6 +42,14 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   onKeyDown?: (e: KeyboardEvent) => void; onOpenAutoFocus?: (e: Event) => void; onCloseAutoFocus?: (e: Event) => void; children: ReactNode;
 }) {
   const ov = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), [nudge, setNudge] = useState(0), back = useBack();
+  // Each text field's value when it was first entered. One no longer shown was saved or given up inside the dialog.
+  const was = useRef(new Map<HTMLInputElement, string>());
+  const changed = () => dirty ?? (!live && [...was.current].some(([f, v]) => f.isConnected && f.value !== v));
+  const entered = (e: FocusEvent) => {
+    const f = e.target as HTMLInputElement, m = was.current; if (!f.matches(TYPED) || m.has(f)) return;
+    for (const x of m.keys()) if (!x.isConnected) m.delete(x);
+    m.set(f, f.value);
+  };
   // A dialog that names neither its title nor its description takes its first heading and its lead paragraph (#481).
   const name = () => {
     const b = box.current; if (!b) return;
@@ -44,10 +62,18 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   const closeFocus = onCloseAutoFocus ?? back.onCloseAutoFocus;
   const esc = () => { if (onEscape?.() === 'nudge') setNudge(n => n + 1) };
   // The hint goes once the form is back as it was (or the dialog closes).
-  if (nudge && (!dirty || !open)) setNudge(0);
+  if (nudge && (dirty === false || !open)) setNudge(0);
+  const typed = () => { if (nudge && !changed()) setNudge(0) };
+  const close = useEffectEvent(() => onClose?.()), holds = useEffectEvent(() => dismiss === 'none' || dismiss !== 'any' && changed());
+  useLayoutEffect(() => {
+    if (!open) return;
+    const d: OpenDialog = { holds, nudge: () => setNudge(n => n + 1), close };
+    dialogs.add(d);
+    return () => { dialogs.delete(d) };
+  }, [open]);
   const outside = dismiss === 'any' ? undefined : (e: Outside) => {
     if (dismiss === 'none' || e.target !== ov.current || document.querySelector('.menu.indlg')) { e.preventDefault(); return }
-    if (dismiss === 'form' && dirty) { e.preventDefault(); setNudge(n => n + 1) }
+    if (changed()) { e.preventDefault(); setNudge(n => n + 1) }
   };
   // Radix sends a pointerdown and then a focus-outside for one click; count the nudge once.
   const focusOut = dismiss === 'any' ? undefined : (e: Event) => e.preventDefault();
@@ -57,12 +83,12 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
         <Dialog.Content ref={box} className={'dlg' + (className ? ' ' + className : '') + (nudge ? ' nudge' : '')} id={id} aria-modal="true" aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
           data-nudge={nudge ? nudge % 2 : undefined} data-live={live ? '' : undefined}
           onEscapeKeyDown={onEscape ? e => { e.preventDefault(); esc() } : dismiss === 'none' ? e => e.preventDefault() : undefined} onPointerDownOutside={outside} onFocusOutside={focusOut}
-          onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
+          onFocusCapture={entered} onInput={typed} onKeyDown={onKeyDown} onOpenAutoFocus={openFocus} onCloseAutoFocus={closeFocus}>
           <InDialog value>{children}</InDialog>
           {/* Last, so the dialog's own first control still takes focus. A .flush dialog lays out its own header. */}
           {dismiss === 'none' || !onClose || className?.split(' ').includes('flush') ? null : <IconButton icon="x" className="quiet dlg-x" label="Close" onClick={onEscape ? esc : onClose} />}
           {/* Always present, so the status region exists before its text arrives; a new span per nudge is announced each time. */}
-          {dismiss === 'form' ? <p className="dlg-nudge" role="status">{nudge ? <span key={nudge}>You have unsaved changes: Save or Cancel</span> : null}</p> : null}
+          {dismiss === 'form' || dismiss === 'backdrop' ? <p className="dlg-nudge" role="status">{nudge ? <span key={nudge}>You have unsaved changes: Save or Cancel</span> : null}</p> : null}
         </Dialog.Content>
       </Dialog.Overlay>
     </Dialog.Portal>

@@ -28,6 +28,8 @@ import { Raid } from './Raid';
 import { Report } from './Report';
 import { Roadmap } from './Roadmap';
 import { tl } from './Timeline';
+import { boxOf, openTab, placeOf } from '../ui/hold';
+import { hsGet, hsPut } from '../state/hscroll';
 import { SaveDot } from './History';
 import { fd, live, pl } from '../model/core';
 import { fltN, liveFlt } from '../model/compute';
@@ -233,7 +235,7 @@ function Filter({ C, tab }: { C: Computed; tab: Tab }) {
   const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0;
   const pick = (p: string) => { if (p === 'all') { clearFlt(); return } const f = { ...flt }; delete f.stuck; setFlt(p === 'done' ? { ...f, hide: ['done'] } : { ...f, hide: ['ready', 'doing', 'done'], stuck: true }) };
   // On the Grid the Grid view's own Filter (decision 101), which holds the status filter too, takes this one's place
-  // in the toolbar (GridFilter, decision 293); on Releases and Metrics this one stays, off, saying why.
+  // in the toolbar (GridFilter, decision 296); on Releases and Metrics this one stays, off, saying why.
   const own = tab === 'grid', rv = tab === 'rel' || tab === 'metrics' || isPage(tab);
   const tip = rv ? `Filter doesn't apply to ${VNAME[tab]}` : 'Show or hide tasks by status, owner or sprint';
   return <Pop id="flt" className="menu fl" label="Filter"
@@ -270,13 +272,22 @@ function Toolbar({ C, tab }: { C: Computed; tab: Tab }) {
   const view = tab, pg = isPage(tab), prioRows = useStore(s => s.v.prioRows), sel = useStore(s => s.v.sel), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full), viewNow = useStore(s => s.v.view);
   const v = { view, prioRows, sel, mapZ, full };
   const edit = useCanEdit(), map = v.view === 'map';
+  // Sticky stack: the app bar at the top (--ab, AppBarStart), the toolbar under it, and what sticks on the page under both
+  // (--stk). Measured, so they stack without gaps at any zoom and in full screen (the app bar measures 0 there).
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tb = bar.current!, ab = document.querySelector<HTMLElement>('.appbar'), set = () => document.documentElement.style.setProperty('--stk', (ab?.offsetHeight || 0) + tb.offsetHeight + 'px');
+    const ro = new ResizeObserver(set); ro.observe(tb); if (ab) ro.observe(ab); set();
+    return () => ro.disconnect();
+  }, []);
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
   // The tools keep one order on every view, pinned right: Rows (map), Filter, View, zoom (map), then Add, Undo, Legend
   // and Full screen at fixed places from the right end. View holds the options of whichever tab shows (ViewMenu.tsx,
-  // decision 293), so it is on for all eight. One that doesn't apply is off and says why: Filter on Releases and
+  // decision 296), so it is on for all eight. One that doesn't apply is off and says why: Filter on Releases and
   // Metrics, and on the plan's own pages every one but Undo (what such a page adds is on its own line, under the toolbar).
-  return <div className="toolbar" role="toolbar" aria-label="Plan tools">
+  // A phone has no room for a row of them, so there only Undo shows (styles/logs.css).
+  return <div className="toolbar" role="toolbar" aria-label="Plan tools" ref={bar}>
     <Tabs tab={tab} />
     <div className="tools">
       <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
@@ -314,6 +325,19 @@ function FullScreen({ on, off }: { on: boolean; off?: string }) {
 }
 
 // ------------------------------------------------------------------ main
+/** The box a tab scrolls in itself: across, or down in a wide window. The Map, Grid and Gantt slide instead (state/hscroll.ts). */
+const BOX: Partial<Record<Tab, string>> = { board: '#kanv .kn-scroll', story: '#smv .sm-scroll', decisions: '#decs .log-list', raid: '#raids .log-list', report: '#rpt .rpt-stage' };
+/** Opens a tab where it was left, or at its top (ui/hold.ts). Drawn before the views, so that a long list in one, or an entry in a
+ * log, then has the last word. A release's page and a saved report have places of their own. */
+function TabPlace({ plan, tab }: { plan: string; tab: Tab }) {
+  const own = useStore(s => tab === 'rel' ? s.v.relPage : tab === 'report' ? s.v.selRep : null), place = placeOf(plan, own ? `${tab}/${own}` : tab);
+  useLayoutEffect(() => {
+    const box = BOX[tab];
+    return openTab(place, tab === 'map' || tab === 'grid' || tab === 'gantt' ? { get: () => [hsGet(tab), 0], set: ([x]) => { hsPut(tab, x); return true } }
+      : box ? boxOf(box) : { get: () => [0, 0], set: () => true });
+  }, [place, tab]);
+  return null;
+}
 /** The people part of "Showing X of Y tasks" (#333): whose work, which owners, which teams. */
 function whoSum(S: Plan, C: Computed, flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   const p: string[] = [];
@@ -354,6 +378,7 @@ export function Main({ page }: { page: 'plan' | PlanPage }) {
       </>}
       {/* data-ro: a plan you can only view, so nothing looks draggable (map.css, #631). The view panels, or the one page.
           Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
+      <TabPlace plan={plan} tab={tab} />
       <div id="views" tabIndex={-1} data-ro={edit ? undefined : ''}>
         {page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={plan} plan={plan} /> : page === 'roadmap' ? <Roadmap /> : <>
           <MapView hidden={view !== 'map'} />

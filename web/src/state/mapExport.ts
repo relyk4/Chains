@@ -43,6 +43,8 @@ export function themeStyle(light: boolean, bg: (root: CSSStyleDeclaration) => st
     let vars = '';
     for (let i = 0; i < rs.length; i++) { const p = rs.item(i); if (p.startsWith('--')) vars += `${p}:${rs.getPropertyValue(p)};` }
     const th = store.get().theme, dark = !light && (th === 'dark' || th === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    // On white paper a chip keeps its ink outline.
+    if (!dark) vars += '--chip-line:var(--mark);';
     return `${vars}color-scheme:${dark ? 'dark' : 'light'};font-family:${bs.fontFamily};font-size:${bs.fontSize};line-height:${bs.lineHeight};color:${bs.color};background:${bg(rs)}`;
   } finally {
     if (light) { if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was }

@@ -1,5 +1,6 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
+import { footBar } from '../ui/foot';
 import { useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, live, okUrl, pl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
@@ -33,6 +34,7 @@ import { putCell } from '../state/cells';
 import { afterPress, bkMove } from './bkMove';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
+import { useMedia } from '../ui/useMedia';
 import { SearchField } from '../ui/SearchField';
 import { useDecOn } from '../state/decisions';
 import { ItemDecisions } from './decparts';
@@ -191,8 +193,10 @@ let edPick: string | null = null;
 /** Links in, as rows, then Add link (the search picker, which also unticks links), then links out. */
 export function DepBlock({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' | 'h4' }) {
   const [, bump] = useReducer((n: number) => n + 1, 0), [q, setQ] = useState(''), pickRef = useRef<HTMLButtonElement>(null), qRef = useRef<HTMLInputElement>(null), focusQ = useRef<boolean | null>(null);
+  // Its results open in sight, on a phone above the keyboard too.
+  const narrow = useMedia('(max-width:629px)');
   const ls = C.own(it), inh = it.type === 'task' ? C.links(it).filter(l => !it.deps.includes(l)) : [], out = C.succL[it.id] || [], on = edPick === it.id;
-  useLayoutEffect(() => { if (focusQ.current === null) return; (focusQ.current ? qRef.current : pickRef.current)?.focus(); focusQ.current = null });
+  useLayoutEffect(() => { if (focusQ.current === null) return; (focusQ.current ? qRef.current : pickRef.current)?.focus(); if (focusQ.current) document.getElementById('pickw')?.scrollIntoView?.({ block: narrow ? 'start' : 'nearest' }); focusQ.current = null });
   const toggle = () => { edPick = on ? null : it.id; setQ(''); focusQ.current = !on; bump() };
   // Esc closes the search and goes back to its button; the next one closes the editor (#677).
   const esc = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); toggle() } };
@@ -494,7 +498,7 @@ export function ItemEditor({ S, C, it, dock = false }: { S: Plan; C: Computed; i
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
     <EditOnly>
-    <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
+    <div className="acts" ref={footBar}>{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
       : <><button className="btn" data-act="up" onClick={up('up')}><Ico n="arrow-up" />Move up</button><button className="btn" data-act="down" onClick={up('down')}><Ico n="arrow-down" />Move down</button></>}
       <Arm key={id} className="btn danger" data-act="del" icon="trash" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>
     </EditOnly>

@@ -6,6 +6,7 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+  *Search* above them finds any plan by name, archived ones too.
   The button beside *Plans* lists the archived ones, each with *Restore* and
   a bin that deletes the plan for good, after asking. Behind a sign-in, only
   the plan's owner, its team's PM and admins see the bin. An archived plan can
@@ -25,7 +26,8 @@ Jira. The [README](../README.md) has the short tour.
   risk or saved report that is open, and Portfolio, What's new and each Team page have an address too. So the
   browser's Back and Forward go through the pages you looked at instead of leaving the app, a reload shows the page
   you were on, and you can bookmark a page or paste its address to a colleague. Whoever opens it needs access to
-  the plan. An address for a plan that was deleted or isn't shared with you, or for a page that is turned off, says
+  the plan. Back and Forward save what you are typing, as clicking elsewhere does; a form you have changed stays
+  open until you save or cancel it. An address for a plan that was deleted or isn't shared with you, or for a page that is turned off, says
   so and shows the nearest page. A poker session and a retro board keep their invite links as their address.
 - **Filter and View**: on every tab of a plan, *Filter* and *View* sit at the same place at the top right. *Filter*
   narrows what shows; on the Grid it is the Grid view's own filter, saved with the view. *View* holds the options of
@@ -592,7 +594,8 @@ Several cells or rows change at once, each time as one Undo:
 - *Type* can't be pasted: change it from its list, which says what goes.
 
 A list of more than about 200 rows draws only the rows on screen and a few around
-them, so that large plans open quickly. Your browser's own *Find on page*
+them, so that large plans open quickly; so do a long *Backlog* and
+*Gantt*. Your browser's own *Find on page*
 (Ctrl+F, ⌘F on a Mac) sees only those: use *Search* (Ctrl+K, ⌘K on a Mac), which
 looks through the whole plan and scrolls to the row. Printing includes every row.
 
@@ -629,6 +632,13 @@ A task that follows its feature's release keeps doing so when it moves into
 that release; moved anywhere else it names its own.
 
 ## Queries and saved filters
+
+*Search* opens from the box at the top of the sidebar or of the page, or with
+Ctrl+K (⌘K on a Mac) or `/`; on a phone, the sidebar's box is in the menu. It
+looks through this plan, your other plans, people and sprints, and does things
+too. Plans are found by name, with their team, and marked *Archived* or *View
+only*; one typed in full comes first. With nothing typed it offers what you
+picked last and the plans changed last.
 
 The search box and every view's *Filter* share one query language.
 

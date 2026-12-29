@@ -40,6 +40,7 @@ tests/ui/smoke-more.mjs  Its second half, run alongside: Grid, Gantt, Board, pla
 tests/ui/smoke-team.mjs  The same with demo sign-in, as several people: People & teams, the Calendar
 tests/ui/smoke-item.mjs  An item's own page: ways in and out, its address, its sections
 tests/ui/smoke-news.mjs  What's new: the corner card, the list, what is read, every step of every tour
+tests/ui/smoke-lists.mjs  How many rows the Grid, Backlog and Gantt draw on 1,000 items (big-plan.mjs), against limits
 tests/ui/smoke-page.mjs  The page smoke.mjs, smoke-more.mjs, smoke-item.mjs and smoke-news.mjs load, and their pass/fail report
 tests/ui/lib.mjs       Their shared server start, field helpers and condition waits (settle, saved, until)
 tests/tls/             A test CA and key, so the API suite's fake trackers can serve HTTPS
@@ -1107,7 +1108,7 @@ shape the golden tests pin against the classic model, which has no such dates.
   Moving the selected cell and the column headers' drag and sort live in
   `gridNav.ts`; the Add rows' new item is `addRow()` in `state/items.ts`.
   Name column width (#91, `gnW`; `null` = 320px): `--gnw` on `#gridv`, set
-  from `state/sizes.ts`; drag `.gnw` in `th.nmc` (`gnEnd`), Left/Right,
+  from `state/sizes.ts`; drag `.gnw` in `th.nmc` (a `<Resizer>`, as every column's edge is), Left/Right,
   double-click reset;
   `gnWidth()` clamps to 160px … 70% of the Grid's width. Longer names end in "…".
   PI and Sprint (#336) are columns, filters (`GVFilt.pi`/`sprint`) and
@@ -1117,7 +1118,8 @@ shape the golden tests pin against the classic model, which has no such dates.
   team; reloaded when the plan's team or the Calendar's sprints change), else
   free text.
 - **Gantt** (`Gantt.tsx` → `Timeline.tsx`): dates only; drag or
-  resize bars to change `startBy`/`due`. Opening it centres today.
+  resize bars to change `startBy`/`due`. A mouse or pen draws them on a row
+  without dates; a finger there scrolls. Opening it centres today.
   Timelines clamp to ±10 years around the status date.
   Milestone and external connection lines (#564): `tlLines()`
   (`model/tlLines.ts`, pure, memoized with `tlLayout` on the plan) gives paths,
@@ -1204,12 +1206,13 @@ shape the golden tests pin against the classic model, which has no such dates.
 - Editor: primary fields first; link override, pinned step and *Show under* in
   `details#ed-more` (open state `planner.edmore`; decision 32).
 - **Search / Quick find** (`surfaces/Search.tsx`, `searchGroups.tsx`, decision 103):
-  the app bar's search box, Ctrl+K (⌘ on Mac) or `/` open a modal `.ov.top` dialog,
+  the app bar's or the sidebar's search box, Ctrl+K (⌘ on Mac) or `/` open a modal `.ov.top` dialog,
   a cmdk list (`web/src/ui/cmd.tsx`, decision 276). Actions are `commands.ts`'s
   `COMMANDS`, grouped; Ctrl+K on a marked item lists what can be done with it, then
   the values to pick (`searchItem.tsx`), by the Grid's rules for what can change.
   The open plan is matched in the page (`model/search.ts`, with computed states
-  and dates); other plans, plans and people come from `GET /api/search`
+  and dates), and so are the plans (`findPlans()`: the page's plan list, and the
+  archived ones, read as search opens); other plans' items and people come from `GET /api/search`
   (`server/search.ts`). Both use `shared/search.ts` for the query language and
   matching. Find on map (`state/search.ts`'s `hits`, outside the plan store) rings
   every match on the Map, Grid and Gantt and fades the rest. `?` opens the
