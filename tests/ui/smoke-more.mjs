@@ -2089,6 +2089,20 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#raid-link').click(); await settle(); $('#raid-links button[data-dlink]').click(); await settle(); await saved();
     const r = (await mplan()).data.raid?.[0];
     ok(r?.title === 'Vendor feed slips' && r.type === 'risk' && r.status === 'open' && r.due === '2020-01-02' && r.items.length === 1 && $$('#raid-ul .log-row').length >= 1, 'New entry adds an open risk; its title, notes, due date and link save with the plan');
+    ok($('#raid-h').parentElement.querySelector('.cnt').textContent === `${r && $$('#raid-ul .log-row').length} open`, 'the heading counts the open entries, as the tab does');
+    // On a phone (jsdom lays nothing out, so the sizes are made up): a tab opens at its top, an entry with its top in sight,
+    // and Back goes to the list where it was left.
+    {const mm = w.matchMedia, st = w.scrollTo, sy = Object.getOwnPropertyDescriptor(w, 'scrollY'), at = y => Object.defineProperty(w, 'scrollY', {value: y, configurable: true}), E = w.Element.prototype, box0 = E.getBoundingClientRect;
+      w.matchMedia = q => ({matches: q === '(max-width:900px)', addEventListener() {}, removeEventListener() {}}); w.scrollTo = o => at(o.top);
+      E.getBoundingClientRect = function () {return this.id === 'raid-pane' ? new w.DOMRect(0, -500, 390, 900) : box0.call(this)};
+      $('#raid-back').click(); $('#tab-grid').click(); await settle(); at(640); $('#tab-raid').click(); await settle();
+      ok(w.scrollY === 0, 'Risks & issues opens at its top, wherever the Grid was scrolled to');
+      const row = $('#raid-ul .log-row'), id = row.dataset.raid; at(640); w.dispatchEvent(new w.Event('scroll')); row.focus(); row.click(); await settle();
+      ok(w.scrollY === 640 - 500 - 8 && d.activeElement.id === 'raid-back', `an entry opened from down the list shows from its top, the focus on Back (scrolled to ${w.scrollY})`);
+      $('#raid-back').click(); await settle();
+      ok(w.scrollY === 640 && d.activeElement.dataset.raid === id, `Back returns to the list where it was left, on that row (scrolled to ${w.scrollY})`);
+      w.matchMedia = mm; w.scrollTo = st; E.getBoundingClientRect = box0; if (sy) Object.defineProperty(w, 'scrollY', sy); else delete w.scrollY;
+      $('#raid-ul .log-row').click(); await settle()}
     ok($('#raid-ul .log-row.on .chip.late.bad') && $('#raid-ul .log-row.on .chip.raid-ty[data-tone=risk]'), 'an open entry past its due date shows as overdue in the list, with its type chip');
     $('#raid-st [data-st=closed]').click(); await settle();
     ok(!$('#raid-ul .log-row.on') && $('#raid-none')?.textContent === 'No entries match these filters.', 'the Open filter hides a closed entry');
