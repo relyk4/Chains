@@ -99,11 +99,11 @@ function note(place: string, y: number) {
 }
 const scrolled = () => { if (page && !stepping) page.y = scrollY };
 
-/** How a tab scrolls beside the page: [across, down]. set: whether it got there. */
+/** How a tab scrolls beside the page: [across, down]. set: whether there is nothing left to do; else it is asked again as the tab is drawn. */
 export interface Inner { get: () => readonly [number, number]; set: (to: readonly [number, number]) => boolean; off?: () => void }
 /** The box `sel` scrolls in itself. It may come, or grow long enough, only once what it shows is read. */
 export function boxOf(sel: string): Inner {
-  let now: readonly [number, number] = [0, 0], want: typeof now | null = null, put = now, taken = false;
+  let now: readonly [number, number] = [0, 0], want: typeof now | null = null, put = now, taken = false, box: Element | null = null;
   const near = (a: typeof now, b: typeof now) => Math.abs(a[0] - b[0]) < 1 && Math.abs(a[1] - b[1]) < 1;
   // Kept as it scrolls: the box is gone by the time the tab is.
   const keep = (e: Event) => {
@@ -117,10 +117,10 @@ export function boxOf(sel: string): Inner {
     set: to => {
       // The person has scrolled it since: it is theirs.
       if (taken) return true;
-      now = want = to; const el = document.querySelector(sel); if (!el) return near(to, [0, 0]);
-      el.scrollLeft = to[0]; el.scrollTop = to[1]; put = [el.scrollLeft, el.scrollTop];
-      if (!near(put, to)) return false;
-      want = null; return true;
+      now = want = to; const el = document.querySelector(sel);
+      if (el && (el !== box || !near(put, to))) { box = el; el.scrollLeft = to[0]; el.scrollTop = to[1]; put = [el.scrollLeft, el.scrollTop] }
+      // Not done once there: another box may take its place, as when what it shows is read.
+      return near(to, [0, 0]);
     },
     off: () => document.removeEventListener('scroll', keep, true),
   };
