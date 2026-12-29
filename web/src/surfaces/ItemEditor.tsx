@@ -1,5 +1,6 @@
 // An item's editor in the drawer (every kind). Ported from editor.js (renderDrawer, depBlock, depCard, pickList),
 // the item handlers in handlers.js and actions.js (moveRow, gateRow, underRow).
+import { footBar } from '../ui/foot';
 import { useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { checkTxt, clampLag, days, fd, dn, KIND, LBL, lagTxt, live, okUrl, pl, spWhy, stampStatus, tkKey, tkUrl, TYPES, unspace, XS } from '../model/core';
 import { itemDateWhy } from '../model/taskDates';
@@ -494,7 +495,7 @@ export function ItemEditor({ S, C, it, dock = false }: { S: Plan; C: Computed; i
       <Comments id={id} />
       <ItemHistory key={id} id={id} /></div>
     <EditOnly>
-    <div className="acts">{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
+    <div className="acts" ref={footBar}>{pm ? <><Tip tip="Move up the priority order"><button className="btn" data-act="up" disabled={C.rank[id] === 1} onClick={up('up')}><Ico n="arrow-up" />Move up</button></Tip><Tip tip="Move down the priority order"><button className="btn" data-act="down" disabled={!C.rank[id]} onClick={up('down')}><Ico n="arrow-down" />Move down</button></Tip></>
       : <><button className="btn" data-act="up" onClick={up('up')}><Ico n="arrow-up" />Move up</button><button className="btn" data-act="down" onClick={up('down')}><Ico n="arrow-down" />Move down</button></>}
       <Arm key={id} className="btn danger" data-act="del" icon="trash" tip={`Delete this ${kind.toLowerCase()}`} label="Delete" armed={it.type === 'task' || it.type === 'ms' || ext ? 'Click again to delete' : (n => `Delete with ${n} ${n === 1 ? 'task' : 'tasks'}?`)(tasksUnder(C, it).length)} onFire={() => del(id)} /></div>
     </EditOnly>
