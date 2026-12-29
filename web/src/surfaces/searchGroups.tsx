@@ -73,7 +73,8 @@ function suggestions(q: string, S: Plan, planNames: string[], setQ: (s: string) 
   return rows.length ? { key: 'sg', title: 'Suggestions', total: rows.length, rows } : null;
 }
 
-export interface Ctx { pool: PlanHit[]; sprints: Sprints | null; teams: Team[]; planNames: string[]; q: string; query: Query; S: Plan; cur: string | null; remote: Remote | null; remoteErr: string; more: ReadonlyMap<string, number>; close: () => void; setQ: (s: string) => void; grow: (k: string) => void; runCmd: (run: () => void) => void;
+/** close: for a pick that moves the focus itself; done: one that leaves it where search was opened. */
+export interface Ctx { pool: PlanHit[]; sprints: Sprints | null; teams: Team[]; planNames: string[]; q: string; query: Query; S: Plan; cur: string | null; remote: Remote | null; remoteErr: string; more: ReadonlyMap<string, number>; close: () => void; done: () => void; setQ: (s: string) => void; grow: (k: string) => void; runCmd: (run: () => void) => void;
   /** The item search was opened on: what it is called, and what can be done with it. */
   sel: { name: string; rows: Opt[] } | null }
 

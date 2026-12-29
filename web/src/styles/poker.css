@@ -211,7 +211,8 @@
  .pk-btns>.pk-who{order:-1;flex:1 0 100%}
  .pk-arow{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--s1)}
  .pk-arow>.ico{display:none}
- .pk-inv span,.pk-deckpill{display:none}
+ .pk-deckpill{display:none}
+ .pk-inv span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .pk-inv{width:var(--ctl);padding:0;justify-content:center}
  #pk-add-dlg .seg .ico{display:none}
  /* No hover on touch: move and remove stay shown, so tapping a story (which restarts its round) isn't the only way. */
@@ -277,7 +278,7 @@ form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-card.hid{border-style:dashed;background:none;box-shadow:none;color:var(--mute)}
 .rt-ct{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .rt-cf{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.rt-by{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-cf>.rt-by{display:block;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt-task{align-self:start;max-width:16em}
 .rt-task.gone{border-color:var(--late);color:var(--late)}
 .rt-vote{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--ctl-xs);padding:0 var(--s3);border:1px solid var(--hair);border-radius:var(--r-2);background:var(--bg);color:var(--mute);font:inherit;font-size:var(--t-sm);font-weight:var(--w-bold);cursor:pointer}

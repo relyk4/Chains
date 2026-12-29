@@ -73,7 +73,8 @@
  .rpt-side{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
  .rpt-stage{padding:var(--s4) var(--s3);overflow:visible}
  .rpt-doc{padding:var(--s4)}
- .rpts .appbar .bl,.rpts .log-pn{display:none}
+ .rpts .log-pn{display:none}
+ .rpts .appbar .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 
 /* Print: only the report, in the light theme, on plain pages. */

@@ -816,7 +816,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await until(() => $('#cf-theirs'), 'the comparison of the two copies');
     ok(/Plan name .+ → .+ \(theirs\) \(you both changed this\)/.test($('#cf-theirs').textContent) && /Plan name .+ → Conflict edit/.test($('#cf-mine').textContent) && /Keeping yours puts back what Smoke test changed above/.test($('#cf-how').textContent),
       'the dialog lists what each copy changed, marks what both changed, and says Keep mine puts theirs back (#690): ' + $('#cf-theirs').textContent);
-    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement?.id === 'cf-dl', 'the highlighted button, with the focus, is Download my copy, which drops nothing (#772)');
+    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement === $('#cfd .dlg'), 'the highlighted button is Download my copy, which drops nothing (#772); the dialog has the focus, so a key typed in passing presses nothing');
+    {const e = new w.KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true}); d.activeElement.dispatchEvent(e); await settle();
+      ok(e.defaultPrevented && t.value === 'Conflict edit', 'Ctrl+Z over the dialog changes nothing under it, and the browser does not undo the typing there either')}
     $('#undo').click(); await saved();
     ok(puts === 1 && $('#cfd'), `autosave holds while the conflict dialog is open (${puts} PUT)`);
     {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
@@ -1400,6 +1402,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         await go('go to dependency map');
         ok(seen.every(Boolean), `Go to History and Plan settings take the place of an open item, in the panel or on its page (${seen})`);
         key('Escape', {}, d.body); await settle(); key('Escape', {}, d.body); await settle()}
+      // Search over another layer, and a change made from it: the focus goes back where it was, or to the button of what closed meanwhile.
+      {const lr = () => $(`#grid .lr[data-id="${me.id}"]`), at = () => d.activeElement === lr() ? 'row' : d.activeElement?.id || d.activeElement?.tagName, esc = async () => {key('Escape'); await settle(); await settle()}, find = async () => {key('k', {ctrlKey: true}); await settle()}, was = w.localStorage.getItem('planner.clickopens'), got = [];
+        w.localStorage.setItem('planner.clickopens', 'quick'); lr().click(); await until(() => $('#qe'), 'quick edit'); await settle();
+        await find(); await esc(); got.push(at()); await esc(); got.push(at());
+        if (was === null) w.localStorage.removeItem('planner.clickopens'); else w.localStorage.setItem('planner.clickopens', was);
+        $('#flt-btn').click(); await settle(); await find(); await esc(); got.push(at());
+        lr().focus(); lr().dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 5, clientY: 5})); await until(() => $('#cm'), 'the menu'); await settle(); await find(); await esc(); got.push(at());
+        d.activeElement.blur(); const bar = $(`#grid .b[data-id="${me.id}"]`); bar.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 5, clientY: 5})); await until(() => $('#cm'), 'the menu'); await settle(); await esc(); got.push(at());
+        ok(got.join() === 'q-name,row,flt-btn,row,row', `search over quick edit, the Filter and the right-click menu gives the focus back (${got})`);
+        const change = async (step, v) => {await find(); setv(box(), name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); row(step).click(); await settle(); setv(box(), v); await settle(); key('Enter', {}, box()); await settle(); await settle()};
+        lr().focus(); await change('Change status…', other[0]); const st = at(); await change('Change owner…', 'Zoe'); const ow = at(), t = await task(me.id);
+        $('#tab-backlog').click(); await settle(); const bk = () => $(`#bkv .bk-row[data-id="${me.id}"] .bk-name`); bk()?.focus(); await change('Move to sprint…', 'Sprint Z'); const sp = !!bk() && d.activeElement === bk();
+        const pts = () => $(`#bkv .bk-row[data-id="${me.id}"] [aria-controls="bk-pt-${me.id}"]`); pts().focus(); await change('Move to sprint…', 'Sprint Y'); const pt = !!pts() && d.activeElement === pts();
+        for (let i = 0; i < 4; i++) {$('#undo').click(); await settle()} $('#tab-map').click(); await settle();
+        ok(st === 'row' && ow === 'row' && sp && pt && t.owner === 'Zoe' && t.status === other[1], `a change made from search leaves the focus where search was opened, a Backlog row that moved included (${st}, ${ow}, ${sp}, ${pt})`)}
+      // The item goes while its actions, or the rows for the selected item, are up: nothing is marked, so Enter does nothing.
+      {const count = async () => (await saved(), (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.length), marked = () => $('#qf-list [aria-selected=true]')?.textContent, seen = [];
+        for (const step of [true, false]) {
+          d.activeElement.blur(); key('n', {}, d.body); await settle(); await settle(); const n = await count(); d.activeElement.blur(); key('k', {ctrlKey: true}, d.body); await settle();
+          if (step) {row('Change status…').click(); await settle()}
+          $('#undo').click(); await settle(); const m = marked(), says = head(); key('Enter', {}, box()); await settle(); seen.push([m ?? '-', says, !!dlg(), await count() - n].join('/')); key('Escape', {}, box() ?? d.body); await settle(); key('Escape', {}, d.body); await settle()}
+        ok(seen.join() === '-/This item was deleted/true/-1,-//true/-1', `an item deleted while search is on it: search says so and Enter adds nothing (${seen})`)}
       // Go to every settings section there is (commands.ts keeps their names).
       $('#srch-box').click(); await settle(); setv(box(), '>settings:'); await settle(); $('#qf-list [data-g=cmd-set] .qf-more')?.click(); await settle();
       const go = $$('#qf-list [data-g=cmd-set] .qf-nm').map(e => e.textContent.replace('Settings: ', ''));
