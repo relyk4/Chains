@@ -208,7 +208,7 @@ html.sizing-y,html.sizing-y *{cursor:row-resize!important;user-select:none}
 
 /* Field: one control system for every text, number, date, URL and search input, select and textarea. It is styled by
    element (zero specificity, :where) so markup built in JS needs no class; controls with a look of their own opt out by
-   class: the plan title (.ttl), the rail search (.rq) and Quick find (.qf-q). --ctl tall in dialogs and menus; inside a
+   class: the plan title (.ttl) and Quick find (.qf-q). --ctl tall in dialogs and menus; inside a
    .panel (the editor, Plan settings, a release, History) and the Grid it is the compact --ctl-sm. States: hover darkens
    the --edge border, keyboard or pointer focus draws --focus, disabled sits on --pane, :user-invalid or aria-invalid
    turns the border red. A Select (.sel, ui/fields.tsx) is a button drawn as a field with the sprite's chevron (--chev);
@@ -217,12 +217,12 @@ html.sizing-y,html.sizing-y *{cursor:row-resize!important;user-select:none}
    calendar buttons inside its right edge; its calendar is a .menu (.dcal) of day cells, today ringed, the date filled.
    .field is the label wrapping a control (the words above it); a .hint paragraph follows it, .ferr inside a hint names
    a problem. .two puts two fields side by side. */
-:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea){--fh:var(--ctl);display:block;width:100%;min-height:var(--fh);padding:0 var(--s3);border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-regular);line-height:1.3;transition:border-color var(--dur)}
+:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.qf-q),.sel,textarea){--fh:var(--ctl);display:block;width:100%;min-height:var(--fh);padding:0 var(--s3);border:1px solid var(--edge);border-radius:var(--r-2);background:var(--bg);color:var(--ink);font-size:var(--t-md);font-weight:var(--w-regular);line-height:1.3;transition:border-color var(--dur)}
 :where(.panel,.gt) :where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range]),.sel,.numf){--fh:var(--ctl-sm)}
 :where(textarea),.lt-view{min-height:var(--ta-h);padding:var(--s2) var(--s3);line-height:1.45;resize:vertical}
 :where(input,textarea)::placeholder{color:var(--mute);opacity:1}
-@media(hover:hover){:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea):hover{border-color:var(--mute)}}
-:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.rq,.qf-q),.sel,textarea):focus{border-color:var(--accent);outline:var(--focus);outline-offset:-1px}
+@media(hover:hover){:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.qf-q),.sel,textarea):hover{border-color:var(--mute)}}
+:where(input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range],.ttl,.qf-q),.sel,textarea):focus{border-color:var(--accent);outline:var(--focus);outline-offset:-1px}
 :where(input,.sel,textarea):disabled{border-color:var(--hair);background:var(--pane);color:var(--mute);cursor:not-allowed}
 /* A fixed value (GitHub.com's API address): plain text on the pane, no field border, so it doesn't read as editable. */
 :where(input,textarea)[readonly]{border-color:transparent;background:var(--pane);color:var(--mute);cursor:default}

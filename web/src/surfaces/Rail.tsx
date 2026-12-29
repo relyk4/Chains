@@ -1,4 +1,4 @@
-// The sidebar: brand, New plan and Import, Portfolio, plan search and list (or the archived list), the team's tools and
+// The sidebar: brand, New plan and Import, Search, Portfolio, the plan list (or the archived one), the team's tools and
 // the footer (account menu, Settings). Ported from index.html's rail, store.js renderPlans/connSet and wiring.js's rail
 // and account handlers. The open plan's releases are no longer listed here (#1067, decision 290): Releases is its tab.
 import { withKey } from '../state/shortcuts';
@@ -8,7 +8,7 @@ import type { PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
 import { signOut, switchDemo } from '../state/signin';
 import { K, LS } from '../state/prefs';
-import { ago, newPlan, openPlan, restorePlan, setTheme, setView, toggleArchived } from '../state/store';
+import { ago, newPlan, restorePlan, setTheme, setView, toggleArchived, toPlan } from '../state/store';
 import { planDelAsk } from './DeletePlan';
 import { Select } from '../ui/fields';
 import { IconButton } from '../ui/controls';
@@ -34,6 +34,7 @@ import { DashboardButton } from './Dashboard';
 import { IdeasButton } from './Ideas';
 import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
+import { SearchBox } from './Search';
 import { NewsButton } from './News';
 import { InboxBell } from './Inbox';
 import { ExportMenu } from './ExportMenu';
@@ -80,28 +81,22 @@ function Plans({ page }: { page: Page }) {
   const me = people.use()?.me, myTeam = me?.team_id ?? null;
   // The open plan is the page on each of its tabs: its views, Releases among them (#1067), and its own pages (#1066).
   const isCur = (p: PlanMeta) => p.id === cur?.id, tabbed = page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
-  const [q, setQ] = useState('');
-  const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
+  const all = showArch ? arch : plans;
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
-  const mine = myTeam === null || showArch ? [] : list.filter(p => p.team === myTeam), rest = mine.length ? list.filter(p => p.team !== myTeam) : list;
-  const pick = (id: string) => { if (!leaveSettings()) return; if (!cur || id !== cur.id) void openPlan(id); else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false }) };
-  // A folded list would hide what the search finds (#642).
-  const showList = () => { const l = document.getElementById('rail-plans') as HTMLDetailsElement | null; if (l && !l.open) l.open = true };
+  const mine = myTeam === null || showArch ? [] : all.filter(p => p.team === myTeam), rest = mine.length ? all.filter(p => p.team !== myTeam) : all;
+  const pick = (id: string) => { if (leaveSettings()) toPlan(id) };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
   const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && tabbed} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(p.id) } }}
     extra={showArch ? <span className="pa"><button className="btn sm" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button>
       {mayDelete({ ...p, my: p.my_access }, me) ? <IconButton icon="trash" className="sm" data-delplan={p.id} label="Delete for good…" onClick={e => { e.stopPropagation(); planDelAsk.set({ id: p.id, name: p.name || 'Untitled plan' }) }} /> : null}</span> : null} />;
-  return <>
-    <label className="rqw"><Ico n="search" /><input id="plan-q" className="rq" type="search" placeholder="Search plans" aria-label="Search plans" autoComplete="off" value={q} onChange={e => { setQ(e.target.value); showList() }} /></label>
-    <div className="rsh"><RailSec id="rail-plans" ls={K.plansRail} summary={<><span id="plans-h">{showArch ? 'Archived plans' : 'Plans'}</span><span id="plans-n">{all.length}</span></>}>
+  return <div className="rsh"><RailSec id="rail-plans" ls={K.plansRail} summary={<><span id="plans-h">{showArch ? 'Archived plans' : 'Plans'}</span><span id="plans-n">{all.length}</span></>}>
       <div id="plans" className="plans" role="group" aria-label="Plan list">
         {mine.length ? <><p className="rgh" id="plans-mine">My team's plans</p>{mine.map(row)}{rest.length ? <p className="rgh">Other plans</p> : null}</> : null}
-        {list.length ? rest.map(row) : loading ? <Skeleton label="Loading plans" />
-          : <p className="pe">{unloaded ? 'Plans not loaded.' : qv ? 'No plans match.' : showArch ? 'No archived plans.' : 'No plans yet.'}</p>}
+        {all.length ? rest.map(row) : loading ? <Skeleton label="Loading plans" />
+          : <p className="pe">{unloaded ? 'Plans not loaded.' : showArch ? 'No archived plans.' : 'No plans yet.'}</p>}
       </div>
-    </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>
-  </>;
+    </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>;
 }
 
 /** Built-in sign-in's Sign out (#395): end the session, then the page reloads to the sign-in form. */
@@ -181,6 +176,7 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
       <Tip tip="Import a CSV, Excel or plan file"><button className="btn" id="imp-file" onClick={() => { if (!leaveSettings()) return; setView({ railOpen: false }); openImport() }}><Ico n="upload" />Import</button></Tip>
       <ExportMenu onPlan={page === 'plan'} />
     </div>
+    <SearchBox rail />
     {/* One scroll area for every list and page; only you, What's new and Settings stay pinned at the foot (decisions 34 and 279). */}
     <div className="rail-sc">
       {/* What is about every plan comes first (#1067): Portfolio, signed in or not, then the plans themselves. */}

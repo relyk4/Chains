@@ -749,7 +749,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#undo').click(); await settle();
   ok($('#relv .relp') === null && $$('#relv .rr').length === 3, 'undoing it returns to the release list');
   ok($$('[aria-current=page]').length === 1 && $('#plans .rli.on[data-plan]') && !$('#rail-rel') && !$('#rail [data-rp]') && !/Releases/.test($('#rail').textContent), 'on Releases the open plan is the sidebar\'s one page, and the sidebar lists no releases (#1067)');
-  ok($('#pf-btn').compareDocumentPosition($('#rail-plans')) & 4 && $('#pf-btn').compareDocumentPosition($('#plan-q')) & 4 && !$('#rail-team'), 'Portfolio is the first entry of the sidebar\'s list, above the plans, without a sign-in too (#1067)');
+  ok($('#pf-btn').compareDocumentPosition($('#rail-plans')) & 4 && $('#rail-srch').compareDocumentPosition($('#pf-btn')) & 4 && !$('#rail-team'), 'under Search, Portfolio is the first entry of the sidebar\'s list, above the plans, without a sign-in too (#1067)');
   {const r0 = $('#relv .rr'), cells = [...r0.children];
     ok($('#relv .rl-hd')?.children.length === cells.length && r0.querySelector('.rn-t .chip.st.released.ok') && cells.filter(c => c.classList.contains('num')).length === 5, 'the release list has a header over its columns, the status chip inline with the name on the done tone and five number columns');}
   $('#relv .rr').click(); await settle();

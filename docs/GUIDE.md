@@ -6,6 +6,7 @@ Jira. The [README](../README.md) has the short tour.
 ## What it keeps
 
 - **Plans**: listed in the left sidebar. New, duplicate, archive and restore.
+  *Search* above them finds any plan by name, archived ones too.
   The button beside *Plans* lists the archived ones, each with *Restore* and
   a bin that deletes the plan for good, after asking. Behind a sign-in, only
   the plan's owner, its team's PM and admins see the bin. An archived plan can
@@ -624,6 +625,13 @@ A task that follows its feature's release keeps doing so when it moves into
 that release; moved anywhere else it names its own.
 
 ## Queries and saved filters
+
+*Search* opens from the box at the top of the sidebar or of the page, or with
+Ctrl+K (⌘K on a Mac) or `/`; on a phone, the sidebar's box is in the menu. It
+looks through this plan, your other plans, people and sprints, and does things
+too. Plans are found by name, with their team, and marked *Archived* or *View
+only*; one typed in full comes first. With nothing typed it offers what you
+picked last and the plans changed last.
 
 The search box and every view's *Filter* share one query language.
 

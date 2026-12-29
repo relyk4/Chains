@@ -4,7 +4,7 @@ import { parseQuery, type Fields } from '../../shared/search';
 import { norm } from '../src/model/core';
 import { initials, recalc } from '../src/model/compute';
 import { DEFAULT_VIEW } from '../src/model/gridCols';
-import { drawable, freshPicks, planPool, rankHits, type Recent } from '../src/model/search';
+import { drawable, findPlans, freshPicks, planPool, rankHits, type Recent } from '../src/model/search';
 import type { ViewCtx } from '../src/model/types';
 
 const f = (name: string, code: string, type = 'task'): Fields => ({ type, status: [], owner: '', release: '', plan: '', hay: `${name}\n${code}`.toLowerCase(), notes: '' });
@@ -17,6 +17,16 @@ test('recent picks: current names, and nothing of a plan that is archived or gon
   const picks = [pick('plan', 'p1'), pick('plan', 'gone'), pick('item', 'a', 'p1'), pick('item', 'b', 'p1'), pick('item', 'c', 'p2'), pick('item', 'd', 'gone'), pick('person', '7')];
   expect(freshPicks(picks, [{ id: 'p1', name: 'One' }, { id: 'p2', name: 'Two' }], 'p1', p => (p.id === 'a' ? 'Now' : null)).map(p => [p.id, p.name, p.sub]))
     .toEqual([['p1', 'One', 'old plan'], ['a', 'Now', 'old plan'], ['c', 'old', 'Two'], ['7', 'old', 'old plan']]);
+});
+
+test('plans are found by name: typed in full, then its start, then a part, then its words in any order; archived ones last (#1090)', () => {
+  const all = [{ name: 'Old launch', archived: true }, { name: 'Phase 2 launch' }, { name: 'Launch site' }, { name: 'Launch' }, { name: 'Late Q3' }], find = (q: string) => findPlans(all, parseQuery(q), q).map(p => p.name);
+  expect(find('launch')).toEqual(['Launch', 'Launch site', 'Phase 2 launch', 'Old launch']);
+  expect(find('launch phase')).toEqual(['Phase 2 launch']);
+  // A name that reads as a filter is still a name; a filter is about items.
+  expect(find('late q3')).toEqual(['Late Q3']);
+  expect(find('owner:jo')).toEqual([]);
+  expect(find('plan:site')).toEqual(['Launch site']);
 });
 
 test('initials are letters or digits, whole ones (#687)', () => {

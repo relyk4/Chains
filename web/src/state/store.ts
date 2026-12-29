@@ -792,6 +792,13 @@ export async function deletePlan(id: string, name: string): Promise<string | nul
     return null;
   } catch (e) { return 'Could not delete the plan: ' + (e as Error).message }
 }
+/** The archived plans, for search. A list that can't be read leaves the one there is. */
+export async function loadArchived() { try { set({ archList: await db.list(true) }) } catch { /* the page's own check says when the server is gone */ } }
+/** Goes to a plan's views; the open one is only shown, not read again. */
+export function toPlan(id: string) {
+  if (id !== state.cur?.id) void openPlan(id);
+  else setView({ railOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, portfolio: false });
+}
 export async function toggleArchived() {
   const showArch = !state.showArch; let archList = state.archList;
   if (showArch) { try { archList = await db.list(true) } catch { archList = [] } }

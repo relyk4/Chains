@@ -269,6 +269,7 @@ and `aria-*` and puts them on its outer element (`RowMenu`: on its trigger butto
 | `Meter` | `.meter` > `.meter-f` | A thin progress or usage track (role `meter`): accent, `ok` when done, `late` when over. The value read out is clamped to the track; over the top is said in its text ("12 of 10, over"). |
 | `RowMenu` | `Menu` + quiet small `IconButton` (*more*) | A row's or card's ⋯ menu. `label` names button and menu: say whose ("Actions for Mo"). `className`, `triggerId`, `data-*` and `disabled` go on the trigger (`size="md"` beside full-size buttons); `menuClass` on the pop-up. |
 | `Avatar` (`ui/Avatar.tsx`) | `.av(.sm/.lg)(.who)` | A person's initials in a circle, a person icon without a name. `who` puts it on their Calendar colour (null: the accent, for a name that is no person here); without it, the sidebar's grey. 28px, `sm` 22, `lg` 30. Decoration: say the name beside it. |
+| `SearchBox` (`surfaces/Search.tsx`) | `.srch-box` (app bar), `.rail-srch` (sidebar) | The button that looks like a field and opens search, with its key. The same words in both places; below 900px the app bar's is an icon, and hidden while the drawer with the other is open. |
 | `SearchField` (`ui/SearchField.tsx`) | `.srch` > icon + `input[type=search]` | A search box over a list or a picker. `label` is its accessible name; `className` goes on the box, the rest on the input. |
 
 Class names are joined with `cx` (`ui/cx.ts`).
@@ -559,7 +560,7 @@ border, focus draws `--focus`, disabled sits on `--pane`, a `readonly` value
 (`--chev`), checkboxes (`.ck`) and radios are drawn
 (accent fill, `--chk` check), a file input's button is a `.btn`.
 `.srch` wraps a search input with the search icon. Opt out only with a class of
-your own look (`.ttl`, `.rq`, `.qf-q`).
+your own look (`.ttl`, `.qf-q`).
 
 `.field` is the label above its control; a `p.hint` follows, with
 `span.ferr` for a problem. `.ckf` is a checkbox field (box, label, hint under

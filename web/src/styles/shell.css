@@ -36,10 +36,9 @@
 .rail-acts .btn{min-height:var(--ctl-sm);padding:0 var(--s3);font-size:var(--t-sm)}
 .rail-acts>.pri{grid-column:1/-1}
 .rail-acts>.tipw>.btn{flex:1}
-.rqw{position:relative;display:block;margin-bottom:var(--s2);color:var(--railmute)}
-.rqw>.ico{position:absolute;left:var(--s3);top:50%;transform:translateY(-50%);font-size:var(--ico-sm);pointer-events:none}
-.rq{display:block;width:100%;height:var(--ctl-sm);padding:0 var(--s3) 0 calc(var(--s3) + var(--ico-sm) + var(--s3));border:1px solid var(--railline);border-radius:var(--r-2);background:var(--railfield);color:var(--railstrong);font-size:var(--t-sm)}
-.rq::placeholder{color:var(--railmute)}
+.rail-srch{width:100%;min-height:var(--ctl-sm);padding:0 var(--s3);justify-content:flex-start;border-color:var(--railline);background:var(--railfield);color:var(--railmute);font-size:var(--t-sm);font-weight:var(--w-regular)}
+@media(hover:hover){.rail-srch:hover{color:var(--railstrong)}}
+@media(pointer:coarse){.rail-srch .vkb{display:none}}
 /* Plans header: the section summary, with the archived-plans toggle at its right end. */
 .rsh{position:relative}
 .rsh>.rarch{position:absolute;top:0;right:0;width:26px;min-height:26px;font-size:var(--t-md)}
