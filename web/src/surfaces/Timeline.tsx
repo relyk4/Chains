@@ -141,6 +141,8 @@ function tdStart(e: RPointerEvent) {
     tdDrag(e, { id: n.id, mode: n.type === 'task' ? tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm' : 'd', s0: r[0], e0: r[1] }, h);
     return;
   }
+  // A finger on an empty row is scrolling: by touch, dates are first set in the item's panel.
+  if (e.pointerType === 'touch') return;
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko,.gcaps')) return;
   const g = drawn.geo, r = p.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / g.RH2), n = C.map[g.ids[i]!];
   if (!n || n.type !== 'task' && !isGrp(n) || n.startBy || n.due || isGrp(n) && tlDates(C, n).length) return;
