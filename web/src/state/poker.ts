@@ -6,7 +6,7 @@ import { api, ApiError } from './api';
 import { cell } from './cell';
 import { pollChat } from './chat';
 import { copyLink } from './clipboard';
-import { orToast, POLL_MS, setView, store, toast } from './store';
+import { orToast, POLL_MS, setView, store, toast, whenShown } from './store';
 import { moduleOn, people } from './team';
 
 export interface PlanRef { id: string; name: string; item: string; code: string; feature: string; owner: string; step: string; deps: string[] }
@@ -48,7 +48,7 @@ let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = -Infin
 function later() {
   clearTimeout(pollT);
   if (!on() || document.visibilityState === 'hidden') return;
-  pollT = setTimeout(() => void poll(), pokerSession.get() ? SESSION_MS : store.get().v.poker ? LIST_MS : POLL_MS);
+  pollT = setTimeout(() => void poll(), !store.get().v.poker ? POLL_MS : pokerSession.get() ? SESSION_MS : LIST_MS);
 }
 async function poll() {
   clearTimeout(pollT);
@@ -93,8 +93,8 @@ const act = (...a: Parameters<typeof send>) => orToast(send(...a));
 
 export function showPoker() {
   setView({ poker: true, calendar: false, retro: false, tool: null, pio: false, decisions: false, raid: false, report: false, roadmap: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], histOpen: false, calOpen: false });
-  void poll();
 }
+whenShown(v => v.poker, () => void poll());
 export async function joinSession(id: string) {
   try {
     const s = await api<Session>('POST', base(id) + '/join', {});

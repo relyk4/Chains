@@ -47,6 +47,11 @@ await smoke(async ({base, html, w, d, $, $$, fire, pclick, press, isOpen, typeTo
     ok(/^That address is for a page that isn't here/.test(V.$('#toast')?.textContent) && V.w.location.hash.startsWith(at('')), 'without a sign-in a poker invite says the same, and the address is tidied');
     V.w.close();
 
+    // The address asked for again (Enter in the address bar) changes nothing, and the next move is in the address at once.
+    // A browser then says popstate and no hashchange; sent here so that no time passes before the move.
+    await go('#news'); w.dispatchEvent(new w.PopStateEvent('popstate', {state: w.history.state})); $('#pf-btn').click(); await Promise.resolve();
+    ok(w.location.hash === '#portfolio', 'a page opened just after its address was asked for again has its own address');
+
     // Back while a value is typed, with Quick find open, and while a plan loads.
     await go(at('grid')); await go(at('map')); pclick(barOf('1.3.2')); await settle();
     // A browser fires change as a field someone typed in loses focus; jsdom doesn't.
