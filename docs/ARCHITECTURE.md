@@ -40,6 +40,7 @@ tests/ui/smoke-more.mjs  Its second half, run alongside: Grid, Gantt, Board, pla
 tests/ui/smoke-team.mjs  The same with demo sign-in, as several people: People & teams, the Calendar
 tests/ui/smoke-item.mjs  An item's own page: ways in and out, its address, its sections
 tests/ui/smoke-news.mjs  What's new: the corner card, the list, what is read, every step of every tour
+tests/ui/smoke-lists.mjs  How many rows the Grid, Backlog and Gantt draw on 1,000 items (big-plan.mjs), against limits
 tests/ui/smoke-page.mjs  The page smoke.mjs, smoke-more.mjs, smoke-item.mjs and smoke-news.mjs load, and their pass/fail report
 tests/ui/lib.mjs       Their shared server start, field helpers and condition waits (settle, saved, until)
 tests/tls/             A test CA and key, so the API suite's fake trackers can serve HTTPS
