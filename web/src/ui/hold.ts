@@ -9,7 +9,8 @@
 // Letting go While a row is dragged, and just after the person is taken to a row, rows changing order hold nothing: the page
 //           follows the row. What is only measured then still holds. A sorted list holds nothing, nor does a page at its top.
 // Scrolling Only this file scrolls the page for a list, once for each draw. TanStack Virtual's own
-//           making-up is off, and so is the browser's (overflow-anchor), which would make up for the same shift again.
+//           making-up is off, and so is the browser's (overflow-anchor, on the whole page while such a view shows), which would make up
+//           for the same shift again, or hold on to something else than the row.
 
 /** A row near the window: its place in the list, and where it starts and ends on the page, in px. */
 export interface Drawn { id: string; index: number; start: number; end: number }
