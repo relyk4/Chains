@@ -91,5 +91,6 @@
  .log-back{display:inline-flex}
  .log-pane{padding-inline:var(--s4)}
  .log-ph[data-tone]{margin-inline:calc(-1 * var(--s4));padding-inline:var(--s4)}
- .log .appbar .bl,.log .log-pn{display:none}
+ .log .log-pn{display:none}
+ .log .appbar .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
