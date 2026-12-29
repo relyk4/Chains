@@ -42,7 +42,7 @@ export const pokerSession = cell<{ s: Session; at: number } | null>(null);
 const SESSION_MS = 1000, LIST_MS = 3000;
 const on = () => moduleOn(people.get(), 'poker');
 const base = (id: string) => '/api/poker/' + encodeURIComponent(id);
-const gone = () => { pokerSession.set(null); if (location.hash.startsWith('#poker=')) history.replaceState(null, '', location.pathname + location.search) };
+const gone = () => { pokerSession.set(null); if (location.hash.startsWith('#poker=')) history.replaceState(history.state, '', location.pathname + location.search) };
 
 let pollT: ReturnType<typeof setTimeout> | undefined, asked = 0, listAt = -Infinity;
 function later() {
@@ -99,7 +99,7 @@ export async function joinSession(id: string) {
   try {
     const s = await api<Session>('POST', base(id) + '/join', {});
     pokerSession.set({ s, at: performance.now() });
-    history.replaceState(null, '', '#poker=' + s.id);
+    history.replaceState(history.state, '', '#poker=' + s.id);
     if (!store.get().v.poker) showPoker();
   } catch (e) { toast.err('Couldn\'t join that session: ' + (e as Error).message); void poll() }
   later();
@@ -107,7 +107,7 @@ export async function joinSession(id: string) {
 export async function newSession(name: string) {
   const s = await api<Session>('POST', '/api/poker', { name });
   pokerSession.set({ s, at: performance.now() });
-  history.replaceState(null, '', '#poker=' + s.id);
+  history.replaceState(history.state, '', '#poker=' + s.id);
   later();
 }
 export async function leaveSession() {
