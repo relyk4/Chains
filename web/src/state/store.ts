@@ -291,6 +291,12 @@ export function soft(fn: (S: Plan) => void) {
 /** Plan fields that are view state (VIEW_KEYS in shared/plan.ts, each item's collapsed): saved, but not in Undo, and the
  * server keeps such a save without a new rev, so browsing never causes conflicts. */
 export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit(state.plan.S, state.v, { savePlan: true }) }
+/** Runs f each time a page comes on, however it was reached (its button, its address, Back): what starts its loading
+ * hangs on this, not on the button. */
+export function whenShown(is: (v: ViewState) => boolean, f: () => void) {
+  let was = false;
+  store.subscribe(() => { const now = is(state.v); if (now === was) return; was = now; if (now) f() });
+}
 /** What says where the person is: a page, a tab, or what is open on it. */
 const PLACE = ['view', 'relPage', 'calendar', 'poker', 'retro', 'tool', 'pio', 'decisions', 'selDec', 'raid', 'selRaid', 'report', 'selRep', 'roadmap', 'portfolio'] as const;
 // Each move to another place has a number, so a plan still loading when the person moves again never lands (#649).

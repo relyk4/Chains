@@ -47,6 +47,10 @@ await smoke(async ({base, html, w, d, $, $$, fire, pclick, press, isOpen, typeTo
     ok(/^That address is for a page that isn't here/.test(V.$('#toast')?.textContent) && V.w.location.hash.startsWith(at('')), 'without a sign-in a poker invite says the same, and the address is tidied');
     V.w.close();
 
+    // The address asked for again (Enter in the address bar) changes nothing, and the next move is in the address at once.
+    await go('#news'); {const a = d.createElement('a'); a.href = '#news'; d.body.append(a); a.click(); a.remove()} $('#pf-btn').click(); await settle();
+    ok($('#pf') && w.location.hash === '#portfolio', 'a page opened just after its address was asked for again has its own address');
+
     // Back while a value is typed, with Quick find open, and while a plan loads.
     await go(at('grid')); await go(at('map')); pclick(barOf('1.3.2')); await settle();
     // A browser fires change as a field someone typed in loses focus; jsdom doesn't.

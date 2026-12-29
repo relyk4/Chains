@@ -2193,6 +2193,21 @@ try {
       A2.close(); G.close()}
     P.close()}
 
+  // A team page loads and keeps up however it is reached: its address, Back or Forward; once left it asks no more.
+  {await api('ada@demo.example', 'PATCH', 'modules/health', {on: true});
+    const LIVE = [['ideas', '/api/ideas?'], ['standup', '/api/standups?'], ['health', '/api/pulse?'], ['poker', '/api/poker'], ['retros', '/api/retros']], POLLED = 4000;
+    const T = await page(MO, html, '#portfolio'); let from = 0;
+    const got = path => asked.slice(from).filter(u => u.includes(path)).length, mark = () => {from = asked.length}, loaded = (path, n, how) => until(() => got(path) >= n, how, undefined, POLLED);
+    for (const [name, path] of LIVE) {
+      mark(); T.w.location.hash = '#team/' + name; await loaded(path, 2, `${name} by its address`); await settle();
+      T.w.history.back(); await until(() => T.$('#pf'), 'Portfolio'); await settle(); mark();
+      for (let i = 0; i < 3; i++) T.w.document.dispatchEvent(new T.w.Event('visibilitychange'));
+      if (path.endsWith('?')) ok(!got(path), `${name}, once left, asks for nothing`);
+      mark(); T.w.history.forward(); await loaded(path, 2, `${name} by Forward`); ok(true, `${name} loads and keeps up when reached by its address and by Forward`);
+      mark(); await T.reload(); await loaded(path, 2, `${name} after a reload`); ok(!T.$('main .skel'), `and after a reload`);
+      T.w.location.hash = '#portfolio'; await until(() => T.$('#pf'), 'Portfolio'); await settle();
+    }
+    T.close()}
   // Ideas and Health check (#487): their forms open in a dialog that closes once the idea or round is in
   {await api('ada@demo.example', 'PATCH', 'modules/health', {on: true});
     const P = await page(MO, html);

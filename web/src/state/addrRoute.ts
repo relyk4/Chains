@@ -39,8 +39,7 @@ const GONE = 'That address is for a page that isn\'t here: it was turned off, de
 // landed: a step of Back or Forward has changed the address and its hashchange is still to come (a moment later, and
 // other work, such as a poll's answer, can run in between); until then the screen is behind the address, not ahead.
 let ready = false, landing = 0, queued = false, byApp = false, fresh = false, asked: Addr | null = null, held: { hash: string; was: string } | null = null;
-let landed: { hash: string; at: number } | null = null;
-const LAND_MS = 1000;
+let landed = false;
 const note = () => { if (!landed) keepEntry() };
 // The section of Settings its hold's message is in, once the step off it is undone.
 let goTo: string | null = null;
@@ -93,11 +92,9 @@ function there(h: string): boolean {
  * the place of the one there instead of adding an entry. */
 function sync(fix = false) { queued = false; step(fix); note() }
 function step(fix: boolean) {
-  if (!ready || stepHeld() || landing === lastMove() || itemReturning.get()) return;
+  if (!ready || stepHeld() || landed || landing === lastMove() || itemReturning.get()) return;
   const w = want(), h = location.hash;
   if (w === null) return;
-  // No hashchange follows a step between two entries of one address, so this gives up after a moment.
-  if (landed) { if (h === landed.hash && performance.now() - landed.at < LAND_MS) return; landed = null }
   if (held) {
     if (h === held.hash && w === held.was) { if (there(h)) return; toast(GONE); fix = true }
     held = null;
@@ -164,12 +161,12 @@ function arrive(app: boolean, first = false) {
 // A step back the app makes is told from the person's own Back before the two routes forget it (in their hashchange).
 addEventListener('popstate', () => {
   if (stepHeld() && !undone()) return;
-  // Back where it was, or between two entries of one address: nothing to show.
-  if (location.hash === entryHash()) { landed = null; keepEntry(); return }
+  // Back where it was, or between two entries of one address: nothing to show, and no hashchange follows.
+  if (location.hash === entryHash()) { landed = false; keepEntry(); return }
   byApp = leavingItem() || leavingSettings();
   const r = byApp || closeDialogs() && settingsHold(entryHash());
   if (r !== true) { goTo = r || null; holdStep(); return }
-  landed = { hash: location.hash, at: performance.now() };
+  landed = true;
   // Before anything on the page goes: the field being typed in gives up its value, as when something is clicked.
   leaveField();
   // What another move was still loading isn't wanted now, the plan an item's page goes back to included. Settings opens over it.
@@ -178,7 +175,7 @@ addEventListener('popstate', () => {
 // First of all who hear it (capture): a step being undone is no move to any of them.
 addEventListener('hashchange', e => { if (stepHeld()) e.stopImmediatePropagation() }, true);
 addEventListener('hashchange', () => {
-  const app = byApp, sec = goTo; byApp = false; landed = null; goTo = null;
+  const app = byApp, sec = goTo; byApp = false; landed = false; goTo = null;
   if (ready) arrive(app);
   note();
   if (sec) openSettings(sec);
