@@ -48,12 +48,7 @@ export function MapView({ hidden }: { hidden: boolean }) {
     const onResize = () => { if (store.get().v.view === 'map' && geo.current && tlBody() !== geo.current.TB) redraw() };
     const onFs = () => { if (!document.fullscreenElement && store.get().v.full) setView({ full: false }) };
     addEventListener('resize', onResize); document.addEventListener('fullscreenchange', onFs);
-    // Sticky stack (scroll.js stickTops): the app bar at the top, the toolbar under it (--ab, AppBarStart), each view's header under
-    // both (--stk). Measured, so they stack without gaps at any zoom and in full screen (the app bar measures 0 there).
-    const ab = document.querySelector<HTMLElement>('.appbar'), tb = document.querySelector<HTMLElement>('.toolbar'), so = new ResizeObserver(stickTops);
-    function stickTops() { const a = ab?.offsetHeight || 0, t = tb?.offsetHeight || 0, s = document.documentElement.style; s.setProperty('--stk', a + t + 'px') }
-    if (ab) so.observe(ab); if (tb) so.observe(tb); stickTops();
-    return () => { off(); ro.disconnect(); so.disconnect(); removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onFs) };
+    return () => { off(); ro.disconnect(); removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onFs) };
   }, []);
 
   // The draw's geometry goes to the map's handlers here, with the sticky header's height measured into a copy (lay is
