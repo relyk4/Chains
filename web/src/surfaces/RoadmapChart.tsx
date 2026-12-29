@@ -208,7 +208,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const s = shift(p), e = p.e, m = s.part === 'move';
     const x1 = p.x + (m || s.part === 'p1' ? s.x : 0), y1 = p.y + (m || s.part === 'p1' ? s.y : 0);
     const x2 = (p.x2 ?? p.x) + (m || s.part === 'p2' ? s.x : 0), y2 = (p.y2 ?? p.y) + (m || s.part === 'p2' ? s.y : 0);
-    return <g key={e.id} className={cls(p, 'rm-line')} style={tone(e.paint ?? 'var(--mute)')} onPointerDown={down(p, 'move')} {...common(p)}>
+    return <g key={e.id} className={cls(p, 'rm-line')} style={tone(e.paint ?? 'var(--mute-mark)')} onPointerDown={down(p, 'move')} {...common(p)}>
       <LineBody e={e} x1={x1} y1={y1} x2={x2} y2={y2} w={p.h} />
       {can ? <><circle className="rm-pt rm-act" cx={x1} cy={y1} r={6} onPointerDown={down(p, 'p1')} /><circle className="rm-pt rm-act" cx={x2} cy={y2} r={6} onPointerDown={down(p, 'p2')} /></> : null}
     </g>;

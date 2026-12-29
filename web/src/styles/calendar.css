@@ -188,7 +188,7 @@
 .cap-jira-t{display:flex;align-items:center;gap:var(--s1);margin:0;color:var(--mute)}
 .cap-jira .ferr{display:flex;align-items:center;gap:var(--s1);margin:var(--s1) 0 0}
 .cap-jira .hint{margin:var(--s1) 0 0}
-.cap-jira-list{margin-top:var(--s2);padding:var(--s2) var(--s3);border:1px solid var(--line);border-left:3px solid var(--late);border-radius:var(--r-2);background:var(--raised)}
+.cap-jira-list{margin-top:var(--s2);padding:var(--s2) var(--s3);border:1px solid var(--line);border-left:3px solid var(--late-mark);border-radius:var(--r-2);background:var(--raised)}
 .cap-jira-h{display:flex;align-items:center;gap:var(--s1);font-weight:var(--w-medium);cursor:pointer;list-style:none}
 .cap-jira-h::-webkit-details-marker{display:none}
 .cap-jira-list[open] .cap-jira-h{margin-bottom:var(--s1)}
@@ -238,11 +238,11 @@
 .cal-note{display:flex;align-items:flex-start;gap:var(--s2);margin:0 0 var(--s3);color:var(--mute);font-size:var(--t-sm)}
 .cal-note p{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 .cal-note>.ico{flex:none;margin-top:calc(var(--s1) / 2);color:var(--mute)}
-#fl-remind>.ico{color:var(--ok)}
+#fl-remind>.ico{color:var(--ok-mark)}
 .cal-note.accent{padding-left:var(--s3);border-left:2px solid var(--accent)}
 .cal-note.accent>.ico{color:var(--accent)}
 .cal-note b{color:var(--ink)}
-#ooo-capnote>.ico{color:var(--late)}
+#ooo-capnote>.ico{color:var(--late-mark)}
 #ooo-capnote{color:var(--ink)}
 
 /* Velocity (#107): a plain SVG bar chart (three bars per sprint, colours from tokens), its key, a Chart/Table switch,
@@ -269,12 +269,12 @@
 .vel-over{color:var(--late)}
 .vel-na{font-weight:var(--w-bold)}
 .burn-ideal,.burn-left,.burn-scope,.burn-done{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.burn-ideal{stroke:var(--mute);stroke-dasharray:4 4;stroke-width:1.5}
+.burn-ideal{stroke:var(--mute-mark);stroke-dasharray:4 4;stroke-width:1.5}
 .burn-left{stroke:var(--vel-avail)}
 .burn-scope{stroke:var(--vel-planned)}
 .burn-done{stroke:var(--vel-done)}
-.burn-add{fill:var(--late);stroke:var(--bg)}
-.relfc-due{stroke:var(--late);stroke-dasharray:2 3}
+.burn-add{fill:var(--late-mark);stroke:var(--bg)}
+.relfc-due{stroke:var(--late-mark);stroke-dasharray:2 3}
 .relfc-fin{fill:var(--vel-avail);stroke:var(--bg)}
 /* The release's features due after its date (#557), each with its Due. */
 .relfc-fd{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);max-width:var(--vel-w)}
@@ -386,7 +386,7 @@
 .ooo-g td.fed>.hb-c{position:relative;z-index:1}
 .hb-c:hover,.hb-c[data-state=open]{box-shadow:inset 0 0 0 1px var(--cal-holink)}
 .hb-c.worked{border:1px dashed var(--cal-holink);border-radius:var(--r-1);font-weight:var(--w-medium)}
-.hb-c.worked.off{border-color:var(--mute);color:var(--mute)}
+.hb-c.worked.off{border-color:var(--mute-mark);color:var(--mute)}
 .hb-pop{width:min(300px,calc(100vw - 16px));padding:var(--s4)}
 .hb-h{margin:0 0 var(--s2);font-weight:var(--w-bold)}
 .hb-t{margin:0 0 var(--s3);font-size:var(--t-sm)}
@@ -404,7 +404,7 @@
 .pto-bar{flex:1 1 calc(var(--s6) * 3);min-width:calc(var(--s6) * 2)}
 .pto-bar .meter-f{background:var(--tt-pto-ink)}
 .pto-warn{display:flex;flex-basis:100%;align-items:center;gap:var(--s1);color:var(--late);font-weight:var(--w-medium)}
-.pto-sum.bad{border-color:var(--late)}
+.pto-sum.bad{border-color:var(--late-mark)}
 .pto-sum.bad .pto-bal b:last-of-type{color:var(--late)}
 @media(max-width:600px){.hb-pips{display:none}}
 
@@ -442,8 +442,8 @@
 .wk-bn{display:flex;align-items:center;gap:var(--s1);font-weight:var(--w-medium)}
 .wk-bt{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .wk-edge{position:absolute;inset:auto 0 0;height:var(--s2);cursor:ns-resize}
-.wk-now{position:absolute;inset-inline:0;z-index:2;height:2px;background:var(--red);pointer-events:none}
-.wk-now::before{content:"";position:absolute;left:calc(var(--s1) * -1);top:calc(var(--s1) * -1);width:var(--s3);height:var(--s3);border-radius:50%;background:var(--red)}
+.wk-now{position:absolute;inset-inline:0;z-index:2;height:2px;background:var(--red-mark);pointer-events:none}
+.wk-now::before{content:"";position:absolute;left:calc(var(--s1) * -1);top:calc(var(--s1) * -1);width:var(--s3);height:var(--s3);border-radius:50%;background:var(--red-mark)}
 .om-pd{margin-left:auto;color:var(--mute);font-size:var(--t-xs)}
 .wk-hrs{display:flex;align-items:center;gap:var(--s2);color:var(--mute);font-size:var(--t-sm)}
 .wk-hrs .sel{flex:1;min-width:0}
@@ -526,7 +526,7 @@
 .to-hbk{flex:none;min-width:calc(var(--s6) * 4);color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-medium)}
 .to-chips{display:flex;flex:1;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
 .to-chip{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);border:1px solid var(--line);border-radius:var(--r-1);background:var(--raised);color:var(--ink);font-size:var(--t-xs);white-space:nowrap}
-.to-chip .ico{color:var(--ok)}
+.to-chip .ico{color:var(--ok-mark)}
 .to-chip.neg{border-color:var(--late);color:var(--late)}
 /* Days off by month (#567, #569): a cell is a button opening the person's month, one unit at a time; PTO over Holiday
    while federal holidays are on, labelled once per row in .to-lbl; this month tinted. */
@@ -644,12 +644,12 @@
 @media(max-width:600px){.plan-g{--plan-tally:var(--plan-tally-sm)}}
 .plan-g thead .plan-sub{font-weight:var(--w-regular)}
 .plan-g thead .plan-band:not(.pi){padding:var(--s1) var(--s2);background:var(--plan-band);color:var(--ink);text-align:left;overflow-wrap:anywhere}
-.plan-band.ip{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--mute) 22%,transparent) 0 1px,transparent 1px 6px) var(--pane)}
+.plan-band.ip{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--mute-mark) 22%,transparent) 0 1px,transparent 1px 6px) var(--pane)}
 .plan-g thead .plan-band.gap{background:var(--cal-wk)}
 .plan-bn{display:block;font-weight:var(--w-bold)}
 .plan-bd{display:block;color:var(--mute)}
 /* Where each sprint starts, down the whole table. */
-.plan-g .sps{box-shadow:inset 2px 0 var(--mute)}
+.plan-g .sps{box-shadow:inset 2px 0 var(--mute-mark)}
 .plan-cap tr>*{height:auto}
 .plan-cap .plan-caph>*{padding:var(--s1) var(--s2);background:var(--pane);color:var(--mute);font-size:var(--t-xs);text-align:center;border-top:2px solid var(--line)}
 .plan-cap .plan-caph .plan-capl{overflow-wrap:anywhere}
@@ -687,7 +687,7 @@ button.plan-cb:hover{background:var(--hover)}
 .plan-fr.bad{color:var(--late)}
 .plan-bar{display:block;height:var(--s1);margin-top:var(--s1);border-radius:var(--r-full);background:var(--hair);overflow:hidden}
 .plan-bar>i{display:block;height:100%;background:var(--accent)}
-.plan-bar>i.over{background:var(--late)}
+.plan-bar>i.over{background:var(--late-mark)}
 .plan-team>*{background:var(--pane)}
 .plan-g .plan-team .ooo-off{background:var(--pane)}
 .plan-tc{padding:var(--s1) var(--s2);text-align:center}
@@ -812,18 +812,18 @@ div.pio-grp>:not(.btn){align-self:stretch}
 .pf-ph{min-height:calc(var(--pf-row) + var(--s2));padding-top:var(--s2)}
 .pf-ph .pf-name b{overflow:hidden;text-overflow:ellipsis;font-weight:var(--w-bold)}
 .pf-pct:focus-visible{outline:var(--focus);outline-offset:var(--focus-w);border-radius:var(--r-1)}
-.pf-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--late)}
+.pf-now{position:absolute;top:0;bottom:0;border-left:2px solid var(--late-mark)}
 .pf-bar{position:absolute;top:50%;height:var(--pf-bar);transform:translateY(-50%);border-radius:var(--r-1);background:var(--accent-soft);border:1px solid var(--accent);overflow:hidden}
 .pf-bar i{display:block;height:100%;background:var(--accent)}
-.pf-bar.bad{border-color:var(--late);background:var(--late-soft)}
-.pf-bar.bad i{background:var(--late)}
-.pf-bar.rk{border-style:dashed;border-color:var(--late)}
+.pf-bar.bad{border-color:var(--late-mark);background:var(--late-soft)}
+.pf-bar.bad i{background:var(--late-mark)}
+.pf-bar.rk{border-style:dashed;border-color:var(--late-mark)}
 .pf-mark{position:absolute;top:50%;width:var(--pf-rel);height:var(--pf-rel);transform:translate(-50%,-50%) rotate(45deg);background:var(--accent)}
-.pf-mark.bad{background:var(--late)}
+.pf-mark.bad{background:var(--late-mark)}
 /* An objective's or feature's own Due (#557): a chip by its name and a dashed tick on its track, late in red. */
 :is(.pf-due,.pf-bar,.pf-mark):focus-visible{outline:var(--focus);outline-offset:var(--focus-w)}
 .pf-dl{position:absolute;top:var(--s1);bottom:var(--s1);border-left:2px dashed var(--mark)}
-.pf-dl.bad{border-left-color:var(--late)}
+.pf-dl.bad{border-left-color:var(--late-mark)}
 @media (max-width:900px){.pf-row{grid-template-columns:var(--pf-name-sm) var(--pf-num) var(--pf-flag) minmax(calc(var(--pf-n)*var(--pf-month)),1fr)}.pf-chart{min-width:max(100%,var(--pf-min-sm))}.pf-content{--pf-edge:var(--s4)}}
 /* On a phone the names leave the timeline half the screen: they wrap, a Due chip goes under its name. */
 @media (max-width:600px){.pf-row{--pf-name-sm:var(--pf-name-xs)}.pf-name{flex-wrap:wrap;padding:var(--s1) var(--s2) var(--s1) var(--s3)}.pf-k-feat .pf-name{padding-left:var(--s4)}.pf-name .pf-open,.pf-ph .pf-name b{flex:0 1 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}}

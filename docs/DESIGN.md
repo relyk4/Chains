@@ -71,10 +71,10 @@ them.
 | Group | Tokens | Use |
 |---|---|---|
 | Ground | `--bg` page, `--chrome` toolbar and table heads, `--pane` light band, `--raised` ground of menus, the legend, dialogs and side panels (a step above the page in dark), `--raised2` a band inside them, `--conc` concrete fill | surfaces |
-| Lines | `--line` row rules and menu dividers, `--hair` borders of buttons and cards, `--rim` the border of menus, the legend, dialogs and side panels (3:1 against the dark page), `--edge` field and checkbox borders (3:1) | borders |
-| Text | `--ink`, `--mute`; `--mark` ink as a shape (glyph fills and outlines, the plain link line), Slate 12 in both themes | body and secondary text |
+| Lines | `--line` row rules and menu dividers, `--hair` borders of buttons and cards, `--chip-line` a plain chip's outline, `--rim` the border of menus, the legend, dialogs and side panels (3:1 against the dark page), `--edge` field and checkbox borders (3:1) | borders |
+| Text | `--ink`; `--mute` secondary text; `--ph` a field's placeholder; `--quiet-ink` the words of the map's context marks (an FS tag, an Upstream chip); `--mute-mark` the muted grey as a shape (connection lines, a switch that is off); `--mark` ink as a shape (glyph fills and outlines, the plain link line), Slate 12 in both themes | body and secondary text |
 | Accent | `--accent` text, `--accent-soft` ground, `--accent-line` border of a selected or pressed control; `--solid`, `--solid-hover`, `--on-solid`, and `--press-solid` the tint while pressed, dark in both themes; `--pick` and `--pick-line` the ground and border of a picked segment or pressed toggle (the soft accent in light, a neutral band in dark) | the accent (step 11) for selection, focus and links; the soft ground (step 3) and its border (step 6) for anything selected; the solid fill (step 9, white text) only for the main action and a ticked box |
-| States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late; `--yel-soft`, `--red-soft`, `--ok-soft`, `--late-soft`, `--doing-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill; `--rk-style`, `--rk-bg` an at-risk chip's border style and ground | status colours; a task box is its state mixed into the ground (`--doing` 24%, `--todo` 16%) under a border in the full colour |
+| States | `--yel` ready/critical, `--todo` waiting on a link, `--doing` in progress, `--red` blocked, `--ok` done/satisfied, `--late` overdue/late, for words; `--red-mark`, `--late-mark`, `--ok-mark`, `--doing-mark` the same states as marks (dots, bars, box borders, lines), never text; `--yel-soft`, `--red-soft`, `--ok-soft`, `--late-soft`, `--doing-soft` their tinted grounds; `--onyel`, `--onfill` text on a state fill; `--rk-style`, `--rk-bg` an at-risk chip's border style and ground | status colours; a task box is its state's mark mixed into the ground (`--doing-mark` 24%, `--todo` 16%) under a border in the full colour |
 | Links | `--FS` ink, `--SS` teal, `--FF` violet, `--SF` plum | link type colours; none is blue, so a line never reads as in-progress work |
 | Roles | `--plan`/`--planb` timeline bars, `--hover` hover tint, `--scrim` dialog backdrop, `--shade` shadow colour, `--logo` the mark's ground, `--note` the sample-plan note's band, `--demo-ink` the demo banner's text | |
 | Feature colours | `--pal-1`, `--pal-2`, `--pal-3`, `--pal-4`, `--pal-5`, `--pal-6`, `--pal-7`, `--pal-8`, `--pal-9`, `--pal-10` | `PAL` as CSS, for the legend and the custom-colour wheel |
@@ -100,7 +100,7 @@ them.
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
 | Radius | `--r-hair` 1px tiny bars, `--r-1` 4px small marks and tags, `--r-2` 6px controls, fields, callouts, `--r-3` 8px menus, dialogs, frames, `--r-full` dots, avatars, switches and swatches, never a label: a chip, count or badge is a rounded square (`--r-1`), a control `--r-2` (#432) | corners |
-| Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` | font sizes |
+| Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` name each system's own faces, never the `system-ui` keyword, which some Linux browsers answer with the code font | font sizes |
 | Weights | `--w-regular` 400 text, `--w-medium` 600 labels, headings, controls, `--w-bold` 700 numbers and state words | font weights; no others |
 | Controls | `--ctl` 36px, `--ctl-sm` 30px, `--ctl-xs` 24px | button heights; table rows in the Grid and on a release page; summary problems |
 | Widths | `--w-pop` 260px least popover/card width, `--w-pop-max` 340px most a menu grows, `--w-grow` 220px growing toolbar field, `--w-field-sm` 180px short field, `--grab` 12px resize hit strip, `--g-kind-w` 160px the Grid's Type column at most (`--g-kind-sm` 120px under 900px), `--chip-h` 20px a chip's outer height (a release row's first line) | repeated widths |
@@ -166,23 +166,24 @@ tokens follow it: 1-2 grounds, 3-5 component grounds and hover, 6-8 borders,
 | `--raised2` (a band inside them) | Slate | 3 | 4 |
 | `--plan` / `--planb` | Slate | 4 / 9 | 5 / 9 |
 | `--hover` | Slate alpha | a4 | a4 |
-| `--line` / `--hair` / `--conc` | Slate | 6 / 7 / 7 | 7 / 8 / 7 |
+| `--line` / `--hair` / `--chip-line` / `--conc` | Slate | 6 / 7 / 8 / 7 | same |
 | `--rim` (menu, dialog, panel border) | Slate | 7 | 8 |
 | `--edge` (field borders, 3:1) | Slate | 9 | 9 |
-| `--mute` / `--ink` | Slate | 11 / 12 | 11 / 12 |
-| `--accent` / `--accent-soft` / `--accent-line` | Indigo | 11 / 3 / 6 | 11 / 3 / 6 |
+| `--mute` / `--ink` | Slate | 11 / 12 | 11 mixed 55% toward 12 / 12 |
+| `--ph` / `--mute-mark` | Slate | 11 / 11 | 11 mixed 15% toward 12 / 11 |
+| `--accent` / `--accent-soft` / `--accent-line` | Indigo | 11 / 3 / 6 | 11 mixed 30% toward 12 / 3 / 6 |
 | `--solid` / `--solid-hover` (= `--brand` / `--brandhi`) | Indigo | 9 / 10 | 9 / halfway to 10 (4.5:1 under white) |
-| `--red` / `--red-soft` blocked | Red | 11 / 3 | 11 / 3 |
-| `--late` overdue, late | Brown / Orange | Brown 11 | Orange 11 |
+| `--red` / `--red-mark` / `--red-soft` blocked | Red | 11 / 11 / 3 | 11 mixed 30% toward 12 / 9 / 3 |
+| `--late` / `--late-mark` overdue, late | Brown / Orange | Brown 11 | Orange 11 mixed 30% toward 12 / 11 |
 | `--yel` / `--yel-soft` ready, critical | Yellow | 9 / 3 | 9 / 3 |
 | `--todo` waiting on a link | Slate | 9 | 10 |
-| `--doing` in progress | Blue | 11 | 11 |
-| `--ok` / `--ok-soft` done | Grass | 11 / 3 | 11 / 3 |
+| `--doing` / `--doing-mark` in progress | Blue | 11 mixed 16% toward 12 | 11 mixed 30% toward 12 / 11 |
+| `--ok` / `--ok-mark` / `--ok-soft` done | Grass | 11 mixed 16% toward 12, soft 3 | 11 mixed 30% toward 12 / 11 / 3 |
 | `--SS` | Teal | 11 mixed with 20% of 12 (4.5:1 on any ground) | 11 |
-| `--FF` | Violet | 11 | 11 |
-| `--SF` | Plum | 11 | 11 |
+| `--FF` | Violet | 11 | 11 mixed 30% toward 12 |
+| `--SF` | Plum | 11 | 11 mixed 30% toward 12 |
 | `--rail` / `--railhi` / `--railon` | Indigo | dark 2 / 3 / 4 | same |
-| `--railline` / `--railmute` / `--railink` | Slate | dark 9 / 11 / 12 | same |
+| `--railline` / `--railmute` / `--railink` | Slate | dark 9 / dark `--mute` / 12 | same |
 
 Departures from the step roles, each for contrast: `--edge` is step 9
 because step 8 is under 3:1 against the ground; light `--late` is Brown 11
@@ -194,10 +195,13 @@ since safety yellow doesn't change.
 
 Dark mode is tuned to read as calmly as light: the page sits on Slate 2 rather
 than near-black, the chrome on step 3 and panes (bands, cards, table heads) on
-step 4 so surfaces read as layers, rules a step stronger than in light, marks
-use `--mark` (Slate 12, as in light),
-the state colours (`--red`, `--late`, `--ok`, `--doing`) are their step 11
-mixed a fifth of the way to Slate 11 (still 4.5:1, without the pastel neon),
+step 4 so surfaces read as layers, marks use `--mark` (Slate 12, as in light),
+lines take the same steps as in light so that they stay behind the words,
+secondary text is lifted toward ink and state words 30% toward their step 12
+(step 11 passes 4.5:1 there but reads far weaker than it does on white),
+state marks are the plain step 11, and red's step 9, a true red that stands
+clear of late's orange and, for someone who can't tell red from green, of done
+and waiting,
 `--late-soft` is Orange 4 pulled more than halfway to the page (a calm tint, not
 a brown flood), an at-risk chip is solid on that tint instead of dashed
 (`--rk-style`, `--rk-bg`), a picked segment or pressed toggle is a neutral
@@ -213,10 +217,18 @@ Menus, the legend, dialogs and side panels redefine `--bg`, `--pane` and
 above the page (shadows barely show on a dark ground) and everything inside
 them follows. States keep wide hue gaps and a second cue: blocked is a thick
 red outline or a dot with a white bar, waiting is a dashed grey outline,
-ready has a yellow square, late is a side tick or dashed chip. Status never
-sets `opacity`; that is kept for focus dimming (`.dim`, `.rdn`). Body and hint text pass AA 4.5:1
-on the surface they sit on, raised surfaces included; field borders, focus
-rings and glyphs pass 3:1.
+ready has a yellow square, late is a side tick or dashed chip; in the summary
+bar blocked has the dot's bar and waiting is striped, and in Metrics blocked is
+striped. Status never
+sets `opacity`; that is kept for focus dimming (`.dim`, `.rdn`). 
+**Contrast.** Text passes WCAG AA 4.5:1 on the surface it sits on, raised
+surfaces included, and also APCA, which says how strong text looks: Lc 75 for
+text people read (`--ink`, `--mute`), Lc 60 for the rest (state words, tags,
+chips, placeholders). WCAG's ratio alone let dark mode's grey through at Lc 60
+(#1093). Two exceptions: light `--mute` on a grey band is Lc 71, and a control
+that is off is faded on purpose. Marks, field borders and focus rings pass 3:1.
+Lines and outlines stay under 3:1. `web/test/styles.test.ts` works these out
+from the tokens in both themes; add a pair there with any new text token.
 
 Feature colours (`PAL` in `styles/palette.ts`) are ten light Radix steps:
 Blue 10, Teal 10, Violet 10, Ruby 10, Amber 11, Grass 10, Lime 11, Plum 10,

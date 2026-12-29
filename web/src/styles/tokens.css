@@ -8,7 +8,7 @@
     task states Yellow (ready, critical), Slate (--todo, waiting on a link; step 10 in dark for 3:1 on the raised
     ground), Blue (--doing, in progress), Red (blocked), Grass (done), and Brown/Orange (late); link types ink, Teal,
     Violet and Plum, none of them blue, so a line never reads as an in-progress task (#76). Text-strength colours
-    are step 11, which Radix tunes to 4.5:1 on its grounds. Late is Brown 11 in light (Amber and Orange 11 miss 4.5:1
+    are step 11 in light, which Radix tunes to 4.5:1 on its grounds, and step 11 mixed toward 12 in dark (below). Late is Brown 11 in light (Amber and Orange 11 miss 4.5:1
     on --chrome and --pane)
     and Orange 11 in dark (dark Amber 11 is yellow and would read as ready). --edge: a field's border, step 10 since
     step 9 is under 3:1 on the pane and raised grounds (#481).
@@ -24,19 +24,27 @@
  --bg:light-dark(var(--slate-1),var(--slate-2));--chrome:light-dark(var(--slate-2),var(--slate-3));
  --pane:light-dark(var(--slate-3),var(--slate-4));--raised:light-dark(var(--slate-1),var(--slate-3));
  --raised2:light-dark(var(--slate-3),var(--slate-4));--rim:light-dark(var(--slate-7),var(--slate-8));
- --ink:var(--slate-12);--mute:var(--slate-11);
+ --ink:var(--slate-12);
+ /* --mute: secondary text, about halfway from step 11 to 12 in dark, where 11 passes 4.5:1 but reads far weaker than it does in
+    light: APCA Lc 60 against 78 (#1093). --ph: a field's placeholder, quieter than anything typed.
+    --mute-mark: the same grey as a shape (a connection line, a switch that is off), which needs no more than it had. */
+ --mute:light-dark(var(--slate-11),color-mix(in oklab,var(--slate-11) 45%,var(--slate-12)));
+ --ph:light-dark(var(--slate-11),color-mix(in oklab,var(--slate-11) 85%,var(--slate-12)));
+ --mute-mark:var(--slate-11);
  /* --mark: ink as a shape (glyph fills and outlines, the plain link line). */
  --mark:var(--slate-12);
- /* --mark-quiet: --mark for the map's context marks (Upstream/Downstream/Needed chips, externals' squares, plain FS link
+ /* --mark-quiet: --mark for the map's context marks (externals' squares, plain FS link
     and release lines). The same in light; in dark just over halfway down to step 10, so selected, blocked and late work outshine
-    them (#515) while the words drawn in it keep 4.5:1, on raised grounds too (#675).
+    them (#515). --quiet-ink: the words that go with those marks (an FS tag, an Upstream, Downstream or Needed chip).
     --today-line: the today line, late's colour, toned down the same way in dark. */
  --mark-quiet:light-dark(var(--slate-12),color-mix(in oklab,var(--slate-10) 60%,var(--slate-11)));
- --today-line:light-dark(var(--late),color-mix(in oklab,var(--late) 65%,var(--bg)));
- /* Row and column rules: a step stronger in dark, where step 6 and 7 all but vanish on the page (#158). */
- --line:light-dark(var(--slate-6),var(--slate-7));--hair:light-dark(var(--slate-7),var(--slate-8));
+ --quiet-ink:light-dark(var(--slate-12),var(--mute));
+ --today-line:light-dark(var(--late-mark),color-mix(in oklab,var(--late-mark) 65%,var(--bg)));
+ /* Lines and outlines stay behind the words (#1093): --line rules between rows and columns, --hair the borders of buttons
+    and cards, --chip-line a plain chip's. */
+ --line:var(--slate-6);--hair:var(--slate-7);--chip-line:var(--slate-8);
  --edge:var(--slate-10);--conc:var(--slate-7);
- --accent:var(--indigo-11);--accent-soft:var(--indigo-3);--accent-line:var(--indigo-6);
+ --accent:light-dark(var(--indigo-11),color-mix(in oklab,var(--indigo-11) 70%,var(--indigo-12)));--accent-soft:var(--indigo-3);--accent-line:var(--indigo-6);
  /* --pick/--pick-line: the ground and border of a picked segment or pressed toggle. Light keeps the soft accent; dark
     takes a neutral raised ground (with accent text) so the indigo fills stay for the primary action (#158). */
  --pick:light-dark(var(--accent-soft),var(--raised2));--pick-line:light-dark(var(--accent-line),var(--hair));
@@ -50,20 +58,24 @@
     yellow note rather than the brightest thing on the page (#158). */
  --demo-ink:light-dark(var(--ink),var(--yellow-11));
  /* -soft: a state's tinted ground (step 3) for callouts and ghosts; the state colour stays for text and borders. */
- /* Dark state colours are step 11 mixed a fifth of the way to Slate 11: still 4.5:1 text, without the pastel neon of
-    raw dark step 11 on a dark ground. */
- --red:light-dark(var(--red-11),color-mix(in oklab,var(--red-11) 80%,var(--slate-11)));--red-soft:var(--red-3);--ok-soft:var(--grass-3);
- --ok:light-dark(color-mix(in oklab,var(--grass-11) 84%,var(--grass-12)),color-mix(in oklab,var(--grass-11) 80%,var(--slate-11)));
- --late:light-dark(var(--brown-11),color-mix(in oklab,var(--orange-11) 80%,var(--slate-11)));
+ /* State words: in dark, step 11 mixed 30% toward 12, so they read as well as the words round them. */
+ --red:light-dark(var(--red-11),color-mix(in oklab,var(--red-11) 70%,var(--red-12)));--red-soft:var(--red-3);--ok-soft:var(--grass-3);
+ --ok:light-dark(color-mix(in oklab,var(--grass-11) 84%,var(--grass-12)),color-mix(in oklab,var(--grass-11) 70%,var(--grass-12)));
+ --late:light-dark(var(--brown-11),color-mix(in oklab,var(--orange-11) 70%,var(--orange-12)));
+ /* State marks: dots, bars, borders of boxes and lines, never text. In dark the plain step 11, except red, which takes step 9: a true red
+    stands clear of late's orange, and of done and waiting for someone who can't tell red from green, better than step
+    10 or 11 does (#1093). */
+ --red-mark:light-dark(var(--red-11),var(--red-9));--late-mark:light-dark(var(--brown-11),var(--orange-11));
+ --ok-mark:light-dark(var(--ok),var(--grass-11));--doing-mark:light-dark(var(--doing),var(--blue-11));
  /* Dark --late-soft is Orange 4 pulled more than halfway to the page, so a flagged row is a calm amber tint, not a brown
     flood, and field borders on it keep 3:1 (#158). */
  --late-soft:light-dark(var(--orange-3),color-mix(in oklab,var(--orange-4) 45%,var(--slate-2)));
  /* An at-risk chip: dashed in light; solid on a --late-soft ground in dark, where a dash reads as disabled (#158). The
     style is set by theme at the foot of this file. */
  --rk-bg:light-dark(transparent,var(--late-soft));--rk-style:dashed;
- --doing:light-dark(color-mix(in oklab,var(--blue-11) 84%,var(--blue-12)),color-mix(in oklab,var(--blue-11) 80%,var(--slate-11)));--todo:light-dark(var(--slate-9),var(--slate-10));--doing-soft:var(--blue-3);
- --FS:var(--mark-quiet);--SS:light-dark(color-mix(in srgb,var(--teal-11) 80%,var(--teal-12)),var(--teal-11));--FF:var(--violet-11);
- --SF:var(--plum-11);
+ --doing:light-dark(color-mix(in oklab,var(--blue-11) 84%,var(--blue-12)),color-mix(in oklab,var(--blue-11) 70%,var(--blue-12)));--todo:light-dark(var(--slate-9),var(--slate-10));--doing-soft:var(--blue-3);
+ --FS:var(--mark-quiet);--SS:light-dark(color-mix(in srgb,var(--teal-11) 80%,var(--teal-12)),var(--teal-11));--FF:light-dark(var(--violet-11),color-mix(in oklab,var(--violet-11) 70%,var(--violet-12)));
+ --SF:light-dark(var(--plum-11),color-mix(in oklab,var(--plum-11) 70%,var(--plum-12)));
  /* Roles. --plan/--planb: timeline plan bars; --planb outlines the bar, so it is step 9 for 3:1 on the page (#158).
     --hover and --press: see Interaction states below. */
  --plan:light-dark(var(--slate-4),var(--slate-5));--planb:var(--slate-9);
@@ -91,9 +103,9 @@
     part-day OOO violet, a dashed pill (--tt-ooo the dashes, -soft its ground, -ink its text and clock). Each has a soft
     ground and ink for chips (the form's total). */
  --tt-pto:var(--indigo-9);--tt-hol:#c2298a;--tt-ooo:var(--violet-9);--on-tt:#fff;
- --tt-pto-soft:light-dark(var(--indigo-3),var(--indigo-4));--tt-pto-ink:var(--indigo-11);
+ --tt-pto-soft:light-dark(var(--indigo-3),var(--indigo-4));--tt-pto-ink:var(--accent);
  --tt-hol-soft:light-dark(#fde6f3,#3b1530);--tt-hol-ink:light-dark(#a8206f,#f39bd0);
- --tt-ooo-soft:light-dark(var(--violet-3),var(--violet-4));--tt-ooo-ink:var(--violet-11);
+ --tt-ooo-soft:light-dark(var(--violet-3),var(--violet-4));--tt-ooo-ink:var(--FF);
  /* The Year view's (#223) middle tint step, between -soft and --tt-pto; its ink is 4.5:1 or more in both themes. */
  --oy-mid:light-dark(var(--indigo-5),var(--indigo-6));--oy-mid-ink:var(--indigo-12);
  --oy-max:light-dark(var(--indigo-12),var(--indigo-11));--oy-max-ink:light-dark(var(--on-tt),var(--indigo-1));
@@ -143,9 +155,9 @@
     ground (-soft, step 3). Risk amber, Issue plum, Assumption teal, Dependency blue: none is --late's brown-orange or
     --red, so an overdue or blocked flag still stands apart. Ratios in PR #366. */
  --raid-risk:var(--amber-11);--raid-risk-ink:light-dark(var(--amber-12),var(--amber-11));--raid-risk-soft:var(--amber-3);
- --raid-issue:var(--plum-11);--raid-issue-ink:var(--plum-11);--raid-issue-soft:var(--plum-3);
+ --raid-issue:var(--plum-11);--raid-issue-ink:var(--SF);--raid-issue-soft:var(--plum-3);
  --raid-asm:var(--teal-11);--raid-asm-ink:light-dark(var(--teal-12),var(--teal-11));--raid-asm-soft:var(--teal-3);
- --raid-dep:var(--blue-11);--raid-dep-ink:light-dark(var(--blue-12),var(--blue-11));--raid-dep-soft:var(--blue-3);
+ --raid-dep:var(--blue-11);--raid-dep-ink:light-dark(var(--blue-12),var(--doing));--raid-dep-soft:var(--blue-3);
  /* The Status report (#332, #356): the page's width, the progress bar's height, the form column's width and the RAG banner's edge. */
  --rpt-doc:820px;--rpt-side:360px;--rpt-rag-w:4px;--rpt-id:96px;--rpt-own:132px;--rpt-note:34%;
  /* Velocity bars are chart marks: step 9 (Grass 10 in light) for 3:1 on the page in both themes (#158). */
@@ -153,7 +165,7 @@
     the default columns, 4–6 added ones, any of them picked in the column's menu since #368) from the feature palette,
     which is themed for 3:1 in both; a column's most width; a hole (a vote against, #368): a ring, its line and colour. */
  --kn-cell:light-dark(var(--slate-3),var(--slate-2));--kn-col-w:240px;--kn-col-shut:44px;--kn-stripe:3px;--kn-card-h:80px;
- --rt-lobby:1120px;--rt-w:240px;--rt-pv-h:44px;--rt-pv-min:4px;--rt-col-w:260px;--rt-col-max:440px;--rt-hole-w:2px;--rt-hole:var(--red);--rt-stripe:3px;--rt-timer-t:28px;
+ --rt-lobby:1120px;--rt-w:240px;--rt-pv-h:44px;--rt-pv-min:4px;--rt-col-w:260px;--rt-col-max:440px;--rt-hole-w:2px;--rt-hole:var(--red-mark);--rt-stripe:3px;--rt-timer-t:28px;
  --rt-tone-1:var(--pal-6);--rt-tone-2:var(--pal-5);--rt-tone-3:var(--pal-1);--rt-tone-4:var(--pal-3);--rt-tone-5:var(--pal-9);--rt-tone-6:var(--pal-8);
  /* Meeting chat (#863): the panel's width, and the most its box grows before it scrolls. */
  --chat-w:340px;--chat-in-h:132px;
@@ -179,7 +191,7 @@
  /* The rail (sidebar) is dark in both themes (.rail is color-scheme:dark, so these take the dark steps there): Indigo's
     grounds (2-4) under Slate's borders and text. --brand is Indigo 9 (also the logo), --railacc the accent. */
  --rail:var(--indigo-2);--railedge:transparent;--railhi:var(--indigo-3);--railon:var(--indigo-4);--railline:var(--slate-9);
- --railmute:var(--slate-11);--railink:var(--slate-12);--railfield:var(--slate-1);
+ --railmute:var(--mute);--railink:var(--slate-12);--railfield:var(--slate-1);
  --railstrong:#fff;--railacc:var(--indigo-11);--brand:var(--indigo-9);--brandhi:var(--solid-hover);
  /* The logo's ground (also the favicon's, written out in index.html). */
  --logo:#1864cb;
@@ -196,7 +208,9 @@
  /* Radius: --r-hair for marks a few px across */
  --r-hair:1px;--r-1:4px;--r-2:6px;--r-3:8px;--r-full:9999px;
  /* Type. Map text scales with the map zoom: calc(var(--t-sm)*var(--z,1)). */
- --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+ /* Each system's own text face by name, never the system-ui keyword: some Linux browsers answer it with the code font (#1093). */
+ --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Adwaita Sans",Cantarell,"Ubuntu Sans",Ubuntu,"Noto Sans",Roboto,"Liberation Sans",Arial,sans-serif;
+ --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Adwaita Mono","Ubuntu Mono","Noto Sans Mono","DejaVu Sans Mono","Liberation Mono",monospace;
  --t-xs:12px;--t-sm:13px;--t-md:14px;--t-lg:16px;--t-xl:20px;
  /* Weights: regular for text, medium for labels, headings and controls, bold for numbers and state words only. */
  --w-regular:400;--w-medium:600;--w-bold:700;
@@ -221,12 +235,12 @@
  /* Rings drawn with box-shadow: --ring-on a pressed part of the summary bar (a ground gap, then the accent), --crit-halo
     the yellow halo round critical-path bars, milestones and externals. --sel-bar: the one marker of a selected row
     (Releases, Quick find, the rail's plans, the Calendar's tables), an accent bar --bar-w wide at its left edge;
-    --sel-bar-late the same in --late, for a row that is over. --bar-w also sizes the Calendar's resize handles. */
+    --sel-bar-late the same in --late-mark, for a row that is over. --bar-w also sizes the Calendar's resize handles. */
  --bar-w:3px;
  /* Baseline compare (#335): the map's ghost outline (border, tint, a marker ghost's size), its step badge's line
     height, and the Gantt's baseline bar (height, strength). */
  --cmp-ghost-bw:1.5px;--cmp-ghost-tint:8%;--cmp-mark:16px;--cmp-badge-lh:14px;--cmp-base-h:3px;--cmp-base-o:.6;
- --ring-on:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent);--crit-halo:0 0 0 3px var(--yel);--sel-bar:inset var(--bar-w) 0 0 var(--accent);--sel-bar-late:inset var(--bar-w) 0 0 var(--late);
+ --ring-on:0 0 0 2px var(--bg),0 0 0 3.5px var(--accent);--crit-halo:0 0 0 3px var(--yel);--sel-bar:inset var(--bar-w) 0 0 var(--accent);--sel-bar-late:inset var(--bar-w) 0 0 var(--late-mark);
  /* A person's or status's colour dot. */
  --dot:8px;
  /* Grid notes (#184): the notes box and long-note tooltip width, and the Notes column's width when wrapped. */
@@ -252,9 +266,11 @@
  --chk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
  --dash:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
  --chev-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2360646c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
- --chev-d:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b0b4ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+ --chev-d:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d1d4d7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
  --chev:var(--chev-l)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-7);--rk-style:solid}
 /* A dark page takes a neutral rail a step below it, not the navy one that frames the light page. */
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--chev:var(--chev-d);--rail:var(--slate-1);--railhi:var(--slate-3);--railon:var(--slate-4);--railedge:var(--slate-7);--rk-style:solid}}
+/* On paper a chip keeps its ink outline: the quiet one prints too faint. */
+@media print{:root{--chip-line:var(--mark)}}
 @media(prefers-reduced-motion:reduce){:root{--dur:0s;--dur-flash:0s;--dur-hover:0s}}
