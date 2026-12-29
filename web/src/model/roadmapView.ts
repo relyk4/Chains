@@ -393,11 +393,17 @@ function stackRows(boxes: Box[], y: number, top0: number, out: RmPlaced[]): numb
   return t;
 }
 
+/** The least height of a lane on a phone: its buttons, then its name on up to three lines (clampName() in RoadmapChart.tsx
+ * counts them the same way), then how many entries are out of range. A line holds about 84px of measured text, as words
+ * don't fill it. */
+const nameH = (name: string, off: number, tw: Ctx['tw']) => 48 + 19 * Math.max(1, Math.min(3, Math.ceil(tw(name) / 84))) + (off ? 18 : 0);
+
 /** One lane at y: bars stack in rows, markers, symbols and notes in rows under them, each kept clear of its
  * neighbours' labels; an entry placed by hand (y) and a line go where they were put, and the lane grows to hold them.
  * Entries out of range count as `off`. */
-function layLane(lane: RmLaneShown, y: number, c: Ctx, FOLD: number): RmLaneLaid {
+function layLane(lane: RmLaneShown, y: number, c: Ctx, narrow: boolean): RmLaneLaid {
   const inR = lane.entries.filter(e => e.a !== null && e.a < c.hi && (e.b ?? e.a) >= c.lo), off = lane.entries.length - inR.length;
+  const FOLD = narrow ? RMS.FOLD_NARROW : RMS.FOLD;
   if (lane.folded) return { lane, y, h: FOLD, auto: FOLD, placed: [], off: lane.entries.length };
   const { PAD, GAP, MIN_H } = RMS, placed: RmPlaced[] = [], bars: Box[] = [], marks: Box[] = [];
   let bottom = 0;
@@ -415,7 +421,7 @@ function layLane(lane: RmLaneShown, y: number, c: Ctx, FOLD: number): RmLaneLaid
   }
   const end = stackRows(marks, y, stackRows(bars, y, PAD, placed), placed);
   // As tall as its entries need, or the height set by hand when that is more.
-  const auto = Math.max(MIN_H, bars.length || marks.length ? end - GAP + PAD : 0, bottom + PAD);
+  const auto = Math.max(narrow ? nameH(lane.name, off, c.tw) : MIN_H, bars.length || marks.length ? end - GAP + PAD : 0, bottom + PAD);
   return { lane, y, h: Math.max(auto, lane.h ?? 0), auto, placed, off };
 }
 
@@ -514,13 +520,13 @@ function layArrows(arrows: readonly RmArrow[] | undefined, lanes: readonly RmLan
 /** Where everything goes for a chart area `width` wide (the label column included); tw: a label's width in pixels at
  * the chart's text size. */
 export function rmLayout(v: RmShownAll, width: number, tw: (s: string) => number = s => s.length * RMS.CH): RmLayout {
-  // On a phone the lane column narrows and a lane's name goes under its buttons, so a folded lane is taller.
-  const narrow = width < 640, lw = narrow ? RMS.LW_NARROW : RMS.LW, FOLD = narrow ? RMS.FOLD_NARROW : RMS.FOLD;
+  // On a phone the lane column narrows and a lane's name goes under its buttons, so a lane is at least tall enough for both.
+  const narrow = width < 640, lw = narrow ? RMS.LW_NARROW : RMS.LW;
   const ppd = Math.max(RM_PPD[v.zoom], (width - lw) / (v.hi - v.lo)), span = Math.round((v.hi - v.lo) * ppd);
   const x = (d: number) => (d - v.lo) * ppd;
   const tx = v.T >= v.lo && v.T < v.hi ? x(v.T) + ppd / 2 : null, c: Ctx = { x, ppd, span, tx, tw, lo: v.lo, hi: v.hi };
   let y = RMS.HEAD;
-  const lanes = v.lanes.map(lane => { const l = layLane(lane, y, c, FOLD); y += l.h; return l });
+  const lanes = v.lanes.map(lane => { const l = layLane(lane, y, c, narrow); y += l.h; return l });
   const [u, , top] = UNIT[v.zoom], units = tlUnits({ z: { top, bot: u }, lo: v.lo, hi: v.hi, T: v.T }).filter(c => v.zoom !== 'year' || c.cls === 'lo');
   return { lw, ppd, span, H: y, lanes, units, tx, x, arrows: layArrows(v.arrows, lanes, c) };
 }
