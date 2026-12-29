@@ -10,9 +10,9 @@ import { spSum } from '../model/sp';
 import { groupOf, idk, lvlOf, ROOT, tasksUnder } from '../model/compute';
 import type { Computed, Item, ItemType, Plan, Row } from '../model/types';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
-import { Hsb, hsBusyWhen, hsFit, useHScroll } from '../state/hscroll';
+import { Hsb, hsFit, useHScroll } from '../state/hscroll';
 import { GNMIN, gnMax, gnWidth, gridPad, setGnW, sizes, useSizes } from '../state/sizes';
-import { editView, pollBusyWhen, store, toast } from '../state/store';
+import { editView, store, toast } from '../state/store';
 import { openItem } from './QuickEdit';
 import { mselRange, mselSpan, mselToggle } from './Bulk';
 import { DateField } from '../ui/DateField';
@@ -40,7 +40,8 @@ import { cellEditable, cellOpens, srcTip, whyNone } from '../model/gridEdit';
 import { groupSteps, prioMove } from '../state/items';
 import { parentsOf } from '../model/items';
 import { askType, nameNext, stepRow } from '../state/rowEdits';
-import { useRowDrag } from './gridDrag';
+import { Resizer, ResizerTwin } from '../ui/Resizer';
+import { rowDown } from './gridDrag';
 import { SourcePop } from './GridSource';
 import { cfOfKey } from '../model/fields';
 import { flagChips, rowLook, widest } from '../model/gridText';
@@ -52,7 +53,7 @@ import { clearGridFilters, editGridView, gridViewNow, useGridView } from '../sta
 import { addRow } from '../state/items';
 import { pinOf } from '../model/items';
 import { calNames, psNames, psOpts } from '../state/planCal';
-import { gridEl, gridTable, sortBy, useGridMove, useHeaderDrag, type Col, type Rng, type Sel } from './gridNav';
+import { gridEl, gridTable, sortBy, useGridMove, headerDown, type Col, type Rng, type Sel } from './gridNav';
 import { textMeter } from '../state/textMeter';
 import { compared } from '../state/baseline';
 import { ChangeCell, changeParts } from './Baseline';
@@ -63,26 +64,8 @@ import { GRP_ORDER, grpActTxt, grpEnd, grpFlagT, grpLate, grpRisk, grpSay, isGrp
 /** Baseline compare's Change column (#335): shown second, only while comparing; not part of any Grid view. */
 const CHG: Col = { k: 'chg', l: 'Change', w: 160 };
 
-// The Name column's width is --gnw on #gridv (#91); its header's right edge drags to resize it, Left/Right (Shift: 50px)
-// step it and a second press within 500ms resets it. A press there is stopped, so it selects no cell.
-let gn: { x0: number; w0: number; w: number; prev: number | null; on: boolean } | null = null, gnRaf = 0, gnTap: { ts: number; x: number } | null = null;
+// The Name column's width is --gnw on #gridv (#91).
 const gnW = () => gridEl()?.clientWidth || 0;
-function gnEnd(cancel: boolean) {
-  if (!gn) return; const g = gn; gn = null; cancelAnimationFrame(gnRaf); gnRaf = 0;
-  if (!g.on) return; gnTap = null; document.documentElement.classList.remove('gndrag');
-  if (cancel) setGnW(g.prev, gnW(), true); else setGnW(g.w, gnW());
-}
-addEventListener('pointermove', (e: PointerEvent) => {
-  if (!gn) return;
-  if (!gn.on) { if (Math.abs(e.clientX - gn.x0) < 3) return; gn.on = true; document.documentElement.classList.add('gndrag') }
-  e.preventDefault(); gn.w = gn.w0 + e.clientX - gn.x0;
-  if (!gnRaf) gnRaf = requestAnimationFrame(() => { gnRaf = 0; if (gn) setGnW(gn.w, gnW()) });
-}, { passive: false });
-addEventListener('pointerup', () => gnEnd(false));
-addEventListener('pointercancel', () => gnEnd(true));
-// Capture, like the other drags: Esc cancels the drag before the page's Esc.
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && gn) { e.preventDefault(); e.stopImmediatePropagation(); gnEnd(true) } }, { capture: true });
-hsBusyWhen(() => !!gn); pollBusyWhen(() => !!gn);
 // Pressing a cell and dragging (#192) keeps the plus cursor until release: html.gtdrag sets it on every element with
 // !important, so the cursor no longer follows whatever is under the pointer (read-only cells, the row number, links,
 // borders, selected text, or past the Grid). Text still selects for copying; dragstart is blocked on #gridv.
@@ -95,14 +78,9 @@ function gtDown(e: RPointerEvent) {
   document.documentElement.classList.add('gtdrag');
 }
 function NameEdge({ w, W }: { w: number; W: number }) {
-  const down = (e: RPointerEvent) => {
-    e.stopPropagation(); if (e.button !== 0) return; e.preventDefault();
-    const t = gnTap, dbl = t && e.timeStamp - t.ts < 500 && Math.abs(e.clientX - t.x) < 6; gnTap = dbl ? null : { ts: e.timeStamp, x: e.clientX };
-    if (dbl) setGnW(null, W);
-    const w0 = gnWidth(W); gn = { x0: e.clientX, w0, w: w0, prev: sizes().gnW, on: false };
-  };
-  const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setGnW(gnWidth(gnW()) + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10), gnW()) };
-  return <div data-tip="Drag to resize the Name column. Double-click to reset it" className="gnw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Name column width" aria-valuemin={GNMIN} aria-valuemax={gnMax(W)} aria-valuenow={w} onPointerDown={down} onKeyDown={key} onClick={e => e.stopPropagation()}></div>;
+  return <Resizer className="gnw" data-tip="Drag to resize the Name column. Double-click to reset it" label="Name column width" now={w} min={GNMIN} max={gnMax(W)}
+    onStep={n => setGnW(n, gnW())} onReset={() => setGnW(null, gnW())}
+    sizing={() => { const was = sizes().gnW; return { from: gnWidth(gnW()), to: n => setGnW(n, gnW()), end: ok => { if (!ok) setGnW(was, gnW(), true) } } }} />;
 }
 /** The Type cell's text: an external's team follows its kind. */
 const kindTxt = (it: Item) => KIND[it.type] + (it.type === 'ext' && it.team ? ' · ' + it.team : '');
@@ -319,34 +297,34 @@ function Editor({ S, C, it, ed, done }: { S: Plan; C: Computed; it: Item; ed: Ed
 }
 
 // Every other column's header: a button sorting by it (Shift+click: another sort key), dragged to move the column, and a
-// right edge dragged to resize it (Left/Right on the focused edge: 10px, Shift 50px; a double-click resets it). The
-// drag sets the header's width directly while it moves; the view gets the width once, on release.
+// right edge dragged to resize it (ui/Resizer.tsx). The drag sets the header's width directly while it moves; the view gets the width once, on release.
 const cwStyle = (w?: number) => w ? { width: w + 'px', minWidth: w + 'px', maxWidth: w + 'px' } : undefined;
 const setCw = (k: string, w: number | null) => editGridView(v => { const c = v.cols.find(c => c.k === k); if (!c) return; if (w === null) delete c.w; else c.w = Math.max(CWMIN, Math.min(CWMAX, Math.round(w))) });
-/** Drag column `k`'s right edge from the grip pressed: `th`, its header, takes the width directly, the view once on release. */
-function dragCw(e: RPointerEvent<HTMLElement>, k: string, th: HTMLElement) {
-  e.stopPropagation(); if (e.button !== 0) return; e.preventDefault();
-  const el = e.currentTarget, x0 = e.clientX, w0 = th.offsetWidth; let w = w0;
-  el.setPointerCapture(e.pointerId);
-  const mv = (ev: PointerEvent) => { w = Math.max(CWMIN, Math.min(CWMAX, w0 + ev.clientX - x0)); Object.assign(th.style, cwStyle(w)) };
-  const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (w !== w0) setCw(k, w) };
-  el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-}
-const edgeTip = (c: Col) => `Drag to resize ${c.l}. Double-click to reset it`;
+/** Column k's edge, for its handle: th, the column's header, takes the width directly while it's dragged, the view once on release. */
+const cwEdge = (c: Col, th: (el: HTMLElement) => HTMLElement) => ({
+  className: 'gcw', 'data-tip': `Drag to resize ${c.l}. Double-click to reset it`, onReset: () => setCw(c.k, null),
+  sizing: (el: HTMLElement) => {
+    const h = th(el), from = h.offsetWidth, { width, minWidth, maxWidth } = h.style; let w = from;
+    return {
+      from, to: (n: number) => { w = Math.max(CWMIN, Math.min(CWMAX, n)); Object.assign(h.style, cwStyle(w)) },
+      end: (ok: boolean) => { Object.assign(h.style, { width, minWidth, maxWidth }); if (ok && w !== from) setCw(c.k, w) },
+    };
+  },
+});
 /** The half of the previous column's edge that lies in the next header, `cols[i]`'s: pointer only, as the edge itself has the keys. */
 function EdgeTwin({ cols, i }: { cols: Col[]; i: number }) {
   const c = cols[i - 1];
   if (!c || c.k === 'name' || c.k === CHG.k) return null;
-  return <div data-tip={edgeTip(c)} className="gcw nx" aria-hidden="true" onPointerDown={e => dragCw(e, c.k, e.currentTarget.parentElement!.previousElementSibling as HTMLElement)} onDoubleClick={e => { e.stopPropagation(); setCw(c.k, null) }} onClick={e => e.stopPropagation()}></div>;
+  return <ResizerTwin {...cwEdge(c, el => el.parentElement!.previousElementSibling as HTMLElement)} className="gcw nx" />;
 }
 function ColEdge({ c }: { c: Col }) {
   // The drawn width, for keyboard steps and aria-valuenow when the view sets none.
   const [drawn, setDrawn] = useState(0), ref = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- measuring the laid-out header
-  useLayoutEffect(() => { const w = ref.current?.parentElement?.offsetWidth || 0; if (w !== drawn) setDrawn(w) });
-  const now = c.cw ?? (drawn || c.w);
-  const key = (e: KeyboardEvent) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setCw(c.k, now + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 50 : 10)) };
-  return <div data-tip={edgeTip(c)} className="gcw sep sep-v" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={`${c.l} column width`} aria-valuemin={CWMIN} aria-valuemax={CWMAX} aria-valuenow={now} ref={ref} onPointerDown={e => dragCw(e, c.k, e.currentTarget.parentElement!)} onKeyDown={key} onDoubleClick={e => { e.stopPropagation(); setCw(c.k, null) }} onClick={e => e.stopPropagation()}></div>;
+  useEffect(() => {
+    const th = ref.current!.parentElement!, ro = new ResizeObserver(() => setDrawn(th.offsetWidth));
+    ro.observe(th); return () => ro.disconnect();
+  }, []);
+  return <Resizer ref={ref} {...cwEdge(c, el => el.parentElement!)} label={`${c.l} column width`} now={c.cw ?? (drawn || c.w)} min={CWMIN} max={CWMAX} onStep={n => setCw(c.k, n)} />;
 }
 type Sort = { k: string; dir: 'asc' | 'desc' }[];
 function SortBtn({ c, sort }: { c: Col; sort: Sort }) {
@@ -529,9 +507,8 @@ export function Grid() {
     if (!shown) { toast(`Added ${P.C.lbl[it.id] || it.name}, hidden by this view's filters`, { label: 'Show', run: () => { setShut(new Set()); clearGridFilters() } }); return }
     const s = { id: it.id, k: 'name' }; setGsel(s); setEd(s);
   };
-  const head = useHeaderDrag();
   // Rows drag where they stand in the outline or the priority list (#565); sorted or grouped another way, they don't.
-  const dragRows = !ro && vr && vr.mode !== 'flat' ? vr.rows as Row[] : null, rowDrag = useRowDrag(dragRows, vr?.mode === 'prio');
+  const dragRows = !ro && vr && vr.mode !== 'flat' ? vr.rows as Row[] : null, rowDrag = rowDown(dragRows, vr?.mode === 'prio');
   const nameId = nameNext.use();
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a row just added elsewhere (its menu) opens its Name here
   useEffect(() => { if (nameId && on) { nameNext.set(null); const s = { id: nameId, k: 'name' }; setGsel(s); setEd(s) } }, [nameId, on]);
@@ -541,13 +518,12 @@ export function Grid() {
   const onClick = (e: MouseEvent) => {
     if (ed) return;
     const tg = e.target as HTMLElement, c = (s: string) => tg.closest<HTMLElement>(s);
-    const sb = c('[data-sort]'); if (sb) { if (!head.dragged()) sortBy(sb.dataset.sort!, e.shiftKey); return }
+    const sb = c('[data-sort]'); if (sb) { sortBy(sb.dataset.sort!, e.shiftKey); return }
     const gh = c('[data-gh]'); if (gh) { const k = gh.dataset.gh!, n = new Set(shut); if (!n.delete(k)) n.add(k); setShut(n); return }
     if (c('[data-gwrap]')) { if (V.id === DEFAULT_ID) { setGnotes(!gwrap); LS.set(K.gnotes, gwrap ? '0' : '1') } else editGridView(x => { x.wrap = !gwrap }); return }
     const ad = c('[data-add]'); if (ad) { add(ad.dataset.add as ItemType, ad.dataset.p || undefined); return }
     const ga = c('[data-gadd]'); if (ga) { add(ga.dataset.gadd as ItemType); return }
     const tg2 = c('[data-tog]'); if (tg2) { const id = tg2.dataset.tog!; editView((S, C) => { if (id === '__ms') S.msCollapsed = !S.msCollapsed; else if (id === '__ext') S.extCollapsed = !S.extCollapsed; else C.map[id]!.collapsed = !C.map[id]!.collapsed }); if (e.detail) focusGrid(); return }
-    if (rowDrag.dragged()) return;
     const gm = c('[data-gmore]'); if (gm) { rowMenu(gm); return }
     const op = c('[data-open]');
     if (op && e.shiftKey) { mselRange(items.map(i => i.id), op.dataset.open!); return }
@@ -599,9 +575,9 @@ export function Grid() {
   const args = useMemo(() => ({ S: P.S, C: P.C, cols, flat, shut, msel, gwrap, ro, drag: !!dragRows }), [P, cols, flat, shut, msel, gwrap, ro, dragRows]);
   const nw = gnWidth(W);
   return <div id="gridv" className="gridv" style={{ '--gnw': nw + 'px' } as CSSProperties} hidden={!on} role="tabpanel" aria-labelledby="tab-grid" onClick={onClick} onDoubleClick={onDbl} onKeyDown={onKey} onCopy={onCopy} onPaste={onPaste}
-      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag.down(e) }} onDragStart={e => e.preventDefault()}
+      onMouseDown={e => { if (e.shiftKey && (e.target as HTMLElement).closest('td[data-k],td.rn')) e.preventDefault() }} onPointerDown={e => { gtDown(e); rowDrag(e) }} onDragStart={e => e.preventDefault()}
       onFocusCapture={() => { going.current = false }} onBlurCapture={e => { going.current = !!e.relatedTarget }}>
-    {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-rowcount={rows.length + 1} aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} {...head.props}>{gridHead(cols, V.sort, nw, W, gwrap)}<Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} pins={[gsel?.id, corner?.id, ed?.id, qe ?? undefined]} look={(V.dense ? 'dense' : '') + (gwrap ? 'wrap' : '')} /></table> : null}
+    {on ? <table role="grid" tabIndex={0} aria-label="Plan items" aria-multiselectable="true" aria-rowcount={rows.length + 1} aria-activedescendant={gsel && !ed ? cellId(gsel) : undefined} className={'gt' + (V.dense ? ' dense' : '') + (gwrap ? ' gwrap' : '')} onPointerDown={headerDown}>{gridHead(cols, V.sort, nw, W, gwrap)}<Rows args={args} rows={rows} hot={{ gsel, ed, done, rng }} pins={[gsel?.id, corner?.id, ed?.id, qe ?? undefined]} look={(V.dense ? 'dense' : '') + (gwrap ? 'wrap' : '')} /></table> : null}
     <Hsb />
   </div>;
 }

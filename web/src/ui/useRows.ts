@@ -123,6 +123,11 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
     // eslint-disable-next-line react-hooks/set-state-in-effect -- measuring needs the laid-out rows
     if (Object.keys(add).length) setTall({ ...tall, ...add });
   });
+  // In a window of another width rows wrap differently: the heights are learned again.
+  useEffect(() => {
+    let w = innerWidth; const go = () => { if (innerWidth === w) return; w = innerWidth; v.measure(); setTall({}) };
+    addEventListener('resize', go); return () => removeEventListener('resize', go);
+  }, [v]);
   // The place kept: a change to the list or to the heights learned doesn't move the rows in the window.
   const was = useRef<{ list: RowList; tall: typeof tall; rows: Drawn[]; end: number; margin: number; y: number }>(null);
   // The library makes up for a row measured above the window. In these draws the hook does, for all of the change at once.
