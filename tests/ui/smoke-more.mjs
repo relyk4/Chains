@@ -885,14 +885,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const task = i => ({id: 'lg' + i, type: 'task', parent: feat, name: 'Long ' + i, status: 'open'}), long = Array.from({length: 400}, (_, i) => task(i)), rest = was.data.items;
       const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})}); await check()};
       const to = async y => {Object.defineProperty(w, 'scrollY', {value: y, configurable: true}); w.dispatchEvent(new w.Event('scroll')); await settle()}, went = () => w.scrolls.at(-1)?.[0]?.top;
+      const st = w.scrollTo; w.scrollTo = o => {st(o); if (o?.top !== undefined) Object.defineProperty(w, 'scrollY', {value: o.top, configurable: true})};
       Object.defineProperty(P, 'offsetHeight', {configurable: true, get() {return this.tagName === 'TR' ? 36 : 0}});
+      const T = w.HTMLTableSectionElement.prototype; T.getBoundingClientRect = () => ({top: -w.scrollY, bottom: 0, left: 0, right: 0, width: 0, height: 0});
       await put([...long, ...rest]); $('[data-view=grid]').click(); await settle(); await to(7200);
       ok($$('#gridv tbody tr').length < 100 && $('#gridv .gt').getAttribute('aria-rowcount') > 400, 'a long Grid draws only the rows near the window, and says how many there are');
       w.scrolls.length = 0; await put([...Array.from({length: 5}, (_, i) => task('new' + i)), ...long, ...rest]);
       ok(went() === 7200 + 5 * 36, 'rows another person adds above move the page with them, so the rows being read stay put: ' + went()); await to(went());
       $('[data-view=rel]').click(); await settle(); await to(0); w.scrolls.length = 0; $('[data-view=grid]').click(); await settle();
       ok(went() === 7200 + 5 * 36, 'back from another view, the Grid is where it was left: ' + went());
-      await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); Object.defineProperty(w, 'scrollY', sy); $('[data-view=map]').click(); await settle()}
+      await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); delete T.getBoundingClientRect; Object.defineProperty(w, 'scrollY', sy); w.scrollTo = st; $('[data-view=map]').click(); await settle()}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
         if (xref) x.xref = xref; else delete x.xref;

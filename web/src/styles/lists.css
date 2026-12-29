@@ -105,9 +105,9 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt tr.rmv td{opacity:.5}
 html.gridrow,html.gridrow *{cursor:grabbing!important;user-select:none}
 .gridv>.rdl{z-index:5}
-/* Rows left out of a long list (ui/useRows.ts): their height in one empty row. The hook keeps the place when a row's
-   height turns out different, so the browser must not as well. */
-.gt tbody.win{overflow-anchor:none}
+/* While the Grid or the Backlog shows, ui/hold.ts keeps the page's place, whatever changes on it, so the browser must not as
+   well: on the whole page, as it would hold on to what stands around the list instead. Chromium needs it on body as well as html. */
+html:has(:is(#gridv,#bkv):not([hidden])),html:has(:is(#gridv,#bkv):not([hidden])) body{overflow-anchor:none}
 .gt tr.gap td{padding:0;border:0}
 /* What a type change removes and moves (TypeDialog.tsx). */
 .ty-l{margin:var(--s1) 0 var(--s3);padding-left:var(--s4)}

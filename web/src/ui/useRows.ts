@@ -1,10 +1,11 @@
 // Drawing only the rows in or near the window (decision 286), on TanStack Virtual, for a long list that scrolls with the
-// page: the Grid. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
-// scrolled to: the caller's pins, the row last focused and the ones Tab goes to from it.
-import { useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+// page: the Grid, and the Backlog's sections. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
+// scrolled to: the caller's pins, the row last focused or pressed and the ones Tab goes to from it. Where the page is scrolled to is hold.ts's.
+import { useWindowVirtualizer, type Range, type Virtualizer } from '@tanstack/react-virtual';
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import type { ShownRows } from '../state/shownRows';
+import { drawing, enter, jump, leftOf, settle, showing, type Drawn, type Held } from './hold';
 import { WHOLE } from './useWindow';
 
 /** Rows drawn above and below the ones in the window, so a scroll shows rows at once. */
@@ -33,58 +34,42 @@ export function tabStops(n: number, stop: (i: number) => boolean, f: number): nu
   return [from(0, 1), from(n - 1, -1), ...f < 0 ? [] : [from(f - 1, -1), from(f + 1, 1)]];
 }
 
-/** A drawn row: its place in the list, and where it starts and ends on the page, in px. */
-export interface Drawn { id: string; index: number; start: number; end: number }
-/** The row to hold still when the list changes: the first of those drawn that ends below `from`, the top of what can be
- * seen, and is still there, at `now` in the new list. A row moved among the others is passed over. None when the list starts
- * in sight, so new first rows show, or when most rows changed places, as by a sort. */
-export function heldRow(drawn: readonly Drawn[], from: number, now: (id: string) => number | undefined): Drawn | undefined {
-  const i = drawn.findIndex(r => r.end > from), top = drawn[i]; if (!top || top.index === 0 && top.start >= from) return;
-  // Those above the window count for the order, not to be held.
-  const left = drawn.filter((r, k) => r.index - top.index === k - i && now(r.id) !== undefined), seen = left.filter(r => r.end > from);
-  if (left.length < 2) return seen[0];
-  const order = [...left].sort((x, y) => now(x.id)! - now(y.id)!), next = new Map(order.map((r, k) => [r, order[k + 1]]));
-  const still = left.filter((r, k) => left[k + 1] ? next.get(r) === left[k + 1] : !next.get(r));
-  return still.length * 2 >= left.length ? still.find(r => r.end > from) : undefined;
-}
 /** The last row that starts at or above y, or -1. */
 export function rowAt(starts: readonly { start: number }[], y: number): number {
   let lo = 0, hi = starts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (starts[m]!.start <= y) lo = m + 1; else hi = m }
   return lo - 1;
 }
 
-/** Where each list was left (by `place`): its first row in sight, how far down the window, and the heights learned. */
-const places = new Map<string, { id: string; y: number; tall: Record<string, number> }>();
-/** How long after a jump to a row (ShownRows.draw) the list leaves the page's scrolling alone, in ms. */
-const JUMP = 700;
+/** hold.ts scrolls the page, for all of its lists at once: the library doesn't, neither by itself nor for rows measured above the window. */
+const stay = () => {};
+const quiet = (v: Virtualizer<Window, HTMLElement, string>) => { v.shouldAdjustScrollPositionOnItemSizeChange = () => false };
 
 /**
  * What to draw of a list whose rows are children of `box`, each with `data-index` and `ref={measure}` while `on`.
  * look: what changes every row's height (compact rows, whole notes). pins: ids of rows to keep drawn. guess: a row's height by kind,
- * for the first draw. place: names the list, to come back to where it was left. under: where in the window its rows come out from
- * under what is stuck above them.
+ * for the first draw. all: the rows of every list on the page, when there are several: together they decide whether to. place: names
+ * the view and plan, to come back to where it was left; part: which of the view's lists this is. under: where in the window its rows come out from under what is stuck above them.
+ * heads: a selector of what stands before each of the view's lists. still: a row is being dragged. all 0: not a list the page scrolls.
  */
-export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess, place, under }: { look?: string; place: string; under: () => number; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
-  const n = list.ids.length, [print, setPrint] = useState(false), on = n > WHOLE && !print;
-  const [above, setMargin] = useState<number>(), margin = above ?? 0, [tall, setTall] = useState<Record<string, number>>(() => places.get(place)?.tall ?? {});
-  const [focus, setFocus] = useState<string>(), [want, setWant] = useState<string>();
+export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess, all = list.ids.length, place, part = '', under, heads, still = false }: { heads?: string; look?: string; all?: number; place: string; part?: string; under: () => number; still?: boolean; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
+  const n = list.ids.length, [print, setPrint] = useState(false), on = all > WHOLE && !print;
+  const [left] = useState(() => leftOf(place));
+  const [above, setMargin] = useState(left?.starts[part]), margin = above ?? 0, [tall, setTall] = useState<Record<string, number>>(left?.tall[part] ?? {});
+  const [focus, setFocus] = useState<string>(), [want, setWant] = useState<string>(), [, draw] = useReducer((n: number) => n + 1, 0);
   const [first] = useState(() => ({ width: innerWidth, height: innerHeight }));
   const at = useMemo(() => new Map(list.ids.map((id, i) => [id, i])), [list]);
   const f = focus === undefined ? -1 : at.get(focus) ?? -1;
   const keep = on ? [...[...pins, focus, want].map(id => id === undefined ? -1 : at.get(id) ?? -1), ...tabStops(n, list.stop, f)] : [];
-  const key = useCallback((i: number) => look + ' ' + list.ids[i]!, [list, look]);
+  // Another key function makes the library lay the list out again, with the heights just learned for rows not drawn yet.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const key = useCallback((i: number) => look + ' ' + list.ids[i]!, [list, look, tall]);
   const size = (i: number) => tall[look + list.kind(i)] ?? guess(list.kind(i));
   const v = useWindowVirtualizer<HTMLElement, string>({
-    count: on ? n : 0, enabled: on, getItemKey: key, estimateSize: size, scrollMargin: margin, initialRect: first,
-    rangeExtractor: r => withPins(r, keep),
+    count: on ? n : 0, enabled: on, getItemKey: key, estimateSize: size, scrollMargin: margin, initialRect: first, initialOffset: () => showing(place) ? scrollY : left?.scroll ?? scrollY,
+    rangeExtractor: r => withPins(r, keep), scrollToFn: stay,
   });
-  useLayoutEffect(() => {
-    const el = box.current; if (!on || !el) return;
-    const top = () => setMargin(Math.round(el.getBoundingClientRect().top + scrollY));
-    top();
-    // Something above the list growing or going moves it, and makes the page taller or shorter.
-    const ro = new ResizeObserver(top); ro.observe(document.body); return () => ro.disconnect();
-  }, [box, on]);
+  // From the layout itself: what the library hands out can be shifted by a scroll it means to make later, and it makes none.
+  const drawn = on ? v.getVirtualItems().map(x => v.measurementsCache[x.index]!) : [];
   // How tall the kinds of row just drawn are, before paint.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
@@ -97,44 +82,53 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
     // eslint-disable-next-line react-hooks/set-state-in-effect -- measuring needs the laid-out rows
     if (Object.keys(add).length) setTall({ ...tall, ...add });
   });
-  // A kind's height just learned goes for its rows not drawn yet.
-  useLayoutEffect(() => { v.measure({ keepMeasured: true }) }, [v, tall]);
-  // The place kept: rows that come or go above the window don't move the ones in it, and the list opens where it was left.
-  const was = useRef<{ list: RowList; rows: Drawn[]; y: number; tall: typeof tall }>(null), jump = useRef(-JUMP);
-  useLayoutEffect(() => {
-    // Until what is above the list has been measured, its rows' places aren't known.
-    if (!on || above === undefined) { was.current = null; return }
-    const o = was.current, rows = v.getVirtualItems().map(x => ({ id: list.ids[x.index]!, index: x.index, start: x.start, end: x.end }));
-    let y = scrollY;
-    if (o && o.list !== list && performance.now() - jump.current > JUMP) {
-      // A page grown shorter has already been scrolled up to its new end.
-      if (o.y > y && y + innerHeight >= document.documentElement.scrollHeight - 1) y = o.y;
-      const r = heldRow(o.rows, y + under(), id => at.get(id)), m = r && v.measurementsCache[at.get(r.id)!];
-      if (m && Math.abs(y + m.start - r.start - scrollY) >= 1) scrollTo({ top: y + m.start - r.start, behavior: 'instant' });
-      y = scrollY;
-    }
-    was.current = { list, rows, y, tall };
+  // In a window of another width rows wrap differently: the heights are learned again.
+  useEffect(() => {
+    let w = innerWidth; const go = () => { if (innerWidth === w) return; w = innerWidth; v.measure(); setTall({}) };
+    addEventListener('resize', go); return () => removeEventListener('resize', go);
+  }, [v]);
+  // The list as hold.ts knows it, brought up to date before any list's layout effects.
+  const [me] = useState<Held>(() => ({ part, place, list, on, still, tall, under, start: () => undefined, at: () => undefined, rows: () => [], moved: () => {} }));
+  const idle = !all;
+  useInsertionEffect(() => {
+    quiet(v);
+    const start = () => { const b = box.current?.getBoundingClientRect(); return b && b.top + scrollY };
+    const row = (id: string, index: number, el: Element): Drawn => { const b = el.getBoundingClientRect(); return { id, index, start: b.top + scrollY, end: b.bottom + scrollY } };
+    Object.assign(me, {
+      part, place, list, on, still, heads, tall, under, start,
+      at: (id: string) => {
+        const index = at.get(id), top = start(); if (index === undefined || top === undefined) return;
+        // The total first, as rows() does: it takes in what was measured since the last draw.
+        if (on) { v.getTotalSize(); return { index, start: top - margin + v.measurementsCache[index]!.start } }
+        const el = box.current!.children[index]; return el && row(id, index, el);
+      },
+      rows: y => {
+        if (!on) return list.ids.flatMap((id, i) => { const el = box.current?.children[i]; return el ? [row(id, i, el)] : [] });
+        v.getTotalSize();
+        const by = (start() ?? 0) - margin, m = v.measurementsCache, out: Drawn[] = [];
+        for (let i = Math.max(0, rowAt(m, y - innerHeight - by)); i < n && m[i]!.start + by < y + 2 * innerHeight; i++) out.push({ id: list.ids[i]!, index: i, start: by + m[i]!.start, end: by + m[i]!.end });
+        return out;
+      },
+      moved: () => { if (on && Math.abs((v.scrollOffset ?? 0) - scrollY) >= 1) { v.scrollOffset = scrollY; draw() } },
+    } satisfies Held);
+    drawing();
   });
+  useLayoutEffect(() => idle ? undefined : enter(me), [me, place, part, idle]);
+  useLayoutEffect(() => { if (!idle && !print) settle(me) });
   useLayoutEffect(() => {
-    const el = box.current, l = places.get(place); if (!on || !el) return;
-    const i = l && at.get(l.id), m = i === undefined ? undefined : v.measurementsCache[i];
-    if (l && m) scrollTo({ top: el.getBoundingClientRect().top + scrollY + m.start - margin - l.y, behavior: 'instant' });
-    const go = () => { if (was.current) was.current.y = scrollY };
-    addEventListener('scroll', go, { passive: true });
-    return () => {
-      removeEventListener('scroll', go);
-      const w = was.current, r = w?.rows.find(x => x.end > w.y);
-      if (!w) return;
-      if (r && w.y > 0) places.set(place, { id: r.id, y: r.start - w.y, tall: w.tall }); else places.delete(place);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- on opening and leaving only
-  }, [place, on]);
+    const el = box.current; if (idle || print || !el) return;
+    const top = () => { if (on) setMargin(Math.round(el.getBoundingClientRect().top + scrollY)) };
+    top();
+    // Something above the list growing or going, as a banner, moves it, and makes the page taller or shorter. Held before paint.
+    const ro = new ResizeObserver(() => { top(); settle(me, true) }); ro.observe(document.body); return () => { ro.disconnect() };
+  }, [box, on, idle, print, me]);
   useEffect(() => {
     const el = box.current; if (!on || !el) return;
-    const into = (e: FocusEvent) => { const i = (e.target as Element).closest<HTMLElement>('[data-index]')?.dataset.index; setFocus(i === undefined ? undefined : list.ids[+i]) };
+    const into = (e: Event) => { const i = (e.target as Element).closest<HTMLElement>('[data-index]')?.dataset.index; setFocus(i === undefined ? undefined : list.ids[+i]) };
     // Kept once the focus goes elsewhere: into a menu or popover of the row's, which would close with it.
-    el.addEventListener('focusin', into);
-    return () => { el.removeEventListener('focusin', into) };
+    // Pressed too: Safari doesn't focus a button that is clicked.
+    for (const k of ['focusin', 'click', 'contextmenu']) el.addEventListener(k, into);
+    return () => { for (const k of ['focusin', 'click', 'contextmenu']) el.removeEventListener(k, into) };
   }, [box, on, list]);
   // Paper has every row.
   useEffect(() => {
@@ -147,12 +141,12 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
   if (!on) for (let i = 0; i < n; i++) parts.push({ row: i });
   else {
     let end = margin;
-    for (const x of v.getVirtualItems()) { if (x.start > end) parts.push({ gap: x.start - end, k: 'gap ' + x.key }); parts.push({ row: x.index }); end = x.end }
-    const rest = margin + v.getTotalSize() - end; if (rest > 0) parts.push({ gap: rest, k: 'gap end' });
+    for (const x of drawn) { if (x.start > end) parts.push({ gap: x.start - end, k: 'gap ' + x.key }); parts.push({ row: x.index }); end = x.end }
+    const rest = (v.measurementsCache[n - 1]?.end ?? end) - end; if (rest > 0) parts.push({ gap: rest, k: 'gap end' });
   }
   const shown = useMemo((): ShownRows => ({
     ids: list.ids,
-    draw: id => { jump.current = performance.now(); if (on) flushSync(() => setWant(id)) },
+    draw: id => { jump(); if (on) flushSync(() => setWant(id)) },
     place: id => {
       const i = at.get(id), el = box.current; if (i === undefined || !el) return null;
       if (!on) return el.children[i]?.getBoundingClientRect() ?? null;

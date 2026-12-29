@@ -4,7 +4,8 @@
 // touch or keys (ui/dnd.tsx), moved with Shift+Up and Down, or given another Sprint, to rank it and, across sections, to
 // set its sprint (bkMove.tsx); each move is one plan edit, one Undo step. The row checkboxes pick tasks for the bulk bar
 // (Bulk.tsx). A row opens in the item editor docked beside the list (EditorDock, #743).
-import { useMemo, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { backlogSections, backlogTasks, type BkSection } from '../model/backlog';
 import { planOwners } from '../model/compute';
 import type { Computed } from '../model/types';
@@ -12,6 +13,8 @@ import { addHome } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { setView } from '../state/store';
+import { shownRows } from '../state/shownRows';
+import { jump } from '../ui/hold';
 import '../state/sprintNames';
 import { moduleOn, people } from '../state/team';
 import { SortableGroups } from '../ui/dnd';
@@ -24,7 +27,7 @@ import { bkMove, MoveDoneAsk, secName } from './bkMove';
 import { QuickFilters } from './bkFilter';
 import { rowLabel } from './bkRow';
 import { CreateSprint, SprintDialogs } from './bkSprint';
-import { SEC, Section, shut, tasksN } from './bkSection';
+import { SEC, Section, shut, tasksN, wanted } from './bkSection';
 import { EditorDock } from './Editor';
 import { SprintAsk } from './SprintActs';
 import { goCalendar } from './commands';
@@ -42,6 +45,11 @@ function Body() {
   // Who a task can go to: every owner the plan names and the people the user may see.
   const owners = useMemo(() => planOwners(C, ps?.map(p => p.name)), [ps, C]);
   const groups = useMemo(() => Object.fromEntries(secs.map(s => [SEC + s.sprint, closed.has(s.sprint) ? [] : s.tasks.map(t => t.id)])), [secs, closed]);
+  // Every row listed, for what reads or looks for one the page may not hold.
+  useLayoutEffect(() => {
+    shownRows.backlog = { ids: Object.values(groups).flat(), draw: id => { jump(); flushSync(() => wanted.set(id)) }, place: () => null, over: () => -1 };
+    return () => { delete shownRows.backlog };
+  }, [groups]);
   const sum = (k: 'sp' | 'shownSp') => secs.reduce((n, s) => n + s[k], 0), shown = secs.reduce((n, s) => n + s.tasks.length, 0);
   const move = (id: string, c: string, at: number) => { const rest = groups[c]!.filter(x => x !== id); bkMove(id, c.slice(SEC.length), rest[at] ?? null) };
   return <>

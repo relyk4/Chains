@@ -1,6 +1,6 @@
 // A Backlog row (#377, #483, #742), on two lines: the grip, checkbox, status shape, ID and name, with its release,
 // feature, owner and points on the right; then its Status and Sprint pickers and target end.
-import type { KeyboardEvent } from 'react';
+import { memo, useCallback, type KeyboardEvent } from 'react';
 import type { BkSection } from '../model/backlog';
 import { days, dn, fd } from '../model/core';
 import { grpFlagT, grpLate, grpSay } from '../model/grpDates';
@@ -21,8 +21,9 @@ import { fcol, KindGlyph } from './rowbits';
 
 export const rowLabel = (C: Computed, t: Item) => `${C.lbl[t.id] ?? ''} ${t.name || 'Untitled'}`.trim();
 
-interface RowP { t: Item; S: Plan; C: Computed; cal: CalNames | null; secs: BkSection[]; edit: boolean; owners: readonly string[] }
-export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
+/** at: its place in the list and the list's length, in a list that draws only some of its rows, each with `measure` as its ref. */
+interface RowP { at?: number; of?: number; measure?: (el: HTMLElement | null) => void; t: Item; S: Plan; C: Computed; cal: CalNames | null; secs: BkSection[]; edit: boolean; owners: readonly string[] }
+export const Row = memo(function Row({ at, of, measure, t, S, C, cal, secs, edit, owners }: RowP) {
   const l = rowLabel(C, t), { setNode, style, dragging, handle } = useSortableItem(t.id, `Move ${l}`);
   const picked = useStore(s => s.v.msel.includes(t.id)), sel = useStore(s => s.v.sel === t.id);
   const key = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -36,7 +37,8 @@ export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
     if (id && dockOpen()) openItem(id, { el: to });
   };
   const rk = C.rank[t.id], rel = S.releases.find(r => r.id === C.relOf[t.id]), due = dn(t.due), od = C.df[t.id]?.od;
-  return <li ref={setNode} style={style} data-id={t.id} aria-current={sel ? 'true' : undefined}
+  const node = useCallback((el: HTMLElement | null) => { setNode(el); measure?.(el) }, [setNode, measure]);
+  return <li ref={node} style={style} data-index={at} aria-setsize={of} aria-posinset={at === undefined ? undefined : at + 1} data-id={t.id} aria-current={sel ? 'true' : undefined}
     className={'bk-row' + (dragging ? ' drag-gap' : '') + (picked ? ' picked' : '') + (sel ? ' sel' : '') + (t.status === 'done' ? ' done' : '')}>
     {edit ? <DragHandle {...handle} /> : null}
     {edit ? <Checkbox className="bk-pick" checked={picked} aria-label={`Select ${l}`} onChange={() => mselToggle(t.id)} /> : null}
@@ -63,7 +65,7 @@ export function Row({ t, S, C, cal, secs, edit, owners }: RowP) {
     </div>
     {edit ? <MoveMenu t={t} l={l} secs={secs} cal={cal} /> : null}
   </li>;
-}
+});
 
 /** The task's feature, in its colour; it opens the feature. Late when the feature is by its own dates (#557), which its
  * tooltip says. */
