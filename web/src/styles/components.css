@@ -118,7 +118,7 @@
 /* The strip takes a press 24px wide (#676). The Grid's column edges (.gcw) size their own. */
 .sep-v:not(.gcw)::before{content:'';position:absolute;inset:0 calc(50% - var(--ctl-xs)/2)}
 .sep:focus{outline:none}
-.sep:focus-visible::after,.sep.on::after,html.lbdrag .lbw::after,html.stdrag .stw::after,html.tzdrag .tlrz::after,html.gndrag .gnw::after{background:var(--accent)}@media(hover:hover){.sep:hover::after,.grid:has(.lbw:hover) .lbw::after{background:var(--accent)}}
+.sep:focus-visible::after,.sep.on::after,html.lbdrag .lbw::after,html.stdrag .stw::after,html.tzdrag .tlrz::after{background:var(--accent)}@media(hover:hover){.sep:hover::after,.grid:has(.lbw:hover) .lbw::after{background:var(--accent)}}
 html.sizing-x,html.sizing-x *{cursor:col-resize!important;user-select:none}
 html.sizing-y,html.sizing-y *{cursor:row-resize!important;user-select:none}
 /* Under 629px (440 / 70%) there's no room to widen a panel, so no edge. */
