@@ -19,7 +19,7 @@
 .cal-info-t dd{margin:0;color:var(--mute)}
 .cal-filt{display:none}
 @media(max-width:600px){
-  .cal-bar .bl{display:none}
+  .cal-bar .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .cal-bar>.btn:has(.bl){width:var(--ctl);padding:0;justify-content:center}
   .cal-month{min-width:0;padding:0 var(--s1)}
   /* The quiet ‹ and › take a smaller box and the gaps narrow, so a month's name, Today and the actions keep to one row at 390 (#255). */

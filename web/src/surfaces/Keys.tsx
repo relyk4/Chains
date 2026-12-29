@@ -63,8 +63,13 @@ function keydown(e: KeyboardEvent) {
   const undoKey = is('undo') && !undoesTyping(e.target), redoKey = (is('redo') || is('redo2')) && !undoesTyping(e.target);
   // Under a dialog only Undo and Redo go through, and only from one that saves as you go (Plan settings' rules and
   // scoring, a roadmap entry); Ctrl+K must not open Find over any dialog.
-  const ov = document.querySelector('.ov');
-  if (ov) { if ((undoKey || redoKey) && ov.querySelector('.dlg[data-live]')) run(undoKey ? undo : redo); return }
+  const ov = [...document.querySelectorAll('.ov')].at(-1);
+  if (ov) {
+    // The key is taken either way: left to the browser, it takes back the last typing anywhere on the page, so in the
+    // field under the dialog.
+    if (undoKey || redoKey) run(ov.querySelector('.dlg[data-live]') ? undoKey ? undo : redo : () => {});
+    return;
+  }
   if (is('find')) { run(openFind); return }
   if (undoKey || redoKey) { run(undoKey ? undo : redo); return }
   if (e.key === 'Escape') { esc(); return }

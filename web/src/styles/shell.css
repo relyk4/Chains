@@ -27,6 +27,8 @@
    reach down into the page from above the top edge. */
 .skip{position:fixed;left:var(--s3);top:var(--s3);z-index:var(--z-toast);padding:var(--s2) var(--s4);background:var(--bg);color:var(--accent);border:1px solid var(--hair);border-radius:var(--r-2);font-weight:var(--w-medium);transform:translateY(calc(-100% - var(--s4)))}
 .skip:focus{transform:none;box-shadow:var(--e2)}
+/* 100vh is a little more than a printed page, and made a blank one after it. */
+@media print{.skip{display:none}.app{min-height:0}}
 #views:focus{outline:none}
 /* The mark (index.html, also the favicon): a mirrored K, since Relyk is Kyler backwards, drawn as two predecessors joining into one bar at a milestone gate. */
 .logo{flex:none;width:24px;height:24px}

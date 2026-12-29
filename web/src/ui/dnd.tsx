@@ -51,6 +51,10 @@ const DurCtx = createContext(0);
 /** The item a keyboard drag carries between groups, a new object at each place. It is shown there itself, ringed, with
  * no lifted copy: a copy follows moves on screen, and the item's own column or page moves under it as it goes. */
 const CarryCtx = createContext<{ id: Id } | null>(null);
+/** The item being dragged, by pointer or keyboard. */
+const ActiveCtx = createContext<Id | null>(null);
+/** Its id, for a list that doesn't draw all its rows: this one has to be. */
+export const useDraggedId = () => use(ActiveCtx);
 const CARRIED: CSSProperties = { opacity: 1, outline: 'var(--focus)', outlineOffset: '-2px', borderRadius: 'var(--r-2)' };
 
 const onlyY: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -251,7 +255,7 @@ export function SortableGroups({ groups, onMove, name, groupName, overlay, aim =
   return <DndContext sensors={sensors} collisionDetection={hit} autoScroll={aim ? EDGE_SCROLL : true}
     accessibility={{ announcements: announcements(name, carry !== null, groupName, ordered), screenReaderInstructions: INSTRUCTIONS }}
     onDragStart={start} onDragOver={over} onDragEnd={end} onDragCancel={() => { stop(); setSaid('') }}>
-    <DurCtx value={ms}><GroupsCtx value={g}><OrderedCtx value={ordered}><CarryCtx value={carry}>{children}</CarryCtx></OrderedCtx></GroupsCtx></DurCtx>
+    <DurCtx value={ms}><GroupsCtx value={g}><OrderedCtx value={ordered}><CarryCtx value={carry}><ActiveCtx value={active}>{children}</ActiveCtx></CarryCtx></OrderedCtx></GroupsCtx></DurCtx>
     <Overlay id={carry ? null : active} ms={ms} render={overlay} />
     <Said>{said}</Said>
   </DndContext>;

@@ -51,12 +51,30 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await dblPress();
     ok(gw() === 320 && !saved() && isOpen(), 'double-clicking the edge resets it to 320px and keeps the editor open');
     $('#dr [data-act=close]').click(); await settle()}
+  // Another column's edge (#1046): Esc and a cancelled pointer put its width back; let go, it stays; two presses reset it
+  {const th = () => $('#gridv th[data-col=due]'), wide = () => th().style.width, edge = () => th().querySelector('.gcw.sep'), was = wide();
+    const drag = async (stop, el = edge()) => {fire(el, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); const on = wide(); if (stop === 'esc') d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); else if (stop) fire(w, stop, 300, 5); if (stop !== 'pointerup') await settle(); const then = wide(); fire(w, 'pointerup', 300, 5); await settle(); return on === '200px' && then === was && wide() === was};
+    ok(await drag('pointercancel') && await drag('esc'), 'a column resize that is cancelled, or stopped with Esc, puts the width back');
+    const twin = th().nextElementSibling.querySelector('.gcw.nx');
+    fire(twin, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); fire(w, 'pointerup', 300, 5); await settle();
+    ok(wide() === '200px' && edge().getAttribute('aria-valuenow') === '200', 'a column resized from the half of its edge in the next header keeps its new width');
+    for (let i = 0; i < 2; i++) {fire(edge(), 'pointerdown', 100, 5); fire(w, 'pointerup', 100, 5)} await settle();
+    ok(wide() === was, 'pressing a column\'s edge twice puts its own width back')}
   // A column drag released off the headers gets no click; the next sort click must still sort.
   {const th = $('#gridv th[data-col=prio]'); d.elementFromPoint = () => d.body;
     fire(th, 'pointerdown', 100, 5); fire(th, 'pointermove', 140, 5); fire(th, 'pointerup', 140, 5); await settle(); delete d.elementFromPoint;
     pclick($('#gridv [data-sort=due]')); await settle();
     ok($('#gridv th[data-col=due]').getAttribute('aria-sort') === 'ascending', 'a sort click after a column drag that dropped nowhere still sorts');
     $('#gridv [data-sort=due]').click(); await settle(); $('#gridv [data-sort=due]').click(); await settle()}
+  // A finger's sideways swipe on a header scrolls the Grid (#1046); a mouse's drag moves the column.
+  {const cols = () => $$('#gridv th[data-col]').map(t => t.dataset.col), was = cols(), over = $(`#gridv th[data-col=${was[2]}]`), view = JSON.stringify(was);
+    const drag = async pointerType => {const th = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => over;
+      at(th, 'pointerdown', 100, 5, {pointerType}); at(w, 'pointermove', 210, 5, {pointerType}); const taken = d.documentElement.classList.contains('gcdrag'); at(w, 'pointerup', 210, 5, {pointerType}); await settle(); delete d.elementFromPoint; return taken};
+    ok(!await drag('touch') && JSON.stringify(cols()) === view, 'swiping sideways on a column header by touch leaves the column where it is');
+    ok(await drag('mouse') && cols()[1] === was[2] && cols()[2] === was[1], 'the same with a mouse moves the column');
+    const back = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => $(`#gridv th[data-col=${was[2]}]`);
+    at(back, 'pointerdown', 210, 5); at(w, 'pointermove', 100, 5); at(w, 'pointerup', 100, 5); await settle(); delete d.elementFromPoint;
+    ok(JSON.stringify(cols()) === view, 'and dragging it back restores the order')}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'grid dependencies show the ID and link type');
@@ -329,6 +347,19 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle();
     at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); at(w, 'pointermove', 65, 5); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
     ok(!drew, 'a press on the empty part of a feature\'s row draws no dates while its tasks have some');
+    $('[data-view=grid]').click(); await settle();
+    // A mouse's drag on a row without dates draws them; a finger's is a swipe, which only scrolls (#1077).
+    await typeIn(cell('1.1.3', 'startBy'), ''); await typeIn(cell('1.1.3', 'due'), ''); await saved();
+    $('[data-view=gantt]').click(); await settle(); const only = () => $('[data-tl=only]'), dated = only().getAttribute('aria-pressed'); if (dated === 'true') {only().click(); await settle()}
+    const pane = () => $('#ganttv .tlp'), drawn = () => !!$('#ganttv .tk.draw'), dates = async () => JSON.stringify((await mplan()).data.items.map(i => [i.id, i.startBy || '', i.due || '']));
+    const drag = (y, pointerType) => {at(pane(), 'pointerdown', 50, y, {pointerType}); at(w, 'pointermove', 110, y, {pointerType}); const hit = drawn(); w.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); return hit};
+    let y = 2; while (y < 3000 && !drag(y, 'mouse')) y += 10;
+    ok(y < 3000 && !drawn(), 'dragging a mouse along a Gantt row without dates draws them, and Esc takes them away');
+    await saved(); const was = await dates();
+    at(pane(), 'pointerdown', 50, y, {pointerType: 'touch'}); at(w, 'pointermove', 110, y, {pointerType: 'touch'}); const swiped = drawn(); at(w, 'pointerup', 110, y, {pointerType: 'touch'}); await settle(); await saved();
+    ok(!swiped && await dates() === was, 'swiping along it by touch draws nothing and saves nothing');
+    if (dated === 'true') {only().click(); await settle()}
+    $('#undo').click(); await settle(); $('#undo').click(); await settle(); await saved();
     $('[data-view=grid]').click(); await settle()}
   // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
   // picked tasks' actual dates, one Undo each
@@ -785,7 +816,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await until(() => $('#cf-theirs'), 'the comparison of the two copies');
     ok(/Plan name .+ → .+ \(theirs\) \(you both changed this\)/.test($('#cf-theirs').textContent) && /Plan name .+ → Conflict edit/.test($('#cf-mine').textContent) && /Keeping yours puts back what Smoke test changed above/.test($('#cf-how').textContent),
       'the dialog lists what each copy changed, marks what both changed, and says Keep mine puts theirs back (#690): ' + $('#cf-theirs').textContent);
-    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement?.id === 'cf-dl', 'the highlighted button, with the focus, is Download my copy, which drops nothing (#772)');
+    ok($('#cfd .btn.pri')?.id === 'cf-dl' && d.activeElement === $('#cfd .dlg'), 'the highlighted button is Download my copy, which drops nothing (#772); the dialog has the focus, so a key typed in passing presses nothing');
+    {const e = new w.KeyboardEvent('keydown', {key: 'z', ctrlKey: true, bubbles: true, cancelable: true}); d.activeElement.dispatchEvent(e); await settle();
+      ok(e.defaultPrevented && t.value === 'Conflict edit', 'Ctrl+Z over the dialog changes nothing under it, and the browser does not undo the typing there either')}
     $('#undo').click(); await saved();
     ok(puts === 1 && $('#cfd'), `autosave holds while the conflict dialog is open (${puts} PUT)`);
     {const got = [], co = w.URL.createObjectURL, click = w.HTMLAnchorElement.prototype.click;
@@ -825,7 +858,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await check();
     ok(nameOf(other) === 'Edited by Alex' && puts === 0, 'a change made one edit at a time (#717) loads into the open plan like any other save');
     // Carrying a card (#972): someone else deletes the one above it; that waits for the drop, which then moves nothing.
-    {$('[data-view=story]').click(); await settle();
+    {$('[data-view=story]').click(); await saved(); puts = 0; // the switch of view is saved too
       const was = await (await fetch(url)).json(), list = $$('#smv .stack').find(l => l.querySelectorAll('.sm-card').length > 1), [first, second] = [...list.querySelectorAll('.sm-card')].map(c => c.dataset.id);
       const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})})};
       const space = async () => {w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {code: 'Space', key: ' ', bubbles: true, cancelable: true})); await settle()}, card = i => $(`#smv .sm-card[data-id="${i}"]`);
@@ -852,14 +885,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       const task = i => ({id: 'lg' + i, type: 'task', parent: feat, name: 'Long ' + i, status: 'open'}), long = Array.from({length: 400}, (_, i) => task(i)), rest = was.data.items;
       const put = async items => {const sv = await (await fetch(url)).json(); await fetch(url, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-User': 'Alex'}, body: JSON.stringify({data: {...sv.data, items}, base_rev: sv.rev})}); await check()};
       const to = async y => {Object.defineProperty(w, 'scrollY', {value: y, configurable: true}); w.dispatchEvent(new w.Event('scroll')); await settle()}, went = () => w.scrolls.at(-1)?.[0]?.top;
+      const st = w.scrollTo; w.scrollTo = o => {st(o); if (o?.top !== undefined) Object.defineProperty(w, 'scrollY', {value: o.top, configurable: true})};
       Object.defineProperty(P, 'offsetHeight', {configurable: true, get() {return this.tagName === 'TR' ? 36 : 0}});
+      const T = w.HTMLTableSectionElement.prototype; T.getBoundingClientRect = () => ({top: -w.scrollY, bottom: 0, left: 0, right: 0, width: 0, height: 0});
       await put([...long, ...rest]); $('[data-view=grid]').click(); await settle(); await to(7200);
       ok($$('#gridv tbody tr').length < 100 && $('#gridv .gt').getAttribute('aria-rowcount') > 400, 'a long Grid draws only the rows near the window, and says how many there are');
       w.scrolls.length = 0; await put([...Array.from({length: 5}, (_, i) => task('new' + i)), ...long, ...rest]);
       ok(went() === 7200 + 5 * 36, 'rows another person adds above move the page with them, so the rows being read stay put: ' + went()); await to(went());
       $('[data-view=rel]').click(); await settle(); await to(0); w.scrolls.length = 0; $('[data-view=grid]').click(); await settle();
       ok(went() === 7200 + 5 * 36, 'back from another view, the Grid is where it was left: ' + went());
-      await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); Object.defineProperty(w, 'scrollY', sy); $('[data-view=map]').click(); await settle()}
+      await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); delete T.getBoundingClientRect; Object.defineProperty(w, 'scrollY', sy); w.scrollTo = st; $('[data-view=map]').click(); await settle()}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
         if (xref) x.xref = xref; else delete x.xref;
@@ -1375,6 +1410,28 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         await go('go to dependency map');
         ok(seen.every(Boolean), `Go to History and Plan settings take the place of an open item, in the panel or on its page (${seen})`);
         key('Escape', {}, d.body); await settle(); key('Escape', {}, d.body); await settle()}
+      // Search over another layer, and a change made from it: the focus goes back where it was, or to the button of what closed meanwhile.
+      {const lr = () => $(`#grid .lr[data-id="${me.id}"]`), at = () => d.activeElement === lr() ? 'row' : d.activeElement?.id || d.activeElement?.tagName, esc = async () => {key('Escape'); await settle(); await settle()}, find = async () => {key('k', {ctrlKey: true}); await settle()}, was = w.localStorage.getItem('planner.clickopens'), got = [];
+        w.localStorage.setItem('planner.clickopens', 'quick'); lr().click(); await until(() => $('#qe'), 'quick edit'); await settle();
+        await find(); await esc(); got.push(at()); await esc(); got.push(at());
+        if (was === null) w.localStorage.removeItem('planner.clickopens'); else w.localStorage.setItem('planner.clickopens', was);
+        $('#flt-btn').click(); await settle(); await find(); await esc(); got.push(at());
+        lr().focus(); lr().dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 5, clientY: 5})); await until(() => $('#cm'), 'the menu'); await settle(); await find(); await esc(); got.push(at());
+        d.activeElement.blur(); const bar = $(`#grid .b[data-id="${me.id}"]`); bar.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 5, clientY: 5})); await until(() => $('#cm'), 'the menu'); await settle(); await esc(); got.push(at());
+        ok(got.join() === 'q-name,row,flt-btn,row,row', `search over quick edit, the Filter and the right-click menu gives the focus back (${got})`);
+        const change = async (step, v) => {await find(); setv(box(), name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); row(step).click(); await settle(); setv(box(), v); await settle(); key('Enter', {}, box()); await settle(); await settle()};
+        lr().focus(); await change('Change status…', other[0]); const st = at(); await change('Change owner…', 'Zoe'); const ow = at(), t = await task(me.id);
+        $('#tab-backlog').click(); await settle(); const bk = () => $(`#bkv .bk-row[data-id="${me.id}"] .bk-name`); bk()?.focus(); await change('Move to sprint…', 'Sprint Z'); const sp = !!bk() && d.activeElement === bk();
+        const pts = () => $(`#bkv .bk-row[data-id="${me.id}"] [aria-controls="bk-pt-${me.id}"]`); pts().focus(); await change('Move to sprint…', 'Sprint Y'); const pt = !!pts() && d.activeElement === pts();
+        for (let i = 0; i < 4; i++) {$('#undo').click(); await settle()} $('#tab-map').click(); await settle();
+        ok(st === 'row' && ow === 'row' && sp && pt && t.owner === 'Zoe' && t.status === other[1], `a change made from search leaves the focus where search was opened, a Backlog row that moved included (${st}, ${ow}, ${sp}, ${pt})`)}
+      // The item goes while its actions, or the rows for the selected item, are up: nothing is marked, so Enter does nothing.
+      {const count = async () => (await saved(), (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.length), marked = () => $('#qf-list [aria-selected=true]')?.textContent, seen = [];
+        for (const step of [true, false]) {
+          d.activeElement.blur(); key('n', {}, d.body); await settle(); await settle(); const n = await count(); d.activeElement.blur(); key('k', {ctrlKey: true}, d.body); await settle();
+          if (step) {row('Change status…').click(); await settle()}
+          $('#undo').click(); await settle(); const m = marked(), says = head(); key('Enter', {}, box()); await settle(); seen.push([m ?? '-', says, !!dlg(), await count() - n].join('/')); key('Escape', {}, box() ?? d.body); await settle(); key('Escape', {}, d.body); await settle()}
+        ok(seen.join() === '-/This item was deleted/true/-1,-//true/-1', `an item deleted while search is on it: search says so and Enter adds nothing (${seen})`)}
       // Go to every settings section there is (commands.ts keeps their names).
       $('#srch-box').click(); await settle(); setv(box(), '>settings:'); await settle(); $('#qf-list [data-g=cmd-set] .qf-more')?.click(); await settle();
       const go = $$('#qf-list [data-g=cmd-set] .qf-nm').map(e => e.textContent.replace('Settings: ', ''));
