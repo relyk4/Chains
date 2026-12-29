@@ -88,9 +88,10 @@ export async function loadPeople(): Promise<void> {
 
 /** Make a change, then load the lists again; whether it was made. A 409 means someone saved first: say who, and show
  * theirs. Other errors reach the caller, which shows them. */
-async function change(method: string, url: string, body: unknown, what: string) {
+const change = (method: string, url: string, body: unknown, what: string) => make(() => api(method, url, body), what);
+async function make(send: () => Promise<unknown>, what: string) {
   let made = true;
-  try { await api(method, url, body) } catch (e) {
+  try { await send() } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 409) throw e;
     const by = typeof e.body.updated_by === 'string' ? e.body.updated_by : 'Someone';
     toast.err(`${by} changed ${what} just now, so your change wasn't saved. Showing theirs.`);
@@ -102,7 +103,16 @@ async function change(method: string, url: string, body: unknown, what: string) 
 export const addTeam = (name: string) => change('POST', '/api/teams', { name }, 'the teams');
 export const renameTeam = (t: Team, name: string) => change('PATCH', '/api/teams/' + t.id, { name, rev: t.rev }, t.name);
 export const deleteTeam = (t: Team) => change('DELETE', '/api/teams/' + t.id, { rev: t.rev }, t.name);
-export const editPerson = (p: Person, patch: { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number; cap_counted?: boolean; privs?: Grant[] }) => change('PATCH', '/api/people/' + p.id, { ...patch, rev: p.rev }, p.name);
+type PersonPatch = { name?: string; team_id?: number | null; role?: Role; capacity_pct?: number; cap_counted?: boolean; privs?: Grant[] };
+/** Each person's rev after this page's own last change to them: the People list, read again after a change, still has the
+ * one before for a moment, and a second change by then isn't someone else's. */
+const mine = new Map<number, number>();
+async function patchPerson(p: Person, patch: PersonPatch) {
+  // privs is the whole list as it was shown, so it goes with the rev it was shown at.
+  const rev = patch.privs ? p.rev : Math.max(p.rev, mine.get(p.id) ?? 0);
+  try { mine.set(p.id, (await api<Person>('PATCH', '/api/people/' + p.id, { ...patch, rev })).rev) } catch (e) { mine.delete(p.id); throw e }
+}
+export const editPerson = (p: Person, patch: PersonPatch) => make(() => patchPerson(p, patch), p.name);
 /** Count someone toward the team's capacity or not (#556), from a Capacity row, which has no person rev: a switch, so
  * the last one wins. */
 export const setCapCounted = (id: number, name: string, on: boolean) => change('PATCH', '/api/people/' + id, { cap_counted: on }, name);
@@ -111,7 +121,7 @@ export const setCapCounted = (id: number, name: string, on: boolean) => change('
 export async function setTeams(list: Person[], team: number | null, me: number): Promise<string[]> {
   const failed: string[] = [];
   for (const p of [...list].sort((a, b) => Number(a.id === me) - Number(b.id === me))) {
-    try { await api('PATCH', '/api/people/' + p.id, { team_id: team, rev: p.rev }) } catch (e) {
+    try { await patchPerson(p, { team_id: team }) } catch (e) {
       failed.push(`${p.name || p.login}: ${e instanceof ApiError && e.status === 409 ? 'someone else changed them just now' : (e as Error).message}`);
     }
   }
