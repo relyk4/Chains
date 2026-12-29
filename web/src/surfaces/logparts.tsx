@@ -2,11 +2,12 @@
 // drift apart. A page (LogPage) with the title and count, the list's filters and New; the list's rows (LogList); the
 // entry's panel (LogDetails) of titled sections (LogSection) in two columns where the panel is wide; and the centered
 // first-run state (LogEmpty). Every change still goes through the log's own state module.
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useStore } from '../state/hooks';
 import { beginEdit } from '../state/store';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { SuggestInput } from '../ui/pick';
+import { useMedia } from '../ui/useMedia';
 import { Ico } from '../ui/Icon';
 import { Empty } from '../ui/parts';
 import { SearchField } from '../ui/SearchField';
@@ -16,14 +17,43 @@ import { PlanPageHead } from './ToolPage';
 
 interface Add { label: string; run: () => void }
 
+/** In a narrow window the open entry (sel) takes the list's place and the whole page scrolls (logs.css). It opens with its
+ * top in sight, clear of the bars stuck above it; closing it returns to the list where it was left, the focus on its row. */
+function useEntryPlace(pre: string, sel: string | null) {
+  const narrow = useMedia('(max-width:900px)'), list = useRef(0), was = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const from = was.current; was.current = sel;
+    if (!narrow || from === sel) return;
+    const on = document.activeElement, lost = !on || on === document.body || !!on.closest('.log-list');
+    if (sel) {
+      const bars = [...document.querySelectorAll<HTMLElement>('.main>.appbar,.toolbar')].reduce((h, b) => h + b.offsetHeight, 0) + 8;
+      const top = document.getElementById(pre + '-pane')!.getBoundingClientRect().top;
+      if (top < bars) scrollTo({ top: scrollY + top - bars, behavior: 'instant' });
+      if (lost) document.getElementById(pre + '-back')?.focus({ preventScroll: true });
+    } else {
+      scrollTo({ top: list.current, behavior: 'instant' });
+      if (lost) document.querySelector<HTMLElement>(`#${pre}-ul [data-${pre}="${from}"]`)?.focus({ preventScroll: true });
+    }
+  }, [pre, narrow, sel]);
+  // The list's place is kept as it scrolls: by the time an entry shows, the page may have been cut shorter.
+  useLayoutEffect(() => {
+    if (!narrow || sel) return;
+    const keep = () => { list.current = scrollY };
+    keep(); addEventListener('scroll', keep, { passive: true });
+    return () => removeEventListener('scroll', keep);
+  }, [narrow, sel]);
+}
+
 /** The page, a panel of the plan's tab row (tab): its head line, then the centered empty state while the log has no
- * entry at all, else the list beside the panel. pre names the ids (`${pre}-h`, `-add`, `-filt`, `-q`, `-arch-on`). */
-export function LogPage({ pre, id, tab, icon, title, n, noun, add, empty, q, setQ, filters, archived, list, pane, sel }: {
-  pre: string; id: string; tab: string; icon: string; title: string; n: number; noun: string; add: Add | null; empty: ReactNode | null; q: string; setQ: (q: string) => void;
-  filters: ReactNode; archived: { n: number; on: boolean; set: (on: boolean) => void }; list: ReactNode; pane: ReactNode; sel: boolean;
+ * entry at all, else the list beside the panel. sel: the open entry's id. word: what the count counts, when that isn't every
+ * entry in the log ("11 open"). pre names the ids (`${pre}-h`, `-add`, `-filt`, `-q`, `-arch-on`). */
+export function LogPage({ pre, id, tab, icon, title, n, word, noun, add, empty, q, setQ, filters, archived, list, pane, sel }: {
+  pre: string; id: string; tab: string; icon: string; title: string; n: number; word?: string; noun: string; add: Add | null; empty: ReactNode | null; q: string; setQ: (q: string) => void;
+  filters: ReactNode; archived: { n: number; on: boolean; set: (on: boolean) => void }; list: ReactNode; pane: ReactNode; sel: string | null;
 }) {
+  useEntryPlace(pre, sel);
   return <div className={'log ' + id + (sel ? ' has-sel' : '')} id={id} role="tabpanel" aria-labelledby={'tab-' + tab}>
-    <PlanPageHead icon={icon} title={title} titleId={pre + '-h'} bar={<Count n={n} label={`${n} ${noun}`} />}
+    <PlanPageHead icon={icon} title={title} titleId={pre + '-h'} bar={word ? <span className="cnt">{`${n} ${word}`}</span> : <Count n={n} label={`${n} ${noun}`} />}
       end={add ? <button className="btn sm pri" id={pre + '-add'} onClick={add.run}><Ico n="plus" /><span className="bl">{add.label}</span></button> : null} />
     {empty ?? <div className="log-body">
       <section className="log-list" aria-labelledby={pre + '-h'}>
