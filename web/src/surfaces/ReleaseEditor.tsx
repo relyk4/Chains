@@ -1,4 +1,5 @@
 // A release's editor in the drawer. Ported from editor.js (renderDrawer) and actions.js (relGateRow).
+import { footBar } from '../ui/foot';
 import { useState } from 'react';
 import { pl, RST, unspace } from '../model/core';
 import type { Computed, RelStat, RelStatus } from '../model/types';
@@ -45,7 +46,7 @@ export function ReleaseEditor({ C, rx }: { C: Computed; rx: RelStat }) {
     <h3>{'Needed from outside '}<span>{rx.up.length}</span></h3><div className="ilist">{rx.up.length ? chips(rx.up) : <p className="muted">This release depends only on its own work.</p>}</div>
     {rx.xt.length ? <><h3>{'External items '}<span>{rx.xt.length}</span></h3><div className="ilist">{chips(rx.xt, false)}</div></> : null}
     <label className="field">Notes<LinkTextArea md id="f-notes" data-rf="notes" aria-label="Notes" placeholder="Scope, release criteria, links. Type # to link an item; **bold**, - lists and `code` work" value={r.notes} onFocus={beginEdit} onType={v => setR('notes', v)} /></label>
-    <div className="acts"><Arm key={rid} className="btn danger" data-act="del-rel" icon="trash" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
+    <div className="acts" ref={footBar}><Arm key={rid} className="btn danger" data-act="del-rel" icon="trash" label="Delete release" armed="Click again to delete. Its tasks stay where they are" onFire={() => delRel(rid)} /></div>
     </EditOnly>
   </>;
 }

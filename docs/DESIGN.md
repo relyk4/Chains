@@ -984,6 +984,8 @@ while the pointer or the focus is on one. Each has a close button; a swipe to th
 - **An error (`toast.err(text)`) gives way only to another error**, and never before it has shown.
 - **A message closed by a click keeps its place, empty, until the pointer leaves it** (half a second on a touch screen or
   when it is the only one), so a second click never lands on the next Undo.
+- **They sit above whatever bar is at the foot of the window** (the bulk bar, *Find on map*, the side panel's buttons,
+  the chat's box). A new bar there takes `ref={footBar}` (`ui/foot.ts`).
 - **Those with a button sit lowest, the oldest at the very bottom**, so a new message never moves the button someone
   is reaching for.
 - **An Undo takes back its own change only.** By the time it is pressed others may have followed, so `run` puts back
