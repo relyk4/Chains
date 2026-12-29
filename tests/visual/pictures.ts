@@ -34,25 +34,26 @@ const task = (id: string, name: string, parent: string, start: number, due: numb
 const WAITS: Record<string, string[]> = { build: ['design'], card: ['build', 'pay'], mail: ['build'], phone: ['card', 'mail'], first: ['phone', 'help'] };
 /** The sample people under everyday names; the server's say what each may do. */
 const NAMES: Record<string, string> = { 'ada@demo.example': 'Nora Lind', [PAT]: 'Elena Ruiz', 'mo@demo.example': 'Tom Baker', 'sam@demo.example': 'Priya Shah', 'new@demo.example': 'Ben Okafor' };
-/** bare: only its objective, features and tasks. */
-const plan = (bare = false) => ({
+/** bare: only its objective, features and tasks. wide: how wide a step is, for names shown whole; 0 leaves it to the app. */
+const plan = (bare = false, wide = 0) => ({
   title: 'Booking app', subtitle: '', order: ['app', 'pay', 'call'],
   items: [
     { id: 'app', type: 'obj', name: 'Launch the booking app', parent: '' },
-    { id: 'book', type: 'feat', name: 'Booking', parent: 'app', rel: 'r1', due: day(18) },
+    { id: 'book', type: 'feat', name: 'Booking', parent: 'app', rel: 'r1' },
     task('design', 'Design the pages', 'book', -7, -2, { status: 'done', owner: 'Nora Lind', sp: 3 }),
     task('build', 'Build the pages', 'book', 0, 4, { status: 'doing', owner: 'Tom Baker', sp: 5, sprint: 'Sprint 9', notes: 'Pick a day, then a time.\nWorks on a phone first.' }),
     task('card', 'Take payments', 'book', 7, 10, { sp: 5 }),
     task('mail', 'Send receipts', 'book', 7, 9, { sp: 2 }),
     task('phone', 'Test on phones', 'book', 14, 16, { sp: 3 }),
-    { id: 'go', type: 'feat', name: 'Launch', parent: 'app', due: day(24) },
+    { id: 'go', type: 'feat', name: 'Launch', parent: 'app' },
     task('help', 'Write the help', 'go', 9, 15, { sp: 2 }),
     task('first', 'Invite first users', 'go', 18, 23, { sp: 1 }),
     { id: 'call', type: 'ms', name: 'Launch day', due: day(25) },
     { id: 'pay', type: 'ext', name: 'Payment contract', due: day(4), status: 'pending' },
   ].filter(x => !bare || x.type !== 'ms' && x.type !== 'ext').map(x => ({ ...x, deps: (WAITS[x.id] ?? []).filter(id => !bare || id !== 'pay').map(id => ({ id, type: 'FS', lag: 0, st: 'auto', note: '' })) })),
-  stepW: bare ? Object.fromEntries([1, 2, 3, 4, 5].map(n => [n, 240])) : {},
+  stepW: wide ? Object.fromEntries([1, 2, 3, 4, 5].map(n => [n, wide])) : {},
   releases: bare ? [] : [{ id: 'r1', name: 'First release', target: '', status: 'planned', notes: '', due: day(25) }],
+  decisions: [['Take payments by card only', 5, ['card']], ['Launch in one city first', 2, ['call']], ['Send receipts by email', 0, ['mail']]].map(([title, ago, items], i) => ({ id: 'd' + i, title, date: day(-Number(ago)), by: 'Nora Lind', decision: `${String(title)}.`, why: 'Ready for launch day.', options: '', status: 'decided', items })),
   gridViews: [{ id: 'pics', name: 'Planning', cols: [{ k: 'name', w: 210 }, { k: 'owner', w: 120 }, { k: 'due', w: 105 }], sort: [], filt: { type: ['task'] }, group: 'none' }],
 });
 
@@ -97,19 +98,19 @@ const roadmap = async (p: Page) => {
 };
 
 /** A picture shows the thing being done, from whole rows to whole rows, with no word cut at its top or left. w: how much
- * of the page's width it shows (its height follows). bare: the plan without its milestones and external items. */
-interface Scene { w: number; bare?: boolean; run(s: Shot): Promise<void> }
+ * of the page's width it shows (its height follows). bare, wide: see plan(). */
+interface Scene { w: number; bare?: boolean; wide?: number; run(s: Shot): Promise<void> }
 /** Each picture by its name in model/news.ts. A scene that moves keeps its own pictures. */
 const SCENES: Record<string, Scene> = {
-  map: { w: 740, bare: true, async run(s) { await tab(s.p, 'map', 1440, 900); const c = await s.box('#grid .corner'); s.at = { x: Math.round(c.x + c.width), y: Math.round(c.y) } } },
-  'gantt-links': { w: 738, async run(s) {
-    await tab(s.p, 'gantt', 1100, 900); const bar = '.tk[data-id="phone"]', to = '.tmk[data-id="call"]';
-    await s.aim('.tlc', 0, 0); await s.start(660, 400);
+  map: { w: 740, bare: true, wide: 240, async run(s) { await tab(s.p, 'map', 1440, 900); const c = await s.box('#grid .corner'); s.at = { x: Math.round(c.x + c.width), y: Math.round(c.y) } } },
+  'gantt-links': { w: 1022, async run(s) {
+    await tab(s.p, 'gantt', 1270, 900); const bar = '.tk[data-id="phone"]', to = '.tmk[data-id="call"]';
+    await s.aim('.tlc', 0, 0); await s.start(880, 540);
     await s.glide(await s.mid(bar), 8); await s.glide(await s.mid(bar + ' .tlgrip'), 4); await s.keep(300); await s.p.mouse.down();
     await s.glide(await s.mid(to), 14); await s.keep(500); s.hold(); await s.p.mouse.up(); await s.p.waitForTimeout(300); await s.keep(400);
-    await s.glide({ x: s.at.x + 680, y: s.at.y + 420 }, 6); await s.keep(1200);
+    await s.glide({ x: s.at.x + 880, y: s.at.y + 560 }, 6); await s.keep(1200);
   } },
-  'grid-paste': { w: 600, async run(s) {
+  'grid-paste': { w: 682, async run(s) {
     await tab(s.p, 'grid', 930); await s.aim('#gridv', 0, 0); await s.start(330, 340);
     const click = async () => { await s.p.mouse.down(); await s.p.mouse.up() };
     await s.glide(await s.mid(cell('build', 'owner')), 8); await click(); await s.keep(500);
@@ -118,33 +119,47 @@ const SCENES: Record<string, Scene> = {
     await s.p.keyboard.down('Shift'); await s.glide(await s.mid(cell('phone', 'owner')), 6); await click(); await s.p.keyboard.up('Shift'); await s.keep(400);
     await s.keys('Ctrl + V', 'Control+v'); s.hold(); await s.keep(1200);
   } },
-  'item-page': { w: 600, async run(s) { await item(s) } },
-  'item-map': { w: 600, async run(s) { await item(s); await s.p.locator('#itp-b-map .board').evaluate(e => e.scrollIntoView({ block: 'center' })); await s.p.waitForTimeout(300); await s.aim('[data-isec=map]', 8, 8) } },
-  'backlog-sprints': { w: 600, async run(s) {
-    await tab(s.p, 'backlog', 930, 900); await s.aim('.bk-sec', 0, 0); await s.start(520, 340);
+  'item-page': { w: 812, async run(s) { await item(s) } },
+  'item-map': { w: 766, bare: true, wide: 230, async run(s) { await item(s); await size(s.p, 1500, 900); await s.p.locator('#itp-b-map .board').evaluate(e => e.scrollIntoView({ block: 'center' })); await s.p.waitForTimeout(300); await s.aim('[data-isec=map]', 3, 8) } },
+  'backlog-sprints': { w: 682, async run(s) {
+    await tab(s.p, 'backlog', 930, 900); await s.aim('.bk-sec', 0, 52); await s.start(560, 390);
     const row = await s.mid('.bk-col >> text=Build the pages');
-    await s.glide({ x: s.at.x + 13, y: row.y }, 8); await s.keep(300); await s.p.mouse.down();
+    await s.glide({ x: (await s.box('.bk-sec')).x + 13, y: row.y }, 8); await s.keep(300); await s.p.mouse.down();
     await s.glide(await s.mid('.bk-col >> text=Nothing planned yet'), 14); await s.keep(500); s.hold(); await s.p.mouse.up(); await s.p.waitForTimeout(500); await s.keep(1200);
   } },
   'meeting-chat': { w: 600, async run(s) { await s.p.click('#su-btn'); await s.p.click('#chat-btn'); await size(s.p, 600, 375); await s.p.locator('#chat-btn[aria-expanded=false]').click({ timeout: 2000 }).catch(() => {}); await s.p.waitForTimeout(500) } },
   'search-actions': { w: 672, async run(s) {
     await size(s.p, 1600, 700); await s.p.keyboard.press('Control+k'); await s.p.keyboard.type('take pay', { delay: 30 }); await s.p.waitForTimeout(500);
     await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(400); await s.aim('#qf', 16, 0);
+    // Nothing behind it but its shade: half words at the edges say nothing.
+    await s.p.addStyleTag({ content: '#root{visibility:hidden}' });
   } },
-  'undo-stays': { w: 704, async run(s) {
+  'sidebar-search': { w: 920, async run(s) {
+    await size(s.p, 920, 575); await s.p.addStyleTag({ content: '.tip{display:none!important}' }); await s.p.hover('#rail-srch');
+    await s.p.evaluate(() => document.documentElement.classList.add('pic-on')); await s.p.waitForTimeout(400);
+  } },
+  'plan-tabs': { w: 740, async run(s) { await tab(s.p, 'grid', 988, 760); await s.p.click('#tab-more-btn'); await s.p.waitForTimeout(400); await s.aim('.tabw', 14, 8) } },
+  'page-links': { w: 740, async run(s) {
+    await s.p.evaluate(() => { location.hash = location.hash.replace(/[^/]*$/, 'decisions') }); await size(s.p, 988, 700);
+    await s.aim('.tabw', 14, 68);
+    // The browser's own bar, which a picture of the page doesn't have.
+    await s.p.evaluate(([x, y, w]) => { const e = document.querySelector<HTMLElement>('#pic-b')!; e.querySelector('span')!.textContent = 'chains.example/' + location.hash; e.style.cssText = `left:${x}px;top:${y}px;width:${w}px;display:flex` }, [s.at.x, s.at.y, s.w] as const);
+  } },
+  'dark-mode': { w: 740, async run(s) { await s.p.emulateMedia({ colorScheme: 'dark' }); await tab(s.p, 'backlog', 988, 760); await s.aim('.tabw', 14, 8) } },
+  'undo-stays': { w: 860, async run(s) {
     await roadmap(s.p);
-    await size(s.p, 704, 440); await s.p.waitForTimeout(4500); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
+    await size(s.p, 860, 537); await s.p.waitForTimeout(4500); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
     for (const what of ['Launch day', 'Payment contract']) { await s.p.locator(`[data-rm][role=button][aria-label*="${what}"]`).focus(); await s.p.keyboard.press('Delete'); await s.p.waitForTimeout(400) }
     s.at = { x: 0, y: 0 };
   } },
-  'roadmap-export': { w: 680, async run(s) {
+  'roadmap-export': { w: 852, async run(s) {
     await roadmap(s.p);
-    await size(s.p, 928, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); await s.aim('#rm .pph');
+    await size(s.p, 1100, 760); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); await s.aim('#rm .pph');
   } },
 };
 async function item(s: Shot) {
   await s.p.evaluate(() => { location.hash = `#item/${localStorage.getItem('planner.last')}/card` }); await s.p.waitForSelector('#itp-h');
-  await size(s.p, 1200, 760); await s.aim('#itp-h', 14, 50);
+  await size(s.p, 1060, 760); await s.aim('#itp-h', 14, 146);
 }
 
 // ------------------------------------------------------------------ writing them
@@ -202,7 +217,7 @@ try {
   const blank = await b.newPage();
   for (const name of want) for (const theme of ['light', 'dark'] as const) {
     const scene = SCENES[name]; if (!scene) throw new Error(`no scene called ${name}`);
-    const { id } = await api<{ id: string }>('plans', 'POST', { name: 'Booking app', data: plan(scene.bare) });
+    const { id } = await api<{ id: string }>('plans', 'POST', { name: 'Booking app', data: plan(scene.bare, scene.wide) });
     await api('plans/' + id, 'PATCH', { team });
     const ctx = await b.newContext({ viewport: { width: 2000, height: 900 }, deviceScaleFactor: DOTS[0] / scene.w, reducedMotion: 'reduce', colorScheme: theme });
     await ctx.addInitScript(([who, plan, today]) => {
@@ -211,12 +226,15 @@ try {
       document.addEventListener('DOMContentLoaded', () => {
         const css = document.createElement('style');
         // A headless page draws no pointer: this one follows the mouse. The keys said to be pressed stand in the corner.
-        css.textContent = `#pic-c,#pic-k{position:fixed;z-index:2147483647;pointer-events:none;display:none}html.pic-on #pic-c{display:block}
+        css.textContent = `#pic-c,#pic-k,#pic-b{position:fixed;z-index:2147483647;pointer-events:none;display:none}html.pic-on #pic-c{display:block}
+          #pic-b{height:52px;box-sizing:border-box;align-items:center;gap:14px;padding:0 16px;background:var(--raised);border-bottom:1px solid var(--line);color:var(--ink);font:18px var(--font)}
+          #pic-b b{font-weight:400}#pic-b span{flex:1;padding:7px 14px;border-radius:99px;background:var(--wash);font-size:14px;white-space:nowrap;overflow:hidden}
           #pic-k{padding:6px 12px;border-radius:8px;background:#1c2024;color:#fff;font:500 14px var(--font);box-shadow:0 2px 8px #0006}.toasts:not(.pic-msg .toasts),#demo-bar{display:none!important}`;
         document.head.append(css);
         const c = document.createElement('div'), k = document.createElement('div'); c.id = 'pic-c'; k.id = 'pic-k';
         c.innerHTML = '<svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2v18l5-4.5 3.2 7.5 3.6-1.6-3.2-7.2H18z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-        document.body.append(c, k);
+        const b = document.createElement('div'); b.id = 'pic-b'; b.innerHTML = '<b>←</b><b>→</b><span></span><b>☆</b>';
+        document.body.append(c, k, b);
         document.addEventListener('pointermove', e => { c.style.left = e.clientX - 2 + 'px'; c.style.top = e.clientY - 2 + 'px' }, true);
       });
     }, [PAT, id, day((new Date().getDay() + 6) % 7)] as const);
