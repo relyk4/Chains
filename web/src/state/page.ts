@@ -6,6 +6,7 @@ import { planModOn, type PlanModule } from './planModules';
 import { showRaid, useRaidOn } from './raid';
 import { showReport, useRepOn } from './report';
 import { showRoadmap, useRmOn } from './roadmap';
+import type { TeamPage } from '../model/addr';
 import { store, type ViewState } from './store';
 import { onItemPage, useItemRoute } from './itemRoute';
 import { inSettings, useSettingsRoute } from './route';
@@ -19,6 +20,9 @@ const MOD: Record<PlanPage, PlanModule> = { decisions: 'decisions', raid: 'raid'
 const SHOW: Record<PlanPage, () => void> = { decisions: () => showDecisions(), raid: () => showRaid(), report: showReport, roadmap: showRoadmap };
 /** Is the page there to go to: a plan is open and the page's module is on. */
 export const hasPlanPage = (p: PlanPage) => !!store.get().cur && planModOn(MOD[p]);
+const TEAM_MOD: Record<TeamPage, string[]> = { calendar: ['calendar'], pio: ['calendar', 'objectives'], poker: ['poker'], retro: ['retros'], standup: ['standup'], health: ['health'], ideas: ['ideas'], dashboard: [] };
+/** Is the Team page there to go to: someone is signed in and its modules are on. */
+export const hasTeamPage = (t: TeamPage) => { const p = people.get(); return !!p && TEAM_MOD[t].every(id => moduleOn(p, id)) };
 /** Show the page, as its tab does. */
 export const showPlanPage = (p: PlanPage) => SHOW[p]();
 /** The pages there are, in the tab row's order. */

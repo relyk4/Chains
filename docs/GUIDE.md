@@ -25,7 +25,8 @@ Jira. The [README](../README.md) has the short tour.
   risk or saved report that is open, and Portfolio, What's new and each Team page have an address too. So the
   browser's Back and Forward go through the pages you looked at instead of leaving the app, a reload shows the page
   you were on, and you can bookmark a page or paste its address to a colleague. Whoever opens it needs access to
-  the plan. An address for a plan that was deleted or isn't shared with you, or for a page that is turned off, says
+  the plan. Back and Forward save what you are typing, as clicking elsewhere does; a form you have changed stays
+  open until you save or cancel it. An address for a plan that was deleted or isn't shared with you, or for a page that is turned off, says
   so and shows the nearest page. A poker session and a retro board keep their invite links as their address.
 - **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens

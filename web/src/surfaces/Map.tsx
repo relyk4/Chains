@@ -42,8 +42,8 @@ export function MapView({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     const b = board.current!;
     const off = installMap({ board: b, grid: () => grid.current!, geo: () => geo.current!, redraw, post: f => { posts.current.push(f) } });
-    // The map's layout depends on the board's width; the timeline's height limit on the window's height.
-    const views = document.getElementById('views'), ro = new ResizeObserver(() => setW(fullW(b)));
+    // The map's layout depends on the board's width, the last one while it is hidden; the timeline's height limit on the window's height.
+    const views = document.getElementById('views'), ro = new ResizeObserver(() => setW(w => fullW(b) || w));
     if (views) ro.observe(views);
     const onResize = () => { if (store.get().v.view === 'map' && geo.current && tlBody() !== geo.current.TB) redraw() };
     const onFs = () => { if (!document.fullscreenElement && store.get().v.full) setView({ full: false }) };
@@ -64,7 +64,8 @@ export function MapView({ hidden }: { hidden: boolean }) {
       ntl.scrollTop = prev?.tst ?? 0; tl.reset = false;
       if (ntl.offsetHeight) g.querySelector('.tlrz')?.setAttribute('aria-valuenow', String(ntl.offsetHeight));
     }
-    hsFit('map');
+    // Not in the draw before the board's width is taken in: a narrower chart would cut the sideways place short.
+    if (W || !b.clientWidth) hsFit('map');
     // Zoom keeps the map point under the pointer (or the visible middle) where it was; the labels and header stay put.
     const z = mapZ;
     if (prev && Math.abs(prev.z - z) > 1e-4) {
