@@ -227,7 +227,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .grid.sfo .chart :is(.b,.sp,.mk,.xk,.xb,.xd).dim{opacity:.12}
 .tl,.lgd{--z:1}
 .tlsp{flex:1}
-.tk{position:absolute;height:18px;border-radius:var(--r-1);background:var(--plan);border:1px solid var(--planb);cursor:grab;touch-action:none}
+.tk{position:absolute;height:18px;border-radius:var(--r-1);background:var(--plan);border:1px solid var(--planb);cursor:grab;touch-action:pan-y pinch-zoom}
 .tk.blk{border:2px solid var(--red)}
 .tk.chain{border-color:var(--red)}
 .tko{position:absolute;height:18px;cursor:pointer}
@@ -256,7 +256,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tsum.obj.late::before,.tsum.obj.late::after{border-top-color:var(--late)}
 /* An objective's or feature's own Start to Due (#557), dragged like a task bar, over a paler band where its tasks run;
    at risk a dashed late border. A lone Start or Due is a flag on a pole at the day's middle (.tgm, --gc its colour). */
-.tsum[data-tdrag]{cursor:grab;touch-action:none}
+.tsum[data-tdrag]{cursor:grab;touch-action:pan-y pinch-zoom}
 .tsum.risk{border-color:var(--late);border-style:dashed}
 .tsum.obj.risk::before,.tsum.obj.risk::after{border-top-color:var(--late)}
 .tsband{position:absolute;height:18px;border:1px dashed var(--planb);border-radius:var(--r-1);background:color-mix(in srgb,var(--plan) 50%,transparent);pointer-events:none}
@@ -274,7 +274,7 @@ html.tzdrag,html.tzdrag *{cursor:row-resize!important;user-select:none}
 .tmk{position:absolute;cursor:pointer}
 .tmk .dia,.tmk .xq{display:block;margin:0;width:15px;height:15px}
 .tmk .dia{width:13px;height:13px;margin:1px}
-.tmk[data-tdrag]{cursor:grab;touch-action:none}
+.tmk[data-tdrag]{cursor:grab;touch-action:pan-y pinch-zoom}
 /* In a closed section, marks a few days apart share the space between them (markReach). */
 .tl .tmk::after{left:min(0px,calc(50% - var(--hit-l,var(--ctl-xs)/2)));right:min(0px,calc(50% - var(--hit-r,var(--ctl-xs)/2)))}
 .tlp .xq.delivered{background:var(--ok);border-color:var(--ok)}

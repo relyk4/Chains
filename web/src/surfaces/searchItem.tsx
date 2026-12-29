@@ -79,9 +79,9 @@ function actions(ctx: Ctx, C: Computed, n: Item, to: (at: At) => void): Opt[] {
 const has = (ws: readonly string[], s: string) => { const t = s.toLowerCase(); return ws.every(w => t.includes(w)) };
 /** The step's rows for what is typed. */
 export function itemGroups(ctx: Ctx, C: Computed, S: Plan, at: At, to: (at: At) => void): Group[] {
-  const n = C.map[at.id]; if (!n) return [];
+  const n = C.map[at.id]; if (!n) return [{ key: 'it', title: 'Actions', total: 0, rows: [], note: 'This item is no longer in the plan, so nothing was changed.' }];
   const id = n.id, code = C.lbl[id] || n.name, typed = ctx.q.trim(), ws = typed.toLowerCase().split(/\s+/).filter(Boolean), title = HEAD[at.step ?? 'do'];
-  const one = (key: string, icon: ReactNode, name: string, on: boolean, run: () => void): Opt => ({ key, icon, name, on, label: on ? `${name}, now` : name, run: () => { ctx.close(); if (!on) run() } });
+  const one = (key: string, icon: ReactNode, name: string, on: boolean, run: () => void): Opt => ({ key, icon, name, on, label: on ? `${name}, now` : name, run: () => { ctx.done(); if (!on) run() } });
   const put = (k: Step, v: string, l: string) => () => edit(() => putCell(id, k, v), `${code}: ${l}.`);
   const group = (rows: Opt[], note = 'Nothing matches.'): Group[] => [rows.length ? capped('it', title, rows, o => o, ctx) : { key: 'it', title, total: 0, rows: [], note }];
   if (!at.step) return group(actions(ctx, C, n, to).filter(o => has(ws, o.name)));
@@ -107,5 +107,5 @@ export function itemGroups(ctx: Ctx, C: Computed, S: Plan, at: At, to: (at: At) 
   const { list, loops } = linkChoices(C, n), ok = new Set(list.flatMap(t => loops.has(t.id) || n.deps.some(l => l.id === t.id) ? [] : [t.id]));
   const hits = rankHits(ctx.pool.filter(h => h.kind === 'item' && ok.has(h.id)), ctx.query);
   if (!hits.length) return group([], ws.length ? 'Nothing it can wait on matches.' : 'There is nothing else for it to wait on.');
-  return [capped('it', title, hits, h => ({ ...planOpt(h, ctx), item: undefined, run: () => { ctx.close(); edit(() => mutate(S => setLink(S, id, h.id, 'FS')), `${code} now waits on ${h.code || h.name}.`) } }), ctx)];
+  return [capped('it', title, hits, h => ({ ...planOpt(h, ctx), item: undefined, run: () => { ctx.done(); edit(() => mutate(S => setLink(S, id, h.id, 'FS')), `${code} now waits on ${h.code || h.name}.`) } }), ctx)];
 }

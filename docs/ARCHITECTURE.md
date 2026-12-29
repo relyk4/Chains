@@ -1111,7 +1111,8 @@ shape the golden tests pin against the classic model, which has no such dates.
   team; reloaded when the plan's team or the Calendar's sprints change), else
   free text.
 - **Gantt** (`Gantt.tsx` → `Timeline.tsx`): dates only; drag or
-  resize bars to change `startBy`/`due`. Opening it centres today.
+  resize bars to change `startBy`/`due`. A mouse or pen draws them on a row
+  without dates; a finger there scrolls. Opening it centres today.
   Timelines clamp to ±10 years around the status date.
   Milestone and external connection lines (#564): `tlLines()`
   (`model/tlLines.ts`, pure, memoized with `tlLayout` on the plan) gives paths,
