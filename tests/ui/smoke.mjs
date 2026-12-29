@@ -973,7 +973,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await undo();
     ok(['2.1.1', '2.1.2', '2.1.3'].map(c => barOf(c).classList.contains('blocked')).join() === blk0 && cnt() === '3 selected', 'one Undo takes the bulk status back on all three, keeping the selection');
     const P0 = await pdata();
-    $('#bulk-ow-btn').click(); await settle(); typeTo($('#bulk-ow-in'), 'Bulk owner'); $('#bulk-ow-go').click(); await settle();
+    $('#bulk-ow-btn').click(); await settle(); ok(d.activeElement === $('#bulk-ow-in'), 'the bulk bar\'s Owner opens with the focus in its field'); typeTo($('#bulk-ow-in'), 'Bulk owner'); $('#bulk-ow-go').click(); await settle();
     $('#bulk-rel-btn').click(); await settle(); $('#bulk-rel [data-rel="-"]').click(); await settle();
     $('#bulk-dt-btn').click(); await settle(); typeTo($('#bulk-dt-in'), '7'); $('#bulk-dt-late').click(); await settle();
     let P = await pdata();
@@ -1117,7 +1117,13 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       ok(hd() === 'Task 2.1.1', 'a long press on touch opens the menu');
       t.dispatchEvent(new PE('pointerup', {bubbles: true})); t.dispatchEvent(new w.MouseEvent('click', {bubbles: true, cancelable: true})); await settle();
       ok(hd() === 'Task 2.1.1' && !$('#qe'), 'lifting the finger after the long press keeps the menu and opens nothing');
-      press('Escape', d.activeElement); await settle()}
+      press('Escape', d.activeElement); await settle();
+      // A finger that has begun to drag by then (#1046) goes on: the menu would take the drag away
+      const pd2 = new PE('pointerdown', {bubbles: true, cancelable: true, clientX: 50, clientY: 50, isPrimary: true}); if (pd2.pointerType !== 'touch') Object.defineProperty(pd2, 'pointerType', {value: 'touch'});
+      barOf('2.1.1').dispatchEvent(pd2); barOf('2.1.1').dispatchEvent(new PE('pointermove', {bubbles: true, clientX: 57, clientY: 50})); await settle();
+      ok(!hd() && $('#grid .ghost'), 'a finger that drags a little and rests keeps dragging, with no menu');
+      press('Escape', d.body); await settle(); w.dispatchEvent(new PE('pointerup', {bubbles: true})); await settle();
+      ok(!$('#grid .ghost') && !$('#qe'), 'and Esc puts that back')}
     $('[data-view=gantt]').click(); await settle();
     cm($('#ganttv .tk[data-id]')); await settle();
     ok(/^Task /.test(hd()), 'right-click on a Gantt bar opens its menu');

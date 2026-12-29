@@ -1122,12 +1122,16 @@ try {
     C.$('#pt-team-close').click(); await settle();
     C.$('#pt-tab-people').click(); await until(() => C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`), 'the People tab\'s ticks');
     C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`).click(); await until(() => C.$('#pt-bulk-rm'), 'the bulk bar');
+    // The list is read again after each change; the second is made before it has come, and is still this page's own.
+    const f1 = C.w.fetch; let come; const held = new Promise(r => {come = r});
+    C.w.fetch = async (u, o) => {const r = await f1(u, o); if (String(u).includes('api/people?')) await held; return r};
     C.$('#pt-bulk-rm').click(); (await until(() => C.$('#pt-bulk-go'), 'the bulk dialog')).click();
     await until(async () => (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).team_id === null, 'Sam off his team in bulk');
     await until(() => !C.$('#pt-bulk'), 'the selection cleared');
     C.$(`#pt-people [data-person="${ids[SAM]}"] .pt-c-sel [role=checkbox]`).click(); await until(() => C.$('#pt-bulk-move'), 'the bulk bar');
     C.$('#pt-bulk-move').click(); (await until(() => C.$('#pt-bulk-go'), 'the bulk dialog')).click();
     await until(async () => (await api('ada@demo.example', 'GET', 'people')).find(p => p.id === ids[SAM]).team_id !== null, 'Sam moved back in bulk');
+    come(); C.w.fetch = f1;
     ok(await until(() => !C.$('#pt-bulk'), 'the bulk bar to go'), 'an admin removes and moves people in bulk from the People tab');
     C.$('#ap-x').click(); await settle()}
   {// #489: Pat (the PM) takes Mo off the team, then adds him back; the picker offers only people with no team.

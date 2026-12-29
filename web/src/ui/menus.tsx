@@ -65,15 +65,16 @@ export function PopBody({ className = 'menu', ...p }: Body & { className?: strin
 
 /** A popover under its button; labelledBy names its heading instead of label, data its data-* attributes (the Legend's
  * data-view). back takes the focus as it closes, in place of its button, unless a click put it elsewhere (the emoji
- * picker, #863). at changes its place: the sidebar's Inbox opens beside its button, over the page. */
-export function Pop(p: Common & { labelledBy?: string; at?: Pick<Body, 'side' | 'sideOffset'>; back?: () => void; data?: Partial<Record<`data-${string}`, string>> }) {
+ * picker, #863). at changes its place: the sidebar's Inbox opens beside its button, over the page. field: it
+ * is one field to fill in, which takes the focus as it opens. */
+export function Pop(p: Common & { labelledBy?: string; at?: Pick<Body, 'side' | 'sideOffset'>; back?: () => void; field?: boolean; data?: Partial<Record<`data-${string}`, string>> }) {
   const [open, setOpen] = useOpen(p);
   return <PO.Root open={open} onOpenChange={setOpen}>
     <PO.Trigger asChild aria-controls={p.id}>{p.trigger}</PO.Trigger>
     <PopBody {...p.data} id={p.id} className={p.className} aria-label={p.label} aria-labelledby={p.labelledBy} role="dialog" tabIndex={-1} {...place} {...p.at}
       onCloseAutoFocus={p.back && (e => { e.preventDefault(); if (!document.activeElement || document.activeElement === document.body) p.back!() })}
       // Popovers focus themselves, not their first field.
-      onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}>
+      onOpenAutoFocus={p.field ? undefined : e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }}>
       {p.children}
     </PopBody>
   </PO.Root>;
@@ -126,7 +127,7 @@ export const CtxSep = () => <CM.Separator asChild><hr /></CM.Separator>;
 /** A submenu in the same .menu shell; its trigger opens it on hover, Right or Enter. */
 export function CtxSub({ label, icon, id, className, children }: { label: string; icon?: string; id: string; className?: string; children: ReactNode }) {
   return <CM.Sub>
-    <CM.SubTrigger asChild><button data-sub={id} className={className}>{icon ? <Ico n={icon} /> : null}{label}<Ico n="chev-right" c="sub-chev" /></button></CM.SubTrigger>
+    <CM.SubTrigger asChild><button data-sub={id} className={className} aria-controls={'cm-' + id}>{icon ? <Ico n={icon} /> : null}{label}<Ico n="chev-right" c="sub-chev" /></button></CM.SubTrigger>
     <CM.Portal><CM.SubContent id={'cm-' + id} className="menu" sideOffset={4} collisionPadding={POP_PAD} loop style={inFlow('context-menu')}>{children}</CM.SubContent></CM.Portal>
   </CM.Sub>;
 }

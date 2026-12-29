@@ -1,6 +1,7 @@
 // The chat's box (#863): Enter sends, Shift+Enter starts a new line. The smiley opens the emoji picker, which puts what
 // you pick at the caret; a colon and two letters suggest emoji by name (a combobox: ↑/↓ move, Enter or Tab insert,
 // Escape leaves the text), as `#` does for links in notes.
+import { footBar } from '../ui/foot';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CHAT_TEXT_MAX } from '../../../shared/chat';
 import { emojiTrigger, searchEmoji } from '../../../shared/emoji';
@@ -50,7 +51,7 @@ export function ChatBox({ note }: { note?: string }) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
   };
   const why = long ? `A message holds up to ${CHAT_TEXT_MAX} characters; this one has ${size}` : err;
-  return <form className="chat-box" onSubmit={e => { e.preventDefault(); send(); ta.current?.focus() }}>
+  return <form className="chat-box" ref={footBar} onSubmit={e => { e.preventDefault(); send(); ta.current?.focus() }}>
     {hits.length ? <div className="menu chat-sug" id="chat-sug" role="listbox" aria-label="Emoji">
       {hits.map((x, i) => <button key={x.e} type="button" role="option" id={`chat-sug-${i}`} data-emoji={x.e} aria-selected={i === sel} tabIndex={-1} onPointerDown={e => e.preventDefault()} onPointerEnter={() => setAt(i)} onClick={() => take(x.e)}>
         <span className="emo-c" aria-hidden="true">{x.e}</span>{x.name}</button>)}

@@ -11,7 +11,6 @@
 .pph{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm)}
 .app.fullmap .pgm :is(.toolbar,.pph){display:none}
 @media (max-width:900px),(max-height:700px){.main.pgm{height:auto;overflow:visible}}
-@media (max-width:900px){.pph .bl{display:none}}
 
 /* ======================================================================= The logs (#355)
    The Decision log (#330) and Risks & issues (#328) share one layout (surfaces/logparts.tsx): the head line with the
