@@ -1,5 +1,6 @@
 // A Backlog section (#742): a sprint, or the Backlog for tasks in none. Its header has the sprint's dates, goal and people,
 // its points by status and against the team's available SP, and its menu; its foot adds a task to it and sums it up.
+import { placeOf } from '../ui/hold';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { dayPair } from '../../../shared/dates';
 import { UNPLANNED, type BkSection } from '../model/backlog';
@@ -57,7 +58,7 @@ function List({ ids, name, children, ...p }: Omit<SecP, 's' | 'open'> & { ids: r
   const box = useRef<HTMLOListElement>(null), dragged = useDraggedId(), sel = useStore(s => s.v.sel), want = wanted.use(), cur = useStore(s => s.cur?.id);
   const all = p.secs.reduce((n, s) => n + (shut.get().has(s.sprint) ? 0 : s.tasks.length), 0);
   const list = useMemo((): RowList => ({ ids, kind: () => 'row', stops: [() => true] }), [ids]);
-  const { on, parts, measure } = useRows(list, box, { all, pins: [dragged ?? undefined, sel ?? undefined, want], guess, still: dragged !== null, place: 'backlog ' + cur, part: name, under: stuck, heads: '#bkv .bk-sec' });
+  const { on, parts, measure } = useRows(list, box, { all, pins: [dragged ?? undefined, sel ?? undefined, want], guess, still: dragged !== null, place: placeOf(cur, 'backlog'), part: name, under: stuck, heads: '#bkv .bk-sec' });
   return <ol className={'bk-list' + (on ? ' win' : '')} aria-label={name} ref={box}>
     {parts.map(x => {
       if ('gap' in x) return <li key={x.k} aria-hidden="true" style={{ height: x.gap + 'px' }}></li>;

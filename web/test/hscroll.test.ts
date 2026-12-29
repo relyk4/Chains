@@ -15,5 +15,5 @@ const T = (tg: El, down: boolean) => focusTarget(box, tg, down);
 describe('focusTarget', () => {
   test('keyboard focus inside a cell reveals the cell', () => { expect(T(inp, false)).toBe(td) });
   test('focus that comes with a press reveals nothing', () => { expect(T(inp, true)).toBeNull() });
-  test('the box itself and its scrollbar reveal nothing', () => { expect(T(box, false)).toBeNull(); expect(T(hsb, false)).toBeNull() });
+  test('the box itself, its scrollbar and the whole table reveal nothing', () => { for (const e of [box, hsb, el('table', 'gt', box)]) expect(T(e, false)).toBeNull() });
 });

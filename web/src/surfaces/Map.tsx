@@ -42,18 +42,13 @@ export function MapView({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     const b = board.current!;
     const off = installMap({ board: b, grid: () => grid.current!, geo: () => geo.current!, redraw, post: f => { posts.current.push(f) } });
-    // The map's layout depends on the board's width; the timeline's height limit on the window's height.
-    const views = document.getElementById('views'), ro = new ResizeObserver(() => setW(fullW(b)));
+    // The map's layout depends on the board's width, the last one while it is hidden; the timeline's height limit on the window's height.
+    const views = document.getElementById('views'), ro = new ResizeObserver(() => setW(w => fullW(b) || w));
     if (views) ro.observe(views);
     const onResize = () => { if (store.get().v.view === 'map' && geo.current && tlBody() !== geo.current.TB) redraw() };
     const onFs = () => { if (!document.fullscreenElement && store.get().v.full) setView({ full: false }) };
     addEventListener('resize', onResize); document.addEventListener('fullscreenchange', onFs);
-    // Sticky stack (scroll.js stickTops): the app bar at the top, the toolbar under it (--ab, AppBarStart), each view's header under
-    // both (--stk). Measured, so they stack without gaps at any zoom and in full screen (the app bar measures 0 there).
-    const ab = document.querySelector<HTMLElement>('.appbar'), tb = document.querySelector<HTMLElement>('.toolbar'), so = new ResizeObserver(stickTops);
-    function stickTops() { const a = ab?.offsetHeight || 0, t = tb?.offsetHeight || 0, s = document.documentElement.style; s.setProperty('--stk', a + t + 'px') }
-    if (ab) so.observe(ab); if (tb) so.observe(tb); stickTops();
-    return () => { off(); ro.disconnect(); so.disconnect(); removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onFs) };
+    return () => { off(); ro.disconnect(); removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onFs) };
   }, []);
 
   // The draw's geometry goes to the map's handlers here, with the sticky header's height measured into a copy (lay is
@@ -69,7 +64,8 @@ export function MapView({ hidden }: { hidden: boolean }) {
       ntl.scrollTop = prev?.tst ?? 0; tl.reset = false;
       if (ntl.offsetHeight) g.querySelector('.tlrz')?.setAttribute('aria-valuenow', String(ntl.offsetHeight));
     }
-    hsFit('map');
+    // Not in the draw before the board's width is taken in: a narrower chart would cut the sideways place short.
+    if (W || !b.clientWidth) hsFit('map');
     // Zoom keeps the map point under the pointer (or the visible middle) where it was; the labels and header stay put.
     const z = mapZ;
     if (prev && Math.abs(prev.z - z) > 1e-4) {

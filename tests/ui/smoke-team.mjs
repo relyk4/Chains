@@ -400,6 +400,9 @@ try {
   $('#ooo-cancel').click(); await settle();
   $('#ooo-add').click(); await settle();
   A.commit($('#ooo-start'), mon); await settle(); A.commit($('#ooo-end'), wed); A.typeTo($('#ooo-note'), 'Vacation'); await settle();
+  // The browser's Back is held the same way (#649).
+  {const h = A.w.location.hash; A.w.history.back(); await until(() => $('#ooo-dlg.nudge'), 'the nudge'); await settle();
+    ok(A.w.location.hash === h && $('#ooo-note').value === 'Vacation' && /unsaved changes/.test($('.dlg-nudge').textContent), 'Back keeps a changed form open and says why, at its own address')}
   await clickBackdrop();
   ok($('#ooo-dlg.nudge') && $('.dlg-nudge')?.textContent === 'You have unsaved changes: Save or Cancel' && $('#ooo-note').value === 'Vacation', 'a click on the backdrop keeps a changed form open and says why');
   ok($('#ooo-uses').textContent === 'This uses 3 PTO days' && $$('#ooo-daylist li').length === 3 && $('#ooo-setall [data-type=pto][aria-pressed=true]'), 'the form lists each day, PTO by default, and counts them: ' + $('#ooo-uses').textContent);
