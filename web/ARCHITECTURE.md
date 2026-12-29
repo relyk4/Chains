@@ -72,6 +72,7 @@ web/
       savedFilters.ts   saved filters (#387): this browser's per plan, the plan's shared ones
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
+      dialogs.ts        the dialogs on screen, so the browser's Back closes them, or stays when a changed form holds
       addrRoute.ts      every other page's address (#649): keeps the address bar and the view state in step, both ways
       route.ts          Settings as a page at #settings (#250)
       itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed
@@ -257,13 +258,17 @@ scroll box of its own uses `useWindow.ts`.
   A list whose rows are dragged pins `useDraggedId()`.
 - Rows drawn in two places (the Gantt's labels and bars) pass `root`, around both, and one `stops` for each, as Tab goes
   through one and then the other. The map's timeline scrolls in a box of its own and draws every row.
-- **`src/ui/hold.ts` keeps the reader's place, and nothing else scrolls the page for a list**: not the library, and not the browser
+- **`src/ui/hold.ts` keeps where each tab of each plan was left on this visit** (`openTab()`, called by `TabPlace` in
+  `Main.tsx`, which says how the tab scrolls sideways). Opening a tab any other way, Back included, needs nothing more.
+- **It keeps the reader's place in long lists too, and nothing else scrolls the page for a list**: not the library, and not the browser
   (`overflow-anchor: none` on the whole page while such a view shows). Its rules are at its top and tested as one table (`test/useRows.test.ts`): change them there, never
   with a scroll of your own. Give `useRows` `place`, a name with the plan in it, and `under`, where the rows come out from under what is
   stuck above them; call `jump()` before taking the person to a row.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.
+- `tests/ui/smoke-lists.mjs` limits how many rows each view draws on opening, for an arrow key, an edit and so on: a row nothing changed on
+  must get the same props, so that its `memo()` holds it back. `bun run bench:lists` times two versions side by side (README.md).
 
 ## Searchable lists
 

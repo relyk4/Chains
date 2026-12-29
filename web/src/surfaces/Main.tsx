@@ -27,6 +27,8 @@ import { Raid } from './Raid';
 import { Report } from './Report';
 import { Roadmap } from './Roadmap';
 import { tl } from './Timeline';
+import { openTab, placeOf } from '../ui/hold';
+import { hsGet, hsPut } from '../state/hscroll';
 import { SaveDot } from './History';
 import { fd, live, pl } from '../model/core';
 import { fltN, liveFlt } from '../model/compute';
@@ -271,13 +273,22 @@ function Toolbar({ C, tab }: { C: Computed; tab: Tab }) {
   const linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full);
   const v = { view, prioRows, sel, critOn, linesOn, tagsOn, mapZ, full };
   const edit = useCanEdit();
+  // Sticky stack: the app bar at the top (--ab, AppBarStart), the toolbar under it, and what sticks on the page under both
+  // (--stk). Measured, so they stack without gaps at any zoom and in full screen (the app bar measures 0 there).
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tb = bar.current!, ab = document.querySelector<HTMLElement>('.appbar'), set = () => document.documentElement.style.setProperty('--stk', (ab?.offsetHeight || 0) + tb.offsetHeight + 'px');
+    const ro = new ResizeObserver(set); ro.observe(tb); if (ab) ro.observe(ab); set();
+    return () => ro.disconnect();
+  }, []);
   const rv = pg || v.view === 'rel' || v.view === 'board' || v.view === 'backlog' || v.view === 'metrics' || v.view === 'story', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
   // The tools keep one order on every view, pinned right: Rows (map), Filter, View, zoom (map), then Add, Undo, Legend
   // and Full screen at fixed places from the right end. One that doesn't apply to a view is off and says why: on the
-  // plan's own pages that is every one but Undo (what such a page adds is on its own line, under the toolbar).
-  return <div className="toolbar" role="toolbar" aria-label="Plan tools">
+  // plan's own pages that is every one but Undo (what such a page adds is on its own line, under the toolbar). A phone has no
+  // room for a row of them, so there only Undo shows (styles/logs.css).
+  return <div className="toolbar" role="toolbar" aria-label="Plan tools" ref={bar}>
     <Tabs tab={tab} />
     <div className="tools">
       <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
@@ -330,6 +341,24 @@ function FullScreen({ on, off }: { on: boolean; off?: string }) {
 }
 
 // ------------------------------------------------------------------ main
+/** The box a tab scrolls sideways in; the Map, Grid and Gantt slide instead (state/hscroll.ts). */
+const SIDE: Partial<Record<Tab, string>> = { board: '#kanv .kn-scroll', story: '#smv .sm-scroll' };
+/** Opens a tab where it was left, or at its top (ui/hold.ts). Drawn before the views, so that a long list in one, or an entry in a
+ * log, then has the last word. */
+function TabPlace({ plan, tab }: { plan: string; tab: Tab }) {
+  const relPage = useStore(s => s.v.relPage), place = placeOf(plan, tab === 'rel' && relPage ? 'rel/' + relPage : tab);
+  useLayoutEffect(() => {
+    if (tab === 'map' || tab === 'grid' || tab === 'gantt') return openTab(place, { get: () => hsGet(tab), set: x => hsPut(tab, x) });
+    const box = SIDE[tab], el = box ? document.querySelector(box) : null;
+    let x = 0;
+    // Kept as it scrolls: the box is gone by the time the tab is.
+    const keep = (e: Event) => { const t = e.target; if (box && t instanceof Element && t.matches(box)) x = t.scrollLeft };
+    document.addEventListener('scroll', keep, { capture: true, passive: true });
+    const off = openTab(place, { get: () => x, set: to => { x = to; if (el) el.scrollLeft = to } });
+    return () => { document.removeEventListener('scroll', keep, true); off() };
+  }, [place, tab]);
+  return null;
+}
 /** The people part of "Showing X of Y tasks" (#333): whose work, which owners, which teams. */
 function whoSum(S: Plan, C: Computed, flt: Flt, who: Who | null, teams: readonly Team[] | undefined) {
   const p: string[] = [];
@@ -370,6 +399,7 @@ export function Main({ page }: { page: 'plan' | PlanPage }) {
       </>}
       {/* data-ro: a plan you can only view, so nothing looks draggable (map.css, #631). The view panels, or the one page.
           Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
+      <TabPlace plan={plan} tab={tab} />
       <div id="views" tabIndex={-1} data-ro={edit ? undefined : ''}>
         {page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={plan} plan={plan} /> : page === 'roadmap' ? <Roadmap /> : <>
           <MapView hidden={view !== 'map'} />
