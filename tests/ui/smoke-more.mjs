@@ -741,11 +741,18 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     t.blur(); await settle(); $('#undo').click(); await saved();
     ok((await plan()).data.title === 'Sample plan' && !t.getAttribute('aria-invalid'), 'Undo puts the name back')}
   const nPlans = $$('#plans [data-plan]').length;
-  {const q = $('#plan-q');
-    setv(q, 'zzz'); await settle();
-    ok($('#plans .pe')?.textContent === 'No plans match.', 'plan search says when nothing matches');
-    setv(q, ''); await settle();
-    ok($$('#plans [data-plan]').length === nPlans, 'clearing it lists every plan')}
+  // #1090: the sidebar's Search opens the search dialog, which finds plans by name and offers the latest with nothing typed.
+  {const b = $('#rail-srch'), find = async q => {setv($('#qf .qf-q'), q); await settle(); return $$('#qf-list [data-g=pl] [role=option]').map(o => o.getAttribute('aria-label'))};
+    const x = await api('plans', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Harbour works 2031', data: {title: 'Harbour works 2031', items: []}})});
+    ok(b.textContent === $('#srch-box').textContent && b.tagName === 'BUTTON', 'the sidebar and the app bar have the same Search button');
+    b.focus(); b.click(); await until(() => $('#qf'), 'search');
+    const none = await find('zzz'), all = await find('sample plan'), key = k => $('#qf .qf-q').dispatchEvent(new w.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+    ok(!none.length && all[0]?.startsWith('Plan Sample plan') && /Open now/.test(all[0]) && $('#qf-list [data-g]').dataset.g === 'pl', `it finds a plan by name, first when the name is typed in full (${all})`);
+    key('Escape'); await settle(); await settle(); ok(!$('#qf') && d.activeElement === b, 'Esc puts the focus back on it');
+    await api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived: true})});
+    b.click(); await until(() => $('#qf'), 'search'); await find('2031 harb'); await until(() => $('#qf-list [data-g=pl]'), 'the archived plan in search');
+    ok(/^Plan Harbour works 2031, Archived$/.test($('#qf-list [data-g=pl] [role=option]').getAttribute('aria-label')), 'an archived plan is found too, by its words in any order, and says so'); key('Escape'); await settle();
+    await api('plans/' + x.id, {method: 'DELETE', headers: {'Content-Type': 'application/json'}})}
   ok($('#plans .rli.on[data-plan] .pdot + .rln + .rlt') && $$('#plans .rli[data-plan] .pdot + .rln + .rlt').length === nPlans, 'every plan in the sidebar has one row anatomy: dot, name, trailing note');
   // a scenario compared with its live plan (#518): one comparison bar, nested in the scenario bar, hidden on Releases
   $('#more-btn').click(); await settle(); $('#more [data-m=scn]').click(); await until(() => $('#sc-name'), 'the Scenarios dialog');
@@ -786,10 +793,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await api('plans/' + x.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({archived: true})});
     $('#rail-plans').open = false; await settle();
     $('#show-arch').click(); await until(() => $(`#plans [data-plan="${x.id}"]`), 'the archived list');
-    typeTo($('#plan-q'), 'zzz'); await until(() => $('#plans .pe'), 'no match');
-    ok($('#rail-plans').open && $('#plans .pe').textContent === 'No plans match.', 'a search opens the folded list and says when nothing matches');
-    typeTo($('#plan-q'), ''); await settle();
-    $(`#plans [data-plan="${x.id}"]`).click(); await until(() => $('#ttl').value === 'Throwaway', 'the archived plan');
+    $('#rail-plans').open = true; await settle();
+    $('#rail-srch').click(); await until(() => $('#qf .qf-q'), 'search'); typeTo($('#qf .qf-q'), 'Throwaway'); await settle(); $('#qf-list [data-g=pl] [role=option]').click(); await until(() => $('#ttl').value === 'Throwaway', 'the archived plan');
     $('#more-btn').click(); await settle();
     ok($('#arch-badge') && $('#more [data-m=unarch]') && !$('#more [data-m=arch]'), 'an archived plan open is marked, with Restore in More');
     $('#more [data-m=del]').click(); await until(() => $('#pdel-yes'), 'the question');
@@ -972,6 +977,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok(d.activeElement === all()[0], 'Tab stays in the open drawer');
     d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     ok(!$('#app').classList.contains('railopen') && d.activeElement === $('#rail-tg') && $('#rail-tg').getAttribute('aria-expanded') === 'false', 'Esc closes it and focus goes back to its button');
+    $('#rail-tg').click(); await settle(); $('#rail-srch').focus(); $('#rail-srch').click(); await until(() => $('#qf'), 'search from the drawer'); await settle();
+    const gone = !$('#app').classList.contains('railopen'); $('#qf .qf-q').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle(); await settle();
+    ok(gone && !$('#qf') && ['rail-tg', 'rail-srch'].includes(d.activeElement.id), `Search in the drawer closes the drawer, and Esc keeps the focus on the page (${d.activeElement.id})`);
     $('#app-set').click(); await settle()}
   {const pn = k => $('#ap-' + k), secs = () => $$('#apd section[data-apsec]').map(s => s.dataset.apsec).join();
     ok(secs() === 'gen,map,plans,int' && $$('#apd .apsec-sc').map(e => e.textContent).join() === 'This browser,This browser,This server,This server' && $$('#apd .setp-idx [data-api]').map(b => b.dataset.api).join() === 'gen,map,plans,int', 'Settings is one column of sections, each saying whose settings they are');
@@ -1961,9 +1969,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#rm-undo').click(); await settle(); await saved();
     ok(!(await mplan()).data.roadmap.entries.some(e => e.id === star.id) && !$('#rm-redo').disabled, 'its Undo takes it away again, and Redo stays on until the next change');
     // The keys in a text field: the field's own only once typed in
-    {const has = async () => (await mplan()).data.roadmap.entries.some(e => e.id === star.id), box = d.querySelector('.rq'), k = async shiftKey => {press('z', box, {ctrlKey: true, shiftKey}); await settle(); await saved()};
+    {const has = async () => (await mplan()).data.roadmap.entries.some(e => e.id === star.id), box = d.body.appendChild(d.createElement('input')), k = async shiftKey => {press('z', box, {ctrlKey: true, shiftKey}); await settle(); await saved()};
       box.focus(); await k(true); const back = await has(); await k(false); const gone = !(await has());
-      typeTo(box, 'zz'); await k(true); const own = !(await has()); typeTo(box, ''); box.blur(); await settle();
+      typeTo(box, 'zz'); await k(true); const own = !(await has()); box.remove(); await settle();
       ok(back && gone && own, 'in a text field with nothing typed Ctrl+Shift+Z and Ctrl+Z change the plan; once typed in they leave it alone')}
     // A linked milestone's day is the plan's (#571): the arrow keys ask, then change its due date there; Undo puts it back
     {$(`[data-rm-la="${lane.id}"]`).click(); await settle(); $(`#rm-la-${lane.id} [data-rm-add=ms]`).click(); await settle();

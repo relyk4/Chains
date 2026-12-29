@@ -140,7 +140,7 @@ try {
   S.$('#tab-report').click(); await until(() => S.$('#rpt-sum'), 'the report draft as Sam');
   ok(S.$('#rpt-sum').value === '', 'the last person\'s report draft isn\'t in the next one\'s form');
   await find(S);
-  ok(!S.$('#qf-list').textContent.includes('Acquire') && Object.keys(was.local).some(k => k.startsWith('planner.recents.') && was.local[k].includes('Acquire')), 'nor are their recent picks and searches in Quick find');
+  ok(!S.$('#qf-list [data-g=rc]')?.textContent.includes('Acquire') && !S.$('#qf-list [data-g=rq]') && Object.keys(was.local).some(k => k.startsWith('planner.recents.') && was.local[k].includes('Acquire')), 'nor are their recent picks and searches in Quick find');
   // Only looking: a tab shown again after someone else signed in loads again too, before anything is pressed.
   cookie = mo; S.d.dispatchEvent(new S.w.Event('visibilitychange'));
   await until(() => S.reloads(), 'Sam\'s tab to load again');

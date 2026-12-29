@@ -21,7 +21,7 @@ import { useChartWidth } from '../ui/chartWidth';
 import { press, type At } from '../ui/press';
 import { Resizer } from '../ui/Resizer';
 import { RoadmapFoot } from './RoadmapFoot';
-import { ArrowBody, BarBody, LineBody, MarkBody, markTip, TextBody, tone } from './RoadmapShapes';
+import { ArrowBody, BarBody, LineBody, MarkBody, markTip, TextBody, barTone, tone } from './RoadmapShapes';
 
 /** A drag in progress: which entry, which part (the whole, a bar's start, end or bottom edge, a line's start or end,
  * or its arrow dot), how far in pixels, and for an arrow the point it has reached and the entry under it. */
@@ -181,7 +181,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     // While a bar's end is dragged, its label moves in or out as the bar's width allows.
     const lp = e.lp ?? (s.part === 'move' ? p.lp : barFits(width0(e.label), h, w, e.shape) ? 'in' : 'above');
     const name = fitName(e.label, width0(e.label), nameRoom(lp, { x, w, h, shape: e.shape }, L.span));
-    return <g key={e.id} className={cls(p, 'rm-bar' + (e.gone ? ' gone' : '') + (e.fill ? ' f-' + e.fill : ''))} style={tone(e.color, e.ink)} transform={`translate(${x},${y})`} onPointerDown={down(p, 'move')} {...common(p, name === e.label ? undefined : e.label)}>
+    return <g key={e.id} className={cls(p, 'rm-bar' + (e.gone ? ' gone' : '') + (e.fill ? ' f-' + e.fill : ''))} style={barTone(e.color, e.ink)} transform={`translate(${x},${y})`} onPointerDown={down(p, 'move')} {...common(p, name === e.label ? undefined : e.label)}>
       <BarBody e={e} name={name} w={w} h={h} lp={lp} uid={uid + e.id} />
       {can ? <>{canDate(p) ? <><rect className="rm-rz rm-act" x={-3} y={0} width={8} height={h} onPointerDown={down(p, 'a')} />
         <rect className="rm-rz rm-act" x={w - 5} y={0} width={8} height={h} onPointerDown={down(p, 'b')} /></> : null}
@@ -208,7 +208,7 @@ export function RoadmapChart({ v, pick, laneTools, corner, cap, edit = false }: 
     const s = shift(p), e = p.e, m = s.part === 'move';
     const x1 = p.x + (m || s.part === 'p1' ? s.x : 0), y1 = p.y + (m || s.part === 'p1' ? s.y : 0);
     const x2 = (p.x2 ?? p.x) + (m || s.part === 'p2' ? s.x : 0), y2 = (p.y2 ?? p.y) + (m || s.part === 'p2' ? s.y : 0);
-    return <g key={e.id} className={cls(p, 'rm-line')} style={tone(e.paint ?? 'var(--mute)')} onPointerDown={down(p, 'move')} {...common(p)}>
+    return <g key={e.id} className={cls(p, 'rm-line')} style={tone(e.paint ?? 'var(--mute-mark)')} onPointerDown={down(p, 'move')} {...common(p)}>
       <LineBody e={e} x1={x1} y1={y1} x2={x2} y2={y2} w={p.h} />
       {can ? <><circle className="rm-pt rm-act" cx={x1} cy={y1} r={6} onPointerDown={down(p, 'p1')} /><circle className="rm-pt rm-act" cx={x2} cy={y2} r={6} onPointerDown={down(p, 'p2')} /></> : null}
     </g>;

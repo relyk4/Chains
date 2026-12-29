@@ -5,17 +5,18 @@ import type { ReactNode } from 'react';
 import { FILTER_KEYS, isEmpty, itemOnly, tooLong, TOO_LONG, typeOf, type Query } from '../../../shared/search';
 import { dayPair } from '../../../shared/dates';
 import { GLYPH } from '../model/core';
-import { hitSnippet, rankHits, type PlanHit } from '../model/search';
+import { findPlans, hitSnippet, rankHits, type PlanHit } from '../model/search';
 import type { Plan } from '../model/types';
 import { openRel } from '../state/actions';
 import { go } from '../state/items';
 import { showCal, showView } from '../state/ooo';
+import type { PlanMeta } from '../state/api';
 import { showPlan } from '../state/plan';
 import { leaveSettings } from '../state/route';
 import type { Recent } from '../model/search';
 import { rememberPick, type Remote } from '../state/search';
 import type { Sprints } from '../state/sprints';
-import { openPlan, setView, store } from '../state/store';
+import { ago, openPlan, setView, store, toPlan } from '../state/store';
 import { showDecisions } from '../state/decisions';
 import { showRaid } from '../state/raid';
 import { people, type Team } from '../state/team';
@@ -74,7 +75,7 @@ function suggestions(q: string, S: Plan, planNames: string[], setQ: (s: string) 
 }
 
 /** close: for a pick that moves the focus itself; done: one that leaves it where search was opened. */
-export interface Ctx { pool: PlanHit[]; sprints: Sprints | null; teams: Team[]; planNames: string[]; q: string; query: Query; S: Plan; cur: string | null; remote: Remote | null; remoteErr: string; more: ReadonlyMap<string, number>; close: () => void; done: () => void; setQ: (s: string) => void; grow: (k: string) => void; runCmd: (run: () => void) => void;
+export interface Ctx { pool: PlanHit[]; sprints: Sprints | null; teams: Team[]; planNames: string[]; plans: PlanMeta[]; arch: PlanMeta[]; q: string; query: Query; S: Plan; cur: string | null; remote: Remote | null; remoteErr: string; more: ReadonlyMap<string, number>; close: () => void; done: () => void; setQ: (s: string) => void; grow: (k: string) => void; runCmd: (run: () => void) => void;
   /** The item search was opened on: what it is called, and what can be done with it. */
   sel: { name: string; rows: Opt[] } | null }
 
@@ -108,8 +109,6 @@ function remoteGroups(ctx: Ctx): Group[] {
     return { key: `op${x.plan}:${x.id}`, icon: kindIcon(x.type), code: x.key, name: x.name || 'Untitled', sub: x.plan_name, st: x.owner, snip: x.snippet, label: `${TYPE_WORD[x.type] ?? 'Item'} ${x.name} in plan ${x.plan_name}`,
       run: () => { rememberPick({ kind, id: x.id, plan: x.plan, name: x.name, sub: x.plan_name }, ctx.q); leave(ctx.close, () => openIn(x.plan, kind, x.id)) } };
   }, ctx, r.items_total));
-  if (r.plans.length) out.push(capped('pl', 'Plans', r.plans, p => ({ key: 'pl' + p.id, icon: ico('gantt'), name: p.name, st: p.id === ctx.cur ? 'Open now' : '', label: `Plan ${p.name}`,
-    run: () => { rememberPick({ kind: 'plan', id: p.id, name: p.name, sub: 'Plan' }, ctx.q); leave(ctx.close, () => { void openPlan(p.id) }) } }), ctx));
   const teams = ctx.teams;
   if (r.people.length) out.push(capped('pp', 'People', r.people, p => {
     const team = teams.find(t => t.id === p.team_id)?.name ?? '';
@@ -117,6 +116,21 @@ function remoteGroups(ctx: Ctx): Group[] {
       run: () => { rememberPick({ kind: 'person', id: String(p.id), name: p.name, sub: team, team: p.team_id }, ctx.q); leave(ctx.close, () => openPerson(p.id, p.team_id)) } };
   }, ctx));
   return out;
+}
+/** A plan's row: its team, and what sets it apart (archived, view only, open now) or when it last changed. */
+function planRow(ctx: Ctx, p: PlanMeta): Opt {
+  const name = p.name || 'Untitled plan', team = ctx.teams.find(t => t.id === p.team)?.name ?? '';
+  const st = [p.id === ctx.cur && 'Open now', p.archived && 'Archived', p.my_access === 'view' && 'View only'].filter(Boolean).join(', ');
+  return { key: 'pl' + p.id, icon: ico(p.archived ? 'archive' : 'gantt'), name, sub: team, st: st || ago(p.updated), label: `Plan ${name}${team ? ', ' + team : ''}${st ? ', ' + st : ''}`,
+    run: () => { rememberPick({ kind: 'plan', id: p.id, name, sub: 'Plan' }, ctx.q); leave(ctx.close, () => toPlan(p.id)) } };
+}
+/** Live plans, then archived ones; one restored a moment ago may still be in both lists. */
+function allPlans(ctx: Ctx): PlanMeta[] { const live = new Set(ctx.plans.map(p => p.id)); return [...ctx.plans, ...ctx.arch.filter(p => !live.has(p.id))] }
+const RECENT_PLANS = 5;
+/** With nothing typed: the plans changed last, but the open one and those already under Recent. */
+function recentPlans(ctx: Ctx, picks: Recent[]): Group[] {
+  const rows = ctx.plans.filter(p => p.id !== ctx.cur && !picks.some(r => r.kind === 'plan' && r.id === p.id)).sort((a, b) => b.updated - a.updated).slice(0, RECENT_PLANS).map(p => planRow(ctx, p));
+  return rows.length ? [{ key: 'pr', title: 'Recent plans', total: 0, rows }] : [];
 }
 function openPerson(id: number, team: number | null) {
   openCal(() => { if (team !== null && people.get()?.me.role === 'admin') showCal({ team }); showView('team'); whenShown(`tr[data-person="${id}"]`) });
@@ -144,7 +158,7 @@ function recentGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): Group[]
     key: `rc${p.kind}${p.plan ?? ''}:${p.id}`, icon: p.kind === 'plan' ? ico('gantt') : p.kind === 'person' ? ico('user') : p.kind === 'sprint' || p.kind === 'pi' ? ico('calendar') : kindIcon(p.kind === 'item' ? 'task' : p.kind),
     name: p.name || 'Untitled', sub: p.sub, label: `Recent: ${p.name}`, item: p.kind === 'item' && p.plan === ctx.cur ? p.id : undefined,
     run: () => leave(ctx.close, () => {
-      if (p.kind === 'plan') void openPlan(p.id);
+      if (p.kind === 'plan') toPlan(p.id);
       else if (p.kind === 'person') openPerson(Number(p.id), p.team ?? null);
       else if (p.kind === 'sprint' || p.kind === 'pi') openSprint(p.kind, Number(p.id));
       else if (p.plan && p.plan !== ctx.cur) openIn(p.plan, p.kind, p.id);
@@ -178,10 +192,16 @@ export function buildGroups(ctx: Ctx, rec: { picks: Recent[]; qs: string[] }): {
       return rows.length ? [capped('cmd-' + g, g === 'sel' && ctx.sel ? `Selected: ${ctx.sel.name}` : title, rows, o => o, ctx)] : [];
     });
   }
+  const named = empty || sg || ctx.q.trim().startsWith('>') ? [] : findPlans(allPlans(ctx), query, ctx.q);
+  const plans = named.length ? [capped('pl', 'Plans', named, p => planRow(ctx, p), ctx)] : [], exact = named[0]?.name.toLowerCase() === ctx.q.trim().toLowerCase();
+  // A plan typed in full comes first; otherwise plans follow this plan's items.
+  if (exact) groups.push(...plans);
+  if (empty) { groups.push(...acts.filter(g => g.key === 'cmd-sel'), ...recentPlans(ctx, rec.picks)); acts = acts.filter(g => g.key !== 'cmd-sel') }
   if (actsFirst) groups.push(...acts);
   const planHits = ctx.cur && !empty && (!f.plan || (S.title || '').toLowerCase().includes(f.plan)) ? rankHits(ctx.pool, query) : [];
   if (planHits.length) groups.push(capped('tp', 'This plan', planHits, h => planOpt(h, ctx), ctx));
   else if (ctx.cur && !empty && !sg && !(acts.length && actsFirst)) groups.push({ key: 'tp', title: 'This plan', total: 0, rows: [], note: 'Nothing matches in this plan.' });
+  if (!exact) groups.push(...plans);
   if (!actsFirst) groups.push(...acts);
   if (!empty && tooLong(ctx.q, query)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: `${TOO_LONG}, so other plans aren't searched. Shorten it to search them too.` });
   else if (!empty && (query.late || query.risk)) groups.push({ key: 'op', title: 'Other plans', total: 0, rows: [], note: 'Late and at risk only apply to the open plan: other plans work out their dates when opened.' });

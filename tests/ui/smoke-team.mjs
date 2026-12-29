@@ -174,6 +174,9 @@ try {
     N0.close(); await gone(NIA, hers.id);
     const N = await page(NIA, html);
     ok(none(N) && (await plans(NIA)).length === 0 && (await plans(ADA)).map(p => p.id).join() === sp.id, 'someone who has had their starter plan and has no plans gets the empty state; no plan is made for them');
+    N.$('#rail-srch').click(); await until(() => N.$('#qf .qf-q'), 'Search with no plan'); await settle();
+    ok(N.$('#qf-list [role=option]') && !N.$('#qf-list [data-g=pr]'), 'the sidebar\'s Search opens with no plan open too (#1090)');
+    N.$('#qf .qf-q').dispatchEvent(new N.w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await settle();
     // Given a plan, it opens at the page's next check. Taken away again (her last), the page says why and makes none.
     const team = (await api(MO, 'GET', 'people')).find(p => p.id === ids[MO]).team_id, from = asked.length;
     await api(ADA, 'PATCH', `plans/${sp.id}`, {team});
@@ -2366,6 +2369,7 @@ try {
     V.$('#srch-box').click(); await until(() => V.$('#qf .qf-q'), 'Search');
     const find = async q => {V.typeTo(V.$('#qf .qf-q'), q); await settle(); return V.$('#qf-list').textContent}, acts = await find('> go to grid') + await find('> new');
     ok(/Go to Grid/.test(acts) && !/New task|New decision|New risk/.test(acts), 'Search offers a viewer no New commands');
+    await find('look only'); ok(/, View only|Open now, View only/.test(V.$('#qf-list [data-g=pl] [role=option]')?.getAttribute('aria-label')), 'a plan you can only view is found by name, and marked (#1090)');
     key(V.$('#qf .qf-q'), 'Escape'); await settle();
     V.$('[data-view=grid]').click(); await until(() => V.$('#gridv td[data-k=name]'), 'the viewer\'s Grid');
     ok(!V.$('#gridv [data-add]') && !V.$('#gridv [data-gadd]') && /Beta/.test(V.$('#gridv').textContent), 'a viewer\'s Grid has no Add rows or links');
