@@ -341,8 +341,7 @@ function FullScreen({ on, off }: { on: boolean; off?: string }) {
 }
 
 // ------------------------------------------------------------------ main
-/** The box a tab scrolls sideways in; the Map, Grid and Gantt slide instead (state/hscroll.ts). */
-/** The box a tab scrolls in itself: across, or down in a wide window. */
+/** The box a tab scrolls in itself: across, or down in a wide window. The Map, Grid and Gantt slide instead (state/hscroll.ts). */
 const BOX: Partial<Record<Tab, string>> = { board: '#kanv .kn-scroll', story: '#smv .sm-scroll', decisions: '#decs .log-list', raid: '#raids .log-list', report: '#rpt .rpt-stage' };
 /** Opens a tab where it was left, or at its top (ui/hold.ts). Drawn before the views, so that a long list in one, or an entry in a
  * log, then has the last word. A release's page and a saved report have places of their own. */
