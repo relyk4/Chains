@@ -242,7 +242,7 @@ scroll box of its own uses `useWindow.ts`.
   the same for all of them, `part` names each, `heads` finds the sections, and `still` is on during a drag.
   A list whose rows are dragged pins `useDraggedId()`.
 - **`src/ui/hold.ts` keeps the reader's place, and nothing else scrolls the page for a list**: not the library, and not the browser
-  (`overflow-anchor: none` on the list). Its rules are at its top and tested as one table (`test/useRows.test.ts`): change them there, never
+  (`overflow-anchor: none` on the whole page while such a view shows). Its rules are at its top and tested as one table (`test/useRows.test.ts`): change them there, never
   with a scroll of your own. Give `useRows` `place`, a name with the plan in it, and `under`, where the rows come out from under what is
   stuck above them; call `jump()` before taking the person to a row.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.

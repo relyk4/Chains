@@ -117,10 +117,10 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
   useLayoutEffect(() => { if (!idle && !print) settle(me) });
   useLayoutEffect(() => {
     const el = box.current; if (idle || print || !el) return;
-    const top = () => { if (on) setMargin(Math.round(el.getBoundingClientRect().top + scrollY)); else settle(me, true) };
-    if (on) top();
-    // Something above the list growing or going moves it, and makes the page taller or shorter.
-    const ro = new ResizeObserver(top); ro.observe(document.body); return () => { ro.disconnect() };
+    const top = () => { if (on) setMargin(Math.round(el.getBoundingClientRect().top + scrollY)) };
+    top();
+    // Something above the list growing or going, as a banner, moves it, and makes the page taller or shorter. Held before paint.
+    const ro = new ResizeObserver(() => { top(); settle(me, true) }); ro.observe(document.body); return () => { ro.disconnect() };
   }, [box, on, idle, print, me]);
   useEffect(() => {
     const el = box.current; if (!on || !el) return;

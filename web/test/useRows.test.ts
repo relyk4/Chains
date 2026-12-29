@@ -95,6 +95,10 @@ describe('where the page is scrolled to', () => {
     expect(by(pageAt(lay(one), 20, false, false), lay({ g: ['new', ...one.g] }))).toBe(0);
     expect(by(pageAt(lay(one), 6000, false, false), lay({ g: [...one.g].reverse() }))).toBe(0);
   });
+  test('three sections: the last one\'s heading stays when it is unfolded, and folded again', () => {
+    const shut = { ...three, c: [] }, y = lay(shut).heads.get('c')! - 500;
+    expect(by(pageAt(lay(shut), y), lay(three))).toBe(0); expect(by(pageAt(lay(three), y), lay(shut))).toBe(0);
+  });
   test('three sections: the heading stays when its section is unfolded or folded, or its rows change', () => {
     const shut = { a: three.a, b: [], c: three.c }, y = lay(shut).heads.get('b')! - UNDER - 5;
     expect(by(pageAt(lay(shut), y), lay(three))).toBe(0);
