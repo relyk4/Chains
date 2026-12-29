@@ -492,6 +492,10 @@ for focus return; Tab stays inside the open dialog. Every dialog sets
 - `none`: only its buttons, not even Esc. The save conflict, which needs an
   answer.
 
+A dialog that opens by itself, over what someone is typing (the save conflict),
+takes the focus on its box (`onOpenAutoFocus={focusBox}`), so the next key
+presses no button. Under a dialog, Undo and Redo do nothing to the page.
+
 Every dialog but `none` and Quick find has a close button (`.dlg-x`) in its top right corner,
 drawn by `DialogShell`: it does what Esc does, and comes last in Tab order so
 the dialog's own first control takes the focus. A `.flush` dialog lays out its
