@@ -6,6 +6,7 @@
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
 import { blank, norm } from '../model/core';
+import { addrPlan } from '../model/addr';
 import { itemAddr } from '../model/itemAddr';
 import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
@@ -67,8 +68,8 @@ export interface ViewState extends ViewCtx {
   decisions: boolean; selDec: string | null;
   /** The open plan's Risks & issues log, the same way (#328), with selRaid in its details panel. */
   raid: boolean; selRaid: string | null;
-  /** The open plan's Status report (#332), the same way. */
-  report: boolean;
+  /** The open plan's Status report (#332), the same way, showing the saved report selRep (null: the one being written). */
+  report: boolean; selRep: number | null;
   /** The open plan's High-level roadmap (#397), the same way. */
   roadmap: boolean;
   /** The Objectives page (#357), the same way; its team and period are objPick (state/objectives.ts). Behind a sign-in only. */
@@ -134,7 +135,7 @@ export interface AppState {
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
   prioRows: false, gCol: [], bdSprint: null, qe: null, qePos: null, qeMin: false, drShut: null, drFull: null, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
-  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false,
+  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRep: null, roadmap: false, selRaid: null, portfolio: false,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
@@ -290,8 +291,17 @@ export function soft(fn: (S: Plan) => void) {
 /** Plan fields that are view state (VIEW_KEYS in shared/plan.ts, each item's collapsed): saved, but not in Undo, and the
  * server keeps such a save without a new rev, so browsing never causes conflicts. */
 export function editView(fn: (S: Plan, C: Computed) => void) { fn(state.plan.S, state.plan.C); commit(state.plan.S, state.v, { savePlan: true }) }
+/** What says where the person is: a page, a tab, or what is open on it. */
+const PLACE = ['view', 'relPage', 'calendar', 'poker', 'retro', 'tool', 'pio', 'decisions', 'selDec', 'raid', 'selRaid', 'report', 'selRep', 'roadmap', 'portfolio'] as const;
+// Each move to another place has a number, so a plan still loading when the person moves again never lands (#649).
+let move = 0;
+export const newMove = () => ++move;
+/** The latest move's number. */
+export const lastMove = () => move;
 /** View-only state. Never in Undo; saved with the plan only where S keeps it (S.view). */
-export function setView(p: Partial<ViewState>) { commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) }, { savePlan: false })
+export function setView(p: Partial<ViewState>) {
+  if (state.cur && !state.loading && PLACE.some(k => k in p && p[k] !== state.v[k])) newMove();
+  commit(state.plan.S, { ...state.v, ...p, ...('sel' in p && !('qe' in p) ? { qe: null } : {}) }, { savePlan: false })
   // Highlighting a release on the Gantt opens the Gantt rows holding its tasks and what they wait on (#244): one picked
   // there, or one still picked as the Gantt opens (a release is picked on its own tab or the map, #1067).
   const rid = state.v.view === 'gantt' && (p.selRel || p.view === 'gantt') ? state.v.selRel : null, x = rid ? state.plan.C.rel.find(x => x.r.id === rid) : undefined;
@@ -490,6 +500,8 @@ async function compareClash(by: string) {
 export async function conflictLoad() {
   set({ conflict: null }); const id = state.cur!.id;
   await openPlan(id, e => { if (isGone(e)) { conflicted = false; setGone(id) } else { toast.err('Could not open that plan: ' + e.message); conflict(clash) } });
+  // The person moved on before it came: the question still stands.
+  if (conflicted && state.conflict === null && state.cur?.id === id) conflict(clash);
 }
 const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
 /** Their copy is kept as a named version first when it was saved by this same name (#617): another tab of yours, or
@@ -537,7 +549,7 @@ function sayDropped() {
   toast.err(was === String(person.get()) ? 'Your last plan changes weren\'t saved before someone else signed in here, so they were dropped.' : 'The person signed in here before you had plan changes that weren\'t saved. They were dropped.');
 }
 /** Leaves the field in focus, so a value still being typed goes in: some give it up only then. */
-function leaveField() { const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur() }
+export function leaveField() { const a = document.activeElement; if (a instanceof HTMLElement && a.matches('input,textarea,[contenteditable]')) a.blur() }
 addEventListener('beforeunload', e => { if (leaving || !state.cur) return; leaveField(); if (JSON.stringify(state.plan.S) !== lastSaved) { void flush(); e.preventDefault() } });
 /** Import restoring a backup: the plan list again from the server. Someone who had no plans (#770) gets the first opened. */
 export async function reloadPlans() {
@@ -568,11 +580,14 @@ export async function accessChanged() {
   // Handed to someone else with nothing left (#419): the Access dialog says so; the page leaves the plan.
   if (r) setAccess(r); else await planLost(id, false);
 }
+/** Plans that went away while this page was open: their addresses have nothing to go back to. */
+export const lostPlans = new Set<string>();
 /** The open plan is no longer there for this person (#692): deleted, or their access taken away (the server answers
  * both alike). The page leaves it for another plan, as Archive does, and says why. Unsaved edits keep it on screen
  * instead, so they can be exported. */
 async function planLost(id: string, say: boolean) {
   if (goneId === id) return;
+  lostPlans.add(id);
   const name = state.cur!.name;
   if (edited()) {
     setGone(id);
@@ -598,7 +613,7 @@ async function lastGone() {
   set({ cur: null, noPlans: true, conflict: null, save: { text: '', cls: '', tip: '' } });
   // What showed the plan that is gone closes with it; a team page stays.
   commit(blank(), { ...state.v, sel: null, selRel: null, relPage: null, calOpen: false, histOpen: false, focus: null, msel: [], qe: null, flt: { hide: [], compact: true }, gCol: [], bdSprint: null,
-    decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null });
+    decisions: false, selDec: null, raid: false, report: false, selRep: null, roadmap: false, selRaid: null });
 }
 /** The open plan's access changed (#375). Edits waiting to save when it turns view only can't be saved: say so, and
  * drop them from the save line so it doesn't stay at Unsaved. */
@@ -628,19 +643,22 @@ export async function leavePlan(): Promise<boolean> {
   leaveField(); await flush();
   return !conflicted || unsavable();
 }
-/** onFail: told why the plan couldn't be opened, in place of the toast. */
+/** false: it isn't open, for a reason onFail is told (in place of the toast), or because the person has moved on. */
 export async function openPlan(id: string, onFail?: (e: Error) => void) {
+  const mine = newMove();
   // Loading the saved copy (conflictLoad) opens the same plan: its dialog has been answered.
   if (state.cur && !await leavePlan() && state.cur?.id !== id) { onFail?.(new Error('Someone else saved the plan you were in too. Choose what to keep first, then try again.')); return false }
+  if (mine !== move) return false;
   const said = backLeft();
-  let p; try { p = await db.get(id) } catch (e) { if (onFail) onFail(e as Error); else toast.err('Could not open that plan: ' + (e as Error).message); return false }
+  let p; try { p = await db.get(id) } catch (e) { if (mine !== move) return false; if (onFail) onFail(e as Error); else toast.err('Could not open that plan: ' + (e as Error).message); return false }
+  if (mine !== move) return false;
   conflicted = false; histClear(); behind = false;
   // The last plan's messages (an Undo) go with it. The first plan of a visit leaves what was said while it loaded, such
   // as why an invite link didn't open (#671).
   if (state.cur) set({ toasts: [] });
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRep: null, roadmap: false, selRaid: null, portfolio: false };
   set({
     cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, owner: p.owner, team: p.team, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1', noPlans: false,
     save: savedSay(p),
@@ -650,6 +668,12 @@ export async function openPlan(id: string, onFail?: (e: Error) => void) {
   if (said && said.id !== p.id) toast(said.text);
   return true;
 }
+/** Opens the plan an address names (#649). One that is gone or isn't shared says so, in an item's page's words. */
+export const openLinked = (id: string) => openPlan(id, e => {
+  const none = e instanceof ApiError && (e.status === 404 || e.status === 403);
+  if (none) lostPlans.add(id);
+  toast.err(none ? 'You can\'t open the plan that address points to: it was deleted, or isn\'t shared with you. Ask the person who sent the link to give you access.' : 'Could not open that plan: ' + e.message);
+});
 /** The save line for a version loaded from the server: when it was saved, and by whom in its tooltip. */
 function savedSay(p: PlanMeta): SaveLine {
   const today = (ts: number) => new Date(ts * 1000).toDateString() === new Date().toDateString();
@@ -757,12 +781,12 @@ document.addEventListener('focusout', e => { if (behind && e.target instanceof E
 // New plans are stored as norm() leaves them, or the first view-only save would differ in defaults and write a version (#300).
 export async function newPlan(data: Plan | null, name?: string) {
   if (!await leavePlan()) return null;
-  try { const p = await db.create(name || data?.title || 'Untitled plan', norm(data || blank()) ?? blank()); set({ plans: [p, ...state.plans] }); await openPlan(p.id); return p }
+  try { const p = await db.create(name || data?.title || 'Untitled plan', norm(data || blank()) ?? blank()); set({ plans: [p, ...state.plans] }); return await openPlan(p.id) ? p : null }
   catch (e) { toast.err('Could not create the plan: ' + (e as Error).message); return null }
 }
 export async function duplicatePlan() {
   if (!await leavePlan()) return;
-  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); await openPlan(p.id); toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast.err((e as Error).message) }
+  try { const p = await db.create(null, null, state.cur!.id); set({ plans: [p, ...state.plans] }); if (await openPlan(p.id)) toastWithBack('Copied. You are now editing the copy.') } catch (e) { toast.err((e as Error).message) }
 }
 export async function archivePlan() {
   if (!await leavePlan()) return;
@@ -781,7 +805,7 @@ export async function deletePlan(id: string, name: string): Promise<string | nul
   const here = state.cur?.id === id || state.cur?.scenario?.of === id;
   try {
     if (here) await flush();
-    await db.del(id);
+    await db.del(id); lostPlans.add(id);
     set({ archList: state.archList.filter(p => p.id !== id) });
     if (here) { clearTimeout(saveT); set({ cur: null }); await openBehind(state.plans[0]?.id) }
     toast(`${name} was deleted for good.`);
@@ -845,9 +869,10 @@ async function bootRun() {
     try { if (await firstPlan()) plans = await db.list(false) } catch (e) { toast.err('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans, noPlans: !plans.length && state.signin !== null });
-  // An item's page (#754) opens its own plan; the last one opened otherwise.
-  const has = (id: string | null | undefined) => plans.find(p => p.id === id);
-  if (plans.length) await openPlan((has(itemAddr(location.hash)?.plan) ?? has(LS.get(K.last)) ?? plans[0]!).id);
+  // A plan's address (#649) opens that plan, an archived one too, and an item's page (#754) its own; the last one
+  // opened otherwise, and when the address's plan can't be opened.
+  const has = (id: string | null | undefined) => plans.find(p => p.id === id), linked = addrPlan(location.hash);
+  if (!(linked && await openLinked(linked)) && plans.length) await openPlan((has(itemAddr(location.hash)?.plan) ?? has(LS.get(K.last)) ?? plans[0]!).id);
   // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.
   set({ bootErr: null, loading: false });
   sayDropped();

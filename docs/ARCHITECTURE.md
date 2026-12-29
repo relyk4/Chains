@@ -755,6 +755,12 @@ rules for reading and changing state (`mutate`, `soft`, `editView`,
   `Map.tsx`, `Grid.tsx`, `Gantt.tsx` (with `Timeline.tsx`, also the map's
   timeline) and `Releases.tsx`. Each renders the ids and classes the styles
   and tests select on.
+- **Every page's address** (decision 292; `model/addr.ts`, `state/addrRoute.ts`):
+  `#plan/<plan>/<tab>` with what is open after it, `#portfolio`, `#news`,
+  `#team/<page>`. The address is derived from the view state and a history
+  entry added when it changes; an address that changes (Back, a bookmark, a
+  reload) is shown through `openPlan()` and the pages' own `show…()`. Start-up
+  opens the address's plan before the last one opened (`bootRun()`).
 - **An item's own page** (decisions 260 and 261; `ItemPage.tsx`, `state/itemRoute.ts`):
   `#item/<plan>/<item>` (`model/itemAddr.ts`) shows it in place of `<Main />`.
   `openItemPage()` puts away the view's selection, open panels and shown page,

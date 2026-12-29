@@ -25,6 +25,7 @@ web/
       links.ts          poly, route, fanOut, laneOut, xings, tagAt (shapes frozen: decision 9)
       ptgrid.ts         PtGrid: points in a uniform grid, for tagAt's nearby checks
       export.ts         exportText, csv, jiraCsv, csvQ, csvText
+      addr.ts           each page's address read and written (#649): #plan/<id>/<tab>[/<open>], #portfolio, #news, #team/<page>
       items.ts          item actions as plan edits: move, gates, delete, place (actions.js)
       import.ts         CSV/xlsx/Jira parsing, column mapping, re-import matching (import.js), picked rows (#186)
       importTools.ts    other tools' CSV exports (Azure DevOps, Trello, Asana, Monday, Shortcut) as column presets (#391)
@@ -71,6 +72,8 @@ web/
       savedFilters.ts   saved filters (#387): this browser's per plan, the plan's shared ones
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
+      dialogs.ts        the dialogs on screen, so the browser's Back closes them, or stays when a changed form holds
+      addrRoute.ts      every other page's address (#649): keeps the address bar and the view state in step, both ways
       route.ts          Settings as a page at #settings (#250)
       itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed
       news.ts           What's new (#988): how far you have read, on the server or in this browser
@@ -200,6 +203,13 @@ Use the panel's own components for fields, never a copy (`ItemEditor.tsx` export
   reads the saved plan on the server (Save version, Live sync).
 - New preferences: add the key to `K` in `prefs.ts` under `planner.` (AGENTS.md: stored names keep "planner").
 - New view-only plan fields need `VIEW_KEYS` in `shared/plan.ts`, which the server and `state/store.ts` both import.
+- **Addresses (#649, decision 292).** What is on screen is the view state; `state/addrRoute.ts` derives the address
+  from it (`model/addr.ts`) after every change and adds a history entry, and shows an address's page when the address
+  changes (Back, Forward, a bookmark, a pasted link, a reload). So a surface never touches `location` or `history`:
+  it calls `setView()`, `openPlan()` or a `show…()` as before and the address follows. A new page or tab needs a
+  word in `model/addr.ts` (never rename one: people bookmark them), its case in `want()` and `show()`, and, when
+  something on it can be open, that id in the view state rather than in `useState`. Settings (`route.ts`) and an
+  item's page (`itemRoute.ts`) keep their own entries on top and count their own steps back.
 - Messages: `toast(text)`; with an Undo, `toast(text, { label: 'Undo', run })`, whose `run` may come after other edits (`docs/DESIGN.md`, *Toast*).
 
 ## Radix usage

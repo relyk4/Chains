@@ -4,7 +4,8 @@
 // (item is 0), so leaving it replaces the address.
 import { useSyncExternalStore } from 'react';
 import { itemAddr, itemHash } from '../model/itemAddr';
-import { openPlan, setView, store, type ViewState } from './store';
+import { cell } from './cell';
+import { newMove, openPlan, setView, store, type ViewState } from './store';
 
 const sub = (f: () => void) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) };
 const hash = () => location.hash;
@@ -26,6 +27,9 @@ interface Back { plan: string | null; y: number; v: Partial<ViewState>; focus: s
 let back: Back | null = null, restore = true, then: (() => void) | null = null;
 // going: a step back is under way and lands a moment later. drop: the page under Settings is to be left as it comes back.
 let going = false, drop = false, prevHash = location.hash, prevState: unknown = history.state;
+/** The plan the page was opened from is being opened again: what is on screen isn't yet where the person is (the
+ * address waits for it, addrRoute.ts). */
+export const itemReturning = cell(false);
 
 /** Keeps where the person was, then puts it away for the page of item id. */
 function putAway(id: string) {
@@ -35,7 +39,7 @@ function putAway(id: string) {
 }
 function putBack(b: Back) {
   // The address was another plan's: theirs opens again first.
-  if (b.plan && store.get().cur?.id !== b.plan) { void openPlan(b.plan).then(ok => { if (ok) putBack(b) }); return }
+  if (b.plan && store.get().cur?.id !== b.plan) { itemReturning.set(true); void openPlan(b.plan).then(ok => { if (ok) putBack(b); itemReturning.set(false) }); return }
   setView(b.v);
   requestAnimationFrame(() => { scrollTo(0, b.y); (document.getElementById(b.focus) ?? document.querySelector<HTMLElement>(`#views [data-id="${b.row}"][tabindex]`))?.focus({ preventScroll: true }) });
 }
@@ -81,7 +85,7 @@ export function whenView(f: () => void) {
 export function openItemPage(id: string) {
   const cur = store.get().cur; if (!cur) return;
   const h = itemHash(cur.id, id), here = at(), n = depth(); if (h === location.hash) return;
-  if (!here) putAway(id);
+  newMove(); if (!here) putAway(id);
   history.pushState({ item: here && !n ? 0 : n + 1 }, '', h); tell();
 }
 /** Leaves the page. back: put the view's scroll and selection back, as Back does. after: runs once the view is up again.

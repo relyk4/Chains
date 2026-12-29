@@ -3,8 +3,11 @@
 import {JSDOM} from 'jsdom';
 import {startServer, fields, instrument, pageFetch, saved, settle} from './lib.mjs';
 
-let fails = 0;
-export const ok = (cond, msg) => {console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
+// A file of checks run by itself or that ran none would pass and prove nothing.
+if (process.argv[1] === import.meta.filename) {console.log('smoke-page.mjs has no checks of its own: run smoke.mjs, smoke-more.mjs, smoke-item.mjs or smoke-news.mjs'); process.exit(1)}
+
+let fails = 0, ran = 0;
+export const ok = (cond, msg) => {ran++; console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) fails++};
 
 /** Starts a server, loads the page on it (Dark theme, "Smoke test" as the name, items opening the full panel) and runs
  *  checks(page); then reports, stops the server and exits non-zero on any failure.
@@ -30,7 +33,8 @@ export async function smoke(checks, first, who) {
       await send('PATCH', {archived: true}); await send('DELETE', {});
     }
     if ((await api('plans')).length !== 1 || (await api('plans?archived=1')).length) throw new Error('the sample plan is not the server\'s only plan');
-    await checks({origin, base, html, errors, api, ...await open(base, html, errors, who)});
+    const before = ran; await checks({origin, base, html, errors, api, ...await open(base, html, errors, who)});
+    ok(ran > before, 'the file has checks and ran them');
     ok(errors.length === 0, 'no script errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   } catch (e) {
     console.log('FAIL crashed: ' + (e.stack || e)); fails++;

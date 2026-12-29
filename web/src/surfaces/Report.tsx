@@ -10,12 +10,12 @@ import { buildReport, decHeads, defaultSince, ragChip, RAGS, type Rag, type Repo
 import type { Computed, Plan } from '../model/types';
 import { api } from '../state/api';
 import { useDecOn } from '../state/decisions';
-import { useCanEdit, usePlan } from '../state/hooks';
+import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { useRaidOn } from '../state/raid';
 import { go } from '../state/items';
 import { usePlanModCan } from '../state/planModules';
 import { archiveReport, deleteReport, getReport, listReports, saveReport, type Frozen, type SavedMeta } from '../state/report';
-import { dtFmt, flush, toast } from '../state/store';
+import { dtFmt, flush, setView, toast } from '../state/store';
 import { useLoad } from '../state/useLoad';
 import { K, person, SS } from '../state/prefs';
 import { CheckRow, Count, Segmented } from '../ui/controls';
@@ -51,7 +51,8 @@ function readDraft(plan: string): DraftState {
 }
 
 export function Report({ plan }: { plan: string }) {
-  const saveds = useLoad(plan, () => listReports(plan)), list = saveds.data, [open, setOpen] = useState<number | null>(null);
+  // Which saved report is open is view state, so it has an address (#649).
+  const saveds = useLoad(plan, () => listReports(plan)), list = saveds.data, open = useStore(s => s.v.selRep), setOpen = (selRep: number | null) => setView({ selRep });
   const [showArch, setShowArch] = useState(false), mayChange = usePlanModCan('reports');
   const saved = (m: SavedMeta) => { if (list) saveds.put([m, ...list]); else saveds.retry(); setOpen(m.id) };
   const changed = (m: SavedMeta) => { if (list) saveds.put(list.map(x => x.id === m.id ? m : x)) };

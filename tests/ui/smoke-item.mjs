@@ -1,14 +1,87 @@
 // An item's own page (#754), run at once with the other smokes (header in smoke.mjs): the three ways in, its address,
 // editing on it, the ways back, and what an address that names nothing says.
-import {settle, saved, until} from './lib.mjs';
+import {JSDOM} from 'jsdom';
+import {instrument, pageFetch, settle, saved, until} from './lib.mjs';
 import {ok, smoke} from './smoke-page.mjs';
 
-await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}) => {
+await smoke(async ({base, html, w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}) => {
   const id = w.localStorage.getItem('planner.last'), plan = () => api('plans/' + id);
   const rowOf = c => $$('#grid .lr').find(r => r.querySelector('.cd')?.textContent === c), barOf = c => $$('#grid .b').find(b => b.querySelector('.cd').textContent === c);
   const leave = async sel => {$(sel).click(); await until(() => !$('#itemp'), 'the page to give way'); await settle()};
   const go = async h => {w.location.hash = h; await settle()};
   const it = barOf('1.3.2').dataset.id, addr = `#item/${id}/${it}`;
+
+  // Every page has an address (#649): the address follows the page, each page seen is a step of Back, and a page
+  // loaded at an address (a reload, a bookmark, a pasted link) shows that page.
+  {const at = t => `#plan/${id}/${t}`, n0 = w.history.length, rel = (await plan()).data.releases[0], rid = rel.id;
+    const pageAt = async hash => {let ld; const dom = new JSDOM(html, {url: base + hash, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w2) {
+        w2.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}}; w2.Element.prototype.scrollIntoView = () => {}; w2.scrollTo = () => {}; w2.structuredClone = v => w2.JSON.parse(JSON.stringify(v));
+        w2.fetch = pageFetch(base); w2.localStorage.setItem('planner.user', 'Smoke test'); w2.localStorage.setItem('planner.last', id); instrument(w2); ld = new Promise(r => w2.addEventListener('load', r))}});
+      await ld; await saved(); return {w: dom.window, $: s => dom.window.document.querySelector(s)}};
+    ok(w.location.hash === at('map') && n0 === 1, 'the plan opens at its own address, on the tab showing, with no step added to Back');
+    $('#tab-grid').click(); await settle(); $('#tab-rel').click(); await settle();
+    ok(w.location.hash === at('releases') && w.history.length === n0 + 2, 'each tab opened has an address and is a step of Back');
+    $(`#relv [data-rel="${rid}"]`).click(); await settle();
+    ok(w.location.hash === at('releases/' + rid) && $('#relv .relp h2'), 'an open release is in the address');
+    w.history.back(); await until(() => w.location.hash === at('releases'), 'the list of releases'); await settle();
+    ok(!$('#relv .relp') && $(`#relv [data-rel="${rid}"]`), 'Back from a release is the list of releases');
+    w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await settle();
+    ok($('#tab-grid').getAttribute('aria-selected') === 'true' && !$('#gridv').closest('[hidden]'), 'and Back again is the Grid: Back stays in the app');
+    w.history.forward(); await until(() => w.location.hash === at('releases'), 'Forward'); await settle();
+    ok($('#tab-rel').getAttribute('aria-selected') === 'true', 'Forward goes on to Releases again');
+    await go(at('risks')); await until(() => $('#raids'), 'Risks & issues');
+    ok($('#tab-raid').getAttribute('aria-selected') === 'true', 'an address typed or pasted into the open page shows its page');
+    $('#pf-btn').click(); await settle(); $('#app-set').click(); await until(() => w.location.hash === '#settings', 'Settings'); await settle();
+    w.history.back(); await until(() => w.location.hash === '#portfolio', 'Portfolio again'); await settle();
+    ok($('#pf') && $('#pf-btn').getAttribute('aria-current') === 'page', 'Portfolio has an address, and Back from Settings returns to it');
+    const P = await pageAt(at('releases/' + rid));
+    ok(P.$('#relv .relp h2')?.textContent === rel.name && P.$('#tab-rel').getAttribute('aria-selected') === 'true' && P.w.location.hash === at('releases/' + rid) && P.w.history.length === 1, 'a page loaded at a release\'s address (a reload, a bookmark) shows that release');
+    P.w.close();
+    const Q = await pageAt('#plan/nothere/grid');
+    ok(Q.$('#ttl').value === 'Sample plan' && /^You can't open the plan that address points to/.test(Q.$('#toast')?.textContent) && Q.w.location.hash.startsWith(at('')), 'an address of a plan that is gone says so and shows the plan last open, at its address');
+    Q.w.close();
+    const T = await pageAt('#team/calendar');
+    ok(!T.$('#calendar') && /^That address is for a page that isn't here/.test(T.$('#toast')?.textContent) && T.w.location.hash.startsWith(at('')), 'without a sign-in a Team page\'s address says the page isn\'t here and shows the plan');
+    T.w.close();
+    const V = await pageAt('#poker=nothere');
+    ok(/^That address is for a page that isn't here/.test(V.$('#toast')?.textContent) && V.w.location.hash.startsWith(at('')), 'without a sign-in a poker invite says the same, and the address is tidied');
+    V.w.close();
+
+    // Back while a value is typed, with Quick find open, and while a plan loads.
+    await go(at('grid')); await go(at('map')); pclick(barOf('1.3.2')); await settle();
+    // A browser fires change as a field someone typed in loses focus; jsdom doesn't.
+    const est0 = (await plan()).data.items.find(x => x.id === it).est;
+    $('#f-est').addEventListener('blur', e => e.target.dispatchEvent(new w.Event('change', {bubbles: true})), {once: true});
+    typeTo($('#f-est'), '41'); w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await saved();
+    ok(est0 !== 41 && (await plan()).data.items.find(x => x.id === it).est === 41, 'Back saves the value still being typed, as a click elsewhere does');
+    await go(at('map')); press('k', d, {ctrlKey: true}); await settle();
+    const found = !!$('#qf'); w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await settle();
+    ok(found && !$('#qf'), 'Back closes Quick find');
+    const two = await api('plans', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Second', data: {title: 'Second', items: []}})}), at2 = `#plan/${two.id}/grid`;
+    await go(at('releases')); await go(at2); await until(() => $('#ttl')?.value === 'Second', 'the second plan'); await go('#news');
+    // Held until let go of, as a slow server would.
+    const real = w.fetch; let let1, asked = false;
+    const hold = pid => {const held = new Promise(r => {let1 = r}); asked = false; w.fetch = async (u, o) => {if (String(u).endsWith('/api/plans/' + pid) && !o?.body) {asked = true; await held} return real(u, o)}};
+    hold(id); w.history.go(-2); await until(() => asked, 'the first plan asked for'); w.history.forward(); await until(() => w.location.hash === at2, 'Forward'); await settle();
+    let1(); await settle(); await settle();
+    ok($('#ttl').value === 'Second' && w.location.hash === at2, 'Back, then Forward while its plan loads, stays where Forward went');
+    hold(id); w.history.back(); await until(() => asked, 'the first plan asked for'); $('#pf-btn').click(); await settle();
+    let1(); await settle(); await settle();
+    ok($('#pf') && w.location.hash === '#portfolio', 'a page picked while a plan loads stays');
+    w.fetch = real; w.history.back(); await until(() => $('#ttl')?.value === 'Sample plan', 'the first plan'); await settle();
+    ok(w.location.hash === at('releases'), 'and Back from it opens the plan of the entry before');
+
+    // What someone else deletes while it is open leaves no step to go back to.
+    await go(at('releases/' + rid)); await saved();
+    const now = await plan(), n1 = w.history.length, put = data => api('plans/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Sample plan', data, user: 'Someone', base_rev: now.rev})});
+    const res = await put({...now.data, releases: now.data.releases.filter(r => r.id !== rid)});
+    d.dispatchEvent(new w.Event('visibilitychange')); await until(() => w.location.hash === at('releases'), 'the release to go'); await settle();
+    ok(w.history.length === n1, 'a release someone else deletes while it is open gives its entry to the list, adding no step');
+    now.rev = res.rev; await put(now.data); d.dispatchEvent(new w.Event('visibilitychange')); await until(() => $(`#relv [data-rel="${rid}"]`), 'the release again');
+    for (const [method, body] of [['PATCH', {archived: true}], ['DELETE', {}]]) await api('plans/' + two.id, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+
+    $('[data-plan]').click(); await until(() => $('#views'), 'the plan'); await settle(); $('#tab-map').click(); await settle();
+    ok(w.location.hash === at('map'), 'the plan picked in the sidebar is at its address again')}
 
   // From the panel, and back with it open.
   const on = c => rowOf(c).classList.contains('on');
@@ -46,7 +119,7 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
   ok($('#f-name').value === 'Wire checks in', 'Back from it is the item before');
   await go(`#item/${id}/${upId}`);
   await leave('#itp-panel');
-  ok(w.location.hash === '' && isOpen() && on(up.textContent.split(' ')[0]), 'Open in side panel leaves both pages for the map, with the panel open on the item');
+  ok(w.location.hash === `#plan/${id}/map` && isOpen() && on(up.textContent.split(' ')[0]), 'Open in side panel leaves both pages for the map, with the panel open on the item');
   $('#dr [data-act=close]').click(); await settle();
 
   // Each kind has a page, with the sections that apply to it.
@@ -113,7 +186,7 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
   w.history.back(); await until(() => $('#itemp'), 'the page under Settings'); await settle();
   ok(w.location.hash.endsWith(first('feat')), 'Back from Settings is the item\'s page again');
   $('[data-plan]').click(); await until(() => $('#views'), 'the plan'); await settle();
-  ok(w.location.hash === '' && !isOpen(), 'picking the plan in the sidebar leaves the page for it');
+  ok(w.location.hash === `#plan/${id}/map` && !isOpen(), 'picking the plan in the sidebar leaves the page for it, at the plan\'s own address');
 
   // Deleting it, and addresses that name nothing.
   const gone = items.filter(x => x.type === 'task').at(-1).id;
@@ -137,11 +210,17 @@ await smoke(async ({w, d, $, $$, fire, pclick, press, isOpen, typeTo, pick, api}
   ok(isOpen() && w.revealed.some(e => e.isConnected && e.closest('#grid .b')?.querySelector('.cd').textContent === '1.1.1'), 'a search pick made on a page brings the item into view on the map');
   await page(); await more('dup'); await until(() => now() !== id && $('#views'), 'the copy'); await settle(); await saved();
   const copy = now();
-  ok(w.location.hash === '' && (await api('plans/' + copy)).name !== 'Sample plan' && $('#ttl').value === (await api('plans/' + copy)).name, 'Duplicate plan on a page leaves you in the copy');
+  ok(w.location.hash === `#plan/${copy}/map` && (await api('plans/' + copy)).name !== 'Sample plan' && $('#ttl').value === (await api('plans/' + copy)).name, 'Duplicate plan on a page leaves you in the copy');
   $('[data-view=backlog]').click(); await settle(); await go(addr); await until(() => $('#f-name'), 'the other plan\'s item'); await settle();
   ok(now() === id && $('.itp-crumb [aria-current=page]').textContent === '1.3.2', 'an address in another plan opens that plan');
   w.history.back(); await until(() => now() === copy && $('#views'), 'the plan before'); await settle();
   ok($('#ttl').value !== 'Sample plan' && !$('#bkv').closest('[hidden]'), 'and Back returns to the plan and view you were in');
+  await go('#news'); await go(addr); await until(() => $('#f-name'), 'the other plan\'s item'); await settle();
+  {const real = w.fetch; let let1, asked = false; const held = new Promise(r => {let1 = r}), h = `#plan/${copy}/backlog`;
+    w.fetch = async (u, o) => {if (String(u).endsWith('/api/plans/' + copy) && !o?.body) {asked = true; await held} return real(u, o)};
+    w.history.back(); await until(() => asked, 'the plan before asked for'); w.history.back(); await until(() => w.location.hash === h, 'Back again'); w.fetch = real; let1();
+    await until(() => now() === copy && $('#views'), 'the plan before'); await settle();
+    ok(w.location.hash === h && !$('#bkv').closest('[hidden]'), 'Back twice from it, the second while its plan loads, ends where the second went')}
   await page(); await more('scn'); await until(() => $('#sc-name'), 'the Scenarios dialog'); typeTo($('#sc-name'), 'What if'); $('#sc-fork').click(); await until(() => $('#sc-bar') && $('#views'), 'the scenario'); await settle();
   ok(now() !== copy && (await api('plans/' + now())).scenario_of === copy, 'a new scenario made on a page leaves you in the scenario');
   $('#sc-back').click(); await until(() => now() === copy, 'the live plan'); await settle();
