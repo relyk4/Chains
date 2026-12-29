@@ -1,8 +1,9 @@
 // Where the page is scrolled to while a long list is on it (decisions 286, 287). One rule for all the lists of a view, as
 // lists that each scrolled the page for themselves counted the same shift twice. The rules:
 //
-// Opening   A view with a long list opens where it was left: the first row then in sight, as far down the window. The first
-//           time, at its top. Only the view opening counts: not a list growing long, nor a section unfolded.
+// Opening   A tab of a plan opens where it was left on this visit, down and sideways, the first time at its top (openTab()).
+//           A long list, whose rows above are guessed at, then goes by its first row in sight, as far down the window. Only
+//           the tab opening counts: not a list growing long, nor a section unfolded.
 // Holding   Whatever changes the rows' places (rows added, gone or measured, a list starting or ceasing to be drawn in part, a new
 //           window width) leaves the first row in sight where it is in the window. With that row gone, the next one still there;
 //           with a list's start in sight, its section's heading, so that new first rows show.
@@ -44,7 +45,7 @@ export function shift<M>(was: Page<M>, now: Now<M>, { under, tall, free }: { und
   return h ? now.head(h.at)! - h.start : 0;
 }
 
-/** Where a view was left: its first row in sight, how far down the window, and the scroll place. By list: where it started, and the heights learned. */
+/** Where a tab was left: the scroll place and, with a long list, its first row in sight, how far down the window. By list: where it started, and the heights learned. */
 export interface Left { part: string; id: string; y: number; scroll: number; starts: Record<string, number> }
 /** Where the page was, to open it there again; undefined at its top. */
 export function leftAt<M>(p: Page<M>, tall: number): Left | undefined {
@@ -67,7 +68,9 @@ export interface Held {
   /** Tells the library where the page is when it thinks otherwise, and draws the rows there. */
   moved: () => void;
 }
-const lists = new Set<Held>(), places = new Map<string, Left & { tall: Record<string, Record<string, number>> }>();
+const lists = new Set<Held>(), places = new Map<string, Left & { x: number; tall: Record<string, Record<string, number>> }>();
+/** A tab's name among the places. */
+export const placeOf = (plan: string | undefined, tab: string) => `${plan ?? ''}/${tab}`;
 let page: (Page & { place: string; on: boolean; tall: Record<string, Record<string, number>> }) | null = null, opening = false, drawn = true;
 
 /** How long after the person is taken to a row the page follows it, in ms. */
@@ -93,7 +96,29 @@ function note(place: string, y: number) {
   const heads = [...lists][0]?.heads;
   page = { place, y, on: [...lists].some(l => l.on), tall: Object.fromEntries([...lists].map(l => [l.part, l.tall])), lists: ls, heads: heads ? [...document.querySelectorAll(heads)].map(at => ({ at, start: at.getBoundingClientRect().top + scrollY })) : [] };
 }
-const scrolled = () => { if (page) page.y = scrollY };
+const scrolled = () => { if (page && !stepping) page.y = scrollY };
+
+/** How a tab scrolls sideways. */
+export interface Sideways { get: () => number; set: (x: number) => void }
+// On Back the browser scrolls to where the page it goes to was, while the one being left still shows: not that one's place.
+let stepping = 0;
+if (typeof addEventListener === 'function') addEventListener('popstate', () => { clearTimeout(stepping); stepping = setTimeout(() => { stepping = 0 }, 500) as unknown as number });
+
+/** A tab comes on the page, before what is drawn in it does; returns what to do when it goes. */
+export function openTab(place: string, side: Sideways): () => void {
+  const l = places.get(place), to = l?.scroll ?? 0;
+  let y = to, at = scrollY;
+  const go = () => { if (Math.abs(to - scrollY) >= 1) scrollTo({ top: to, behavior: 'instant' }); at = scrollY };
+  go(); side.set(l?.x ?? 0);
+  // Drawn in steps, the page may be too short to get there at first. Until it is, unless something else scrolls it or a long list takes over.
+  const ro = new ResizeObserver(() => { if (Math.abs(at - to) < 1 || Math.abs(scrollY - at) >= 1 || page?.on) ro.disconnect(); else go() });
+  if (Math.abs(at - to) >= 1) ro.observe(document.body);
+  const end = setTimeout(() => ro.disconnect(), 1000);
+  const keep = () => { if (!stepping && Math.abs(scrollY - at) >= 1) { ro.disconnect(); y = at = scrollY } };
+  stepping = 0;
+  addEventListener('scroll', keep, { passive: true });
+  return () => { removeEventListener('scroll', keep); clearTimeout(end); ro.disconnect(); places.set(place, { part: '', id: '', y: 0, scroll: y, starts: {}, x: side.get(), tall: {} }) };
+}
 
 /** A list is about to be drawn: the next settle() looks again. */
 export const drawing = () => { drawn = true };
@@ -117,13 +142,13 @@ export function enter(me: Held) {
   const first = !lists.size, { place } = me;
   lists.add(me);
   if (first) { addEventListener('scroll', scrolled, { passive: true }); opening = true; queueMicrotask(() => { opening = false }) }
-  if (opening && me.on) { const l = places.get(place); if (!l || !l.id || l.part === me.part) { goTo(openAt(l, at)); note(place, scrollY) } }
+  if (opening) { const l = places.get(place); if (!l || !l.id || l.part === me.part) { goTo(openAt(l, at)); note(place, scrollY) } }
   return () => {
     lists.delete(me); if (lists.size) return;
     // The last one: the view is left.
     removeEventListener('scroll', scrolled);
-    const l = page?.on ? leftAt(page, innerHeight) : undefined;
-    if (l) places.set(place, { ...l, tall: page!.tall }); else places.delete(place);
+    const l = page ? leftAt(page, innerHeight) : undefined;
+    if (l) places.set(place, { ...l, x: places.get(place)?.x ?? 0, tall: page!.tall });
     page = null;
   };
 }

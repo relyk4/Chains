@@ -257,7 +257,9 @@ scroll box of its own uses `useWindow.ts`.
   A list whose rows are dragged pins `useDraggedId()`.
 - Rows drawn in two places (the Gantt's labels and bars) pass `root`, around both, and one `stops` for each, as Tab goes
   through one and then the other. The map's timeline scrolls in a box of its own and draws every row.
-- **`src/ui/hold.ts` keeps the reader's place, and nothing else scrolls the page for a list**: not the library, and not the browser
+- **`src/ui/hold.ts` keeps where each tab of each plan was left on this visit** (`openTab()`, called by `TabPlace` in
+  `Main.tsx`, which says how the tab scrolls sideways). Opening a tab any other way, Back included, needs nothing more.
+- **It keeps the reader's place in long lists too, and nothing else scrolls the page for a list**: not the library, and not the browser
   (`overflow-anchor: none` on the whole page while such a view shows). Its rules are at its top and tested as one table (`test/useRows.test.ts`): change them there, never
   with a scroll of your own. Give `useRows` `place`, a name with the plan in it, and `under`, where the rows come out from under what is
   stuck above them; call `jump()` before taking the person to a row.

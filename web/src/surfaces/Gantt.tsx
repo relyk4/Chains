@@ -1,4 +1,5 @@
 // The Gantt view (views.js renderGantt): the timeline at full height, scrolling sideways with the page's scrollbar.
+import { leftOf, placeOf } from '../ui/hold';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rowsVisible } from '../model/compute';
 import { ganttLanes } from '../model/timeline';
@@ -22,7 +23,7 @@ function useBoxWidth(id: string, on: boolean) {
 }
 
 export function Gantt() {
-  const { S, C } = usePlan(), on = useStore(s => s.v.view) === 'gantt', gCol = useStore(s => s.v.gCol), bw = useBoxWidth('ganttv', on);
+  const { S, C } = usePlan(), on = useStore(s => s.v.view) === 'gantt', gCol = useStore(s => s.v.gCol), bw = useBoxWidth('ganttv', on), cur = useStore(s => s.cur?.id);
   const W = bw || 1000, LW = ganttLW(W);
   // Its own collapsed rows (#244), never the map's.
   // Swimlanes (#399) open every group, so a lane holds all of its tasks; the sections keep their collapse.
@@ -30,9 +31,9 @@ export function Gantt() {
   const rows = useMemo(() => !on ? [] : lanes ? ganttLanes(rowsVisible(S, C, { col: new Set(gCol.filter(id => id.startsWith('__'))) }), lanes) : rowsVisible(S, C, { col: new Set(gCol) }), [on, S, C, gCol, lanes]);
   useHScroll('gantt');
   const was = useRef(false);
-  // Opening the view puts today in the middle of the dates; after that a redraw keeps the sideways place.
+  // The first time, opening the view puts today in the middle of the dates; after that it keeps its sideways place.
   useLayoutEffect(() => {
-    if (on && !was.current) tl.reset = true;
+    if (on && !was.current) tl.reset = !leftOf(placeOf(cur, 'gantt'));
     was.current = on;
     if (!on) return;
     hsFit('gantt');
