@@ -3,7 +3,7 @@
 // renderRailRels and wiring.js's rail and account handlers.
 import { withKey } from '../state/shortcuts';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { blank, live } from '../model/core';
+import { blank } from '../model/core';
 import { openRel } from '../state/actions';
 import type { PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
@@ -12,7 +12,7 @@ import { K, LS } from '../state/prefs';
 import { ago, newPlan, openPlan, restorePlan, setTheme, setView, toggleArchived } from '../state/store';
 import { planDelAsk } from './DeletePlan';
 import { Select } from '../ui/fields';
-import { Count, IconButton } from '../ui/controls';
+import { IconButton } from '../ui/controls';
 import { Ico } from '../ui/Icon';
 import { Logo } from '../ui/Logo';
 import { Skeleton } from '../ui/parts';
@@ -26,10 +26,6 @@ import { moduleOn, people } from '../state/team';
 import { mayDelete } from '../model/mayDelete';
 import { NO_TEAM } from './People';
 import { CalendarButton } from './Calendar';
-import { showDecisions, useDecOn } from '../state/decisions';
-import { showRaid, useRaidOn } from '../state/raid';
-import { showReport, useRepOn } from '../state/report';
-import { showRoadmap, useRmOn } from '../state/roadmap';
 import { ChangePassword } from './Password';
 import { PokerButton } from './Poker';
 import { RetroButton } from './Retro';
@@ -41,30 +37,6 @@ import { ObjectivesButton } from './ObjectivesPage';
 import { PortfolioButton } from './Portfolio';
 import { NewsButton } from './News';
 import { InboxBell } from './Inbox';
-
-/** A page of the open plan (Decision log, Risks & issues, Status report, High-level roadmap), under its releases. */
-function PageRow({ id, on, tip, icon, name, trail, go }: { id: string; on: boolean; tip: string; icon: string; name: string; trail?: ReactNode; go: () => void }) {
-  return <Tip tip={tip} side="right"><button className={'rli rail-cal' + (on ? ' on' : '')} id={id} aria-current={on ? 'page' : undefined} onClick={() => { if (leaveSettings()) go() }}>
-    <Ico n={icon} /><span className="rln">{name}</span><span className="rlt">{trail}</span></button></Tip>;
-}
-
-/** The open plan's own pages, each while its module is on (#330, #328, #332, #397). */
-function PlanPages({ page }: { page: Page }) {
-  const decOn = useDecOn(), raidOn = useRaidOn(), repOn = useRepOn(), rmOn = useRmOn(), cur = useStore(s => s.cur) !== null;
-  // The counts themselves: an entry is edited in place, so its list is the same one before and after (#638).
-  const nd = useStore(s => live(s.plan.S.decisions).length), nr = useStore(s => live(s.plan.S.raid).filter(r => r.status === 'open').length);
-  if (!cur || !(decOn || raidOn || repOn || rmOn)) return null;
-  return <RailSec id="rail-pages" ls={K.pagesRail} summary={<span>This plan</span>}>
-    <div className="rail-grp" role="group" aria-label="This plan's pages">
-      {decOn ? <PageRow id="dec-btn" on={page === 'decisions'} tip="What was decided in this plan, by whom and why" icon="scale" name="Decision log" go={showDecisions}
-        trail={nd ? <Count n={nd} label={nd === 1 ? '1 decision' : `${nd} decisions`} /> : null} /> : null}
-      {raidOn ? <PageRow id="raid-btn" on={page === 'raid'} tip="This plan's risks, assumptions, issues and dependencies" icon="alert" name="Risks & issues" go={showRaid}
-        trail={nr ? <Count n={nr} label={`${nr} open`} /> : null} /> : null}
-      {repOn ? <PageRow id="rpt-btn" on={page === 'report'} tip="A one-page report of this plan to save, print or send" icon="list-checks" name="Status report" go={showReport} /> : null}
-      {rmOn ? <PageRow id="rm-btn" on={page === 'roadmap'} tip="A simple, time-based picture of this plan for stakeholders" icon="gantt" name="High-level roadmap" go={showRoadmap} /> : null}
-    </div>
-  </RailSec>;
-}
 
 /** Cross-plan and team tools, behind a sign-in and each while its module is on. The buttons leave Settings first. */
 function Team({ page }: { page: Page }) {
@@ -111,8 +83,9 @@ function NoTeam() {
 function Plans({ page }: { page: Page }) {
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), unloaded = useStore(s => s.bootErr !== null), loading = useStore(s => s.loading);
   const me = people.use()?.me, myTeam = me?.team_id ?? null, view = useStore(s => s.v.view);
-  // The open plan is the page, or (quieter) what the page is about: its releases, its log, its report (#535, #642).
-  const isCur = (p: PlanMeta) => p.id === cur?.id, own = page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
+  // The open plan is the page, on each of its tabs (its own pages too, #1066), or (quieter) what the page is about:
+  // its releases, which have rows of their own below (#535, #642).
+  const isCur = (p: PlanMeta) => p.id === cur?.id, tabbed = page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap', rel = page === 'plan' && view === 'rel';
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
@@ -121,7 +94,7 @@ function Plans({ page }: { page: Page }) {
   // A folded list would hide what the search finds (#642).
   const showList = () => { const l = document.getElementById('rail-plans') as HTMLDetailsElement | null; if (l && !l.open) l.open = true };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
-  const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && page === 'plan' && view !== 'rel'} cur={isCur(p) && (own || page === 'plan' && view === 'rel')} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
+  const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && tabbed && !rel} cur={isCur(p) && rel} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(p.id) } }}
     extra={showArch ? <span className="pa"><button className="btn sm" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button>
       {mayDelete({ ...p, my: p.my_access }, me) ? <IconButton icon="trash" className="sm" data-delplan={p.id} label="Delete for good…" onClick={e => { e.stopPropagation(); planDelAsk.set({ id: p.id, name: p.name || 'Untitled plan' }) }} /> : null}</span> : null} />;
@@ -229,7 +202,6 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     <div className="rail-sc">
       <Plans page={page} />
       <Releases page={page} />
-      <PlanPages page={page} />
       <Team page={page} />
       <NoTeam />
     </div>

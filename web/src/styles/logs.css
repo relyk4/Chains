@@ -1,14 +1,31 @@
+/* ======================================================================= The plan's own pages (#1066)
+   The Decision log, Risks & issues, the Status report and the High-level roadmap are tabs of the plan: Main draws one
+   in place of the view panels (#views), under the plan's app bar, summary and toolbar (.main.pgm). Each starts with a
+   line of its own (.pph, PlanPageHead: its title, a count or status, its buttons pushed right), then a framed body.
+   The page is one screen tall, so a list and its panel each scroll on their own; in a narrow or short window, where
+   what is above would leave them too little, the page scrolls as a whole instead. */
+.main.pgm{height:100vh;height:100dvh;overflow:hidden}
+.pgm>.content{flex:1;min-height:0;padding-bottom:var(--s4)}
+.pgm #views,.log,.rpts,.rm{flex:1;display:flex;flex-direction:column;min-height:0}
+:is(.log,.rpts,.rm){gap:var(--s3)}
+.pph{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-sm)}
+.app.fullmap .pgm :is(.toolbar,.pph){display:none}
+@media (max-width:900px),(max-height:700px){.main.pgm{height:auto;overflow:visible}}
+/* A phone (decision 289): only Undo, the one tool that works here, on the tabs' line; the summary in one line, Details having
+   the rest of it; and the page's line closer to both. */
+@media(max-width:600px){
+ .pgm .tools>:not(#undo),.pgm .smry :is(.att,.asof){display:none}
+ .pgm>.content{gap:var(--s3)}
+}
+
 /* ======================================================================= The logs (#355)
-   The Decision log (#330) and Risks & issues (#328) share one layout (surfaces/logparts.tsx): the app bar with the title
-   and count (PageHeader); the list (.log-list) of filters and rows (.log-row) beside the entry's panel (.log-pane);
+   The Decision log (#330) and Risks & issues (#328) share one layout (surfaces/logparts.tsx): the head line with the
+   title and count (PlanPageHead); the list (.log-list) of filters and rows (.log-row) beside the entry's panel (.log-pane);
    under 900px the panel replaces the list while one is open. With no entry at all the page shows one centered empty
    state (Empty, placed by .log-empty). The Status report's list reuses .log-row.
    Colour: a row's left edge and its chips say the status (Decided done green, Superseded muted) or the RAID type
-   (--raid-*); an overdue date is .chip.late.bad. The sidebar rows reuse the Calendar's (.rail-cal). */
-.log-pn{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* The page is one screen tall, so the list and the panel each scroll on their own. */
-.log{height:100vh;height:100dvh;overflow:hidden}
-.log-body{flex:1;display:grid;grid-template-columns:var(--log-list) minmax(0,1fr);min-height:0;overflow:hidden}
+   (--raid-*); an overdue date is .chip.late.bad. */
+.log-body{flex:1;display:grid;grid-template-columns:var(--log-list) minmax(0,1fr);min-height:0;border:1px solid var(--line);border-radius:var(--r-2);overflow:hidden}
 .log-list{display:flex;flex-direction:column;gap:var(--s3);min-height:0;padding:var(--s4) var(--s3);border-right:1px solid var(--line);background:var(--chrome);overflow:auto}
 .log-filt{display:flex;flex-direction:column;gap:var(--s2)}
 .log-fsel{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
@@ -83,6 +100,12 @@
 .lr>.chip.raid-f{flex:none}
 .raid-tip{white-space:pre-line}
 
+/* A short but wide window: the page scrolls with the list, and the entry stays beside it, scrolling on its own. */
+@media (min-width:901px) and (max-height:700px){
+ .log-body{overflow:clip}
+ .log-pane{position:sticky;top:calc(var(--stk,0px) + var(--s3));align-self:start;max-height:calc(100dvh - var(--stk,0px) - var(--s5))}
+}
+
 @media (max-width:900px){
  .lr .raid-w,.tll .raid-w{display:none}
  .log-body{grid-template-columns:minmax(0,1fr)}
@@ -91,6 +114,4 @@
  .log-back{display:inline-flex}
  .log-pane{padding-inline:var(--s4)}
  .log-ph[data-tone]{margin-inline:calc(-1 * var(--s4));padding-inline:var(--s4)}
- .log .log-pn{display:none}
- .log .appbar .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }

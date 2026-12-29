@@ -1,5 +1,5 @@
-// The High-level roadmap (#397): the open plan's stakeholder roadmap in the main area instead of the plan (view state
-// `roadmap`), while its module is on: a ToolPage whose header has the overall RAG, zoom (days to years), the time frame,
+// The High-level roadmap (#397): the open plan's stakeholder roadmap, a tab of the plan drawn in place of its views (#1066; view state
+// `roadmap`), while its module is on: its head line (PlanPageHead) has the overall RAG, zoom (days to years), the time frame,
 // Add, Lanes, Present and Export; then the chart (RoadmapChart.tsx) with its legend and key dates. Entries open in
 // a dialog (RoadmapEntry.tsx), lanes in the Lanes dialog (RoadmapLanes.tsx). Every change goes through
 // state/roadmap.ts. An empty roadmap offers Build from the plan (#571), which Add repeats for what the plan gained
@@ -26,7 +26,7 @@ import { Ico } from '../ui/Icon';
 import { Item, Menu, Pop, Sep } from '../ui/menus';
 import { Empty, RowMenu, Toolbar } from '../ui/parts';
 import { useDecOn } from '../state/decisions';
-import { ToolPage } from './ToolPage';
+import { PlanPageHead } from './ToolPage';
 import { RoadmapChart } from './RoadmapChart';
 import { EntryDialog } from './RoadmapEntry';
 import { LanesDialog } from './RoadmapLanes';
@@ -119,8 +119,8 @@ export function Roadmap() {
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
-  return <ToolPage id="rm" className="rm" bodyClass="rm-body" icon="gantt" title="High-level roadmap" titleId="rm-h" search={false}
-    bar={<><span className="log-pn muted" data-tip={S.title} data-tipcut="">{S.title}</span>{v ? <RagMenu rag={v.rag} auto={v.auto} edit={edit} /> : null}</>}
+  return <div id="rm" className="rm" role="tabpanel" aria-labelledby="tab-roadmap">
+    <PlanPageHead icon="signpost" title="High-level roadmap" titleId="rm-h" bar={v ? <RagMenu rag={v.rag} auto={v.auto} edit={edit} /> : null}
     end={v && lanes ? <Toolbar label="Roadmap" className="rm-tbar">
       {/* Scale and range are view state: anyone may change them, and they make no revision. */}
       <Segmented id="rm-zoom" aria-label="Time scale" attr="data-rm-z" value={view?.zoom ?? 'month'} onPick={setZoom} choices={ZOOMS} />
@@ -134,8 +134,9 @@ export function Roadmap() {
         <Item id="rm-svg" onSelect={() => void exportRoadmap('svg')}><Ico n="download" />Download SVG</Item>
         <Item id="rm-print" onSelect={printRoadmap}><Ico n="printer" />Print or save as PDF</Item>
       </Menu>
-    </Toolbar> : null}>
-    {!v || !lanes ? <Empty id="rm-empty" icon="gantt" title="No roadmap yet" framed
+    </Toolbar> : null} />
+    <div className="rm-body">
+    {!v || !lanes ? <Empty id="rm-empty" icon="signpost" title="No roadmap yet" framed
       action={edit ? <div className="btns rm-start">
         <Menu id="rm-build" label="Build from the plan" trigger={<button className="btn pri" id="rm-build-btn"><Ico n="tree" />Build from the plan<Ico n="chev-down" /></button>}><BuildItems dec={decOn} /></Menu>
         <button className="btn" id="rm-add1" onClick={addLane}><Ico n="plus" />Start with an empty lane</button></div> : undefined}>
@@ -156,7 +157,8 @@ export function Roadmap() {
     <EntryDialog edit={edit && !full} />
     {edit ? <PlanDatesDialog /> : null}
     {edit ? <LanesDialog /> : null}
-  </ToolPage>;
+    </div>
+  </div>;
 }
 
 /** Start and Due in words, from YYYY-MM-DD or ''. */

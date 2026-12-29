@@ -14,6 +14,12 @@ export function PageHeader({ icon, title, titleId, bar, end, search = true }: { 
   </header>;
 }
 
+/** The line one of the open plan's own pages keeps under the plan's tab row (#1066): its icon and title, `bar`, then
+ * `end` pushed right. The plan's app bar is above it, so it has no rail toggle, plan name or Search. */
+export function PlanPageHead({ icon, title, titleId, bar, end }: { icon: string; title: ReactNode; titleId: string; bar?: ReactNode; end?: ReactNode }) {
+  return <div className="pph"><h2 className="pg-ttl" id={titleId}><Ico n={icon} />{title}</h2>{bar}<span className="grow"></span>{end}</div>;
+}
+
 /** A whole module page: <main> with its header and content. The content is centred in one of the two page widths
  * (docs/DESIGN.md, Parts): narrow, the reading column (--pg-w); wide, the wide one for tables and grids (--pg-w-wide).
  * The <main> is the skip link's target, so it takes focus without joining the Tab order. */

@@ -90,6 +90,11 @@ const cell = (id: string, k: string) => `#gridv td[data-id="${id}"][data-k="${k}
 const size = async (p: Page, width: number, height: number) => { await p.setViewportSize({ width, height }); await p.waitForTimeout(500) };
 /** Opens a view, then makes the window that size: on a narrow one the views' tabs fold into a menu. */
 const tab = async (p: Page, v: string, w = 1200, h = 760) => { await p.click('#tab-' + v); await size(p, w, h) };
+/** Opens the High-level roadmap, a tab that sits in the row's More menu while the row is too narrow, and builds it from the plan. */
+const roadmap = async (p: Page) => {
+  if (!await p.$('#tab-roadmap')) await p.click('#tab-more-btn');
+  await p.click('#tab-roadmap, #tab-more [data-view=roadmap]'); await p.click('#rm-build-btn'); await p.locator('[data-rm-build]').first().click();
+};
 
 /** A picture shows the thing being done, from whole rows to whole rows, with no word cut at its top or left. w: how much
  * of the page's width it shows (its height follows). bare: the plan without its milestones and external items. */
@@ -127,14 +132,14 @@ const SCENES: Record<string, Scene> = {
     await s.p.keyboard.press('Control+k'); await s.p.waitForTimeout(400); await s.aim('#qf', 16, 0);
   } },
   'undo-stays': { w: 704, async run(s) {
-    await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
+    await roadmap(s.p);
     await size(s.p, 704, 440); await s.p.waitForTimeout(4500); await s.p.evaluate(() => document.documentElement.classList.add('pic-msg'));
     for (const what of ['Launch day', 'Payment contract']) { await s.p.locator(`[data-rm][role=button][aria-label*="${what}"]`).focus(); await s.p.keyboard.press('Delete'); await s.p.waitForTimeout(400) }
     s.at = { x: 0, y: 0 };
   } },
   'roadmap-export': { w: 680, async run(s) {
-    await s.p.click('#rm-btn'); await s.p.click('#rm-build-btn'); await s.p.locator('[data-rm-build]').first().click();
-    await size(s.p, 928, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); s.at = { x: 248, y: 0 };
+    await roadmap(s.p);
+    await size(s.p, 928, 700); await s.p.click('#rm-exp-btn'); await s.p.waitForTimeout(300); await s.aim('#rm .pph');
   } },
 };
 async function item(s: Shot) {

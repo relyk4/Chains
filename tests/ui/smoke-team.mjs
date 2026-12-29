@@ -131,7 +131,7 @@ try {
   // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
   // rest of this test uses is made on purpose, and the starter plans go, so every later check counts the plans it did.
   {const ADA = 'ada@demo.example', plans = who => api(who, 'GET', 'plans'), gone = async (who, id) => {await api(who, 'PATCH', 'plans/' + id, {archived: true}); await api(who, 'DELETE', 'plans/' + id)};
-    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#rail-rel') && !P.$('#rail-pages') && P.$('#plans .pe')?.textContent === 'No plans yet.';
+    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#rail-rel') && !P.$('#tab-decisions') && P.$('#plans .pe')?.textContent === 'No plans yet.';
     const [st] = await plans(MO);
     ok($('#ttl')?.value === 'Mo Member\'s starter plan' && $('#note p')?.textContent.startsWith('This is your starter plan') && st.access === 'restricted' && st.my_access === 'manage'
       && (await plans(PAT)).length === 0 && (await plans(ADA)).map(p => p.id).join() === st.id, 'on a new server the first person gets a starter plan of their own: nobody else has it in their list, an admin can open it (#836)');
@@ -246,8 +246,8 @@ try {
   const teamIds = [...$('#rail-team .rail-grp').children].map(k => k.id), cal = $('#cal-btn');
   ok(cal && teamIds.join() === 'pf-btn,cal-btn,pio-btn,pk-btn,rt-btn,su-btn,id-btn,db-btn' && [...$('.rail-ft').children].length === 3 && $('.rail-ft #acct-btn') && $('.rail-ft #news-btn') && $('.rail-ft #app-set'),
     'Team lists Portfolio, the Calendar, Objectives (#357), Scrum poker (#157), Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410); the footer is you, What\'s new and Settings');
-  $('#dec-btn')?.click(); await settle();
-  ok(!$('#dec-btn') || $$('#rail .rli.on').length === 1, 'one sidebar row shows as the page at a time');
+  $('#tab-decisions')?.click(); await settle();
+  ok(!$('#tab-decisions') || $$('#rail .rli.on').length === 1, 'one sidebar row shows as the page at a time');
   // the Dashboard (#486): a widget added from the gallery joins the grid, kept for this person and team
   $('#db-btn').click(); await settle();
   await until(() => $('#db-add') && !$('#db-add').disabled, 'the dashboard loads');
@@ -1463,6 +1463,14 @@ try {
   ok(!$('#cal-btn') && !$('#calendar') && $('#views'), 'Mo\'s Calendar button goes and his open Calendar leaves for the plan');
   F.$('[data-mod=calendar] [data-mon]').click(); await settle();
   ok(F.$$('[data-mod=calendar] [data-mopt]').length === 3, 'turning it on again shows its settings again');
+  // #1066: the plan's own pages are tabs; one whose module is off has no tab, and nothing points at it
+  $('#tab-decisions').click(); await settle();
+  {const open = !!$('#decs'); F.$('[data-mod=decisions] [data-mon]').click(); await settle(); await A.refresh();
+    for (const key of 'gd') A.d.body.dispatchEvent(new A.w.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+    await settle();
+    ok(open && !$('#tab-decisions') && !$('#decs') && $('#tab-raid') && $$('[role=tab][id^=tab-][aria-selected=true]').length === 1, 'with the Decision log off its tab goes, Mo\'s open log leaves for the plan, and G then D goes nowhere');
+    F.$('[data-mod=decisions] [data-mon]').click(); await settle(); await A.refresh();
+    ok($('#tab-decisions') && !$('#decs'), 'on again, its tab is back')}
   // who can use each module (#429): an admin picks among the levels the server enforces; members lose a PMs-only module
   ok(F.$('[data-macc=objectives]')?.textContent === 'Members view only' && !F.$('[data-macc=calendar]') && F.$('[data-macc-hint=calendar]'), 'Modules shows who can use each module, the Calendar\'s fixed');
   ok($('#pk-btn'), 'Mo has Scrum poker while everyone may use it');

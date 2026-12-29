@@ -110,6 +110,7 @@ classic page had:
 | Releases | `#relv` | `v.view === 'rel'` (`v.relPage`: a release's page, null the list) |
 | Board | `#kanv` | `v.view === 'board'` (`v.bdSprint`: the sprint picked, null the current one) |
 | Backlog | `#bkv` | `v.view === 'backlog'` |
+| Decision log, Risks & issues, Status report, High-level roadmap | `#decs`, `#raids`, `#rpt`, `#rm`, alone in `#views` in place of the view panels (Main.tsx) | `v.decisions`, `v.raid`, `v.report`, `v.roadmap` (a flag each, so the plan's stored `view` keeps its values), a plan open, the page's module on: `usePage()` in `state/page.ts` |
 | Editor drawer, Plan settings | `aside#dr` (App.tsx) | `v.sel`, `v.selRel` or `v.calOpen` |
 | Item editor docked in the Backlog | the same `aside#dr`, in `.bk-dock` (Backlog.tsx) | `v.sel` on the Backlog from 900px wide, unless `v.drFull` (`state/dock.ts`) |
 | History | `aside#hp` | `v.histOpen` |
@@ -129,6 +130,10 @@ touch the DOM) goes in `src/model/` with a golden test, never in a component. Th
 190), so a model file never reaches for `window`, `document`, `localStorage` or `fetch` (lint refuses them there).
 
 ### Module pages are built from parts
+
+The plan's own pages (Decision log, Risks & issues, Status report, High-level roadmap) are tabs of the plan, not module
+pages: `Main` keeps its app bar, summary and toolbar and draws the page in `#views` (`.main.pgm`, one screen tall).
+Each starts with `PlanPageHead` (`surfaces/ToolPage.tsx`): its title, a count or status, its own buttons pushed right.
 
 A page in place of `<Main />` (Standup, Ideas, the lobbies, Dashboard…) is a `ToolPage` (`surfaces/ToolPage.tsx`:
 app bar, title, Search, content) filled with the parts in `src/ui/parts.tsx`: `Toolbar`, `Section`/`SectionHead`,
@@ -243,7 +248,9 @@ scroll box of its own uses `useWindow.ts`.
   A list whose rows are dragged pins `useDraggedId()`.
 - Rows drawn in two places (the Gantt's labels and bars) pass `root`, around both, and one `stops` for each, as Tab goes
   through one and then the other. The map's timeline scrolls in a box of its own and draws every row.
-- **`src/ui/hold.ts` keeps the reader's place, and nothing else scrolls the page for a list**: not the library, and not the browser
+- **`src/ui/hold.ts` keeps where each tab of each plan was left on this visit** (`openTab()`, called by `TabPlace` in
+  `Main.tsx`, which says how the tab scrolls sideways). Opening a tab any other way, Back included, needs nothing more.
+- **It keeps the reader's place in long lists too, and nothing else scrolls the page for a list**: not the library, and not the browser
   (`overflow-anchor: none` on the whole page while such a view shows). Its rules are at its top and tested as one table (`test/useRows.test.ts`): change them there, never
   with a scroll of your own. Give `useRows` `place`, a name with the plan in it, and `under`, where the rows come out from under what is
   stuck above them; call `jump()` before taking the person to a row.

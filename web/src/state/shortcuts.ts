@@ -17,6 +17,7 @@ const KEYS = {
   find: 'Mod K', slash: '/', sheet: '?', undo: 'Mod Z', redo: 'Mod Shift Z', redo2: 'Mod Y', selAll: 'Mod A', onMap: 'Mod Enter', esc: 'Esc',
   newTask: 'N', edit: 'E', open: 'Enter', del: 'Del', del2: 'Backspace', link: 'L', lines: 'L', tags: 'T',
   map: 'G M', grid: 'G G', gantt: 'G T', rel: 'G R', board: 'G B', backlog: 'G K', metrics: 'G I', story: 'G Y', cal: 'G C', poker: 'G P', settings: 'G S',
+  decisions: 'G D', raid: 'G A', report: 'G O', roadmap: 'G H',
   today: 'T', prev: '[', next: ']', week: 'W', month: 'M', year: 'Y',
   countdown: 'T', reveal: 'R', save: 'Enter', again: 'V',
 } as const;
@@ -46,12 +47,13 @@ export const SHEET: [Group, [string, string][]][] = [
     [as('undo'), 'Undo the last change (outside text fields)'],
     [as('redo'), `Redo what Undo took back, until you change something else (${KEY.redo2} too)`],
     ['Esc', 'Close a dialog, menu or the editor (the item stays selected); press again to clear the selection; cancel a drag; leave full screen'],
-    ['← →', 'On the view tabs: switch between Dependency map, Grid, Gantt, Releases, Board, Backlog, Story map and Metrics'],
+    ['← →', 'On the view tabs: switch between Dependency map, Grid, Gantt, Releases, Board, Backlog, Story map, Metrics and the plan\'s other pages'],
     ['← →', 'On a column or panel edge: resize it (Shift for bigger steps)'],
     ['Alt + ← →', 'On a step\'s edge on the map: resize every step without its own width'],
   ]],
   ['Go to', [
     [as('map'), 'Dependency map'], [as('grid'), 'Grid'], [as('gantt'), 'Gantt'], [as('rel'), 'Releases'], [as('board'), 'Board'], [as('backlog'), 'Backlog'], [as('story'), 'Story map'], [as('metrics'), 'Metrics'],
+    [as('decisions'), 'Decision log (when it is on)'], [as('raid'), 'Risks & issues (when it is on)'], [as('report'), 'Status report (when it is on)'], [as('roadmap'), 'High-level roadmap (when it is on)'],
     [as('cal'), 'Calendar (signed in, when it is on)'], [as('poker'), 'Scrum poker (signed in, when it is on)'], [as('settings'), 'Settings'],
   ]],
   ['Items', [
