@@ -82,7 +82,7 @@ html.gtdrag,html.gtdrag *{cursor:cell!important}
 .gt td.ro{color:var(--mute)}
 /* A worked-out cell (#565): a corner mark, and a press opens what it comes from (.gsp). */
 .gt td.src{position:relative;cursor:cell}
-.gt td.src:not([data-k=check]):not(:empty)::after{content:"";position:absolute;top:0;right:0;border:3px solid;border-color:var(--mute) var(--mute) transparent transparent;opacity:.6}
+.gt td.src:not([data-k=check]):not(:empty)::after{content:"";position:absolute;top:0;right:0;border:3px solid;border-color:var(--mute-mark) var(--mute-mark) transparent transparent;opacity:.6}
 .gsp-a{position:absolute;inset:0}
 .menu.gsp{gap:var(--s2);width:min(var(--w-pop-max),calc(100vw - 16px));max-height:min(60vh,var(--radix-popover-content-available-height));overflow:auto;padding:var(--s3) var(--s4)}
 .gsp h2{margin:0;font-size:var(--t-md);font-weight:var(--w-medium);overflow:hidden;text-overflow:ellipsis}
@@ -282,12 +282,14 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .met-card{margin-top:var(--s4)}
 .vel .empty-state{max-width:var(--vel-w)}
 .met-todo{fill:var(--todo)}
-.met-doing{fill:var(--doing)}
-.met-blocked{fill:var(--red)}
-.met-done{fill:var(--ok)}
+.met-doing{fill:var(--doing-mark)}
+.met-blocked{fill:url(#met-stripe)}
+.met-red{fill:var(--red-mark)}
+.met-gap{fill:var(--bg)}
+.met-done{fill:var(--ok-mark)}
 .met-day{fill:transparent}
 @media(hover:hover){.met-day:hover{fill:var(--ink);fill-opacity:.08}}
-.met-pct{stroke:var(--mute);stroke-dasharray:4 4}
+.met-pct{stroke:var(--mute-mark);stroke-dasharray:4 4}
 .met-dot{fill:var(--accent);fill-opacity:.7;stroke:var(--bg)}
 .kn-n{margin-left:auto;font-size:var(--t-sm)}
 .kn-scroll{position:relative;display:flex;flex-direction:column;gap:var(--s3);overflow-x:auto;padding-bottom:var(--s2);scroll-snap-type:x proximity;scroll-padding:0 var(--s2)}
@@ -433,7 +435,7 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 .bk-name{display:flex;gap:var(--s3);flex:1;min-width:8em;align-self:stretch;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;align-items:center}
 .bk-name:focus-visible{outline:var(--focus);outline-offset:-2px;border-radius:var(--r-1)}
 .bk-name:hover .bk-tt{text-decoration:underline;text-underline-offset:2px}
-.bk-key{flex:none;min-width:4.5em;color:var(--mute);font-family:var(--mono);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.bk-key{flex:none;min-width:4.5em;color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
 .bk-tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bk-side{display:flex;align-items:center;gap:var(--s2);flex:none}
 /* The row's pickers: quiet until hovered, like a cell that turns into a control. */

@@ -71,6 +71,14 @@ export const ratio = (fg: string, bg: string[], theme: Theme) => {
   const g = bg.map(c => colour(c, theme)).reduce((under, top) => over(top, under));
   return contrast(over(colour(fg, theme), g), g);
 };
+/** APCA lightness contrast (0.1.9, W3 constants) of text `fg` on the grounds in `bg`, painted bottom first, in `theme`: unlike the
+ * WCAG ratio it says how well light text on a dark ground reads. */
+export function lc(fg: string, bg: string[], theme: Theme) {
+  const y = (c: Rgba) => { const v = 0.2126729 * c[0] ** 2.4 + 0.7151522 * c[1] ** 2.4 + 0.072175 * c[2] ** 2.4; return v < 0.022 ? v + (0.022 - v) ** 1.414 : v };
+  const g = bg.map(c => colour(c, theme)).reduce((under, top) => over(top, under)), T = y(over(colour(fg, theme), g)), B = y(g);
+  const s = 1.14 * (B > T ? B ** 0.56 - T ** 0.57 : T ** 0.62 - B ** 0.65);
+  return s < 0.1 ? 0 : (s - 0.027) * 100;
+}
 /** What a stylesheet's rule for exactly `selector` sets `prop` to. */
 export function decl(file: string, selector: string, prop: string) {
   for (const m of read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

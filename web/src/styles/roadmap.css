@@ -104,11 +104,11 @@
 .rm-rag.amber+.rm-ragl{fill:var(--onyel)}
 /* A marker's state, said by a glyph beside it as well as its colour. */
 .rm-gly{color:var(--mark);pointer-events:none}
-.rm-mk.late .rm-gly,.rm-mk.risk .rm-gly{color:var(--late)}
-.rm-mk:is(.reached,.decided) .rm-gly{color:var(--ok)}
+.rm-mk.late .rm-gly,.rm-mk.risk .rm-gly{color:var(--late-mark)}
+.rm-mk:is(.reached,.decided) .rm-gly{color:var(--ok-mark)}
 .rm-rag.amber{fill:var(--yel)}
-.rm-rag.green{fill:var(--ok)}
-.rm-bar.gone .rm-shape{fill:var(--pane);stroke:var(--mute);stroke-dasharray:4 3}
+.rm-rag.green{fill:var(--ok-mark)}
+.rm-bar.gone .rm-shape{fill:var(--pane);stroke:var(--mute-mark);stroke-dasharray:4 3}
 .rm-bar.gone .rm-bl.in{fill:var(--mute)}
 .rm-rz{fill:transparent;cursor:ew-resize}
 .rm-rzh{fill:transparent;cursor:ns-resize}
@@ -116,13 +116,13 @@
 .rm-mk .rm-sym{fill:var(--bg);stroke:var(--mark);stroke-width:2;stroke-linejoin:round}
 /* A star's points are thin: a lighter outline keeps them from closing up. */
 .rm-mk .rm-sym.rm-star{stroke-width:1.25}
-.rm-mk:is(.reached,.decided) .rm-sym{fill:var(--ok);stroke:var(--ok)}
-.rm-mk.late .rm-sym{fill:var(--late);stroke:var(--late)}
-.rm-mk.risk .rm-sym{stroke:var(--late);stroke-dasharray:3 2}
+.rm-mk:is(.reached,.decided) .rm-sym{fill:var(--ok-mark);stroke:var(--ok-mark)}
+.rm-mk.late .rm-sym{fill:var(--late-mark);stroke:var(--late-mark)}
+.rm-mk.risk .rm-sym{stroke:var(--late-mark);stroke-dasharray:3 2}
 .rm-mk.released .rm-sym{fill:var(--mark)}
 /* An open decision: yellow, with its clock glyph; a dashed outline broke up a shape this small. */
 .rm-mk.open .rm-sym{fill:var(--yel);stroke:var(--mark)}
-.rm-mk.gone .rm-sym{fill:var(--pane);stroke:var(--mute);stroke-dasharray:3 2}
+.rm-mk.gone .rm-sym{fill:var(--pane);stroke:var(--mute-mark);stroke-dasharray:3 2}
 /* A colour set by hand replaces the state's look; the state's glyph still says it. */
 .rm-mk.own .rm-sym{fill:var(--c);stroke:var(--c);stroke-dasharray:none}
 .rm-mk .f-outline .rm-sym{fill:var(--bg);stroke:var(--c);stroke-width:2}
@@ -166,7 +166,7 @@
 .rm-form>.field .hint{font-weight:var(--w-regular)}
 .rm-dates{display:flex;flex-wrap:wrap;gap:0 var(--s4)}
 .rm-gone{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s2) var(--s3);border-radius:var(--r-2);background:var(--pane);color:var(--ink)}
-.rm-gone .ico{color:var(--late)}
+.rm-gone .ico{color:var(--late-mark)}
 .rm-foot{flex-wrap:wrap;margin-top:var(--s4)}
 #rm-when span:last-child{color:var(--mute);font-weight:var(--w-regular)}
 .rm-ll{margin:var(--s3) 0}

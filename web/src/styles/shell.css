@@ -87,11 +87,11 @@
 .ttl:focus{border-color:var(--accent);outline:var(--focus);outline-offset:-1px}
 /* A long name ends in an ellipsis while not typed in; a refused one (#641) is marked as a field is. */
 .ttl:not(:focus){text-overflow:ellipsis}
-.ttl[aria-invalid=true]{border-color:var(--red);outline-color:var(--red)}
+.ttl[aria-invalid=true]{border-color:var(--red-mark);outline-color:var(--red-mark)}
 /* Save state: one dot left of History, in the state's colour; the words are its tooltip and accessible name. */
 .save{flex:none;display:grid;place-items:center;width:var(--ctl-sm);height:var(--ctl-sm);padding:0;border:0;border-radius:var(--r-full);background:none;cursor:pointer}
 .save[aria-expanded=true]{background:var(--hover)}@media(hover:hover){.save:hover{background:var(--hover)}}
-.save::before{content:'';width:8px;height:8px;border-radius:var(--r-full);background:var(--k,var(--mute))}
+.save::before{content:'';width:8px;height:8px;border-radius:var(--r-full);background:var(--k,var(--mute-mark))}
 .save.ok{--k:var(--ok)}.save.saving{--k:var(--doing)}.save.pend{--k:var(--todo)}.save.err{--k:var(--red)}.save.conflict{--k:var(--late)}
 /* Not by colour alone: unsaved is a ring, an error a "!" and a conflict a "↻", and both of those also say "Not saved". */
 .save.pend::before{background:none;box-shadow:inset 0 0 0 1.5px var(--k)}
@@ -131,8 +131,8 @@
 .acct-all,.acct-out{align-self:flex-start;margin-top:var(--s3)}
 .seg.thm{display:flex}.seg.thm>button{flex:1;justify-content:center}
 .conn{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-sm);color:var(--mute)}
-.conn .ico{color:var(--ok)}
-.conn.off .ico{color:var(--late)}
+.conn .ico{color:var(--ok-mark)}
+.conn.off .ico{color:var(--late-mark)}
 /* Settings page (#apd, #250): in place of the plan, one centered column (.setp-col) of sections (.apsec) split by
    rules, each heading with its scope on the right. .aprow is a short label column and its control; an Info button in the
    label holds any longer help. .ckf is a checkbox field: the box, then its label. */
@@ -226,8 +226,8 @@
 .ck.tgl::before{width:12px;height:12px;border-radius:var(--r-full);background:var(--edge);-webkit-mask:none;mask:none;transform:none;transition:transform var(--dur),background-color var(--dur)}
 .ck.tgl[data-state=checked]::before{background:var(--onfill);transform:translateX(14px)}
 /* Off, the track's edge and knob use --mute so the switch keeps 3:1 against the page in both themes (#514). */
-.ck.tgl:not([data-state=checked]){border-color:var(--mute)}
-.ck.tgl:not([data-state=checked])::before{background:var(--mute)}
+.ck.tgl:not([data-state=checked]){border-color:var(--mute-mark)}
+.ck.tgl:not([data-state=checked])::before{background:var(--mute-mark)}
 .chip>.ico{margin-right:var(--s1);vertical-align:-2px}
 .ckf .vkb{margin-left:var(--s2)}
 /* Settings > People & teams (#102, #428): tabs for People, Teams and Activity. People is a toolbar (search, Group by,
@@ -422,7 +422,7 @@
    Pressed: a soft tint and underline. */
 .smry{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);min-height:28px;font-size:var(--t-sm)}
 .pb{display:flex;align-items:stretch;gap:var(--s1);width:clamp(90px,8vw,140px);height:18px;flex:none}
-.pbs{position:relative;flex:1 1 0;min-width:6px;padding:0;border:0;border-radius:var(--r-1);background:none;cursor:pointer;--c:var(--mute)}
+.pbs{position:relative;flex:1 1 0;min-width:6px;padding:0;border:0;border-radius:var(--r-1);background:none;cursor:pointer;--c:var(--mute-mark)}
 .pbs::before{content:'';position:absolute;inset:6px 0;border-radius:var(--r-1);background:var(--c);transition:inset var(--dur)}
 /* Hit area: at least --ctl-xs (24px) tall, growing only up and down so it never covers a neighbour; a thin part stays
    narrow so the bar keeps its proportions. */
@@ -430,12 +430,14 @@
 @media(hover:hover){.pbs:hover::before{inset:4px 0}}
 .pbs[aria-pressed=true]::before{inset:3px 0;box-shadow:var(--ring-on)}
 .pb:has([aria-pressed=true]) .pbs:not([aria-pressed=true])::before{opacity:.35}
-.pbs.done{--c:var(--ok)}
-.pbs.doing{--c:var(--doing)}
+.pbs.done{--c:var(--ok-mark)}
+.pbs.doing{--c:var(--doing-mark)}
 .pbs.ready{--c:var(--yel)}
-.pbs.blocked{--c:var(--red)}
+.pbs.blocked{--c:var(--red-mark)}
 .pbs.waiting{--c:var(--todo)}
 .pbs.ready::before{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--onyel) 30%,transparent)}
+/* Blocked carries the no-entry bar of its dot, so it never depends on telling red from grey or green. */
+.pbs.blocked::before{background:linear-gradient(var(--onfill) 0 0) center/60% 2px no-repeat var(--c)}
 .pbs.waiting::before{background:repeating-linear-gradient(135deg,var(--c) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--c)}
 .pbs.ready[aria-pressed=true]::before,.pbs.waiting[aria-pressed=true]::before{box-shadow:var(--ring-on)}
 .ptx{white-space:nowrap;color:var(--mute)}
@@ -451,19 +453,18 @@
 .smd .chip.alert{margin:0;padding:var(--s1) var(--s3);min-height:var(--ctl-sm);justify-content:flex-start}
 .smd-p{margin:0;padding:var(--s1) var(--s3);color:var(--mute);font-size:var(--t-sm)}
 .smd .aok{margin:0;padding:var(--s2) var(--s3)}
-/* A problem: a dot and a count in its colour (--k), then plain words. */
-.chip.alert{display:inline-flex;align-items:center;max-width:none;min-height:var(--ctl-xs);padding:0 var(--s2);margin:0 calc(-1*var(--s2));border:0;border-radius:var(--r-1);background:none;color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-regular);line-height:1.2;cursor:pointer;--k:var(--red)}
+/* A problem: a dot (--km) and a count (--k) in its colour, then plain words. */
+.chip.alert{display:inline-flex;align-items:center;max-width:none;min-height:var(--ctl-xs);padding:0 var(--s2);margin:0 calc(-1*var(--s2));border:0;border-radius:var(--r-1);background:none;color:var(--ink);font-size:var(--t-sm);font-weight:var(--w-regular);line-height:1.2;cursor:pointer;--k:var(--red);--km:var(--red-mark)}
 .chip.alert>span{display:inline-flex;align-items:center;gap:var(--s2)}
 .chip.alert>.ico{margin-left:var(--s1);font-size:var(--ico-sm)}
-.chip.alert>span::before{content:'';flex:none;width:6px;height:6px;border-radius:var(--r-full);background:var(--k)}
+.chip.alert>span::before{content:'';flex:none;width:6px;height:6px;border-radius:var(--r-full);background:var(--km)}
 /* Quiet text; only the dot and the count take the problem's colour. */
 .chip.alert b{color:var(--k);font-weight:var(--w-bold);font-variant-numeric:tabular-nums}
 @media(hover:hover){.chip.alert:hover>span{text-decoration:underline;text-underline-offset:3px}}
 .chip.alert[aria-pressed=true]{background:color-mix(in srgb,var(--k) 10%,transparent)}
 .chip.alert[aria-pressed=true]>span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
-.chip.alert.a-late{--k:var(--late)}
-.chip.alert.a-risk{--k:var(--late)}
-.chip.alert.a-risk>span::before{background:none;box-shadow:inset 0 0 0 1.5px var(--k)}
+.chip.alert:is(.a-late,.a-risk){--k:var(--late);--km:var(--late-mark)}
+.chip.alert.a-risk>span::before{background:none;box-shadow:inset 0 0 0 1.5px var(--km)}
 .aok{display:inline-flex;align-items:center;gap:var(--s2);font-weight:var(--w-medium);color:var(--ok)}
 .smry .asof{display:none;color:var(--mute)}
 /* Baseline compare's summary bar (#335): one line under the toolbar while a version is compared. */

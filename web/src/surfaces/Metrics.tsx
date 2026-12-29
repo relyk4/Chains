@@ -134,6 +134,8 @@ function Cfd({ days, cfd }: { days: string[]; cfd: FlowCounts[] }) {
   return <figure className="vel-fig" ref={fig}>
     <svg className="vel-svg met-cfd-chart" width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="group"
       aria-label={last ? `Tasks by status at the end of each day; on the last day ${BCOLS.map(k => `${last[k]} ${BCOL_NAME[k].toLowerCase()}`).join(', ')}` : 'No days in the range'}>
+      {/* Blocked is striped too, as red and grey look alike to some. */}
+      <defs><pattern id="met-stripe" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect className="met-red" width="6" height="6" /><rect className="met-gap" width="1.5" height="6" /></pattern></defs>
       <Axis w={w} ticks={ticks} y={y} labels={days.map((d, i) => ({ x: x(i), t: monDay(d) }))} />
       {bands.map(b => <path key={b.k} className={'met-' + b.k} d={b.d} data-k={b.k} />)}
       <g {...marks.group}>{cfd.map((c, i) => <rect key={days[i]} className="met-day" x={x(i) - day / 2} y={y(top)} width={day} height={y(0) - y(top)}
