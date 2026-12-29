@@ -49,10 +49,10 @@ A plan has seven views of the same data. Switch between them at the top.
 - **Grid**: every item as a row, like a spreadsheet, to edit many at once.
 - **Gantt**: items as bars on a calendar, for the dates. A task's outline is
   its target dates and the fill its actual ones, so work that runs past its
-  target end shows at a glance. *By owner* or *By team*
+  target end shows at a glance. *View* > *By owner* or *By team*
   puts the tasks in a swimlane per owner or team. Lines join each milestone
   and external dependency to its tasks, orange where the dates conflict.
-  *Suggest dates* proposes dates for open tasks from their estimates, owners
+  *View* > *Suggest dates…* proposes dates for open tasks from their estimates, owners
   and dependencies.
 - **Releases**: what ships in each release, and whether it is on track. A
   release's page forecasts when it finishes at its recent pace.

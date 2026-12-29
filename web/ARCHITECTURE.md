@@ -83,7 +83,8 @@ web/
     ui/                 Dialog (the modal shell), Avatar, SearchField, cx (joins class names), Confirm (the question before a delete), form (a saving form's busy state and last row), menus (Radix patterns), controls (icon button, panel header, segmented
                         control, check row, date flag), fields (Select, Checkbox, NumberField), DateField (the date
                         picker), Tip (tooltips), Icon (the sprite), back (focus return), dnd (drag and drop to reorder)
-    surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs), Map (+ mapLayout, mapDrag,
+    surfaces/           one file per surface: Rail, Main (app bar, summary, toolbar, tabs; + ViewMenu, the toolbar's View, which holds
+                        each tab's options), Map (+ mapLayout, mapDrag,
                         qePlace), Timeline (+ TimelineLines, TimelinePick, tlConnect), Grid (+ gridNav, GridViews), Gantt, Releases, Board, Backlog (+ bkSection, bkRow, bkMove,
                         bkAdd, bkPickers), Editor (+ ItemEditor,
                         ReleaseEditor, PlanSettings, edparts), ItemPage (+ itemSections, ItemDetails, ItemActivity, ItemMap, itemLink), PanelEdge, History, Import (+ ImportPick), Find, Search

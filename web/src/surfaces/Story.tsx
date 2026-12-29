@@ -15,10 +15,10 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { taskState } from '../model/compute';
 import { editView, mutate, store, toast } from '../state/store';
-import { CheckRow, Count, IconButton, Segmented } from '../ui/controls';
+import { Count } from '../ui/controls';
 import { DragHandle, SortableGroup, SortableGroups, useSortableItem } from '../ui/dnd';
 import { Ico } from '../ui/Icon';
-import { Pop } from '../ui/menus';
+import { Check } from '../ui/menus';
 import { Empty, Meter } from '../ui/parts';
 import { openItem } from './QuickEdit';
 import { fcol } from './rowbits';
@@ -28,7 +28,7 @@ export function Story() {
   return <div id="smv" className="smv" hidden={!on} role="tabpanel" aria-labelledby="tab-story">{on ? <Body /> : null}</div>;
 }
 
-const SLICES = [{ v: 'rel', label: 'Releases' }, { v: 'sprint', label: 'Sprints' }] as const;
+const SLICES = [{ v: 'rel', label: 'Releases', tip: 'Rows group the tasks by release. Everyone who opens the plan sees it.' }, { v: 'sprint', label: 'Sprints', tip: 'Rows group the tasks by sprint. Everyone who opens the plan sees it.' }] as const;
 const sliceOf = (S: Plan): SmSlice => S.story?.slice ?? 'rel';
 /** The map as the page shows it now, for handlers. */
 export function current() {
@@ -77,6 +77,17 @@ const cardClick = (e: MouseEvent<HTMLButtonElement>) => openItem(e.currentTarget
 function setStory(p: { slice?: SmSlice | undefined; dense?: true | undefined }) {
   editView(S => { const v = normStory({ ...S.story, ...p }); if (v) S.story = v; else delete S.story });
 }
+/** The Story map's options, in the toolbar's View menu (#1085): what its rows are, and compact cards. Kept in the
+ * plan, so everyone who opens it sees the same. */
+export function StoryOpts() {
+  const { S } = usePlan(), slice = sliceOf(S), dense = !!S.story?.dense;
+  return <>
+    <p className="fh" aria-hidden="true">Slices</p>
+    {SLICES.map(o => <Check key={o.v} id={'sm-slice-' + o.v} checked={slice === o.v} tip={o.tip} onSelect={() => setStory({ slice: o.v })}>{o.label}</Check>)}
+    <p className="fh" aria-hidden="true">Cards</p>
+    <Check id="sm-dense" checked={dense} onSelect={() => setStory({ dense: dense ? undefined : true })}>Compact cards</Check>
+  </>;
+}
 
 /** The header and the slices scroll sideways together, whichever moved (a Tab onto a feature scrolls the header). */
 function follow(e: UIEvent<HTMLElement>) {
@@ -99,13 +110,6 @@ function Body() {
   return <>
     <div className="sm-bar">
       <span className="sm-sum">{`${total} ${total === 1 ? 'task' : 'tasks'} · ${done} done · ${M.cols.length} ${M.cols.length === 1 ? 'feature' : 'features'}`}</span>
-      <Pop id="sm-opts" className="menu sm-optm" label="Story map options"
-        trigger={<IconButton icon="settings" className="quiet sm" data-act="sm-opts" label="Story map options" tip="Slices and density" />}>
-        <p className="fh" id="sm-slice-h">Slices</p>
-        <Segmented choices={SLICES} value={slice} attr="data-slice" aria-labelledby="sm-slice-h" onPick={v => setStory({ slice: v })} />
-        <p className="fn">Rows group the tasks by release or by sprint. Everyone who opens the plan sees it.</p>
-        <CheckRow cls="ckf sm-dense" checked={dense} onChange={on => setStory({ dense: on || undefined })} inner={<span>Compact cards</span>} />
-      </Pop>
     </div>
     <SortableGroups groups={groups} onMove={onMove} aim name={id => C.map[id]?.name || 'Untitled'} groupName={cellName}
       overlay={id => <div className="drag-card"><Ico n="grip" />{C.map[id]?.name || 'Untitled'}</div>}>

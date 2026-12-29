@@ -31,7 +31,6 @@ import { Ico } from '../ui/Icon';
 import { Fcs, fcol, featDone, featLate, featRisk, KindGlyph, rowLbl } from './rowbits';
 import { compared } from '../state/baseline';
 import { XrefFlag } from './Xref';
-import { SuggestDates } from './Schedule';
 import { useRows, type RowList } from '../ui/useRows';
 import { shownRows } from '../state/shownRows';
 import { hsFit } from '../state/hscroll';
@@ -42,10 +41,6 @@ export const tl = { reset: true };
 const drawn: { geo: { lo: number; ppd: number; RH2: number; ids: string[] } | null } = { geo: null };
 
 const SEC = { msh: 'Milestones', exth: 'External items' } as const;
-// Gantt swimlanes (#399): the plan's breakdown, or a lane of tasks per owner or team.
-const LANES = [{ v: 'none', label: 'Breakdown', tip: 'Rows under their objectives and features' }, { v: 'owner', label: 'By owner', tip: 'A swimlane of tasks per owner' },
-  { v: 'team', label: 'By team', tip: 'A swimlane of tasks per team (the Team field)' }] as const;
-
 /** What the timeline will draw: rows, date range and sizes, without drawing it. body: the map's chosen box height. */
 export const tlLayout = (S: Plan, C: Computed, rows: Row[], W: number, LW: number, full: boolean, body?: TlBody) => tlGeometry(S, C, rows, W, LW, full, TLA_H, body);
 
@@ -164,7 +159,7 @@ function onClick(e: MouseEvent) {
   const g = tg.closest<HTMLElement>('[data-gtog]');
   if (g) { e.stopPropagation(); const id = g.dataset.gtog!, c = store.get().v.gCol; setGCol(c.includes(id) ? c.filter(x => x !== id) : [...c, id]); return }
   const b = tg.closest<HTMLElement>('[data-tl]');
-  if (b) { const a = b.dataset.tl!; editView(S => { if (a === 'toggle') { S.tl.open = !S.tl.open; tl.reset = true } else if (a === 'only') S.tl.only = !S.tl.only; else if (a.startsWith('l-')) { if (a === 'l-none') delete S.tl.lanes; else S.tl.lanes = a === 'l-team' ? 'team' : 'owner' } else { S.tl.zoom = a.slice(2); tl.reset = true } }); return }
+  if (b) { const a = b.dataset.tl!; editView(S => { if (a === 'toggle') { S.tl.open = !S.tl.open; tl.reset = true } else if (a === 'only') S.tl.only = !S.tl.only; else { S.tl.zoom = a.slice(2); tl.reset = true } }); return }
   const el = tg.closest<HTMLElement>('[data-id]');
   if (el) { e.stopPropagation(); if (e.shiftKey) mselToggle(el.dataset.id!); else if (isMark(el) && !e.metaKey && !e.ctrlKey) pickMark(el.dataset.id!); else openItem(el.dataset.id!, { full: e.metaKey || e.ctrlKey, el, toggle: true }) }
 }
@@ -203,8 +198,8 @@ function Head({ S, full, range, open }: { S: Plan; full: boolean; range: string;
   return <div className={full ? 'tlh full' : 'tlh'}>
     {full ? null : <button className="car" data-tl="toggle" aria-expanded={t.open} aria-label={`${t.open ? 'Collapse' : 'Expand'} timeline`} data-tip={t.open ? 'Collapse the timeline' : 'Expand the timeline'}><Ico n={t.open ? 'chev-down' : 'chev-right'} /></button>}
     <b>{full ? 'Gantt' : 'Timeline'}</b><span className="muted">{range}</span>
-    {open ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated<span className="tl-w">{' items only'}</span></button>
-      {full ? <Segmented aria-label="Swimlanes" id="tl-lanes" attr="data-tl" data={k => 'l-' + k} value={t.lanes ?? 'none'} choices={LANES} /> : null}{full ? <SuggestDates /> : null}</> : null}
+    {/* The Gantt's scale, dated items only, swimlanes and Suggest dates are in the toolbar's View menu (#1085). */}
+    {open && !full ? <><span className="tlsp"></span><Segmented aria-label="Timeline scale" attr="data-tl" data={k => 'z-' + k} value={t.zoom} choices={Object.entries(ZO).map(([k, o]) => ({ v: k, label: o.label }))} /><button className="btn sm" data-tl="only" aria-pressed={t.only}>Dated<span className="tl-w">{' items only'}</span></button></> : null}
   </div>;
 }
 

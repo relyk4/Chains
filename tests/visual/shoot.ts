@@ -167,6 +167,10 @@ const STATES: State[] = [
   { name: 'shell' },
   { name: 'rail', run: press('#rail-tg') },
   menu('menu-more', '#more-btn', '#more'), menu('menu-view', '#vw-btn', '#vwl'), menu('menu-add', '#add-btn', '#add'), menu('menu-filter', '#flt-btn', '#flt'),
+  // View holds the options of the tab that shows (#1085), and on the Grid its Filter is in the toolbar. On a build from
+  // before that, where View is off on a tab or the Grid's Filter is on its own line, the tab shows with no menu open.
+  ...['grid', 'gantt', 'rel', 'board', 'backlog', 'story', 'metrics'].map((v): State => ({ name: 'menu-view-' + v, run: async p => { await view(v)(p); if (await p.$('#vw-btn:not([disabled])')) { await p.click('#vw-btn'); await p.waitForSelector('#vwl') } await p.waitForTimeout(150) } })),
+  { name: 'menu-filter-grid', run: async p => { await view('grid')(p); if (await p.$('.tools #gvf-btn')) { await p.click('#gvf-btn'); await p.waitForSelector('#gvf') } await p.waitForTimeout(150) } },
   // The sidebar's own menus: under 900px the sidebar is a drawer, opened first.
   ...([['menu-export', '#export-btn', '#export'], ['menu-account', '#acct-btn', '#acct']] as const).map(([name, btn, pop]): State =>
     ({ name, run: async p => { if ((p.viewportSize()?.width || 0) < 900) await press('#rail-tg')(p); await p.click(btn); await p.waitForSelector(pop); await p.waitForTimeout(150) } })),

@@ -29,6 +29,12 @@ Jira. The [README](../README.md) has the short tour.
   the plan. Back and Forward save what you are typing, as clicking elsewhere does; a form you have changed stays
   open until you save or cancel it. An address for a plan that was deleted or isn't shared with you, or for a page that is turned off, says
   so and shows the nearest page. A poker session and a retro board keep their invite links as their address.
+- **Filter and View**: on every tab of a plan, *Filter* and *View* sit at the same place at the top right. *Filter*
+  narrows what shows; on the Grid it is the Grid view's own filter, saved with the view. *View* holds the options of
+  the tab you are on: lines and rows on the map, the scale and swimlanes on the Gantt, swimlanes and columns on the
+  Board, the sections on the Backlog, the slices on the Story map, the range and team on Metrics. Where there is
+  nothing to filter (Releases, Metrics and the plan's Decision log, Risks & issues, Status report and roadmap),
+  *Filter* is greyed out and its tooltip says why.
 - **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says
@@ -618,7 +624,7 @@ points are done.
 - **+ Add** in a cell (shown when you point at it) adds a task to that
   feature and slice.
 - Click a card or a feature to open it.
-- The gear above the map picks the slices (*Releases* or *Sprints*) and
+- The toolbar's *View* picks the slices (*Releases* or *Sprints*) and
   *Compact cards*, which leave out the owner line. Everyone who opens the
   plan sees the same choice.
 
@@ -724,7 +730,8 @@ Objectives, features, milestones and external items aren't cards.
   sprint running today when the plan's team has sprints on the Calendar, and
   on all of them otherwise. The *Filter* (status, owner, team, My work)
   applies here too.
-- **Swimlanes** split the board into a row per owner, feature or objective.
+- **Swimlanes** (the toolbar's *View*) split the board into a row per owner, feature or objective.
+  *View* also brings back a hidden column, adds a column and opens *Edit statuses…*.
 - **WIP limit**: a column's ⋯ button sets how many tasks it should hold. Its
   count turns orange when there are more. Swimlanes and WIP limits are kept
   with the plan for everyone, like the open view, without a new version.
@@ -909,8 +916,8 @@ item, and nothing is kept in the plan.
 the plan's tasks. It's worked out from the plan's History, so it covers what
 happened since History began.
 
-- **Range** picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
-  of the plan team's sprints to another. **Team** narrows it to the tasks of
+- **Range**, in the toolbar's *View*, picks the last 4, 12 or 26 weeks, or *Sprints…* to go from one
+  of the plan team's sprints to another. **Team**, beside it, narrows it to the tasks of
   one team, using the *Team* field under each task's *Details* in the editor;
   it shows once some task has a team. The plan's *Filter* (status,
   owner, My work) doesn't apply here: Metrics always counts every task.

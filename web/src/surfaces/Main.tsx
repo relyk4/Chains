@@ -11,10 +11,11 @@ import { Gantt } from './Gantt';
 import { startTour } from './newsGo';
 import { useNews } from './newsMine';
 import { Grid } from './Grid';
-import { GridViewBar } from './GridViews';
+import { GridFilter, GridViewBar } from './GridViews';
+import { ScheduleHost } from './Schedule';
+import { ViewMenu } from './ViewMenu';
 import { useGridView } from '../state/gridViews';
 import { FieldsHost } from './CustomFields';
-import { openFind } from './Find';
 import { TypeHost } from './TypeDialog';
 import { StatusesHost } from './Statuses';
 import { Releases } from './Releases';
@@ -38,12 +39,12 @@ import { SprintFilter, WhoFilter } from './WhoFilter';
 import type { Computed, Flt, Plan, View, Who } from '../model/types';
 import { people, type Team } from '../state/team';
 import { mayDelete } from '../model/mayDelete';
-import { addHome, addItem, addRel, collapseFeatures, expandAll, setFull, toggleFocus, unnudge, zoomBy, zoomTo } from '../state/actions';
+import { addHome, addItem, addRel, setFull, toggleFocus, zoomBy, zoomTo } from '../state/actions';
 import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { AccessDialog, ViewOnlyBadge } from './Access';
 import { planDelAsk } from './DeletePlan';
 import { ScenarioBar, ScenariosDialog } from './Scenarios';
-import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, restorePlan, setLines, setPrioRows, setTags, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
+import { archivePlan, beginEdit, canManage, clearFlt, store, canUndo, dismissNote, duplicatePlan, setFlt, restorePlan, setPrioRows, setView, soft, toast, undo, ZMAX, ZMIN } from '../state/store';
 import { PLAN_NAME_MAX } from '../../../shared/plan';
 import { CheckRow, Count, IconButton, Segmented, ZoomButtons } from '../ui/controls';
 import { Ico } from '../ui/Icon';
@@ -233,9 +234,8 @@ function Filter({ C, tab }: { C: Computed; tab: Tab }) {
   const flt = liveFlt(S, useStore(s => s.v.flt));
   const ooOn = useStore(s => !!s.ownerOut?.on && s.plan.S.ownerOut !== false), who = useStore(s => s.who), n = fltN(flt, ooOn, who), on = n > 0;
   const pick = (p: string) => { if (p === 'all') { clearFlt(); return } const f = { ...flt }; delete f.stuck; setFlt(p === 'done' ? { ...f, hide: ['done'] } : { ...f, hide: ['ready', 'doing', 'done'], stuck: true }) };
-  // On the Grid the view's Filter menu holds the status filter too (decision 101), so this one steps aside there.
-  // The Grid has its own Filter menu (decision 101), so this one is left out there rather than shown off beside it
-  // (decision 173's one exception, #535); on Releases and Metrics it stays, off, saying why.
+  // On the Grid the Grid view's own Filter (decision 101), which holds the status filter too, takes this one's place
+  // in the toolbar (GridFilter, decision 296); on Releases and Metrics this one stays, off, saying why.
   const own = tab === 'grid', rv = tab === 'rel' || tab === 'metrics' || isPage(tab);
   const tip = rv ? `Filter doesn't apply to ${VNAME[tab]}` : 'Show or hide tasks by status, owner or sprint';
   return <Pop id="flt" className="menu fl" label="Filter"
@@ -269,10 +269,9 @@ const ROWS = [
 ] as const;
 
 function Toolbar({ C, tab }: { C: Computed; tab: Tab }) {
-  const view = tab, pg = isPage(tab), prioRows = useStore(s => s.v.prioRows), sel = useStore(s => s.v.sel), critOn = useStore(s => s.v.critOn);
-  const linesOn = useStore(s => s.v.linesOn), tagsOn = useStore(s => s.v.tagsOn), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full);
-  const v = { view, prioRows, sel, critOn, linesOn, tagsOn, mapZ, full };
-  const edit = useCanEdit();
+  const view = tab, pg = isPage(tab), prioRows = useStore(s => s.v.prioRows), sel = useStore(s => s.v.sel), mapZ = useStore(s => s.v.mapZ), full = useStore(s => s.v.full), viewNow = useStore(s => s.v.view);
+  const v = { view, prioRows, sel, mapZ, full };
+  const edit = useCanEdit(), map = v.view === 'map';
   // Sticky stack: the app bar at the top (--ab, AppBarStart), the toolbar under it, and what sticks on the page under both
   // (--stk). Measured, so they stack without gaps at any zoom and in full screen (the app bar measures 0 there).
   const bar = useRef<HTMLDivElement>(null);
@@ -281,36 +280,21 @@ function Toolbar({ C, tab }: { C: Computed; tab: Tab }) {
     const ro = new ResizeObserver(set); ro.observe(tb); if (ab) ro.observe(ab); set();
     return () => ro.disconnect();
   }, []);
-  const rv = pg || v.view === 'rel' || v.view === 'board' || v.view === 'backlog' || v.view === 'metrics' || v.view === 'story', map = v.view === 'map', pr = map && v.prioRows, prT = pr ? 'Priority rows have no objectives or features to expand or collapse' : undefined;
   const home = (t: 'feat' | 'task') => addHome(C, v.sel, t);
   const addSub = (t: 'feat' | 'task', need: string) => { const h = home(t); return h ? `In ${C.lbl[h.id]} ${h.name || 'Untitled'}` : `Add ${need} first` };
   // The tools keep one order on every view, pinned right: Rows (map), Filter, View, zoom (map), then Add, Undo, Legend
-  // and Full screen at fixed places from the right end. One that doesn't apply to a view is off and says why: on the
-  // plan's own pages that is every one but Undo (what such a page adds is on its own line, under the toolbar). A phone has no
-  // room for a row of them, so there only Undo shows (styles/logs.css).
+  // and Full screen at fixed places from the right end. View holds the options of whichever tab shows (ViewMenu.tsx,
+  // decision 296), so it is on for all eight. One that doesn't apply is off and says why: Filter on Releases and
+  // Metrics, and on the plan's own pages every one but Undo (what such a page adds is on its own line, under the toolbar).
+  // A phone has no room for a row of them, so there only Undo shows (styles/logs.css).
   return <div className="toolbar" role="toolbar" aria-label="Plan tools" ref={bar}>
     <Tabs tab={tab} />
     <div className="tools">
       <Segmented id="rows-sw" aria-label="Rows" hidden={!map} attr="data-rows" value={v.prioRows ? 'prio' : 'tree'} onPick={r => { if ((r === 'prio') !== v.prioRows) setPrioRows(r === 'prio') }} choices={ROWS} />
       <span className="tsep" id="rows-sep" hidden={!map}></span>
       <Filter C={C} tab={tab} />
-      <Menu id="vwl" label="View options" trigger={<Tip tip={rv ? `View options don't apply to ${VNAME[v.view]}` : 'View options: lines, tags, rows and what to show'} wrap={rv}><button className="btn quiet" id="vw-btn" disabled={rv}><Ico n="view" /><span className="tbl">View</span><Ico n="chev-down" c="cv" /></button></Tip>}>
-        <p className="fh" aria-hidden="true">Rows</p>
-        <Item id="exp" disabled={rv || pr} tip={prT} onSelect={expandAll}><Ico n="unfold" />Expand all</Item>
-        <Item id="col" disabled={rv || pr} tip={prT} onSelect={collapseFeatures}><Ico n="fold" />Collapse features</Item>
-        <p className="fh" aria-hidden="true">Lines</p>
-        <Check id="crit" checked={v.critOn} disabled={rv} onSelect={() => setView({ critOn: !v.critOn })}>Critical path</Check>
-        <Check id="lines" checked={v.linesOn} disabled={!map} tip={withKey('Dependency lines', 'lines')} onSelect={() => setLines(!v.linesOn)}>Dependency lines<kbd className="vkb">L</kbd></Check>
-        <Check id="tags" checked={v.tagsOn} disabled={rv || !v.linesOn} tip={v.linesOn ? '' : 'Turn on Dependency lines to see link tags'} onSelect={() => setTags(!v.tagsOn)}>Link tags<kbd className="vkb">T</kbd></Check>
-        <Item id="unnudge" disabled={rv} onSelect={unnudge}><Ico n="reset" />Reset line positions</Item>
-        {/* On phones the map's zoom buttons give their toolbar room to these items (styles/responsive.css). */}
-        {map ? <><p className="fh vw-zm" aria-hidden="true">Zoom</p>
-          <Item id="vw-zm-in" className="vw-zm" disabled={v.mapZ >= ZMAX - 1e-3} onSelect={() => zoomBy(1)}><Ico n="zoom-in" />Zoom in</Item>
-          <Item id="vw-zm-out" className="vw-zm" disabled={v.mapZ <= ZMIN + 1e-3} onSelect={() => zoomBy(-1)}><Ico n="zoom-out" />Zoom out</Item>
-          <Item id="vw-zm-0" className="vw-zm" onSelect={() => zoomTo(1)}><Ico n="reset" />{`Reset zoom (${Math.round(v.mapZ * 100)}%)`}</Item></> : null}
-        <Sep />
-        <Item id="vw-find" onSelect={openFind}><Ico n="search" />Find an item<kbd className="vkb">{KEY.find}</kbd></Item>
-      </Menu>
+      {tab === 'grid' ? <GridFilter /> : null}
+      <ViewMenu view={viewNow} off={pg ? VNAME[tab] : undefined} />
       <ZoomButtons className="zmg" id="zm-grp" aria-label="Map zoom" hidden={!map} ids={['zm-out', 'zm-0', 'zm-in']} z={v.mapZ} min={ZMIN} max={ZMAX} onStep={zoomBy} onReset={() => zoomTo(1)}
         tips={[`Zoom out. Or hold ${kl('Mod')} and scroll over the map, or pinch.`, 'Map zoom. Click to reset to 100%', `Zoom in. Or hold ${kl('Mod')} and scroll over the map, or pinch.`]} />
       {edit ? <><span className="tsep"></span>
@@ -409,6 +393,6 @@ export function Main({ page }: { page: 'plan' | PlanPage }) {
       </div>
     </div>
     <FieldsHost S={S} /><TypeHost S={S} />
-    <StatusesHost S={S} />
+    <StatusesHost S={S} /><ScheduleHost />
   </main>;
 }

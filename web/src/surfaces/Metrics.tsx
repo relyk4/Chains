@@ -12,6 +12,7 @@ import { ownKey, planTeams } from '../model/compute';
 import { cumulativeFlow, dayRange, daysBetween, flowTasks, percentile, perWeek, throughput, type FlowCounts, type FlowTask, type FlowWeek } from '../model/flow';
 import type { Item } from '../model/types';
 import { usePlanHistory, type PlanRef } from '../state/burndown';
+import { cell } from '../state/cell';
 import { usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { Axis, FRAME, scale } from '../ui/chartAxis';
@@ -39,32 +40,52 @@ function rangeOf(r: number | [{ start: string } | undefined, { end: string } | u
   return a && b ? [a.start, b.end < day ? b.end : day] : [isoDay(dayNum(day)! - 12 * 7 + 1), day];
 }
 
-function Body() {
-  const { S } = usePlan(), log = usePlanHistory(0), got = log.data, cal = calNames.use(), day = today();
-  const [range, setRange] = useState<string>('12'), [team, setTeam] = useState(ALL), [time, setTime] = useState<Time>('cycle');
-  const names = (cal?.list ?? []).filter(s => stateOf(s, day) !== 'planned').map(s => s.name);
-  const [from, setFrom] = useState(''), [to, setTo] = useState('');
-  const sf = names.includes(from) ? from : names[Math.max(0, names.length - 3)] ?? '', st = names.indexOf(to) >= Math.max(0, names.indexOf(sf)) ? to : names[names.length - 1] ?? '';
+/** What the page shows: the range (a number of weeks, or 'sprints' with the two sprints) and the team. Picked in the
+ * toolbar's View menu (#1085), so it lives outside the page; it lasts while this browser tab does. */
+const picked = cell({ range: '12', team: ALL, from: '', to: '' });
+const pick = (p: Partial<ReturnType<typeof picked.get>>) => picked.set({ ...picked.get(), ...p });
+/** The picks, made to fit the open plan: its sprints and its teams. */
+function usePicked() {
+  const { S } = usePlan(), cal = calNames.use(), day = today(), p = picked.use();
+  const names = (cal?.list ?? []).filter(s => stateOf(s, day) !== 'planned').map(s => s.name), range = p.range === 'sprints' && !names.length ? '12' : p.range;
+  const sf = names.includes(p.from) ? p.from : names[Math.max(0, names.length - 3)] ?? '', st = names.indexOf(p.to) >= Math.max(0, names.indexOf(sf)) ? p.to : names[names.length - 1] ?? '';
   const [start, end] = rangeOf(range === 'sprints' ? [cal?.spans[sf], cal?.spans[st]] : +range, day);
   const teams = useMemo(() => planTeams(S.items.filter(n => n.type === 'task')), [S.items]);
+  const team = teams.length && (p.team === NONE || teams.some(t => t.key === p.team)) ? p.team : ALL;
+  const rangeOpts = [...WEEKS.map(w => ({ v: String(w), l: `Last ${w} weeks` })), ...(names.length ? [{ v: 'sprints', l: 'Sprints…' }] : [])];
+  const teamOpts = [{ v: ALL, l: 'All teams' }, ...teams.map(t => ({ v: t.key, l: t.name })), { v: NONE, l: 'No team' }];
+  return { cal, day, names, range, sf, st, start, end, teams, team, rangeOpts, teamOpts };
+}
+
+/** The Metrics page's options, in the toolbar's View menu (#1085): the range and the team. */
+export function MetricsOpts() {
+  const { cal, names, range, sf, st, teams, team, rangeOpts, teamOpts } = usePicked(), sprintOpts = names.map(n => ({ v: n, l: cal?.titles[n] ?? n }));
+  return <>
+    <label className="kn-f"><span>Range</span><Select id="met-range" aria-label="Range" value={range} options={rangeOpts} onChange={v => pick({ range: v })} /></label>
+    {range === 'sprints' ? <>
+      <label className="kn-f"><span>From</span><Select id="met-from" aria-label="From sprint" value={sf} options={sprintOpts} onChange={v => pick({ from: v })} /></label>
+      <label className="kn-f"><span>To</span><Select id="met-to" aria-label="To sprint" value={st} options={sprintOpts.filter(o => names.indexOf(o.v) >= names.indexOf(sf))} onChange={v => pick({ to: v })} /></label>
+    </> : null}
+    {teams.length ? <label className="kn-f"><span>Team</span><Select id="met-team" aria-label="Team" value={team} onChange={v => pick({ team: v })} options={teamOpts} /></label> : null}
+  </>;
+}
+
+function Body() {
+  const { S } = usePlan(), log = usePlanHistory(0), got = log.data, [time, setTime] = useState<Time>('cycle');
+  const { cal, day, range, sf, st, start, end, team, rangeOpts, teamOpts } = usePicked();
   const keep = useMemo(() => (team === ALL ? () => true : (s: { team: string }) => ownKey(s.team) === (team === NONE ? '' : team)), [team]);
+  const name = (opts: { v: string; l: string }[], v: string) => opts.find(o => o.v === v)?.l ?? '';
+  // What View is set to, said on the page, since its pickers are a click away.
+  const what = (range === 'sprints' ? sf === st ? cal?.titles[sf] ?? sf : `${cal?.titles[sf] ?? sf} to ${cal?.titles[st] ?? st}` : name(rangeOpts, range)) + (team === ALL ? '' : ' · ' + name(teamOpts, team));
   const m = useMemo(() => {
     if (!got) return null;
     const days = dayRange(start, end), cfd = cumulativeFlow(S.items, got.rows, days, localStart, keep, got.base);
     const done = flowTasks(S.items, got.rows).filter(t => { const d = localDay(t.done); return keep(t) && d >= start && d <= end });
     return { days, cfd, done };
   }, [got, S.items, start, end, keep]);
-  const rangeOpts = [...WEEKS.map(w => ({ v: String(w), l: `Last ${w} weeks` })), ...(names.length ? [{ v: 'sprints', l: 'Sprints…' }] : [])];
-  const sprintOpts = names.map(n => ({ v: n, l: cal?.titles[n] ?? n }));
   return <section className="met" aria-label="Metrics">
     <Toolbar className="met-bar" label="Metrics range">
-      <label className="kn-f"><span>Range</span><Select id="met-range" aria-label="Range" value={range} options={rangeOpts} onChange={setRange} /></label>
-      {range === 'sprints' ? <>
-        <label className="kn-f"><span>From</span><Select id="met-from" aria-label="From sprint" value={sf} options={sprintOpts} onChange={setFrom} /></label>
-        <label className="kn-f"><span>To</span><Select id="met-to" aria-label="To sprint" value={st} options={sprintOpts.filter(o => names.indexOf(o.v) >= names.indexOf(sf))} onChange={setTo} /></label>
-      </> : null}
-      {teams.length ? <label className="kn-f"><span>Team</span><Select id="met-team" aria-label="Team" value={team} onChange={setTeam}
-        options={[{ v: ALL, l: 'All teams' }, ...teams.map(t => ({ v: t.key, l: t.name })), { v: NONE, l: 'No team' }]} /></label> : null}
+      <span className="hint" id="met-what">{what}</span>
       <span className="grow"></span>
       <span className="hint" id="met-span">{dayPair(start, end).join(' – ')}</span>
     </Toolbar>

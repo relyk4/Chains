@@ -559,7 +559,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#zm-grp').hidden && !$('#lgd-btn').hidden && !$('#ganttv').hidden && $('#board').hidden && $('#tab-gantt').getAttribute('aria-selected') === 'true' && $('#tab-gantt').tabIndex === 0 && $('#tab-map').tabIndex === -1, 'Gantt shows its panel; map zoom hides off the map; the legend stays');
     $('#tab-gantt').focus(); key('ArrowRight'); await settle();
     ok(!$('#relv').hidden && d.activeElement === $('#tab-rel'), 'arrow keys move along the view tabs and show the view');
-    ok($('#flt-btn').disabled && $('#vw-btn').disabled && !$('#flt-btn').hidden && $('#rows-sw').hidden, 'Filter and View stay in place but are off on Releases, where they do not apply; Rows is the map\'s');
+    ok($('#flt-btn').disabled && !$('#flt-btn').hidden && !$('#vw-btn').disabled && $('#rows-sw').hidden, 'Filter stays in place but is off on Releases, where there is nothing to filter; View is on for every tab (#1085); Rows is the map\'s');
     $('.tabs [data-view=map]').click(); await settle();
     ok(!$('#zm-grp').hidden && !$('#flt-btn').disabled && !$('#vw-btn').disabled && !$('#rows-sw').hidden, 'and come back on the map')}
   $('#fs-btn').click(); await settle();
@@ -761,9 +761,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   $('#dr [data-act=close]').click(); await settle();
   $('#relv [data-act=rel-back]')?.click();
   $('[data-view=rel]').click(); await settle();
-  ok($('#flt-btn').disabled && $('#vw-btn').disabled, 'Filter and View are off on Releases, where they do not apply');
+  ok($('#flt-btn').disabled && !$('#vw-btn').disabled, 'Filter is off on Releases, where there is nothing to filter; View stays on');
   $('[data-view=map]').click(); await settle();
-  ok(!$('#flt-btn').disabled && !$('#vw-btn').disabled, 'and come back on the map');
+  ok(!$('#flt-btn').disabled && !$('#vw-btn').disabled, 'and Filter comes back on the map');
 
   // "+" on objective and feature rows; Add > Task and Feature go under the selection
   {const lc = r => r.querySelector('.cd').textContent, feat = $$('#grid .lr.feat')[1], fc = lc(feat), bars0 = $$('#grid .b').length;

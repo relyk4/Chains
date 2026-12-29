@@ -280,6 +280,9 @@ html.gcdrag,html.gcdrag *{cursor:grabbing!important;user-select:none}
 /* Metrics (#383): the range bar, then one card per chart, the charts drawn like Velocity's. */
 .metv{display:flex;flex-direction:column}
 .met-bar{max-width:var(--vel-w)}
+/* The View menu as a panel of pickers (Metrics, #1085): one labelled picker per line, the pickers in a column. */
+.vw-form{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3)}
+.vw-form .kn-f{justify-content:space-between}
 .met-card{margin-top:var(--s4)}
 .vel .empty-state{max-width:var(--vel-w)}
 .met-todo{fill:var(--todo)}
@@ -508,8 +511,6 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 .smv{display:flex;flex-direction:column;gap:var(--s3);padding-top:var(--s3)}
 .sm-bar{display:flex;align-items:center;gap:var(--s3)}
 .sm-sum{margin-right:auto;color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
-.sm-optm{display:flex;flex-direction:column;gap:var(--s2);max-width:20em;padding:var(--s3)}
-.sm-optm .fn{margin:0}
 /* The two header rows are their own box, kept in step sideways (Story.tsx), so they stay under the toolbar while the page scrolls. */
 .sm-hd,.sm-scroll{display:grid;grid-template-columns:var(--sm-rh) repeat(var(--sm-cols),minmax(var(--sm-col),1fr));border:1px solid var(--hair);background:var(--pane)}
 .sm-hd{position:sticky;top:var(--stk,0px);z-index:calc(var(--z-lift) + 1);overflow:hidden;border-bottom:0;border-radius:var(--r-3) var(--r-3) 0 0}

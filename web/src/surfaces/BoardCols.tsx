@@ -8,16 +8,16 @@ import { nid } from '../model/core';
 import { MAX_ST, setStatuses, ST_CATS, ST_NAME, statuses, stDupName, stMissingCat, stUsed, type PStatus, type StCat } from '../model/statuses';
 import type { Plan } from '../model/types';
 import { cell } from '../state/cell';
-import { useCanEdit } from '../state/hooks';
+import { useCanEdit, usePlan } from '../state/hooks';
 import { EditOnly } from './edparts';
 import { editView, mutate, store } from '../state/store';
 import { PAL, palCss, palNow } from '../styles/palette';
-import { Count, IconButton } from '../ui/controls';
+import { Count } from '../ui/controls';
 import { DialogShell } from '../ui/Dialog';
 import { DragHandle, useSortableItem } from '../ui/dnd';
 import { NumberField, Select } from '../ui/fields';
 import { Ico } from '../ui/Icon';
-import { Check, Item, Menu, Sep } from '../ui/menus';
+import { Check, Item, Sep } from '../ui/menus';
 import { RowMenu } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { openStatuses } from './Statuses';
@@ -89,10 +89,11 @@ function ColMenu({ st, i, last, why }: { st: PStatus; i: number; last: boolean; 
   </RowMenu>;
 }
 
-/** The Board options menu in the bar: swimlanes, hidden columns to show again, adding a column, the statuses. */
-export function BoardMenu({ S, by }: { S: Plan; by: BLanes }) {
-  const edit = useCanEdit(), hid = statuses(S).filter(s => S.board?.hidden?.includes(s.id));
-  return <Menu id="kn-opts" label="Board options" trigger={<IconButton icon="settings" id="kn-opts-btn" className="quiet" label="Board options" tip="Swimlanes and columns" />}>
+/** The Board's options, in the toolbar's View menu (#1085): swimlanes, hidden columns to show again, adding a column,
+ * the statuses. */
+export function BoardOpts() {
+  const { S } = usePlan(), edit = useCanEdit(), by: BLanes = S.board?.lanes ?? 'none', hid = statuses(S).filter(s => S.board?.hidden?.includes(s.id));
+  return <>
     <p className="fh" role="presentation">Swimlanes</p>
     {LANES.map(o => <Check key={o.v} id={'kn-ln-' + o.v} checked={by === o.v} onSelect={() => setLanes(o.v)}>{o.l}</Check>)}
     {hid.length ? <><Sep /><p className="fh" role="presentation">Hidden columns</p>
@@ -100,7 +101,7 @@ export function BoardMenu({ S, by }: { S: Plan; by: BLanes }) {
     {edit ? <><Sep />
       <Item id="kn-add" disabled={statuses(S).length >= MAX_ST} onSelect={() => addCol(null)}><Ico n="plus" />Add column…</Item>
       <Item data-act="statuses" onSelect={openStatuses}><Ico n="list-checks" />Edit statuses…</Item></> : null}
-  </Menu>;
+  </>;
 }
 
 /** Mounted with the Board: the Column settings dialog while open. */

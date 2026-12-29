@@ -6,7 +6,7 @@
 // (Bulk.tsx). A row opens in the item editor docked beside the list (EditorDock, #743).
 import { useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { backlogSections, backlogTasks, type BkSection } from '../model/backlog';
+import { backlogSections, backlogTasks } from '../model/backlog';
 import { planOwners } from '../model/compute';
 import type { Computed } from '../model/types';
 import { addHome } from '../state/actions';
@@ -20,7 +20,7 @@ import { moduleOn, people } from '../state/team';
 import { SortableGroups } from '../ui/dnd';
 import { Ico } from '../ui/Icon';
 import { Item as MItem, Sep } from '../ui/menus';
-import { Empty, RowMenu, Toolbar } from '../ui/parts';
+import { Empty, Toolbar } from '../ui/parts';
 import { Tip } from '../ui/Tip';
 import { addTask } from './bkAdd';
 import { bkMove, MoveDoneAsk, secName } from './bkMove';
@@ -57,7 +57,6 @@ function Body() {
       {edit ? <QuickAdd C={C} /> : null}
       <span className="muted bk-n" data-tip="SP: story points">{C.fs ? `${shown} of ${tasksN(all.length)} · ${sum('shownSp')} of ${sum('sp')} SP` : `${tasksN(all.length)} · ${sum('sp')} SP`}</span>
       <CreateSprint cal={cal} id="bk-sp-new" />
-      <BarMenu secs={secs} />
     </Toolbar>
     <QuickFilters S={S} C={C} all={all} />
     <div className="bk-split"><div className="bk-col">{all.length || secs.length > 1
@@ -76,16 +75,18 @@ function Body() {
   </>;
 }
 
-/** The backlog's secondary actions, out of the way of the list. */
-function BarMenu({ secs }: { secs: BkSection[] }) {
-  const cal = moduleOn(people.use(), 'calendar'), any = useStore(s => s.v.msel.length > 0);
-  return <RowMenu id="bk-more" triggerId="bk-more-btn" size="md" label="Backlog actions" tip="More">
-    <MItem onSelect={() => shut.set(new Set())}><Ico n="unfold" />Expand all sections</MItem>
-    <MItem onSelect={() => shut.set(new Set(secs.map(s => s.sprint)))}><Ico n="fold" />Collapse all sections</MItem>
-    {cal ? <><Sep /><MItem onSelect={goCalendar} tip="Sprints, their dates and the team's capacity live in the Calendar"><Ico n="calendar" />Plan sprints in the Calendar</MItem></> : null}
+/** The Backlog's options, in the toolbar's View menu (#1085): its sections open or shut, and the selection. */
+export function BacklogOpts() {
+  const { C } = usePlan(), cal = calNames.use(), calOn = moduleOn(people.use(), 'calendar'), any = useStore(s => s.v.msel.length > 0);
+  const every = () => backlogSections(backlogTasks(C, cal?.now, true), cal, C.fs).map(s => s.sprint);
+  return <>
+    <p className="fh" aria-hidden="true">Sections</p>
+    <MItem id="bk-exp" onSelect={() => shut.set(new Set())}><Ico n="unfold" />Expand all sections</MItem>
+    <MItem id="bk-col" onSelect={() => shut.set(new Set(every()))}><Ico n="fold" />Collapse all sections</MItem>
+    {calOn ? <><Sep /><MItem id="bk-cal" onSelect={goCalendar} tip="Sprints, their dates and the team's capacity live in the Calendar"><Ico n="calendar" />Plan sprints in the Calendar</MItem></> : null}
     <Sep />
-    <MItem onSelect={() => setView({ msel: [] })} disabled={!any}><Ico n="x" />Clear the selection</MItem>
-  </RowMenu>;
+    <MItem id="bk-unsel" onSelect={() => setView({ msel: [] })} disabled={!any}><Ico n="x" />Clear the selection</MItem>
+  </>;
 }
 
 /** A new task, ranked first, in the feature of the selected item or else the plan's last; in no sprint. */
