@@ -907,6 +907,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       // Back: the browser scrolls for the page it goes to while this one still shows.
       w.dispatchEvent(new w.PopStateEvent('popstate')); await to(50); await go('map'); await go('board');
       ok(w.scrollY === 300, 'a scroll the browser makes on Back is not taken for the place of the page being left: ' + w.scrollY);
+      await go('decisions'); const ll = () => $('#decs .log-list'); ll().scrollTop = 120; ll().dispatchEvent(new w.Event('scroll')); await go('map'); await go('decisions');
+      ok(ll().scrollTop === 120, 'a log\'s list that scrolls in its own box comes back to where it was left: ' + ll().scrollTop);
       await to(0); await go('map'); await to(0); w.scrollTo = st; if (sy) Object.defineProperty(w, 'scrollY', sy); else delete w.scrollY}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');

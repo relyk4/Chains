@@ -27,7 +27,7 @@ import { Raid } from './Raid';
 import { Report } from './Report';
 import { Roadmap } from './Roadmap';
 import { tl } from './Timeline';
-import { openTab, placeOf } from '../ui/hold';
+import { boxOf, openTab, placeOf } from '../ui/hold';
 import { hsGet, hsPut } from '../state/hscroll';
 import { SaveDot } from './History';
 import { fd, live, pl } from '../model/core';
@@ -342,20 +342,16 @@ function FullScreen({ on, off }: { on: boolean; off?: string }) {
 
 // ------------------------------------------------------------------ main
 /** The box a tab scrolls sideways in; the Map, Grid and Gantt slide instead (state/hscroll.ts). */
-const SIDE: Partial<Record<Tab, string>> = { board: '#kanv .kn-scroll', story: '#smv .sm-scroll' };
+/** The box a tab scrolls in itself: across, or down in a wide window. */
+const BOX: Partial<Record<Tab, string>> = { board: '#kanv .kn-scroll', story: '#smv .sm-scroll', decisions: '#decs .log-list', raid: '#raids .log-list', report: '#rpt .rpt-stage' };
 /** Opens a tab where it was left, or at its top (ui/hold.ts). Drawn before the views, so that a long list in one, or an entry in a
- * log, then has the last word. */
+ * log, then has the last word. A release's page and a saved report have places of their own. */
 function TabPlace({ plan, tab }: { plan: string; tab: Tab }) {
-  const relPage = useStore(s => s.v.relPage), place = placeOf(plan, tab === 'rel' && relPage ? 'rel/' + relPage : tab);
+  const own = useStore(s => tab === 'rel' ? s.v.relPage : tab === 'report' ? s.v.selRep : null), place = placeOf(plan, own ? `${tab}/${own}` : tab);
   useLayoutEffect(() => {
-    if (tab === 'map' || tab === 'grid' || tab === 'gantt') return openTab(place, { get: () => hsGet(tab), set: x => hsPut(tab, x) });
-    const box = SIDE[tab], el = box ? document.querySelector(box) : null;
-    let x = 0;
-    // Kept as it scrolls: the box is gone by the time the tab is.
-    const keep = (e: Event) => { const t = e.target; if (box && t instanceof Element && t.matches(box)) x = t.scrollLeft };
-    document.addEventListener('scroll', keep, { capture: true, passive: true });
-    const off = openTab(place, { get: () => x, set: to => { x = to; if (el) el.scrollLeft = to } });
-    return () => { document.removeEventListener('scroll', keep, true); off() };
+    const box = BOX[tab];
+    return openTab(place, tab === 'map' || tab === 'grid' || tab === 'gantt' ? { get: () => [hsGet(tab), 0], set: ([x]) => { hsPut(tab, x); return true } }
+      : box ? boxOf(box) : { get: () => [0, 0], set: () => true });
   }, [place, tab]);
   return null;
 }
