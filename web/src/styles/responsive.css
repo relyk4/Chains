@@ -76,7 +76,10 @@
  .relp-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .relp-k .kpi{min-width:0;flex-direction:column;align-items:flex-start;gap:var(--s1)}.relp-k .kpi span{white-space:normal}
  .lr .chip.late:not(.raid-f),.tll .chip.late:not(.raid-f){flex:none;width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor}
- .qf-st,.qf-fk,.qf-onmap kbd{display:none}
+ .qf-st,.qf-hint,.qf-onmap kbd,.qf-foot:not(:has(button)){display:none}
+ .qf-foot{justify-content:flex-end}
+ /* The note's button goes under its text. */
+ .note:has(>.btn:not(.icon)){flex-wrap:wrap}.note:has(>.btn:not(.icon))>p{flex-basis:60%}.note>.btn:not(.icon){order:1;margin-left:calc(var(--ico-md) + var(--s3))}
  /* Archived and View only are said on a phone too. */
  [data-g=pl] .qf-st{display:inline}
  .appbar .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}

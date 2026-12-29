@@ -158,7 +158,7 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
         {!groups.length ? <Empty className="qf-none" role="presentation" icon="search">{cur || q.trim() ? 'Nothing matches.' : 'Open a plan first.'}</Empty> : null}
       </CmdList>
     </div>
-    <CmdAside className="qf-foot"><span className="qf-hint"><span className="qf-fk"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' group · '}</span><kbd>Enter</kbd>{step ? ' pick · ' : ' open · '}{step ? <><kbd>Backspace</kbd>{' back'}</> : <><kbd>Esc</kbd>{' close'}</>}</span>
+    <CmdAside className="qf-foot"><span className="qf-hint"><kbd>↑</kbd><kbd>↓</kbd>{' choose · '}<kbd>PgDn</kbd>{' group · '}<kbd>Enter</kbd>{step ? ' pick · ' : ' open · '}{step ? <><kbd>Backspace</kbd>{' back'}</> : <><kbd>Esc</kbd>{' close'}</>}</span>
       {step ? null : <ItemActs has={k => rows.get(k) !== undefined} open={k => { acts(k); input.current?.focus() }} />}
       {planHits.length ? <button type="button" className="btn quiet qf-onmap" id="qf-onmap" onClick={onMap}><Ico n="map" />{`Show ${planHits.length} on the map`}<kbd>{KEY.onMap}</kbd></button> : null}</CmdAside>
   </Cmd>;

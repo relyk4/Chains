@@ -122,7 +122,8 @@
 html.sizing-x,html.sizing-x *{cursor:col-resize!important;user-select:none}
 html.sizing-y,html.sizing-y *{cursor:row-resize!important;user-select:none}
 /* Under 629px (440 / 70%) there's no room to widen a panel, so no edge. */
-@media(max-width:629px){.panel.open+.drh{display:none}}
+/* The panel covers a phone's window, so the page behind it doesn't scroll. */
+@media(max-width:629px){.panel.open+.drh{display:none}html:has(.panel.open:not(.docked)){overflow:hidden}}
 
 /* Dialog: .ov is the dimmed backdrop (.top puts the dialog high, for Quick find), .dlg the box (.wide, .flush with no
    padding for dialogs that lay out their own header and list). Esc closes the top one, except the conflict dialog. */

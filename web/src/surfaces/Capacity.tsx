@@ -61,6 +61,7 @@ export function Capacity() {
       <IconButton icon="chev-right" className="quiet" id="cap-next" label="Next sprint" disabled={i < 0 || i >= list.sprints.length - 1} onClick={() => go(1)} />
       {s ? <><StateChips s={s} x={ctx} /><StateButton s={s} x={ctx} /></> : null}
       <span className="grow"></span>
+      <span className="cal-end">
       {list.can_edit ? <button className="btn pri" id="cap-add" aria-label="Add sprint" onClick={() => setForm({ sprint: null })}><Ico n="plus" /><span className="bl">Add sprint</span></button> : null}
       {list.can_edit && (s || list.can_setup && team !== null) ? <CalMore tip={list.can_setup ? 'More: edit this sprint, repeat sprints' : 'More: edit this sprint'}>
         {s ? <Item id="cap-edit" data-m="edit" onSelect={() => setForm({ sprint: s })}><Ico n="pencil" />Edit sprint…</Item> : null}
@@ -70,6 +71,7 @@ export function Capacity() {
           <Check id="cap-by-hand" checked={ctx.byHand} tip="A sprint is active from when you start it until you close it" onSelect={() => { if (!ctx.byHand) setByHand(team, true).catch(fail) }}>By hand</Check>
           <Check id="cap-by-dates" checked={!ctx.byHand} tip="A sprint is active on the days between its first and last" onSelect={() => { if (ctx.byHand) setByHand(team, false).catch(fail) }}>By dates</Check></> : null}
       </CalMore> : null}
+      </span>
     </div>
     {jira && team !== null ? <JiraLine j={jira} team={team} /> : null}
     {list.cadence ? <p className="cal-note" id="cap-cadence"><Ico n="calendar" /><span>{cadenceLabel(list.cadence)}</span></p> : null}
