@@ -7,8 +7,12 @@
 
 .cal-tabs{align-self:flex-start}
 @media(max-width:600px){.cal-tabs{display:flex;align-self:stretch}.cal-tabs>button{flex:1 1 auto;min-width:0;padding-inline:var(--s2)}}
+/* Too narrow for the seven names in a row. */
+@media(max-width:374px){.cal-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 .cal-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}
+/* The actions at the bar's end, which move to a second row together on a phone. */
+.cal-end{display:contents}
 .cal-month{min-width:9.5em;margin:0;text-align:center;font-size:var(--t-md);font-weight:var(--w-bold)}
 .cal-team{min-width:12em}
 /* The Info buttons beside a table's header. */
@@ -20,7 +24,8 @@
 .cal-filt{display:none}
 @media(max-width:600px){
   .cal-bar .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .cal-bar>.btn:has(.bl){width:var(--ctl);padding:0;justify-content:center}
+  .cal-end{display:flex;align-items:center;gap:var(--s1);margin-left:auto}
+  :is(.cal-bar,.cal-end)>.btn:has(.bl){width:var(--ctl);padding:0;justify-content:center}
   .cal-month{min-width:0;padding:0 var(--s1)}
   /* The quiet ‹ and › take a smaller box and the gaps narrow, so a month's name, Today and the actions keep to one row at 390 (#255). */
   .cal-bar>.btn.icon.quiet:is([id$=-prev],[id$=-next]){width:var(--ctl-sm)}

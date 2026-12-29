@@ -103,6 +103,7 @@ export function Ooo() {
       {teams.length > 1 ? <Select id="cal-team" className="cal-team" aria-label="Team" value={String(data.team_id ?? '')} onChange={v => showCal({ team: v ? +v : null })}
         options={[...(me.team_id === null ? [{ v: '', l: 'Just me' }] : []), ...teams.map(t => ({ v: String(t.id), l: t.name }))]} /> : null}
       <span className="grow"></span>
+      <span className="cal-end">
       <button className="btn pri" id="ooo-add" aria-label="Add time off" disabled={!mine.length} onClick={add}><Ico n="plus" /><span className="bl">Add time off</span></button>
       {side ? <IconButton icon="filter" className="quiet cal-filt" id="cal-filt" label={filt ? 'Hide people and filters' : 'People and filters'} aria-expanded={filt} onClick={() => setFilt(!filt)} /> : null}
       <CalMore tip="More: holidays, subscribe, display">
@@ -112,6 +113,7 @@ export function Ooo() {
         <Item id="cs-btn" data-m="calsync" tip="Bring time off in from your own Google, Outlook or other calendar" onSelect={() => setCsOpen(true)}><Ico n="calendar" />Sync my calendar…</Item>
         {plan ? <><Sep /><Check id="plan-wk" checked={pp.weekends} onSelect={() => showPlan({ weekends: !pp.weekends })}>Show weekends</Check></> : null}
       </CalMore>
+      </span>
     </div>
     {me.team_id === null && data.team_id === null ? <p className="cal-note" id="ooo-noteam"><Ico n="info" /><span>You are not on a team yet, so only your own days show. Ask your PM to add you to a team.</span></p> : null}
     <CapNote data={data} meId={me.id} />

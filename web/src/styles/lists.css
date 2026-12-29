@@ -492,12 +492,14 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
 @container bk (max-width:720px){
   /* The row wraps: the whole name with its owner and points, then the pickers and the chips. The second line of the
      header goes under the first, and its points under that. */
-  .bk-sh{flex-wrap:wrap}.bk-shl{flex-basis:100%}.bk-shr{flex:1;padding-left:calc(var(--s2)*2 + var(--t-md))}.bk-shr .bk-sm{margin-left:auto}
+  .bk-sh{flex-wrap:wrap}.bk-shl{flex-basis:100%}.bk-shr{flex:1;flex-wrap:wrap;gap:var(--s2) var(--s3);padding-left:calc(var(--s2)*2 + var(--t-md))}.bk-shr .bk-sm{margin-left:auto}
   .bk-goal{flex-basis:100%;max-width:none;order:1;white-space:normal}
   .bk-main{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2)}.bk-l1,.bk-l2{display:contents}
   .bk-name{flex:1 1 60%;flex-wrap:wrap;gap:0 var(--s3)}.bk-key{min-width:0}.bk-tt{white-space:normal;overflow-wrap:anywhere}
-  .bk-chips{order:2;max-width:100%}.bk-l2>*{order:1}
+  .bk-chips{order:2;max-width:100%}.bk-l2>*{order:1}.bk-fd{min-height:var(--ctl-xs)}
 }
+/* A phone: the sprint's points, button and menu keep to one line, so they start further left and stand closer. */
+@container bk (max-width:360px){.bk-shr{gap:var(--s2);padding-left:var(--s3)}}
 
 /* The Story map (#406, #484): a bar (summary, options), then a slice label column and a column per feature (activity)
    under its objective. The backbone head and its cells take the feature's colour (--fc, the Feature Stripe Exception):

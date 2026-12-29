@@ -34,6 +34,7 @@ import { putCell } from '../state/cells';
 import { afterPress, bkMove } from './bkMove';
 import { closeEditor, openCal } from './Editor';
 import { Tip } from '../ui/Tip';
+import { useMedia } from '../ui/useMedia';
 import { SearchField } from '../ui/SearchField';
 import { useDecOn } from '../state/decisions';
 import { ItemDecisions } from './decparts';
@@ -192,8 +193,10 @@ let edPick: string | null = null;
 /** Links in, as rows, then Add link (the search picker, which also unticks links), then links out. */
 export function DepBlock({ C, it, H = 'h3' }: { C: Computed; it: Item; H?: 'h3' | 'h4' }) {
   const [, bump] = useReducer((n: number) => n + 1, 0), [q, setQ] = useState(''), pickRef = useRef<HTMLButtonElement>(null), qRef = useRef<HTMLInputElement>(null), focusQ = useRef<boolean | null>(null);
+  // Its results open in sight, on a phone above the keyboard too.
+  const narrow = useMedia('(max-width:629px)');
   const ls = C.own(it), inh = it.type === 'task' ? C.links(it).filter(l => !it.deps.includes(l)) : [], out = C.succL[it.id] || [], on = edPick === it.id;
-  useLayoutEffect(() => { if (focusQ.current === null) return; (focusQ.current ? qRef.current : pickRef.current)?.focus(); focusQ.current = null });
+  useLayoutEffect(() => { if (focusQ.current === null) return; (focusQ.current ? qRef.current : pickRef.current)?.focus(); if (focusQ.current) document.getElementById('pickw')?.scrollIntoView?.({ block: narrow ? 'start' : 'nearest' }); focusQ.current = null });
   const toggle = () => { edPick = on ? null : it.id; setQ(''); focusQ.current = !on; bump() };
   // Esc closes the search and goes back to its button; the next one closes the editor (#677).
   const esc = (e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); toggle() } };

@@ -39,6 +39,8 @@
 .pk-bar{gap:var(--s2)}
 .pk-head{display:flex;flex:1 1 0;align-items:center;min-width:8em}
 .pk-ttl{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-lg);font-weight:var(--w-bold)}
+/* Too narrow for the name beside the buttons: a line of its own, as a plan's title has. */
+@media(max-width:374px){.pk-bar>.pk-head{order:9;flex-basis:100%}}
 .pk-pill{display:inline-flex;flex:none;align-items:center;gap:var(--s2);margin-left:var(--s3);padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r-1);color:var(--mute);font-size:var(--t-sm);line-height:1.6}
 .pk-pill.live{border-color:var(--ok);color:var(--ok)}
 .pk-pill+.pk-pill{margin-left:var(--s2)}
