@@ -17,7 +17,7 @@ import type { Computed, Plan } from '../model/types';
 import { today } from '../../../shared/dates';
 import { isMac } from '../state/platform';
 import { KEY } from '../state/shortcuts';
-import { setView } from '../state/store';
+import { loadArchived, setView } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { useBack } from '../ui/back';
 import { Cmd, CmdAside, CmdGroup, CmdInput, CmdItem, CmdList, useMarked } from '../ui/cmd';
@@ -108,7 +108,8 @@ export function QuickFind() {
 
 /** The dialog's inside, drawn only while it is open, so each opening is a fresh search. */
 function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; close: () => () => void }) {
-  const { S, C } = usePlan(), cur = useStore(s => s.cur?.id ?? null), rec = recent.use(), sp = sprints.use(), ppl = people.use(), plans = useStore(s => s.plans);
+  const { S, C } = usePlan(), cur = useStore(s => s.cur?.id ?? null), rec = recent.use(), sp = sprints.use(), ppl = people.use(), plans = useStore(s => s.plans), arch = useStore(s => s.archList);
+  useEffect(() => { void loadArchived() }, []);
   const decOn = useDecOn(), raidOn = useRaidOn(), pool = useMemo(() => (cur ? planPool(S, C, decOn, raidOn, today()) : []), [cur, S, C, decOn, raidOn]);
   const planNames = useMemo(() => plans.map(p => p.name), [plans]);
   const [q, setQRaw] = useState(''), [more, setMore] = useState<ReadonlyMap<string, number>>(new Map()), list = useRef<HTMLDivElement>(null);
@@ -122,7 +123,7 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
   // Someone else deleted the item search was opened on: nothing is marked, so Enter doesn't take the row that moved up.
   const [had] = useState(!!T), lost = had && !T && !q;
   const grow = (k: string) => setMore(m => new Map(m).set(k, (m.get(k) ?? 0) + PAGE));
-  const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, q, query, S, cur, remote, remoteErr, more, close, done: shut, setQ, grow, runCmd,
+  const ctx: Ctx = { pool, sprints: sp, teams: ppl?.teams ?? [], planNames, plans, arch, q, query, S, cur, remote, remoteErr, more, close, done: shut, setQ, grow, runCmd,
     sel: T ? { name: itemName(C, T), rows: selRows(runCmd, C, T, s => to({ id: T.id, step: s, direct: true })) } : null };
   const { groups, planHits } = step ? { groups: itemGroups(ctx, C, S, step, to), planHits: [] } : buildGroups(ctx, { ...rec, picks: freshPicks(rec.picks, plans, cur, p => nameIn(S, C, p)) });
   const onMap = () => { if (!planHits.length) return; close(); showHits(q, planHits.map(h => h.id)) };
@@ -163,9 +164,10 @@ function Palette({ input, close }: { input: RefObject<HTMLInputElement | null>; 
   </Cmd>;
 }
 
-/** The app bar's search box: a button that looks like a field and opens the dialog. Just the icon on narrow windows. */
-export function SearchBox() {
-  return <Tip tip={`Search (${KEY.find} or /)`}><button type="button" className="btn srch-box" id="srch-box" aria-keyshortcuts={isMac ? 'Meta+K Control+K /' : 'Control+K /'} onClick={openFind}>
+/** The search box in the app bar and, with rail, at the top of the sidebar: a button that looks like a field and opens the
+ * dialog. In the app bar it is just the icon on narrow windows. From the drawer, the drawer closes first. */
+export function SearchBox({ rail }: { rail?: boolean }) {
+  return <Tip tip={`Search (${KEY.find} or /)`}><button type="button" className={rail ? 'btn rail-srch' : 'btn srch-box'} id={rail ? 'rail-srch' : 'srch-box'} aria-keyshortcuts={isMac ? 'Meta+K Control+K /' : 'Control+K /'} onClick={() => { if (rail) setView({ railOpen: false }); openFind() }}>
     <Ico n="search" /><span className="srch-ph">Search…</span><kbd className="vkb" aria-hidden="true">{KEY.find}</kbd></button></Tip>;
 }
 

@@ -1,6 +1,6 @@
 // The open plan's side of search (#242): every item, release, decision and RAID entry with what the shared rule (shared/search.ts) matches,
 // in outline order, and the ranking. Pure: the page's search box and Find on map both read it.
-import { matches, snippet, type Fields, type Query } from '../../../shared/search';
+import { itemOnly, matches, snippet, type Fields, type Query } from '../../../shared/search';
 import { DST, live, RAIDS, RAIDT, ROAM, RST, raidLate } from './core';
 import { fieldsOf } from './query';
 import { linksText } from './textLinks';
@@ -47,6 +47,14 @@ export function rankHits<T extends { name: string; code: string; f: Fields }>(al
   if (!ws.length) return hits;
   const sc = (h: T) => { const nm = h.name.toLowerCase(), cd = h.code.toLowerCase(); return ws.some(w => cd === w) ? 0 : nm.startsWith(ws[0]!) ? 1 : ws.every(w => nm.includes(w)) ? 2 : 3 };
   return hits.map((h, i) => [sc(h), i, h] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}
+
+/** The plans whose name holds what is typed, as it stands or as words in any order; a name that starts with it first, and
+ * live plans before archived ones. A filter other than plan: is about items. */
+export function findPlans<T extends { name: string; archived?: boolean }>(all: readonly T[], q: Query, typed: string): T[] {
+  const t = typed.trim().toLowerCase(), words = !itemOnly(q) && (q.words.length > 0 || !!q.f.plan);
+  const at = (p: T) => { const n = p.name.toLowerCase(); return n === t ? 0 : n.startsWith(t) ? 1 : n.includes(t) ? 2 : words && (!q.f.plan || n.includes(q.f.plan)) && q.words.every(w => n.includes(w)) ? 3 : -1 };
+  return all.flatMap((p, i) => { const s = at(p); return s < 0 ? [] : [[p.archived ? 1 : 0, s, i, p] as const] }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(x => x[3]);
 }
 
 /** The notes snippet a hit shows: only when a word matched there and not elsewhere. */

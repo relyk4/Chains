@@ -101,7 +101,7 @@ export const ENTRIES: readonly Entry[] = [
         text: 'Click a task to open it. Under Links, choose what it waits on, and the line is drawn for you.' },
       { id: 'dates', go: 'gantt', at: '.tk[data-tdrag]', title: 'Set the dates', need: { edit: true, items: true },
         text: 'On the Gantt each bar is a task. Drag a bar to move it, or either end to change how long it takes.' },
-      { id: 'search', go: 'map', at: '#srch-box', title: 'Find anything',
+      { id: 'search', go: 'map', at: '#rail-srch, #srch-box', title: 'Find anything',
         text: 'Search finds plans, tasks and people, and does things too: type what you want to do.' },
       { id: 'keys', go: 'map', at: '#srch-box', title: 'Faster with the keyboard', need: { mouse: true },
         text: 'Press ? on any page to see every keyboard shortcut. What\'s new, at the foot of the sidebar, has this tour again.' },

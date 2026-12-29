@@ -7,6 +7,8 @@
  .rail{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:var(--z-drawer);transform:translateX(-102%);visibility:hidden;transition:transform var(--dur) ease-out,visibility var(--dur)}
  /* Seen at once on opening, so focus can move in. */
  .app.railopen .rail{transform:none;visibility:visible;transition:transform var(--dur) ease-out}
+ /* The drawer has its own search box. */
+ .app.railopen .srch-box{visibility:hidden}
  .app.railopen .scrim{display:block;position:fixed;inset:0;z-index:var(--z-scrim);background:var(--scrim)}
  #rail-tg{display:inline-flex}
  .appbar{padding:var(--s3) var(--s4)}
@@ -75,6 +77,8 @@
  .relp-k .kpi{min-width:0;flex-direction:column;align-items:flex-start;gap:var(--s1)}.relp-k .kpi span{white-space:normal}
  .lr .chip.late:not(.raid-f),.tll .chip.late:not(.raid-f){flex:none;width:10px;height:10px;min-height:0;padding:0;border-radius:var(--r-full);font-size:0;background:currentColor}
  .qf-st,.qf-fk,.qf-onmap kbd{display:none}
+ /* Archived and View only are said on a phone too. */
+ [data-g=pl] .qf-st{display:inline}
  .appbar .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}
  .srch-box .vkb{display:none}
  /* These buttons' words stay as their names, only hidden from sight (as .vh). */
