@@ -7,6 +7,7 @@ import { useStore } from '../state/hooks';
 import { beginEdit } from '../state/store';
 import { CheckRow, Count, IconButton } from '../ui/controls';
 import { SuggestInput } from '../ui/pick';
+import { keepScroll, placeOf, scrollOf } from '../ui/hold';
 import { useMedia } from '../ui/useMedia';
 import { Ico } from '../ui/Icon';
 import { Empty } from '../ui/parts';
@@ -20,7 +21,7 @@ interface Add { label: string; run: () => void }
 /** In a narrow window the open entry (sel) takes the list's place and the whole page scrolls (logs.css). It opens with its
  * top in sight, clear of the bars stuck above it; closing it returns to the list where it was left, the focus on its row. */
 function useEntryPlace(pre: string, sel: string | null) {
-  const narrow = useMedia('(max-width:900px)'), list = useRef(0), was = useRef<string | null>(null);
+  const narrow = useMedia('(max-width:900px)'), place = placeOf(useStore(s => s.cur?.id), pre + '-list'), was = useRef<string | null>(null);
   useLayoutEffect(() => {
     const from = was.current; was.current = sel;
     if (!narrow || from === sel) return;
@@ -31,17 +32,18 @@ function useEntryPlace(pre: string, sel: string | null) {
       if (top < bars) scrollTo({ top: scrollY + top - bars, behavior: 'instant' });
       if (lost) document.getElementById(pre + '-back')?.focus({ preventScroll: true });
     } else {
-      scrollTo({ top: list.current, behavior: 'instant' });
+      scrollTo({ top: scrollOf(place), behavior: 'instant' });
       if (lost) document.querySelector<HTMLElement>(`#${pre}-ul [data-${pre}="${from}"]`)?.focus({ preventScroll: true });
     }
-  }, [pre, narrow, sel]);
+  }, [pre, narrow, sel, place]);
   // The list's place is kept as it scrolls: by the time an entry shows, the page may have been cut shorter.
+  // Outside the page, as an entry may be open when its tab is left and come back to.
   useLayoutEffect(() => {
     if (!narrow || sel) return;
-    const keep = () => { list.current = scrollY };
+    const keep = () => keepScroll(place);
     keep(); addEventListener('scroll', keep, { passive: true });
     return () => removeEventListener('scroll', keep);
-  }, [narrow, sel]);
+  }, [narrow, sel, place]);
 }
 
 /** The page, a panel of the plan's tab row (tab): its head line, then the centered empty state while the log has no

@@ -1,7 +1,8 @@
 // Where the page is scrolled to while a long list is on it (decisions 286, 287). One rule for all the lists of a view, as
 // lists that each scrolled the page for themselves counted the same shift twice. The rules:
 //
-// Opening   A tab of a plan opens where it was left on this visit, down and sideways, the first time at its top (openTab()).
+// Opening   A tab of a plan opens where it was left on this visit, down and sideways, the first time at its top (openTab());
+//           so does a box that scrolls in it (boxOf()).
 //           A long list, whose rows above are guessed at, then goes by its first row in sight, as far down the window. Only
 //           the tab opening counts: not a list growing long, nor a section unfolded.
 // Holding   Whatever changes the rows' places (rows added, gone or measured, a list starting or ceasing to be drawn in part, a new
@@ -68,7 +69,7 @@ export interface Held {
   /** Tells the library where the page is when it thinks otherwise, and draws the rows there. */
   moved: () => void;
 }
-const lists = new Set<Held>(), places = new Map<string, Left & { x: number; tall: Record<string, Record<string, number>> }>();
+const lists = new Set<Held>(), places = new Map<string, Left & { inner: readonly [number, number]; tall: Record<string, Record<string, number>> }>();
 /** A tab's name among the places. */
 export const placeOf = (plan: string | undefined, tab: string) => `${plan ?? ''}/${tab}`;
 let page: (Page & { place: string; on: boolean; tall: Record<string, Record<string, number>> }) | null = null, opening = false, drawn = true;
@@ -98,28 +99,64 @@ function note(place: string, y: number) {
 }
 const scrolled = () => { if (page && !stepping) page.y = scrollY };
 
-/** How a tab scrolls sideways. */
-export interface Sideways { get: () => number; set: (x: number) => void }
+/** How a tab scrolls beside the page: [across, down]. set: whether there is nothing left to do; else it is asked again as the tab is drawn. */
+export interface Inner { get: () => readonly [number, number]; set: (to: readonly [number, number]) => boolean; off?: () => void }
+/** The box `sel` scrolls in itself. It may come, or grow long enough, only once what it shows is read. */
+export function boxOf(sel: string): Inner {
+  let now: readonly [number, number] = [0, 0], want: typeof now | null = null, put = now, taken = false, box: Element | null = null;
+  const near = (a: typeof now, b: typeof now) => Math.abs(a[0] - b[0]) < 1 && Math.abs(a[1] - b[1]) < 1;
+  // Kept as it scrolls: the box is gone by the time the tab is.
+  const keep = (e: Event) => {
+    const t = e.target; if (!(t instanceof Element && t.matches(sel))) return;
+    const at = [t.scrollLeft, t.scrollTop] as const;
+    if (!want) now = at; else if (!near(at, put)) { now = at; want = null; taken = true }
+  };
+  document.addEventListener('scroll', keep, { capture: true, passive: true });
+  return {
+    get: () => want ?? now,
+    set: to => {
+      // The person has scrolled it since: it is theirs.
+      if (taken) return true;
+      now = want = to; const el = document.querySelector(sel);
+      if (el && (el !== box || !near(put, to))) { box = el; el.scrollLeft = to[0]; el.scrollTop = to[1]; put = [el.scrollLeft, el.scrollTop] }
+      // Not done once there: another box may take its place, as when what it shows is read.
+      return near(to, [0, 0]);
+    },
+    off: () => document.removeEventListener('scroll', keep, true),
+  };
+}
 // On Back the browser scrolls to where the page it goes to was, while the one being left still shows: not that one's place.
 let stepping = 0;
 if (typeof addEventListener === 'function') addEventListener('popstate', () => { clearTimeout(stepping); stepping = setTimeout(() => { stepping = 0 }, 500) as unknown as number });
 
+/** Keeps and gives the page's place under a name of its own, for a page that shows one thing in another's stead. */
+export const keepScroll = (place: string) => { if (!stepping) places.set(place, { part: '', id: '', y: 0, scroll: scrollY, starts: {}, inner: [0, 0], tall: {} }) };
+export const scrollOf = (place: string) => places.get(place)?.scroll ?? 0;
+
+/** How long a tab may take to be drawn whole, in ms. */
+const OPENING = 3000;
 /** A tab comes on the page, before what is drawn in it does; returns what to do when it goes. */
-export function openTab(place: string, side: Sideways): () => void {
-  const l = places.get(place), to = l?.scroll ?? 0;
-  let y = to, at = scrollY;
+export function openTab(place: string, box: Inner): () => void {
+  const l = places.get(place), to = l?.scroll ?? 0, inner = l?.inner ?? [0, 0] as const, roots = [document.documentElement, document.body];
+  let y = to, at = scrollY, frame = 0;
   const go = () => { if (Math.abs(to - scrollY) >= 1) scrollTo({ top: to, behavior: 'instant' }); at = scrollY };
-  go(); side.set(l?.x ?? 0);
+  const reach = () => { frame = box.set(inner) ? 0 : requestAnimationFrame(reach) };
+  go(); reach();
   // Drawn in steps, the page may be too short to get there at first. Until it is, unless something else scrolls it or a long list takes over.
   const ro = new ResizeObserver(() => { if (Math.abs(at - to) < 1 || Math.abs(scrollY - at) >= 1 || page?.on) ro.disconnect(); else go() });
   if (Math.abs(at - to) >= 1) ro.observe(document.body);
   // Nor is the browser to make up for what settles above, as the toolbar taking a second row: the place counts from the page's top.
-  const root = document.documentElement.style, done = () => { ro.disconnect(); root.overflowAnchor = '' }, end = setTimeout(done, 1000);
-  root.overflowAnchor = 'none';
-  const keep = () => { if (!stepping && Math.abs(scrollY - at) >= 1) { ro.disconnect(); y = at = scrollY } };
+  // Until the person scrolls. Chromium needs it on body as well as html.
+  const anchor = (v: string) => { for (const e of roots) e.style.overflowAnchor = v }, settled = () => { ro.disconnect(); anchor('') };
+  const end = setTimeout(() => { settled(); cancelAnimationFrame(frame) }, OPENING);
+  anchor('none');
+  const keep = () => { if (!stepping && Math.abs(scrollY - at) >= 1) { settled(); y = at = scrollY } };
   stepping = 0;
   addEventListener('scroll', keep, { passive: true });
-  return () => { removeEventListener('scroll', keep); clearTimeout(end); done(); places.set(place, { part: '', id: '', y: 0, scroll: y, starts: {}, x: side.get(), tall: {} }) };
+  return () => {
+    removeEventListener('scroll', keep); clearTimeout(end); cancelAnimationFrame(frame); settled(); box.off?.();
+    places.set(place, { part: '', id: '', y: 0, scroll: y, starts: {}, inner: box.get(), tall: {} });
+  };
 }
 
 /** A list is about to be drawn: the next settle() looks again. */
@@ -150,7 +187,7 @@ export function enter(me: Held) {
     // The last one: the view is left.
     removeEventListener('scroll', scrolled);
     const l = page ? leftAt(page, innerHeight) : undefined;
-    if (l) places.set(place, { ...l, x: places.get(place)?.x ?? 0, tall: page!.tall });
+    if (l) places.set(place, { ...l, inner: places.get(place)?.inner ?? [0, 0], tall: page!.tall });
     page = null;
   };
 }

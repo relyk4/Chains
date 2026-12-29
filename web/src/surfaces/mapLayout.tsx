@@ -43,7 +43,7 @@ interface PtGeo { l: number; r: number; y: number; h: number; row: number }
 export interface GeoLine { l: Link; n: Item; draw: (nz?: Nudge) => [Route, string, Pt[]]; R: Route; tg: ((p: Pt[]) => [number, number]) | null; th: (() => HTMLElement) | null; i: number }
 export interface Geo {
   W: number; LW: number; LW0: number; X0: number; CW: number; CW0: number; w0: number[]; ex: number[]; cu: (x: number) => number; cx: (u: number) => number;
-  H: number; N: number; HH: number; vs: number[]; RH: number; pt: Record<string, PtGeo>; lines: GeoLine[]; TB: number; TBH: number; tx: number; gw: number;
+  H: number; N: number; HH: number; vs: number[]; RH: number; pt: Record<string, PtGeo>; lines: GeoLine[]; TB: number; TBH: number; tx: number; gw: number; ids: readonly string[];
 }
 /** t: the index of its route in the stage's RT (lines between the same rows, steps and type share one). */
 interface MapLine { l: Link; n: Item; m: Item; r: number; vis: boolean; t: number; draw?: GeoLine['draw']; R?: Route; pa?: string; pts?: Pt[] }
@@ -536,6 +536,6 @@ export function layoutMap({ K: K0, lk, dl }: MapStage, sv: StyleV, cmp: Comparis
     {chart}
   </>;
   const cls = 'grid' + (LW0 < LBNARROW ? ' lbn' : '') + (SC || (rx && F) ? ' sfo' : '');
-  const geo: Geo = { W, LW, LW0, X0, CW, CW0, w0, ex: [...ex, ex[NC]! + CW], cu, cx, H, N, HH: only ? SH - 1 : SH + TLg.h + RRH, vs, RH, pt, lines, TB: TLg.tb, TBH: TLg.bh, tx: TLg.tx, gw };
+  const geo: Geo = { W, LW, LW0, X0, CW, CW0, w0, ex: [...ex, ex[NC]! + CW], cu, cx, H, N, HH: only ? SH - 1 : SH + TLg.h + RRH, vs, RH, pt, lines, TB: TLg.tb, TBH: TLg.bh, tx: TLg.tx, gw, ids: rows.map(r => r.id) };
   return { body: bodyEl, style: { width: gw, '--z': zf } as CSSProperties, cls, geo, tlTx: TLg.tx };
 }
