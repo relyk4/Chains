@@ -167,7 +167,9 @@ const STATES: State[] = [
   { name: 'shell' },
   { name: 'rail', run: press('#rail-tg') },
   menu('menu-more', '#more-btn', '#more'), menu('menu-view', '#vw-btn', '#vwl'), menu('menu-add', '#add-btn', '#add'), menu('menu-filter', '#flt-btn', '#flt'),
-  { name: 'menu-account', run: async p => { if ((p.viewportSize()?.width || 0) < 900) await press('#rail-tg')(p); await p.click('#acct-btn'); await p.waitForSelector('#acct'); await p.waitForTimeout(150) } },
+  // The sidebar's own menus: under 900px the sidebar is a drawer, opened first.
+  ...([['menu-export', '#export-btn', '#export'], ['menu-account', '#acct-btn', '#acct']] as const).map(([name, btn, pop]): State =>
+    ({ name, run: async p => { if ((p.viewportSize()?.width || 0) < 900) await press('#rail-tg')(p); await p.click(btn); await p.waitForSelector(pop); await p.waitForTimeout(150) } })),
   settings('gen'), settings('map'), settings('plans'), settings('int'),
   // The map (#board). Selecting and focusing aren't saved; map-collapsed saves the collapse, so it runs last.
   // Ctrl+click opens the drawer on this build and the earlier ones alike (a plain click opens quick edit since decision 53).

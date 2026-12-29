@@ -67,7 +67,7 @@ function Body({ S, C, it, pid, rev }: { S: Plan; C: Computed; it: PlanItem; pid:
   useLayoutEffect(() => { scrollTo(0, 0); h.current?.focus({ preventScroll: true }) }, []);
   const p: PageItem = { S, C, it, pid, signedIn, decs, raid, changes }, [first, ...rest] = sectionsFor(p);
   return <main className="main" id="itemp" tabIndex={-1}>
-    <AppBar noMap />
+    <AppBar />
     <div className="content itp">
       <ScenarioBar />
       <Crumbs S={S} C={C} it={it} />

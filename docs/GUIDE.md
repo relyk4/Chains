@@ -1089,7 +1089,7 @@ step, so Undo takes it back, and you can still reorder by hand afterwards.
   repeated id is replaced, and links to items that aren't in the file and dates that don't exist are dropped. The
   dialog stays open to say what was repaired; in a backup's list the plan's row says so.
 - It also takes a plan `.json` or a full backup `.json` from this app, including
-  ones saved before it was renamed from Planner. *More* > *Download* > *Plan file (JSON)* holds the whole plan, as a
+  ones saved before it was renamed from Planner. *Export* (beside *Import* in the sidebar) > *Plan file (JSON)* holds the whole plan, as a
   version from History does: its items, roadmap, Decision log, Risks & issues, statuses, saved filters and shared Grid
   views. Item comments are not in it.
 - *Settings* (gear at the foot of the sidebar) > *Plans and storage* > *Back up every plan* saves everything to one JSON file,
@@ -1213,7 +1213,7 @@ unticked until you pick one. The summary says where things go, for example
 *Will add 12 tasks to 1.2 Source connectors. No objectives or features
 created.* One Undo takes the whole import back.
 
-**The map as a picture.** On the Dependency map, *More* > *Export map* has:
+**The map as a picture.** On the Dependency map, *Export* (beside *Import* in the sidebar) has, under *The map as a picture*:
 - *Image (PNG)* saves `relyk-chains-<plan name>-map.png`: the whole map, not
   just what's on screen, at twice the screen's sharpness, in the theme you're
   using. *Image, light theme (PNG)* does the same in the light theme, for
@@ -1231,7 +1231,7 @@ sharpness, and one too large for the browser to draw as one image is refused
 with a message: export it as a PDF instead, or collapse rows, filter or zoom
 out.
 
-**To Jira.** *More* > *Download for Jira (CSV)* saves
+**To Jira.** *Export* > *For Jira (CSV)* saves
 `relyk-chains-<plan name>-jira.csv` for Jira's CSV importer. Rows come parents
 first. *Issue Id* numbers each row and *Parent* holds the parent's Issue Id:
 objectives are written as *Initiative*, features as *Epic*, tasks as *Task*.
@@ -1271,10 +1271,10 @@ target, status, date and notes; link types other than finish-to-start, lag,
 link notes and blocked links; the External blocker text; a space in a label
 (it comes back as a dash); feature colours, pins
 and the priority order; and statuses of your own and custom field values when
-the plan you import into doesn't have them. To copy a whole plan, use *More* >
-*Download* > *Plan file (JSON)*.
+the plan you import into doesn't have them. To copy a whole plan, use *Export* >
+*Plan file (JSON)*.
 
-**The CSV download** (*More* > *Download* > *CSV*) is a report for a
+**The CSV download** (*Export* > *CSV*) is a report for a
 spreadsheet, and it can be imported back: the dialog recognises it and reads
 its rows as what they are. Milestones, external items and releases come back as
 themselves, features and tasks under the rows above them, and each link to the

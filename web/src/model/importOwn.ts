@@ -14,7 +14,7 @@ export const isOwnCsv = (lh: readonly string[]) => (lh[0] === 'wbs' || lh[0] ===
 /** The "For Jira" download's: Jira's own exports have no Relyk Chains id. */
 const isOwnJira = (lh: readonly string[]) => lh.includes('relyk chains id') && lh.includes('issue type');
 
-const PLAN_FILE = 'To copy a whole plan, use More > Download > Plan file (JSON).';
+const PLAN_FILE = 'To copy a whole plan, use Export > Plan file (JSON).';
 const LOST_CSV = `This is Relyk Chains' own CSV download, a report. It does not hold the whole plan: custom statuses and fields the plan you import into doesn't have, where milestones and external items sit under a feature, feature colours, pins, the priority order, earliest steps, the Decision log, Risks & issues, the roadmap and the plan's settings are not in it. ${PLAN_FILE}`;
 const LOST_JIRA = `This is Relyk Chains' own "For Jira" file. It does not hold the whole plan: an external item's state, team and ticket, a milestone's target, where milestones and external items sit under a feature, each release's target, status, date and notes, link types other than finish-to-start, lag, link notes and blocked links, the External blocker text, a space in a label (it comes back as a dash), feature colours, pins, the priority order, and custom statuses and custom field values the plan you import into doesn't have are not in it. ${PLAN_FILE}`;
 /** For one of the app's own downloads, what it doesn't hold, for the dialog's notes when it goes into a new plan. */

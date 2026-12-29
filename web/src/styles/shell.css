@@ -32,8 +32,10 @@
 #views:focus{outline:none}
 /* The mark (index.html, also the favicon): a mirrored K, since Relyk is Kyler backwards, drawn as two predecessors joining into one bar at a milestone gate. */
 .logo{flex:none;width:24px;height:24px}
-.rail-acts{display:grid;grid-template-columns:1fr auto;gap:var(--s2)}
+.rail-acts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
 .rail-acts .btn{min-height:var(--ctl-sm);padding:0 var(--s3);font-size:var(--t-sm)}
+.rail-acts>.pri{grid-column:1/-1}
+.rail-acts>.tipw>.btn{flex:1}
 .rqw{position:relative;display:block;margin-bottom:var(--s2);color:var(--railmute)}
 .rqw>.ico{position:absolute;left:var(--s3);top:50%;transform:translateY(-50%);font-size:var(--ico-sm);pointer-events:none}
 .rq{display:block;width:100%;height:var(--ctl-sm);padding:0 var(--s3) 0 calc(var(--s3) + var(--ico-sm) + var(--s3));border:1px solid var(--railline);border-radius:var(--r-2);background:var(--railfield);color:var(--railstrong);font-size:var(--t-sm)}
