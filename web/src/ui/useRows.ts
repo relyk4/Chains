@@ -1,5 +1,5 @@
 // Drawing only the rows in or near the window (decision 286), on TanStack Virtual, for a long list that scrolls with the
-// page: the Grid, and the Backlog's sections. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
+// page: the Grid, the Backlog's sections and the Gantt. A list in a scroll box of its own uses useWindow.ts. Rows in use stay drawn wherever the page is
 // scrolled to: the caller's pins, the row last focused or pressed and the ones Tab goes to from it. Where the page is scrolled to is hold.ts's.
 import { useWindowVirtualizer, type Range, type Virtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useState, type RefObject } from 'react';
@@ -10,14 +10,16 @@ import { WHOLE } from './useWindow';
 
 /** Rows drawn above and below the ones in the window, so a scroll shows rows at once. */
 const OVER = 12;
+/** What puts a row in use. */
+const PRESS = ['focusin', 'pointerdown', 'click', 'contextmenu'];
 
 /** The list; the same object while its rows are the same. */
 export interface RowList {
   ids: readonly string[];
   /** What row i looks like: rows of a kind are taken as equally tall until they are drawn. */
   kind: (i: number) => string;
-  /** Whether row i holds something Tab stops at. */
-  stop: (i: number) => boolean;
+  /** Whether row i holds something Tab stops at; one each for parts Tab goes through one after the other. */
+  stops: readonly ((i: number) => boolean)[];
 }
 /** A row to draw, by its place in the list, or the height in px of a run of rows left out; k is that run's React key. */
 export type RowPart = { row: number } | { gap: number; k: string };
@@ -47,11 +49,11 @@ const quiet = (v: Virtualizer<Window, HTMLElement, string>) => { v.shouldAdjustS
 /**
  * What to draw of a list whose rows are children of `box`, each with `data-index` and `ref={measure}` while `on`.
  * look: what changes every row's height (compact rows, whole notes). pins: ids of rows to keep drawn. guess: a row's height by kind,
- * for the first draw. all: the rows of every list on the page, when there are several: together they decide whether to. place: names
+ * for the first draw. root: what else of the rows', with their `data-index`, is drawn in, when not in `box` alone. all: the rows of every list on the page, when there are several: together they decide whether to. place: names
  * the view and plan, to come back to where it was left; part: which of the view's lists this is. under: where in the window its rows come out from under what is stuck above them.
  * heads: a selector of what stands before each of the view's lists. still: a row is being dragged. all 0: not a list the page scrolls.
  */
-export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess, all = list.ids.length, place, part = '', under, heads, still = false }: { heads?: string; look?: string; all?: number; place: string; part?: string; under: () => number; still?: boolean; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
+export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { look = '', pins, guess, root = box, all = list.ids.length, place, part = '', under, heads, still = false }: { heads?: string; root?: RefObject<HTMLElement | null>; look?: string; all?: number; place: string; part?: string; under: () => number; still?: boolean; pins: readonly (string | undefined)[]; guess: (kind: string) => number }) {
   const n = list.ids.length, [print, setPrint] = useState(false), on = all > WHOLE && !print;
   const [left] = useState(() => leftOf(place));
   const [above, setMargin] = useState(left?.starts[part]), margin = above ?? 0, [tall, setTall] = useState<Record<string, number>>(left?.tall[part] ?? {});
@@ -59,7 +61,7 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
   const [first] = useState(() => ({ width: innerWidth, height: innerHeight }));
   const at = useMemo(() => new Map(list.ids.map((id, i) => [id, i])), [list]);
   const f = focus === undefined ? -1 : at.get(focus) ?? -1;
-  const keep = on ? [...[...pins, focus, want].map(id => id === undefined ? -1 : at.get(id) ?? -1), ...tabStops(n, list.stop, f)] : [];
+  const keep = on ? [...[...pins, focus, want].map(id => id === undefined ? -1 : at.get(id) ?? -1), ...list.stops.flatMap(stop => tabStops(n, stop, f))] : [];
   // Another key function makes the library lay the list out again, with the heights just learned for rows not drawn yet.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const key = useCallback((i: number) => look + ' ' + list.ids[i]!, [list, look, tall]);
@@ -124,12 +126,12 @@ export function useRows(list: RowList, box: RefObject<HTMLElement | null>, { loo
   }, [box, on, idle, print, me]);
   useEffect(() => {
     const el = box.current; if (!on || !el) return;
-    const into = (e: Event) => { const i = (e.target as Element).closest<HTMLElement>('[data-index]')?.dataset.index; setFocus(i === undefined ? undefined : list.ids[+i]) };
+    const rows = root.current ?? el, into = (e: Event) => { const i = (e.target as Element).closest<HTMLElement>('[data-index]')?.dataset.index; setFocus(i === undefined ? undefined : list.ids[+i]) };
     // Kept once the focus goes elsewhere: into a menu or popover of the row's, which would close with it.
-    // Pressed too: Safari doesn't focus a button that is clicked.
-    for (const k of ['focusin', 'click', 'contextmenu']) el.addEventListener(k, into);
-    return () => { for (const k of ['focusin', 'click', 'contextmenu']) el.removeEventListener(k, into) };
-  }, [box, on, list]);
+    // Pressed too: Safari doesn't focus a button that is clicked, and a bar being dragged isn't focused.
+    for (const k of PRESS) rows.addEventListener(k, into);
+    return () => { for (const k of PRESS) rows.removeEventListener(k, into) };
+  }, [box, root, on, list]);
   // Paper has every row.
   useEffect(() => {
     const go = () => flushSync(() => setPrint(true)), done = () => setPrint(false);

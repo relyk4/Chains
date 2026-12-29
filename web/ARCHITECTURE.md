@@ -230,7 +230,7 @@ uses the part there, and a Radix part without one gets one there first. The pop-
 
 ## Long lists
 
-A list that scrolls with the page and can run to thousands of rows (the Grid, the Backlog's sections) draws the rows near the window with
+A list that scrolls with the page and can run to thousands of rows (the Grid, the Backlog's sections, the Gantt) draws the rows near the window with
 `useRows` (`src/ui/useRows.ts`, on TanStack Virtual, decision 286); up to `WHOLE` (200) rows it draws them all. A list in a
 scroll box of its own uses `useWindow.ts`.
 
@@ -241,6 +241,8 @@ scroll box of its own uses `useWindow.ts`.
 - Several lists on one page (the Backlog's sections) pass `all`, the rows of all of them, so they draw whole or not together. `place` is
   the same for all of them, `part` names each, `heads` finds the sections, and `still` is on during a drag.
   A list whose rows are dragged pins `useDraggedId()`.
+- Rows drawn in two places (the Gantt's labels and bars) pass `root`, around both, and one `stops` for each, as Tab goes
+  through one and then the other. The map's timeline scrolls in a box of its own and draws every row.
 - **`src/ui/hold.ts` keeps the reader's place, and nothing else scrolls the page for a list**: not the library, and not the browser
   (`overflow-anchor: none` on the whole page while such a view shows). Its rules are at its top and tested as one table (`test/useRows.test.ts`): change them there, never
   with a scroll of your own. Give `useRows` `place`, a name with the plan in it, and `under`, where the rows come out from under what is

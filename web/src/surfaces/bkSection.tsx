@@ -56,7 +56,7 @@ export const wanted = cell<string | undefined>(undefined);
 function List({ ids, name, children, ...p }: Omit<SecP, 's' | 'open'> & { ids: readonly string[]; name: string; children: ReactNode }) {
   const box = useRef<HTMLOListElement>(null), dragged = useDraggedId(), sel = useStore(s => s.v.sel), want = wanted.use(), cur = useStore(s => s.cur?.id);
   const all = p.secs.reduce((n, s) => n + (shut.get().has(s.sprint) ? 0 : s.tasks.length), 0);
-  const list = useMemo((): RowList => ({ ids, kind: () => 'row', stop: () => true }), [ids]);
+  const list = useMemo((): RowList => ({ ids, kind: () => 'row', stops: [() => true] }), [ids]);
   const { on, parts, measure } = useRows(list, box, { all, pins: [dragged ?? undefined, sel ?? undefined, want], guess, still: dragged !== null, place: 'backlog ' + cur, part: name, under: stuck, heads: '#bkv .bk-sec' });
   return <ol className={'bk-list' + (on ? ' win' : '')} aria-label={name} ref={box}>
     {parts.map(x => {
