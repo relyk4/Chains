@@ -56,6 +56,21 @@ cd web && bun run pictures     # or: bun run pictures -- --only grid-paste
 It needs `/usr/bin/chromium` (or `$CHROMIUM`) and the Noto Color Emoji font (OFL) installed, for the emoji in the chat's
 picture; without the font they come out as empty boxes.
 
+### How fast the long lists are
+
+`tests/visual/lists.ts` times the Grid, the Backlog and the Gantt in two versions of the app, in turn in one headless
+Chromium, and prints old against new. Run it from the repo root before and after a change to how they draw:
+
+```sh
+bun run bench:lists                          # where this branch left origin/main, against the files as they are now
+bun run bench:lists -- v1.2 --only grid --runs 9 --items 200,1000,3000    # against any git tag, branch or commit
+```
+
+It builds the old version in `web/node_modules/.cache/lists` and starts both servers itself. The numbers are processor
+milliseconds, the middle run with the lowest and highest: compare only those of one run, and trust a difference only
+when the ranges don't overlap. It checks nothing. `tests/ui/smoke-lists.mjs`, part of `bun run test:ui`, is what fails
+when a list draws more rows than it should.
+
 ### Visual check
 
 `tests/visual/shoot.ts` screenshots the same states from two servers (a reference, such as the previous release, and

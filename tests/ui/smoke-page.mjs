@@ -37,12 +37,16 @@ export async function smoke(checks, first, who) {
   } finally {
     server?.stop();
   }
+  report();
+}
+/** Says how the checks went, and ends with an error if any failed. */
+export function report() {
   console.log(fails ? `\n${fails} failed` : '\nall passed');
   process.exit(fails ? 1 : 0);
 }
 
-/** One page on the server, loaded and saved, with the helpers the checks drive it by. */
-async function open(base, html, errors, who) {
+/** One page on the server, loaded and saved, with the helpers the checks drive it by. prep(w): changes the window before the page runs. */
+export async function open(base, html, errors, who, prep) {
   let loaded;
   const dom = new JSDOM(html, {url: base, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) {
     w.ResizeObserver = class {observe() {} unobserve() {} disconnect() {}};
@@ -71,6 +75,7 @@ async function open(base, html, errors, who) {
     const si = w.setInterval; w.ticks = []; w.setInterval = (f, ms, ...a) => {if (ms === 60000) w.ticks.push(f); return si.call(w, f, ms, ...a)};
     // Every browser the app runs in has it; jsdom doesn't.
     w.structuredClone = v => w.JSON.parse(JSON.stringify(v));
+    prep?.(w);
     instrument(w);
     loaded = new Promise(r => w.addEventListener('load', r));
   }});
