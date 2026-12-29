@@ -27,11 +27,11 @@ test('an entry is offered only to someone who can get to its place', () => {
 
 test('a person gets only what they can do', () => {
   expect(ids(seat())).toHaveLength(ENTRIES.length);
-  expect(ids(seat({ edit: false }))).toEqual(['welcome', 'item-page', 'meeting-chat', 'roadmap-export']);
-  expect(ids(seat({ items: false }))).toEqual(['welcome', 'backlog-sprints', 'meeting-chat', 'roadmap-export']);
+  expect(ids(seat({ edit: false }))).toEqual(['welcome', 'item-page', 'meeting-chat', 'roadmap-export', 'sidebar-search', 'plan-tabs', 'page-links', 'dark-mode']);
+  expect(ids(seat({ items: false }))).toEqual(['welcome', 'backlog-sprints', 'meeting-chat', 'roadmap-export', 'sidebar-search', 'plan-tabs', 'page-links', 'dark-mode']);
   expect(ids(seat({ mouse: false }))).not.toContain('gantt-links');
   expect(ids(seat({ team: false }))).not.toContain('backlog-sprints');
-  expect(ids(seat({ module: () => false }))).toEqual(['welcome', 'gantt-links', 'grid-paste', 'item-page', 'search-actions', 'undo-stays']);
+  expect(ids(seat({ module: () => false }))).toEqual(['welcome', 'gantt-links', 'grid-paste', 'item-page', 'search-actions', 'undo-stays', 'sidebar-search', 'page-links', 'dark-mode']);
   expect(ids(seat({ plan: false, items: false, edit: false }))).toEqual(['meeting-chat']);
 });
 

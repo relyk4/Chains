@@ -30,8 +30,8 @@ const ASK = 120, ASKS = 15;
 const SETTLE = 12;
 /** Scrolls to it. The Map, Grid and Gantt go sideways by a scroller of their own. */
 const bring = (e: HTMLElement, go: Step['go']) => { e.scrollIntoView?.({ block: e.offsetHeight > innerHeight / 2 ? 'start' : 'center' }); if (go === 'map' || go === 'grid' || go === 'gantt') hsReveal(go, e) };
-/** Is its middle in the window, with nothing over it? */
-const clear = (e: HTMLElement, r: DOMRect) => { const top = document.elementFromPoint?.(r.x + r.width / 2, r.y + r.height / 2); return !!top && (e.contains(top) || top.contains(e)) };
+/** Is it in the window from top to bottom, with nothing over its middle? */
+const clear = (e: HTMLElement, r: DOMRect) => { if (r.top < 0 || r.bottom > innerHeight) return false; const top = document.elementFromPoint?.(r.x + r.width / 2, r.y + r.height / 2); return !!top && (e.contains(top) || top.contains(e)) };
 
 /** Where the control is, followed as the page scrolls and redraws; null once it is given up on, undefined until then. */
 function useBox({ at: sel, go }: Step, here: boolean): Box | null | undefined {
@@ -44,9 +44,9 @@ function useBox({ at: sel, go }: Step, here: boolean): Box | null | undefined {
       if (!e) { if (++asked >= ASKS) setBox(null); return }
       asked = 0;
       let r = e.getBoundingClientRect();
-      // To the middle, clear of sticky headings and names; again while a view still drawing itself moves it off, and not
-      // after that: the reader may scroll away.
-      if (!met || met < SETTLE && !clear(e, r)) { bring(e, go); r = e.getBoundingClientRect() }
+      // Out of sight, it goes to the middle, clear of sticky headings and names; again while a view still drawing itself
+      // moves it off, and not after that: the reader may scroll away.
+      if (met < SETTLE && !clear(e, r)) { bring(e, go); r = e.getBoundingClientRect() }
       met++;
       setBox(b => b && b.x === r.x && b.y === r.y && b.w === r.width && b.h === r.height ? b : { x: r.x, y: r.y, w: r.width, h: r.height });
     };
