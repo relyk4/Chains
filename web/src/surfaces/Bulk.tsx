@@ -126,7 +126,7 @@ export function BulkBar() {
     <Menu id="bulk-st" label="Set status" trigger={<Tip tip={leaves ? undefined : 'Objectives and features take their status from their tasks'} wrap={!leaves}><button className="btn sm" id="bulk-st-btn" disabled={!leaves}>Status<Ico n="chev-down" /></button></Tip>}>
       {statuses(S).map(s => <MItem key={s.id} data-st={s.id} onSelect={() => bulkStatus(ids, s.id)}>{s.name}</MItem>)}
     </Menu>
-    <Pop id="bulk-ow" label="Set owner" trigger={<button className="btn sm" id="bulk-ow-btn">Owner<Ico n="chev-down" /></button>}>
+    <Pop id="bulk-ow" label="Set owner" field trigger={<button className="btn sm" id="bulk-ow-btn">Owner<Ico n="chev-down" /></button>}>
       <form className="bulk-f" onSubmit={e => { e.preventDefault(); const o = owner.trim(); each(ids, it => putOwner(it, o, people.ps)) }}>
         <label className="field">Owner<SuggestInput id="bulk-ow-in" value={owner} options={people.opts} placeholder="Leave blank to clear the owner" onText={setOwner} /></label>
         <button className="btn sm pri" id="bulk-ow-go">{`Set for ${n}`}</button></form>

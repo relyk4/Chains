@@ -28,6 +28,7 @@ import { delRel, relShow } from '../state/releases';
 import { archivePlan, canEdit, duplicatePlan, editView, mutate, openPlan, restorePlan, setView, store, toast } from '../state/store';
 import { Ico } from '../ui/Icon';
 import { CtxItem as I, CtxMenu, CtxSep as Sep, CtxSub as Sub, CtxWhere } from '../ui/menus';
+import { layerBack } from '../ui/back';
 import { dragging, letGo } from '../ui/press';
 import { bulkStatus, chainAll, clearGrpAll, deleteAll, mselClear, setRelAll } from './Bulk';
 import { isGrp } from '../model/grpDates';
@@ -76,7 +77,9 @@ interface Back { el: HTMLElement | null; box: HTMLElement | null; near: string[]
 function backOf(el: Element, t: Tgt): Back {
   const box = el.closest<HTMLElement>('#grid,#ganttv,#gridv'), rows = box && t.k === 'item' ? [...box.querySelectorAll<HTMLElement>('[data-id][tabindex]')] : [];
   const i = t.k === 'item' ? rows.findIndex(r => r.dataset.id === t.id) : -1;
-  return { el: el instanceof HTMLElement ? el : null, box, near: i < 0 ? [] : [rows[i + 1]?.dataset.id, rows[i - 1]?.dataset.id].filter((x): x is string => !!x) };
+  // What was pressed often can't hold the focus (a bar, a row's text): its item's row does, or the row or button it is in.
+  const on = el.closest<HTMLElement>('[tabindex],button,a[href]');
+  return { el: rows[i] ?? (on && !on.contains(box) ? on : null), box, near: i < 0 ? [] : [rows[i + 1]?.dataset.id, rows[i - 1]?.dataset.id].filter((x): x is string => !!x) };
 }
 function backTo(b: Back | null) {
   if (!b) return;
@@ -92,6 +95,8 @@ const HOLD = 550, DRIFT = 10;
 
 export function ContextMenus() {
   const [tgt, setTgt] = useState<Tgt | null>(null), trig = useRef<HTMLSpanElement>(null), from = useRef<Back | null>(null);
+  // Search opened over the menu closes it, and gives the focus back later.
+  useEffect(() => { layerBack.set('cm', () => backTo(from.current)); return () => { layerBack.delete('cm') } }, []);
   useEffect(() => {
     const open = (el: Element, t: Tgt, x: number, y: number) => {
       letGo(); from.current = backOf(el, t); setTgt(t);
