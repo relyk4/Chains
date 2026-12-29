@@ -138,6 +138,21 @@ try {
     await T.reload(); await until(() => cur('#rt-btn'), 'Retrospectives after a reload');
     ok(!cur('#pk-btn') && T.w.location.hash === '#team/retros', 'a reload on Retrospectives stays on Retrospectives');
     T.close()}
+  // A form with something typed holds Back and Forward, and the history stays as it was (#1097).
+  {const T = await page(MO, html, '#team/poker'), h = () => T.w.location.hash, to = (x, step) => {step(); return until(() => h() === x, x).then(settle)}; await until(() => T.$('#pk-new'), 'Scrum poker');
+    T.$('#rt-btn').click(); await settle(); T.$('#su-btn').click(); await settle();
+    const n = T.w.history.length, back = () => T.w.history.back(), fwd = () => T.w.history.forward(), held = async step => {
+      T.w.document.querySelectorAll('.dlg-nudge span').forEach(e => e.dataset.old = ''); step(); await until(() => T.$('.dlg-nudge span:not([data-old])'), 'the nudge'); await until(() => h() === '#team/retros', 'the address again'); await settle()};
+    await to('#team/retros', back); T.$('#rt-new').click(); await settle(); T.typeTo(T.$('#rt-name'), 'Ours'); await settle();
+    await held(fwd); await held(back); await held(() => {back(); back()});
+    ok(T.$('#rt-name')?.value === 'Ours' && /unsaved changes/.test(T.$('.dlg-nudge').textContent) && T.w.history.length === n, 'Forward and Back keep a new retro\'s typed name on screen, with no step added');
+    T.typeTo(T.$('#rt-name'), ''); await settle();
+    ok(T.$('#rt-name') && !T.$('.dlg-nudge').textContent, 'the hint goes once the name is as it was');
+    await to('#team/poker', back);
+    ok(!T.$('#rt-name') && T.$('#poker'), 'then Back closes the form and goes to the page before');
+    await to('#team/retros', fwd); await to('#team/standup', fwd);
+    ok(T.w.history.length === n, 'and the pages Forward leads to are still there');
+    T.close()}
 
   // #836 and #770: behind a sign-in a person with no plans gets a starter plan, once, that only they (and admins) see;
   // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
