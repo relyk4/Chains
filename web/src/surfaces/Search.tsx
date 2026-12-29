@@ -2,6 +2,7 @@
 // state/shortcuts.ts), and Find on map. The dialog lists groups (searchGroups.tsx) in a cmdk list (ui/cmd.tsx); arrows
 // move, Enter opens, Page Down and Page Up go between groups, Ctrl/Cmd+Enter shows every match in this plan on the map,
 // Grid or Gantt.
+import { footBar } from '../ui/foot';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { isEmpty, parseQuery, tooLong } from '../../../shared/search';
 import { drawable, freshPicks, planPool, type Recent } from '../model/search';
@@ -185,7 +186,7 @@ export function HitBar() {
   const cur1 = h.ids[h.at]!, n = h.ids.length, off = h.ids.filter(id => !can.has(id)).length, where = VIEW_NAME[view] ?? 'view';
   const css = `${HIT_CSS}${h.ids.map(SEL).join(',')}{--hit-o:1;outline:var(--hit-ring);outline-offset:2px}${SEL(cur1)}{outline:var(--hit-ring-at)}`
     + `${h.ids.map(CELL).join(',')}{--hit-o:1;background:var(--hit-bg)}${CELL(cur1)}{background:var(--hit-bg-at)}`;
-  return <><style>{css}</style><div id="hitbar" className="bulk hitbar" role="toolbar" aria-label="Matches on the map">
+  return <><style>{css}</style><div id="hitbar" ref={footBar} className="bulk hitbar" role="toolbar" aria-label="Matches on the map">
     {off === n ? <span className="bulk-n" id="hit-n" aria-live="polite">{`None of ${n} on the ${where}`}</span>
       : <span className="bulk-n" id="hit-n" aria-live="polite">{`${h.at + 1} of ${n}`}{off ? <><span className="hitbar-off">{` · ${off} not on the ${where}`}</span><span className="hitbar-off2">{` · ${off} hidden`}</span></> : null}</span>}
     <span className="hitbar-q">{h.q}</span>

@@ -22,6 +22,10 @@ export function focusCancel(e: Event) {
   if (no) { e.preventDefault(); no.focus() }
 }
 
+/** onOpenAutoFocus for a dialog that opens by itself: the focus goes to the dialog, so a key meant for the field someone
+ * was typing in presses nothing; Tab goes to its first button. */
+export function focusBox(e: Event) { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }
+
 export function DialogShell({ open, onClose, ovId, top, className, id, label, labelledBy, describedBy, dismiss, dirty = false, live = false, onEscape, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, children }: {
   open: boolean; onClose?: () => void; ovId?: string; top?: boolean; className?: string; id?: string;
   label?: string; labelledBy?: string; describedBy?: string; dismiss: 'backdrop' | 'form' | 'any' | 'none'; dirty?: boolean;

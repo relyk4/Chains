@@ -46,7 +46,7 @@ import { LeaveUnsaved } from './surfaces/LeaveUnsaved';
 import { Import } from './surfaces/Import';
 import { Keys } from './surfaces/Keys';
 import { SyncRunner } from './surfaces/Sync';
-import { DialogShell } from './ui/Dialog';
+import { DialogShell, focusBox } from './ui/Dialog';
 import { carrying } from './ui/dnd';
 import { dragging, letGo, pressed } from './ui/press';
 import { hsBusyWhen } from './state/hscroll';
@@ -78,12 +78,12 @@ function Conflict() {
   const got = dd && 'theirs' in dd ? dd : null, keys = (ds: readonly Delta[]) => new Set(ds.map(d => d.id + ':' + d.field));
   const both = got ? new Set([...keys(got.theirs)].filter(k => keys(got.mine).has(k))) : new Set<string>();
   const undo = got?.theirs.length ? ` Keeping yours puts back what ${got.by} changed above.` : '';
-  return <DialogShell open={msg !== null} ovId="cfd" labelledBy="cfh" dismiss="none">
+  return <DialogShell open={msg !== null} ovId="cfd" labelledBy="cfh" dismiss="none" onOpenAutoFocus={focusBox}>
           <h2 id="cfh">This plan changed somewhere else</h2><p id="cft">{msg}</p>
           {dd === null ? <p className="hint" role="status">Comparing the two copies…</p> : 'err' in dd ? <p className="hint" id="cf-err">{`Couldn't compare the two copies: ${dd.err}`}</p>
             : <><Deltas id="cf-theirs" title={`What ${dd.by} changed`} ds={dd.theirs} both={both} /><Deltas id="cf-mine" title="What you changed" ds={dd.mine} both={both} /></>}
           <p id="cf-how">{`Load the saved copy to see their changes: your unsaved edits are dropped, so download your copy first to keep them. Or keep yours and save over theirs: their copy stays in History, under Versions, to restore.${undo}`}</p>
-          <div className="btns">{/* First, so it has the focus: the other two each put one copy's changes aside (#772). */}
+          <div className="btns">{/* First: the other two each put one copy's changes aside (#772). */}
             <button className="btn pri" id="cf-dl" onClick={mine}><Ico n="download" />Download my copy</button>
             <button className="btn" id="cf-load" onClick={conflictLoad}>Load saved copy</button><button className="btn" id="cf-keep" onClick={conflictKeep}>Keep mine and save</button></div>
   </DialogShell>;
