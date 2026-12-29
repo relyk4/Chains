@@ -196,7 +196,7 @@
 
 /* The head line stays on one row as the page narrows: first the buttons show only their icons, then the title loses its icon. */
 @container roadmap (max-width:1120px){
-  .rm-tbar .bl{display:none}
+  .rm-tbar .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .rm-tbar>.btn:has(.bl){min-width:var(--ctl-sm);padding:0 var(--s2)}
 }
 @container roadmap (max-width:960px){

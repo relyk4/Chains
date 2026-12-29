@@ -3,7 +3,7 @@
 // (drag.js tdMove/tdEnd, including drawing a bar for an undated task, and an objective's or feature's own Start and Due,
 // which Arrow keys also step).
 import { FOLLOWED_HINT } from '../../../shared/xref';
-import { Fragment, useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as RPointerEvent, ReactNode } from 'react';
 import { days, dn, dObj, fd, fdPair, fr, LBL, uLabel, ZO } from '../model/core';
 import { isoDay, MON, today } from '../../../shared/dates';
@@ -15,7 +15,7 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { DEF_ST, stOf } from '../model/statuses';
 import { canEdit, editView, mutate, setGCol, store, toast, toastClear } from '../state/store';
 import { TLA_H } from '../state/sizes';
-import { barSpan, isHead, markReach, taskBar, tlGeometry, tlUnits, type TlBody } from '../model/timeline';
+import { barSpan, isHead, markReach, taskBar, tlGeometry, tlItemDates, tlUnits, type TlBody } from '../model/timeline';
 import { tlLines } from '../model/tlLines';
 import { openItem } from './QuickEdit';
 import { TimelineLines } from './TimelineLines';
@@ -31,6 +31,9 @@ import { Fcs, fcol, featDone, featLate, featRisk, KindGlyph, rowLbl } from './ro
 import { compared } from '../state/baseline';
 import { XrefFlag } from './Xref';
 import { SuggestDates } from './Schedule';
+import { useRows, type RowList } from '../ui/useRows';
+import { shownRows } from '../state/shownRows';
+import { hsFit } from '../state/hscroll';
 
 /** Set when the next draw should put today in the middle (a view opened, the scale changed). Whoever draws clears it. */
 export const tl = { reset: true };
@@ -141,6 +144,8 @@ function tdStart(e: RPointerEvent) {
     tdDrag(e, { id: n.id, mode: n.type === 'task' ? tg.closest<HTMLElement>('[data-h]')?.dataset.h || 'm' : 'd', s0: r[0], e0: r[1] }, h);
     return;
   }
+  // A finger on an empty row is scrolling: by touch, dates are first set in the item's panel.
+  if (e.pointerType === 'touch') return;
   const p = tg.closest<HTMLElement>('.tlp'); if (!p || tg.closest('.sg,.tsum,.tln,.tko,.gcaps')) return;
   const g = drawn.geo, r = p.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / g.RH2), n = C.map[g.ids[i]!];
   if (!n || n.type !== 'task' && !isGrp(n) || n.startBy || n.due || isGrp(n) && tlDates(C, n).length) return;
@@ -284,6 +289,14 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   const rangeTxt = list.length ? `${mY(L.lo0)} – ${mY(L.hi0)}` : 'No dates yet';
   const props = { className: 'tl', style: { width: px(W) } as CSSProperties, onClick, onKeyDown: onKey, onPointerDown: tdStart };
   useLayoutEffect(() => { drawn.geo = L.open ? { lo, ppd, RH2: L.RH2, ids: L.ids } : null });
+  // The Gantt's rows near the window when there are many; the map's timeline scrolls in a box of its own and draws them all.
+  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null), sel = useStore(s => s.v.sel), cur = useStore(s => s.cur?.id);
+  // Tab goes down the labels, then along the bars.
+  const rl = useMemo((): RowList => ({ ids: L.ids, kind: () => 'row', stops: [() => true, i => { const n = L.list[i]!; return isHead(n) ? !!n.hid?.length : tlItemDates(P.C, n).length > 0 }] }), [L, P]);
+  const { on, parts, measure, shown } = useRows(rl, box, { root: inner, all: full && L.open ? list.length : 0, pins: [sel ?? undefined], guess: () => L.RH2, place: 'gantt ' + cur, under: () => inner.current?.querySelector('.tla')?.getBoundingClientRect().bottom ?? 0 });
+  useLayoutEffect(() => { if (!full) return; shownRows.gantt = shown; return () => { delete shownRows.gantt } }, [full, shown]);
+  // Rows drawn while the Gantt is scrolled sideways: their pinned labels follow.
+  useLayoutEffect(() => { if (on) hsFit('gantt') });
   if (!L.open) return <div {...props}><Head S={S} full={full} range={rangeTxt} open={false} /></div>;
   const X = (d: number) => (d - lo) * ppd, ax: ReactNode[] = [], gl: ReactNode[] = [];
   for (const { u, cls, n, a, b, now } of tlUnits(L)) {
@@ -298,18 +311,20 @@ export function Timeline({ rows, W, LW, full, flat, body, rz }: { rows: Row[]; W
   // Baseline compare (#335), on the Gantt only: a thin bar under each row at the dates it had in the baseline.
   const cmp = full ? spans : undefined;
   const baseBar = (n: Item, y: number) => { const s = cmp?.[n.id]; if (!s) return null; const tip = `Baseline: ${s[0] === s[1] ? fd(s[0]) : fr(s[0], s[1])}`; return <i className="tbase" data-tip={tip} role="img" aria-label={`${C.lbl[n.id]} ${tip}`} style={{ left: px(X(s[0])), width: px(Math.max(4, (s[1] - s[0] + 1) * ppd)), top: px(y + L.RH2 - 6) }}></i> };
-  const bars = list.map((n, i) => {
-    const y = i * L.RH2;
-    if (isHead(n)) { const hid = n.hid || [], row = hid.flatMap(markDays).filter(isDay); return <Fragment key={n.id}>{hid.map(m => <Marks key={m.id} C={C} n={m} y={y} X={X} ppd={ppd} row={row} edit={edit} last={i === list.length - 1} />)}</Fragment> }
-    return <Fragment key={n.id}>{baseBar(n, y)}{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} edit={edit} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} row={markDays(n).filter(isDay)} edit={edit} last={i === list.length - 1} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</Fragment>;
+  const bars = parts.map(p => {
+    if ('gap' in p) return null;
+    const i = p.row, n = list[i]!, y = i * L.RH2;
+    if (isHead(n)) { const hid = n.hid || [], row = hid.flatMap(markDays).filter(isDay); return <div key={n.id} data-index={i}>{hid.map(m => <Marks key={m.id} C={C} n={m} y={y} X={X} ppd={ppd} row={row} edit={edit} last={i === list.length - 1} />)}</div> }
+    return <div key={n.id} data-index={i}>{baseBar(n, y)}{n.type === 'task' ? <TaskBar C={C} n={n} y={y} X={X} ppd={ppd} T={T} ms={msel.includes(n.id)} out={oo.get(n.id)} edit={edit} /> : n.type === 'ms' || n.type === 'ext' ? <Marks C={C} n={n} y={y} X={X} ppd={ppd} row={markDays(n).filter(isDay)} edit={edit} last={i === list.length - 1} /> : <Summary S={S} C={C} n={n} y={y} X={X} ppd={ppd} />}</div>;
   });
   const car = (id: string, open: boolean, what: string) => <button type="button" className="car" data-gtog={id} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${what}`} data-tip={open ? 'Collapse' : 'Expand'}><Ico n={open ? 'chev-down' : 'chev-right'} /></button>;
-  const lab = list.map(n => n.type === 'lane' ? <div key={n.id} className="tlrow"><div className="tll tlsec tllane" style={{ width: px(LW) }}><Ico n={S.tl.lanes === 'team' ? 'users' : 'user'} /><span className="nm">{n.name}</span></div></div>
-    : isHead(n) ? <div key={n.id} className="tlrow"><div className="tll tlsec" style={{ width: px(LW) }}>{car(n.id, !n.hid, SEC[n.type as keyof typeof SEC])}<span className="nm">{SEC[n.type as keyof typeof SEC]}</span></div></div>
-    : <div key={n.id} className="tlrow"><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, n, xr?.[n.id]?.state === 'unavailable')} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{n.xref ? <XrefFlag id={n.id} /> : null}<RaidFlag f={rf.get(n.id)} />{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div>);
+  const row = (i: number) => ({ className: 'tlrow', 'data-index': i, ref: measure });
+  const lab = parts.map(p => { if ('gap' in p) return <div key={p.k} aria-hidden="true" style={{ height: px(p.gap) }}></div>; const i = p.row, n = list[i]!; return n.type === 'lane' ? <div key={n.id} {...row(i)}><div className="tll tlsec tllane" style={{ width: px(LW) }}><Ico n={S.tl.lanes === 'team' ? 'users' : 'user'} /><span className="nm">{n.name}</span></div></div>
+    : isHead(n) ? <div key={n.id} {...row(i)}><div className="tll tlsec" style={{ width: px(LW) }}>{car(n.id, !n.hid, SEC[n.type as keyof typeof SEC])}<span className="nm">{SEC[n.type as keyof typeof SEC]}</span></div></div>
+    : <div key={n.id} {...row(i)}><div className={'tll ' + n.type + (msel.includes(n.id) ? ' msel' : '')} data-id={n.id} role="group" aria-roledescription="item row" aria-describedby="row-hint" tabIndex={0} aria-label={rowLbl(C, n, xr?.[n.id]?.state === 'unavailable')} style={{ width: px(LW), paddingLeft: px(6 + (flat ? 0 : lvlOf(C, n)) * 14) }}>{full && (n.type === 'obj' || n.type === 'feat') ? car(n.id, !gCol.includes(n.id), `${C.lbl[n.id]} ${n.name || 'Untitled'}`) : null}<Fcs C={C} n={n} /><KindGlyph C={C} n={n} /><span className={'cd' + idk(C, n.id)}>{C.lbl[n.id]}</span><span className="nm">{n.name || 'Untitled'}</span>{n.xref ? <XrefFlag id={n.id} /> : null}<RaidFlag f={rf.get(n.id)} />{oo.has(n.id) ? <OwnerOut tip={oo.get(n.id)!} /> : null}</div></div> });
   return <div {...props}>
     <Head S={S} full={full} range={rangeTxt} open />
-    {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div>{lab}<div className="tlp" style={{ left: px(LW), top: px(TLA_H), width: px(L.span), height: px(L.H2) }}>{gl}{N ? <TimelineLines N={N} W={L.span} H={L.H2} /> : null}{bars}</div></div></div>
+    {list.length ? <div className="tlb" style={full || !body ? undefined : (body.max ? { maxHeight: px(L.tb) } : { height: px(L.tb) })}><div className="tli" ref={inner} style={{ width: px(LW + L.span) }}><div className="tla"><div className="tlc" style={{ width: px(LW) }}>Calendar</div><div className="tlx" style={{ width: px(L.span) }}>{ax}</div></div><div ref={box} className={on ? 'win' : undefined}>{lab}</div><div className="tlp" style={{ left: px(LW), top: px(TLA_H), width: px(L.span), height: px(L.H2) }}>{gl}{N ? <TimelineLines N={N} W={L.span} H={L.H2} /> : null}{bars}</div></div></div>
       : <p className="empty">Add target or actual start and end dates to tasks, or due dates to milestones and external items, to see them here.</p>}
     {full || !list.length ? null : rz}
   </div>;

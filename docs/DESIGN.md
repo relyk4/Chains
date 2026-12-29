@@ -492,6 +492,11 @@ for focus return; Tab stays inside the open dialog. Every dialog sets
 - `none`: only its buttons, not even Esc. The save conflict, which needs an
   answer.
 
+A dialog that opens by itself, over what someone is typing (the save conflict),
+takes the focus on its box (`onOpenAutoFocus={focusBox}`), so the next key
+presses no button. Undo and Redo change nothing under an open dialog, unless it
+is `live` (its edits save as they are made).
+
 Every dialog but `none` and Quick find has a close button (`.dlg-x`) in its top right corner,
 drawn by `DialogShell`: it does what Esc does, and comes last in Tab order so
 the dialog's own first control takes the focus. A `.flush` dialog lays out its
@@ -979,6 +984,8 @@ while the pointer or the focus is on one. Each has a close button; a swipe to th
 - **An error (`toast.err(text)`) gives way only to another error**, and never before it has shown.
 - **A message closed by a click keeps its place, empty, until the pointer leaves it** (half a second on a touch screen or
   when it is the only one), so a second click never lands on the next Undo.
+- **They sit above whatever bar is at the foot of the window** (the bulk bar, *Find on map*, the side panel's buttons,
+  the chat's box). A new bar there takes `ref={footBar}` (`ui/foot.ts`).
 - **Those with a button sit lowest, the oldest at the very bottom**, so a new message never moves the button someone
   is reaching for.
 - **An Undo takes back its own change only.** By the time it is pressed others may have followed, so `run` puts back
