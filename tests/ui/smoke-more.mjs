@@ -1381,8 +1381,9 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
         const change = async (step, v) => {await find(); setv(box(), name); await settle(); key('k', {ctrlKey: true}, box()); await settle(); row(step).click(); await settle(); setv(box(), v); await settle(); key('Enter', {}, box()); await settle(); await settle()};
         lr().focus(); await change('Change status…', other[0]); const st = at(); await change('Change owner…', 'Zoe'); const ow = at(), t = await task(me.id);
         $('#tab-backlog').click(); await settle(); const bk = () => $(`#bkv .bk-row[data-id="${me.id}"] .bk-name`); bk()?.focus(); await change('Move to sprint…', 'Sprint Z'); const sp = !!bk() && d.activeElement === bk();
-        for (let i = 0; i < 3; i++) {$('#undo').click(); await settle()} $('#tab-map').click(); await settle();
-        ok(st === 'row' && ow === 'row' && sp && t.owner === 'Zoe' && t.status === other[1], `a change made from search leaves the focus where search was opened, a Backlog row that moved included (${st}, ${ow}, ${sp})`)}
+        const pts = () => $(`#bkv .bk-row[data-id="${me.id}"] [aria-controls="bk-pt-${me.id}"]`); pts().focus(); await change('Move to sprint…', 'Sprint Y'); const pt = !!pts() && d.activeElement === pts();
+        for (let i = 0; i < 4; i++) {$('#undo').click(); await settle()} $('#tab-map').click(); await settle();
+        ok(st === 'row' && ow === 'row' && sp && pt && t.owner === 'Zoe' && t.status === other[1], `a change made from search leaves the focus where search was opened, a Backlog row that moved included (${st}, ${ow}, ${sp}, ${pt})`)}
       // The item goes while its actions, or the rows for the selected item, are up: nothing is marked, so Enter does nothing.
       {const count = async () => (await saved(), (await api('plans/' + w.localStorage.getItem('planner.last'))).data.items.length), marked = () => $('#qf-list [aria-selected=true]')?.textContent, seen = [];
         for (const step of [true, false]) {

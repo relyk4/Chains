@@ -4,12 +4,14 @@ import { useRef } from 'react';
 
 /** Finds one place focus can go back to; null when it is gone. */
 type Find = () => HTMLElement | null;
-/** a, or the one drawn in its place: by its id, or by its item (a Backlog row moves to its new sprint). */
+/** a, or the one drawn in its place: by its id, or by its item and which of the row's look-alikes it was (a Backlog row
+ * moves to its new sprint; its Owner and Story points buttons differ only in place). */
 function again(a: HTMLElement): Find {
   const d = a.ownerDocument, row = a.id ? null : a.closest<HTMLElement>('[data-id]');
-  const same = (e: HTMLElement) => e.tagName === a.tagName && e.classList[0] === a.classList[0] && !e.closest('[hidden]');
+  const alike = (r: HTMLElement) => (a === row ? [r] : [...r.querySelectorAll<HTMLElement>(a.tagName)]).filter(e => e.tagName === a.tagName && e.classList[0] === a.classList[0] && !e.closest('[hidden]'));
+  const n = row ? alike(row).indexOf(a) : -1;
   return () => a.isConnected ? a : a.id ? d.getElementById(a.id)
-    : row ? [...d.querySelectorAll<HTMLElement>(`[data-id="${row.dataset.id}"]`)].flatMap(r => a === row ? [r] : [...r.querySelectorAll<HTMLElement>(a.tagName)]).find(same) ?? null : null;
+    : row ? [...d.querySelectorAll<HTMLElement>(`[data-id="${row.dataset.id}"]`)].map(r => alike(r)[n]).find(Boolean) ?? null : null;
 }
 /** Layers with no button of their own, by id: each gives the focus back its own way (the right-click menu). */
 export const layerBack = new Map<string, () => void>();
