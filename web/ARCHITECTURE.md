@@ -73,6 +73,7 @@ web/
       search.ts         search's state outside the plan: Find on map, recent picks, the server's answer (#242)
       shortcuts.ts      the keyboard shortcut scheme (#256); platform.ts the platform and its shortcut labels
       dialogs.ts        the dialogs on screen, so the browser's Back closes them, or stays when a changed form holds
+      steps.ts          the history's entries, numbered, so a step a changed form holds is undone by stepping back to it
       addrRoute.ts      every other page's address (#649): keeps the address bar and the view state in step, both ways
       route.ts          Settings as a page at #settings (#250)
       itemRoute.ts      an item's page at #item/<plan>/<item> (#754); itemPage.ts which of its sections are closed

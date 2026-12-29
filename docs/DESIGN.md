@@ -502,16 +502,21 @@ for focus return; Tab stays inside the open dialog. Every dialog sets
 `dismiss`, what closes it besides Esc and its own buttons:
 - `backdrop`: a click or tap on the backdrop. Settings (all sections, People &
   teams among them; like Done, it holds once for unsaved integration edits or
-  a New team name not yet added), Send changes.
-- `form` with `dirty`: the same while nothing was changed. Once `dirty`, a
-  backdrop click is refused: Save and Cancel get the focus ring and a short
-  shake, and `.dlg-nudge` says "You have unsaved changes: Save or Cancel".
+  a New team name not yet added), Send changes. Once a text field in the
+  dialog was changed, a backdrop click is refused: Save and Cancel get the
+  focus ring and a short shake, and `.dlg-nudge` says "You have unsaved
+  changes: Save or Cancel". The dialog finds that out by itself.
+- `form` with `dirty`: the same, but `dirty` says whether something changed,
+  for a form with more to lose than typed text or one that stays open after
+  it saves.
   Add/Change OOO, Add/Change sprint, Save a named version, Holidays (while Add
   day off has a date or a name), Import (while a file is read or the paste box
   has text).
 - `any`: any click outside. Quick find and Keyboard shortcuts.
 - `none`: only its buttons, not even Esc. The save conflict, which needs an
   answer.
+
+The browser's Back and Forward do what a backdrop click does.
 
 A dialog that opens by itself, over what someone is typing (the save conflict),
 takes the focus on its box (`onOpenAutoFocus={focusBox}`), so the next key

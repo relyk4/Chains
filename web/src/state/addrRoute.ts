@@ -9,6 +9,7 @@
 import { parseAddr, planHash, teamHash, type Addr } from '../model/addr';
 import { openRel } from './actions';
 import { closeDialogs } from './dialogs';
+import { entryHash, holdStep, keepEntry, stepHeld, undone } from './steps';
 import { showDecisions } from './decisions';
 import { itemReturning, leavingItem } from './itemRoute';
 import { showNews } from './news';
@@ -19,7 +20,7 @@ import { showRaid } from './raid';
 import { showReport } from './report';
 import { retroBoard, showRetros } from './retro';
 import { showRoadmap } from './roadmap';
-import { inSettings, leavingSettings } from './route';
+import { inSettings, leavingSettings, openSettings, settingsHold } from './route';
 import { lastMove, leaveField, lostPlans, newMove, openLinked, setView, store, toast, type ViewState } from './store';
 import { people } from './team';
 
@@ -40,9 +41,9 @@ const GONE = 'That address is for a page that isn\'t here: it was turned off, de
 let ready = false, landing = 0, queued = false, byApp = false, fresh = false, asked: Addr | null = null, held: { hash: string; was: string } | null = null;
 let landed: { hash: string; at: number } | null = null;
 const LAND_MS = 1000;
-// here: the history entry the page is at, to put back when a dialog holds a step off it (holds).
-let here = { hash: location.hash, state: history.state as unknown }, holds = false;
-const note = () => { if (!landed) here = { hash: location.hash, state: history.state } };
+const note = () => { if (!landed) keepEntry() };
+// The section of Settings its hold's message is in, once the step off it is undone.
+let goTo: string | null = null;
 
 /** Is it still unknown which Team pages and plan pages this person has? */
 const loading = () => store.get().signin !== null && people.get() === null;
@@ -92,7 +93,7 @@ function there(h: string): boolean {
  * the place of the one there instead of adding an entry. */
 function sync(fix = false) { queued = false; step(fix); note() }
 function step(fix: boolean) {
-  if (!ready || landing === lastMove() || itemReturning.get()) return;
+  if (!ready || stepHeld() || landing === lastMove() || itemReturning.get()) return;
   const w = want(), h = location.hash;
   if (w === null) return;
   // No hashchange follows a step between two entries of one address, so this gives up after a moment.
@@ -161,22 +162,27 @@ function arrive(app: boolean, first = false) {
 }
 
 // A step back the app makes is told from the person's own Back before the two routes forget it (in their hashchange).
-addEventListener('popstate', () => { byApp = leavingItem() || leavingSettings(); landed = { hash: location.hash, at: performance.now() };
-  if (location.hash === here.hash) return;
-  holds = !byApp && !closeDialogs();
+addEventListener('popstate', () => {
+  if (stepHeld() && !undone()) return;
+  // Back where it was, or between two entries of one address: nothing to show.
+  if (location.hash === entryHash()) { landed = null; keepEntry(); return }
+  byApp = leavingItem() || leavingSettings();
+  const r = byApp || closeDialogs() && settingsHold(entryHash());
+  if (r !== true) { goTo = r || null; holdStep(); return }
+  landed = { hash: location.hash, at: performance.now() };
   // Before anything on the page goes: the field being typed in gives up its value, as when something is clicked.
-  if (!holds) leaveField();
+  leaveField();
   // What another move was still loading isn't wanted now, the plan an item's page goes back to included. Settings opens over it.
-  if (!byApp && !holds && !inSettings()) { newMove(); itemReturning.set(false) }
+  if (!byApp && !inSettings()) { newMove(); itemReturning.set(false) }
 });
-// First of all who hear it (capture): a step a dialog holds is no move to any of them.
-addEventListener('hashchange', e => {
-  if (!holds) return;
-  holds = false; landed = null;
-  history.pushState(here.state, '', here.hash || location.pathname + location.search);
-  e.stopImmediatePropagation();
-}, true);
-addEventListener('hashchange', () => { const app = byApp; byApp = false; landed = null; if (ready) arrive(app); note() });
+// First of all who hear it (capture): a step being undone is no move to any of them.
+addEventListener('hashchange', e => { if (stepHeld()) e.stopImmediatePropagation() }, true);
+addEventListener('hashchange', () => {
+  const app = byApp, sec = goTo; byApp = false; landed = null; goTo = null;
+  if (ready) arrive(app);
+  note();
+  if (sec) openSettings(sec);
+});
 store.subscribe(() => {
   if (ready) { queue(); return }
   const s = store.get();

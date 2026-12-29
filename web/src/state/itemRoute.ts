@@ -5,13 +5,13 @@
 import { useSyncExternalStore } from 'react';
 import { itemAddr, itemHash } from '../model/itemAddr';
 import { cell } from './cell';
+import { pageHash } from './steps';
 import { newMove, openPlan, setView, store, type ViewState } from './store';
 
 const sub = (f: () => void) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) };
-const hash = () => location.hash;
-const at = () => itemAddr(location.hash);
+const at = () => itemAddr(pageHash());
 const tell = () => dispatchEvent(new HashChangeEvent('hashchange'));
-const inSet = () => location.hash.startsWith('#settings');
+const inSet = () => pageHash().startsWith('#settings');
 const depth = (s: unknown = history.state) => (s as { item?: number } | null)?.item ?? 0;
 
 /** What an item's page puts away while it is up: what is selected, open panels, and any page shown in place of the view.
@@ -70,7 +70,7 @@ store.subscribe(() => {
 });
 
 /** The item page's address, or null while none is shown. */
-export function useItemRoute() { return itemAddr(useSyncExternalStore(sub, hash)) }
+export function useItemRoute() { return itemAddr(useSyncExternalStore(sub, pageHash)) }
 /** Is an item's page shown? For code outside React (the keyboard shortcuts). */
 export const onItemPage = () => at() !== null;
 

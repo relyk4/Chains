@@ -3,11 +3,11 @@
 import { useSyncExternalStore } from 'react';
 import { setView, store, type ViewState } from './store';
 import { leaveItemPage } from './itemRoute';
+import { pageHash } from './steps';
 
 const RE = /^#settings(?:\/(\w+))?$/;
 const secOf = (h: string) => { const m = RE.exec(h); return m ? m[1] ?? '' : null };
 const sub = (f: () => void) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) };
-const hash = () => location.hash;
 
 /** The Settings page's hold (unsaved integration edits, a team name typed but not added): asked before Settings is left
  *  for to (null: the plan or the Calendar; else a section). true lets it go; false holds; a section moves there instead
@@ -31,11 +31,6 @@ const replace = (h: string) => { history.replaceState(history.state, '', h || lo
 
 addEventListener('hashchange', () => {
   const from = secOf(prevHash), to = secOf(location.hash);
-  if (from !== null && from !== to && !passing && guard) {
-    // The browser's Back, a typed address or the skip link: the hold puts Settings back.
-    const r = guard(to === null ? null : to);
-    if (r !== true) { history.pushState(prevState, '', typeof r === 'string' ? '#settings/' + r : prevHash); prevHash = location.hash; prevState = history.state; return }
-  }
   passing = false;
   // A #settings link followed from inside Settings adds an entry without our count: one more than the one it left.
   if (to !== null && !depth() && from !== null) { const n = (prevState as { set?: number } | null)?.set ?? 0; if (n) history.replaceState({ ...(history.state as object | null), set: n + 1 }, '') }
@@ -48,12 +43,17 @@ addEventListener('hashchange', () => {
 
 /** null while Settings is not shown; else the section asked for ('' for none). */
 export function useSettingsRoute(): string | null {
-  return secOf(useSyncExternalStore(sub, hash));
+  return secOf(useSyncExternalStore(sub, pageHash));
 }
 /** Is the Settings page shown? For code outside React (the keyboard shortcuts). */
-export const inSettings = () => secOf(location.hash) !== null;
+export const inSettings = () => secOf(pageHash()) !== null;
 /** Is the app itself moving out of or within Settings? The address changes only a moment later. */
 export const leavingSettings = () => passing;
+/** The browser's Back, a typed address or the skip link has gone off the page at `was`: the hold's answer, as Guard's. */
+export function settingsHold(was: string): boolean | string {
+  const from = secOf(was), to = secOf(location.hash);
+  return from === null || from === to || !guard || guard(to);
+}
 
 export function openSettings(sec = '') {
   const h = '#settings' + (sec ? '/' + sec : '');
