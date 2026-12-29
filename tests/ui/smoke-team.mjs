@@ -127,6 +127,18 @@ try {
   const A = await page(MO, html);
   const {$, $$} = A;
 
+  // Team pages have addresses (#649): one opens at its address, Back returns, and a reload stays on the page.
+  {const T = await page(MO, html, '#team/poker'), cur = id => T.$(id)?.getAttribute('aria-current') === 'page'; await until(() => cur('#pk-btn'), 'Scrum poker at its address');
+    ok(T.$('#poker') && T.w.location.hash === '#team/poker' && T.w.history.length === 1, 'a page loaded at Scrum poker\'s address shows Scrum poker');
+    T.$('#rt-btn').click(); await settle();
+    ok(cur('#rt-btn') && T.w.location.hash === '#team/retros' && T.w.history.length === 2, 'another Team page is another address and a step of Back');
+    T.w.history.back(); await until(() => T.w.location.hash === '#team/poker', 'Scrum poker again'); await settle();
+    ok(cur('#pk-btn') && !cur('#rt-btn'), 'Back returns to Scrum poker');
+    T.w.history.forward(); await until(() => T.w.location.hash === '#team/retros', 'Retrospectives again'); await settle();
+    await T.reload(); await until(() => cur('#rt-btn'), 'Retrospectives after a reload');
+    ok(!cur('#pk-btn') && T.w.location.hash === '#team/retros', 'a reload on Retrospectives stays on Retrospectives');
+    T.close()}
+
   // #836 and #770: behind a sign-in a person with no plans gets a starter plan, once, that only they (and admins) see;
   // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
   // rest of this test uses is made on purpose, and the starter plans go, so every later check counts the plans it did.

@@ -21,6 +21,12 @@ Jira. The [README](../README.md) has the short tour.
   *Import*; a plan that someone shares with you opens by itself within a few
   seconds. *Settings > Plans and storage* makes another starter plan, or the
   bigger sample plan that uses every feature, whenever you want one.
+- **Every page has an address**: the address bar names the plan and the tab you are on, with the release, decision,
+  risk or saved report that is open, and Portfolio, What's new and each Team page have an address too. So the
+  browser's Back and Forward go through the pages you looked at instead of leaving the app, a reload shows the page
+  you were on, and you can bookmark a page or paste its address to a colleague. Whoever opens it needs access to
+  the plan. An address for a plan that was deleted or isn't shared with you, or for a page that is turned off, says
+  so and shows the nearest page. A poker session and a retro board keep their invite links as their address.
 - **When the server can't be reached**: plans live on the server, so a page that can't reach it when it opens shows
   *Cannot reach the server* with *Try again* instead of a plan, tries again every few seconds by itself, and opens
   your plan once the server answers. While saving fails the app bar shows *Not saved* and the account menu says

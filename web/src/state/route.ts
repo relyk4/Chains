@@ -52,6 +52,8 @@ export function useSettingsRoute(): string | null {
 }
 /** Is the Settings page shown? For code outside React (the keyboard shortcuts). */
 export const inSettings = () => secOf(location.hash) !== null;
+/** Is the app itself moving out of or within Settings? The address changes only a moment later. */
+export const leavingSettings = () => passing;
 
 export function openSettings(sec = '') {
   const h = '#settings' + (sec ? '/' + sec : '');

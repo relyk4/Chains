@@ -11,6 +11,8 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
   const planSet = async () => {$('#more-btn').click(); await settle(); $('#more [data-m=plan]').click(); await settle()};
   const id = w.localStorage.getItem('planner.last'), plan = () => api('plans/' + encodeURIComponent(id));
   const mplan = () => api('plans/' + encodeURIComponent(w.localStorage.getItem('planner.last')));
+  // The open plan's address on the tab that is showing (#649).
+  const TABW = {rel: 'releases', story: 'story-map', raid: 'risks'}, planAt = (t = $('[role=tab][data-view][aria-selected=true]').dataset.view) => `#plan/${w.localStorage.getItem('planner.last')}/${TABW[t] ?? t}`;
   const PE = w.PointerEvent || w.MouseEvent;
   const at = (el, type, x, y, o = {}) => el.dispatchEvent(new PE(type, {bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, isPrimary: true, ...o}));
   const barOf = c => $$('#grid .b').find(b => b.querySelector('.cd').textContent === c);
@@ -937,11 +939,11 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       b.click(); await settle(); ok(!h(), 'a second click closes it')}
     ok($('#app-set').getAttribute('aria-current') === 'page' && !$('#plans .rli.on'), 'the sidebar\'s gear marks Settings as the page shown');
     w.history.back(); await until(() => !$('#apd'), 'Back to leave Settings');
-    ok(!$('#apd') && $('#views') && w.location.hash === '', 'Back leaves Settings for the plan');
+    ok(!$('#apd') && $('#views') && w.location.hash === planAt(), 'Back leaves Settings for the plan, at the plan\'s own address');
     w.location.hash = '#settings/plans'; await until(() => $('#apd'), 'a #settings/plans link to open Settings');
     ok(d.activeElement === $('#ap-h-plans'), 'a link to #settings/plans opens Settings at that section');
     $('#ap-plan').click(); await until(() => !$('#apd') && isOpen(), 'General > Plan settings > Open to show Plan settings');
-    ok($('#dr #c-ids') && w.location.hash === '', 'Plan settings > Open leaves Settings for Plan settings in the side panel');
+    ok($('#dr #c-ids') && w.location.hash === planAt(), 'Plan settings > Open leaves Settings for Plan settings in the side panel');
     $('#dr [data-act=close]').click(); await settle(); $('#app-set').click(); await settle()}
   {const f = $('#ap-me');
     setv(f, 'Smoke tester'); await settle();

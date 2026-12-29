@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { boot } from './state/store';
 // Loads who is out with the people lists, for the owner-out flags (#200).
+import './state/addrRoute';
 import './state/ownerOut';
 import './state/who';
 // Rules first: a status a rule sets is then seen by repeats (a rule marking a repeating task done makes its next copy).

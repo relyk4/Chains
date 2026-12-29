@@ -6,6 +6,7 @@
 // Saving: PUT with base_rev, 409 opens the conflict dialog and holds autosave; the server keeps view-only saves without
 // a new rev and writes the field-level change log (docs/ARCHITECTURE.md, Saving).
 import { blank, norm } from '../model/core';
+import { addrPlan } from '../model/addr';
 import { itemAddr } from '../model/itemAddr';
 import { starter } from '../model/starter';
 import { FST, inTop, planCalc, viewCalc } from '../model/compute';
@@ -67,8 +68,8 @@ export interface ViewState extends ViewCtx {
   decisions: boolean; selDec: string | null;
   /** The open plan's Risks & issues log, the same way (#328), with selRaid in its details panel. */
   raid: boolean; selRaid: string | null;
-  /** The open plan's Status report (#332), the same way. */
-  report: boolean;
+  /** The open plan's Status report (#332), the same way, showing the saved report selRep (null: the one being written). */
+  report: boolean; selRep: number | null;
   /** The open plan's High-level roadmap (#397), the same way. */
   roadmap: boolean;
   /** The Objectives page (#357), the same way; its team and period are objPick (state/objectives.ts). Behind a sign-in only. */
@@ -134,7 +135,7 @@ export interface AppState {
 const initView = (): ViewState => ({
   sel: null, selRel: null, focus: null, flt: { hide: [], compact: true }, view: 'map', relHide: null, relPage: null,
   prioRows: false, gCol: [], bdSprint: null, qe: null, qePos: null, qeMin: false, drShut: null, drFull: null, msel: [], critOn: false, linesOn: LS.get(K.lines) !== '0', tagsOn: LS.get(K.tags) === '1',
-  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false,
+  calOpen: false, histOpen: false, mapZ: zClamp(parseFloat(LS.get(K.mapzoom) || '')), full: false, railOpen: false, findOpen: false, importOpen: false, calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRep: null, roadmap: false, selRaid: null, portfolio: false,
 });
 export const ZMIN = .5, ZMAX = 2, ZSTEPS = [.5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const zClamp = (v: number) => Number.isFinite(v) ? Math.min(ZMAX, Math.max(ZMIN, v)) : 1;
@@ -598,7 +599,7 @@ async function lastGone() {
   set({ cur: null, noPlans: true, conflict: null, save: { text: '', cls: '', tip: '' } });
   // What showed the plan that is gone closes with it; a team page stays.
   commit(blank(), { ...state.v, sel: null, selRel: null, relPage: null, calOpen: false, histOpen: false, focus: null, msel: [], qe: null, flt: { hide: [], compact: true }, gCol: [], bdSprint: null,
-    decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null });
+    decisions: false, selDec: null, raid: false, report: false, selRep: null, roadmap: false, selRaid: null });
 }
 /** The open plan's access changed (#375). Edits waiting to save when it turns view only can't be saved: say so, and
  * drop them from the save line so it doesn't stay at Unsaved. */
@@ -640,7 +641,7 @@ export async function openPlan(id: string, onFail?: (e: Error) => void) {
   if (state.cur) set({ toasts: [] });
   const S = norm(p.data) || blank(); if (!S.title) S.title = p.name;
   lastSaved = JSON.stringify(S); LS.set(K.last, p.id);
-  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, roadmap: false, selRaid: null, portfolio: false };
+  const v: ViewState = { ...state.v, view: (S.view || 'map'), flt: fltLoad(p.id, S), prioRows: LS.get(K.rows(p.id)) === 'prio', gCol: gColLoad(p.id), bdSprint: null, sel: null, selRel: null, relPage: null, calOpen: false, focus: null, msel: [], calendar: false, poker: false, retro: false, tool: null, pio: false, decisions: false, selDec: null, raid: false, report: false, selRep: null, roadmap: false, selRaid: null, portfolio: false };
   set({
     cur: { id: p.id, rev: p.rev, name: p.name, archived: p.archived, updated: p.updated, my: p.my_access, manage: p.manage_access, locks: p.locks, owner: p.owner, team: p.team, xrefs: p.xrefs, scenario: p.scenario_of ? { of: p.scenario_of } : undefined }, conflict: null, noteX: LS.get(K.notex(p.id)) === '1', noPlans: false,
     save: savedSay(p),
@@ -650,6 +651,9 @@ export async function openPlan(id: string, onFail?: (e: Error) => void) {
   if (said && said.id !== p.id) toast(said.text);
   return true;
 }
+/** Opens the plan an address names (#649). One that is gone or isn't shared says so, in an item's page's words. */
+export const openLinked = (id: string) => openPlan(id, e => toast.err(e instanceof ApiError && (e.status === 404 || e.status === 403)
+  ? 'You can\'t open the plan that address points to: it was deleted, or isn\'t shared with you. Ask the person who sent the link to give you access.' : 'Could not open that plan: ' + e.message));
 /** The save line for a version loaded from the server: when it was saved, and by whom in its tooltip. */
 function savedSay(p: PlanMeta): SaveLine {
   const today = (ts: number) => new Date(ts * 1000).toDateString() === new Date().toDateString();
@@ -845,9 +849,10 @@ async function bootRun() {
     try { if (await firstPlan()) plans = await db.list(false) } catch (e) { toast.err('Could not create the first plan: ' + (e as Error).message) }
   }
   set({ plans, noPlans: !plans.length && state.signin !== null });
-  // An item's page (#754) opens its own plan; the last one opened otherwise.
-  const has = (id: string | null | undefined) => plans.find(p => p.id === id);
-  if (plans.length) await openPlan((has(itemAddr(location.hash)?.plan) ?? has(LS.get(K.last)) ?? plans[0]!).id);
+  // A plan's address (#649) opens that plan, an archived one too, and an item's page (#754) its own; the last one
+  // opened otherwise, and when the address's plan can't be opened.
+  const has = (id: string | null | undefined) => plans.find(p => p.id === id), linked = addrPlan(location.hash);
+  if (!(linked && await openLinked(linked)) && plans.length) await openPlan((has(itemAddr(location.hash)?.plan) ?? has(LS.get(K.last)) ?? plans[0]!).id);
   // Only now, so the page goes straight from loading (or its message that the server can't be reached) to the plan.
   set({ bootErr: null, loading: false });
   sayDropped();

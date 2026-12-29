@@ -25,7 +25,7 @@ export const saveReport = (plan: string, body: { rag: Rag; summary: string; sinc
 export const archiveReport = (plan: string, id: number, archived: boolean) => api<SavedMeta>('PATCH', url(plan, '/' + id), { archived });
 export const deleteReport = (plan: string, id: number) => api<unknown>('DELETE', url(plan, '/' + id));
 
-/** The open plan's Status report in the main area. */
-export function showReport() {
-  setView({ report: true, roadmap: false, decisions: false, raid: false, calendar: false, poker: false, retro: false, tool: null, pio: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false });
+/** The open plan's Status report in the main area; saved: the saved report to show, else the one being written. */
+export function showReport(saved: number | null = null) {
+  setView({ report: true, selRep: saved, roadmap: false, decisions: false, raid: false, calendar: false, poker: false, retro: false, tool: null, pio: false, railOpen: false, sel: null, selRel: null, qe: null, msel: [], calOpen: false });
 }
