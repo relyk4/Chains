@@ -78,7 +78,6 @@
  .appbar .srch-box{flex:none;width:var(--ctl-sm);padding:0;justify-content:center}
  .srch-box .vkb{display:none}
  /* These buttons' words stay as their names, only hidden from sight (as .vh). */
- .tl-w,.toolbar .tabs>button:not([aria-selected=true]) .tbl,.tabw>.btn.quiet .tbl,.srch-box .srch-ph{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- .appbar .bl{display:none}
+ .tl-w,.toolbar .tabs>button:not([aria-selected=true]) .tbl,.tabw>.btn.quiet .tbl,.srch-box .srch-ph,.appbar .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .appbar>.btn:has(.bl){width:var(--ctl-sm);padding:0}
 }
