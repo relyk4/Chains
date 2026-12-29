@@ -64,8 +64,8 @@ export function MapView({ hidden }: { hidden: boolean }) {
       ntl.scrollTop = prev?.tst ?? 0; tl.reset = false;
       if (ntl.offsetHeight) g.querySelector('.tlrz')?.setAttribute('aria-valuenow', String(ntl.offsetHeight));
     }
-    // Not in the draw before the board's width is known: a narrower chart would cut the sideways place short.
-    if (W) hsFit('map');
+    // Not in the draw before the board's width is taken in: a narrower chart would cut the sideways place short.
+    if (W || !b.clientWidth) hsFit('map');
     // Zoom keeps the map point under the pointer (or the visible middle) where it was; the labels and header stay put.
     const z = mapZ;
     if (prev && Math.abs(prev.z - z) > 1e-4) {
