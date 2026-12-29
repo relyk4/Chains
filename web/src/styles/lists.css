@@ -498,8 +498,8 @@ input.bk-spr:focus-visible{outline:var(--focus);outline-offset:1px}
   .bk-name{flex:1 1 60%;flex-wrap:wrap;gap:0 var(--s3)}.bk-key{min-width:0}.bk-tt{white-space:normal;overflow-wrap:anywhere}
   .bk-chips{order:2;max-width:100%}.bk-l2>*{order:1}.bk-fd{min-height:var(--ctl-xs)}
 }
-/* A phone: the sprint's points, button and menu keep to one line, so they start further left and stand closer. */
-@container bk (max-width:360px){.bk-shr{gap:var(--s2);padding-left:var(--s3)}}
+/* A phone: the sprint's points, button and menu keep to one line, so they start at its edge and stand closer. */
+@container bk (max-width:360px){.bk-shr{gap:var(--s2);padding-left:0}}
 
 /* The Story map (#406, #484): a bar (summary, options), then a slice label column and a column per feature (activity)
    under its objective. The backbone head and its cells take the feature's colour (--fc, the Feature Stripe Exception):
