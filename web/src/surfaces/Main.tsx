@@ -27,6 +27,8 @@ import { Raid } from './Raid';
 import { Report } from './Report';
 import { Roadmap } from './Roadmap';
 import { tl } from './Timeline';
+import { openTab, placeOf } from '../ui/hold';
+import { hsGet, hsPut } from '../state/hscroll';
 import { SaveDot } from './History';
 import { fd, live, pl } from '../model/core';
 import { fltN, liveFlt } from '../model/compute';
@@ -339,11 +341,22 @@ function FullScreen({ on, off }: { on: boolean; off?: string }) {
 }
 
 // ------------------------------------------------------------------ main
-/** A tab opens at its top, not where the last one was scrolled to. Drawn before the views: a long list then opens where it was
- * left (ui/hold.ts), and an entry in a log at its own top. */
-function OpenAtTop({ tab }: { tab: Tab }) {
-  const was = useRef<Tab | null>(null);
-  useLayoutEffect(() => { if (was.current !== tab && (was.current || isPage(tab))) scrollTo({ top: 0, behavior: 'instant' }); was.current = tab }, [tab]);
+/** The box a tab scrolls sideways in; the Map, Grid and Gantt slide instead (state/hscroll.ts). */
+const SIDE: Partial<Record<Tab, string>> = { board: '#kanv .kn-scroll', story: '#smv .sm-scroll' };
+/** Opens a tab where it was left, or at its top (ui/hold.ts). Drawn before the views, so that a long list in one, or an entry in a
+ * log, then has the last word. */
+function TabPlace({ plan, tab }: { plan: string; tab: Tab }) {
+  const relPage = useStore(s => s.v.relPage), place = placeOf(plan, tab === 'rel' && relPage ? 'rel/' + relPage : tab);
+  useLayoutEffect(() => {
+    if (tab === 'map' || tab === 'grid' || tab === 'gantt') return openTab(place, { get: () => hsGet(tab), set: x => hsPut(tab, x) });
+    const box = SIDE[tab], el = box ? document.querySelector(box) : null;
+    let x = 0;
+    // Kept as it scrolls: the box is gone by the time the tab is.
+    const keep = (e: Event) => { const t = e.target; if (box && t instanceof Element && t.matches(box)) x = t.scrollLeft };
+    document.addEventListener('scroll', keep, { capture: true, passive: true });
+    const off = openTab(place, { get: () => x, set: to => { x = to; if (el) el.scrollLeft = to } });
+    return () => { document.removeEventListener('scroll', keep, true); off() };
+  }, [place, tab]);
   return null;
 }
 /** The people part of "Showing X of Y tasks" (#333): whose work, which owners, which teams. */
@@ -386,7 +399,7 @@ export function Main({ page }: { page: 'plan' | PlanPage }) {
       </>}
       {/* data-ro: a plan you can only view, so nothing looks draggable (map.css, #631). The view panels, or the one page.
           Each view's surface renders into its panel (web/ARCHITECTURE.md, Port checklist). */}
-      <OpenAtTop tab={tab} />
+      <TabPlace plan={plan} tab={tab} />
       <div id="views" tabIndex={-1} data-ro={edit ? undefined : ''}>
         {page === 'decisions' ? <Decisions /> : page === 'raid' ? <Raid /> : page === 'report' ? <Report key={plan} plan={plan} /> : page === 'roadmap' ? <Roadmap /> : <>
           <MapView hidden={view !== 'map'} />

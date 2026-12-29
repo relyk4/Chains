@@ -1,6 +1,7 @@
 // The Grid view (grid.js): the plan as a spreadsheet. Arrow keys and Tab move the selected cell (Tab leaves the Grid
 // past either end), Enter, F2, a double click or a second click edits it. Each cell editor keeps its own local value
 // while it's open (web/ARCHITECTURE.md, Reading state), and commits once on Enter, Tab, change (selects) or blur.
+import { placeOf } from '../ui/hold';
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import { checkTxt, dn, fd, KIND, tkUrl, XS, XSL } from '../model/core';
 import { linksText } from '../model/textLinks';
@@ -409,7 +410,7 @@ function Rows({ args, rows, hot, pins, look }: { args: RowArgs; rows: GRow[]; ho
   }), [rows, cols, gwrap, flat, S]);
   const chg = compared.use(), big = rows.length > WHOLE;
   const wide = useMemo(() => big ? widest(S, C, rows.filter(isItem), cols, px, id => { const d = chg?.byId[id]; return d ? changeParts(d).map(p => p.short) : [] }) : [], [big, S, C, rows, cols, chg]);
-  const { on, parts, measure, shown } = useRows(list, box, { look, pins: [...pins, ...wide], guess, place: 'grid ' + cur, under: () => box.current?.closest('table')?.tHead?.querySelector('th')?.getBoundingClientRect().bottom ?? 0 });
+  const { on, parts, measure, shown } = useRows(list, box, { look, pins: [...pins, ...wide], guess, place: placeOf(cur, 'grid'), under: () => box.current?.closest('table')?.tHead?.querySelector('th')?.getBoundingClientRect().bottom ?? 0 });
   useLayoutEffect(() => { shownRows.grid = shown; return () => { delete shownRows.grid } }, [shown]);
   // Rows drawn while the view is scrolled sideways: their pinned cells follow.
   useLayoutEffect(() => { if (on) hsFit('grid') });

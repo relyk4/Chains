@@ -895,6 +895,17 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
       $('[data-view=rel]').click(); await settle(); await to(0); w.scrolls.length = 0; $('[data-view=grid]').click(); await settle();
       ok(went() === 7200 + 5 * 36, 'back from another view, the Grid is where it was left: ' + went());
       await to(0); await put(rest); Object.defineProperty(P, 'offsetHeight', oh); delete T.getBoundingClientRect; Object.defineProperty(w, 'scrollY', sy); w.scrollTo = st; $('[data-view=map]').click(); await settle()}
+    // Every tab opens where it was left on this visit, down and sideways, and at its top the first time.
+    {const st = w.scrollTo, sy = Object.getOwnPropertyDescriptor(w, 'scrollY'), at = y => Object.defineProperty(w, 'scrollY', {value: y, configurable: true}), box = () => $('#kanv .kn-scroll');
+      const to = async y => {at(y); w.dispatchEvent(new w.Event('scroll')); await settle()}, go = async t => {$(`#tab-${t}`).click(); await settle()}, across = (e, x) => {e.scrollLeft = x; e.dispatchEvent(new w.Event('scroll'))};
+      w.scrollTo = o => {if (o?.top !== undefined) at(o.top)};
+      await to(900); await go('board'); across(box(), 240); await to(300);
+      await go('map'); const map = w.scrollY; await go('board');
+      ok(map === 900 && w.scrollY === 300 && box().scrollLeft === 240, `the Board and the Map come back to where each was left: ${[map, w.scrollY, box().scrollLeft]}`);
+      // Back: the browser scrolls for the page it goes to while this one still shows.
+      w.dispatchEvent(new w.PopStateEvent('popstate')); await to(50); await go('map'); await go('board');
+      ok(w.scrollY === 300, 'a scroll the browser makes on Back is not taken for the place of the page being left: ' + w.scrollY);
+      await to(0); await go('map'); await to(0); w.scrollTo = st; if (sy) Object.defineProperty(w, 'scrollY', sy); else delete w.scrollY}
     // An external following an item that is gone (#621): its map row and Grid status say Broken link, not its status.
     {const follow = async xref => {const sv = await (await fetch(url)).json(), x = sv.data.items.find(i => i.type === 'ext' && i.name === 'Schema registry access granted');
         if (xref) x.xref = xref; else delete x.xref;
