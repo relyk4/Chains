@@ -4,7 +4,8 @@ import { describe, expect, test } from 'bun:test';
 import { compute } from '../src/model/compute';
 import { norm } from '../src/model/core';
 import { rowLook, widest } from '../src/model/gridText';
-import { heldRow, holdBy, rowAt, tabStops, withPins, type Drawn } from '../src/ui/useRows';
+import { heldRow, leftAt, openAt, shift, type Drawn, type Page } from '../src/ui/hold';
+import { rowAt, tabStops, withPins } from '../src/ui/useRows';
 
 describe('the rows drawn', () => {
   test('the ones near the window and the pinned ones, once each and in order', () => {
@@ -42,16 +43,66 @@ describe('the row held still when the list changes', () => {
   });
   test('none while the list starts in sight', () => expect(heldRow([row(0), row(1)], 50, () => 5)).toBeUndefined());
 });
-describe('how far to scroll so that what is in sight stays put', () => {
-  // Rows of 30px from page offset 100, rows 20 to 39 drawn; the window starts within row 22.
-  const rows = Array.from({ length: 20 }, (_, k): Drawn => ({ id: 'r' + (20 + k), index: 20 + k, start: 700 + k * 30, end: 730 + k * 30 })), was = { rows, end: 3100 }, from = 770;
-  const laid = (ids: string[], tall: (id: string) => number) => { const m = new Map<string, { index: number; start: number }>(); let y = 100; ids.forEach((id, index) => { m.set(id, { index, start: y }); y += tall(id) }); return [(id: string) => m.get(id), y] as const }, all = Array.from({ length: 100 }, (_, i) => 'r' + i);
-  test('by the rows added above', () => expect(holdBy(was, from, ...laid(['a', 'b', ...all], () => 30))).toBe(60));
-  test('by what rows above turn out taller, with none added', () => expect(holdBy(was, from, ...laid(all, id => id === 'r3' || id === 'r21' ? 50 : 30))).toBe(40));
-  test('not by rows that grow in sight or below', () => expect(holdBy(was, from, ...laid(all, id => +id.slice(1) > 21 ? 50 : 30))).toBe(0));
-  test('by all that a list wholly above the window grew', () => {
-    expect(holdBy(was, 5000, ...laid(['a', ...all], () => 30))).toBe(30);
-    expect(holdBy(was, 5000, ...laid([], () => 30))).toBe(-3000);
+describe('where the page is scrolled to', () => {
+  // A view is sections of rows under 50px headings. What is drawn: the rows near the window, or all of them.
+  type Lists = Record<string, readonly string[]>;
+  const TALL = 600, UNDER = 40, ids = (p: string, n: number) => Array.from({ length: n }, (_, i) => p + i);
+  const lay = (ls: Lists, tall: (id: string) => number = () => 30) => {
+    let y = 100; const rows = new Map<string, Drawn>(), heads = new Map<string, number>(), starts = new Map<string, number>();
+    for (const [part, l] of Object.entries(ls)) { heads.set(part, y); y += 50; starts.set(part, y); l.forEach((id, index) => { rows.set(part + id, { id, index, start: y, end: y += tall(id) }) }) }
+    return { ls, rows, heads, starts };
+  };
+  type Laid = ReturnType<typeof lay>;
+  const pageAt = (p: Laid, y: number, whole = false, headed = true): Page<string> => ({
+    y, heads: headed ? [...p.heads].map(([at, start]) => ({ at, start })) : [],
+    lists: Object.entries(p.ls).map(([part, l]) => ({ part, list: l, start: p.starts.get(part)!, rows: l.map(id => p.rows.get(part + id)!).filter(r => whole || r.end > y - 360 && r.start < y + TALL + 360) })),
+  });
+  const now = (p: Laid) => ({ list: (part: string) => p.ls[part], at: (part: string, id: string) => p.rows.get(part + id), head: (at: string) => p.heads.get(at) });
+  const by = (was: Page<string>, p: Laid, free = false) => shift(was, now(p), { under: UNDER, tall: TALL, free });
+
+  const three = { a: ids('a', 100), b: ids('b', 100), c: ids('c', 100) }, one = { g: ids('g', 300) };
+  // Each view with the page in the middle of its last list, and the list above the reader that changes.
+  for (const [name, ls, first, last, y] of [['one list', one, 'g', 'g', 6000], ['three sections', three, 'a', 'c', 7000]] as const) {
+    const was = lay(ls), page = pageAt(was, y), L = (ls as Lists)[first]!, change = (l: readonly string[]) => ({ ...ls, [first]: l }), wide = (id: string) => id.length % 2 ? 45 : 60;
+    // Where the first row in sight is after it, against where it was.
+    const moved = (p: Laid) => { const r = page.lists.find(l => l.part === last)!.rows.find(r => r.end > y + UNDER)!; return p.rows.get(last + r.id)!.start - r.start };
+    const cases: [string, Laid, boolean, number][] = [
+      ['nothing changed', lay(ls), false, 0],
+      ['rows added above', lay(change(['new', 'new2', ...L])), false, 60],
+      ['rows gone above', lay(change(L.slice(3))), false, -90],
+      ['a height learned above', lay(ls, id => id === first + '3' ? 75 : 30), false, 45],
+      ['a new window width, every height another', lay(ls, wide), false, moved(lay(ls, wide))],
+      ['after a jump, or in a drag: rows added', lay(change(['new', ...L])), true, 0],
+      ['after a jump, or in a drag: a height learned', lay(ls, id => id === first + '3' ? 75 : 30), true, 45],
+    ];
+    for (const [what, p, free, want] of cases) test(`${name}: ${what}`, () => expect(by(page, p, free)).toBe(want));
+    test(`${name}: made up for once, however many draws it takes`, () => {
+      const p = lay(ls, wide), d = by(page, p); expect(d).not.toBe(0); expect(by(pageAt(p, y + d), p)).toBe(0);
+    });
+    test(`${name}: growing past what is drawn whole, and back`, () => {
+      const more = lay(change([...ids('new', 25), ...L]));
+      expect(by(pageAt(was, y, true), more)).toBe(750); expect(by(pageAt(more, y + 750), was)).toBe(-750);
+    });
+    test(`${name}: opens at its top, then where it was left, whatever came above`, () => {
+      const p = lay(change(['new', ...L]), wide), left = leftAt(page, TALL)!, to = openAt(left, now(p).at);
+      expect(openAt(undefined, now(p).at)).toBe(0); expect(leftAt(pageAt(was, 0), TALL)).toBeUndefined();
+      expect(p.rows.get(left.part + left.id)!.start - to).toBe(was.rows.get(left.part + left.id)!.start - y);
+      expect(openAt({ ...left, id: 'gone' }, now(p).at)).toBe(y);
+    });
+    test(`${name}: a page at its top stays there`, () => expect(by(pageAt(was, 0), lay(change(['new', ...L])))).toBe(0));
+  }
+  test('one list: new first rows show, and a sort holds nothing', () => {
+    expect(by(pageAt(lay(one), 20, false, false), lay({ g: ['new', ...one.g] }))).toBe(0);
+    expect(by(pageAt(lay(one), 6000, false, false), lay({ g: [...one.g].reverse() }))).toBe(0);
+  });
+  test('three sections: the heading stays when its section is unfolded or folded, or its rows change', () => {
+    const shut = { a: three.a, b: [], c: three.c }, y = lay(shut).heads.get('b')! - UNDER - 5;
+    expect(by(pageAt(lay(shut), y), lay(three))).toBe(0);
+    expect(by(pageAt(lay(three), y), lay(shut))).toBe(0);
+    // Added to the section above: the heading in sight stays.
+    expect(by(pageAt(lay(shut), y), lay({ ...shut, a: ['new', ...shut.a] }))).toBe(30);
+    // Folded from its middle, with a row gone from the section above.
+    expect(by(pageAt(lay(three), 5000), lay({ a: three.a.slice(1), b: [], c: three.c }))).toBe(-30);
   });
 });
 test('the row under a height, drawn or not', () => {

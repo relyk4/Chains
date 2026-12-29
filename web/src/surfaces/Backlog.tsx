@@ -14,7 +14,7 @@ import { useCanEdit, usePlan, useStore } from '../state/hooks';
 import { calNames } from '../state/planCal';
 import { setView } from '../state/store';
 import { shownRows } from '../state/shownRows';
-import { jump } from '../ui/useRows';
+import { jump } from '../ui/hold';
 import '../state/sprintNames';
 import { moduleOn, people } from '../state/team';
 import { SortableGroups } from '../ui/dnd';

@@ -239,11 +239,12 @@ scroll box of its own uses `useWindow.ts`.
 - **Pin what is in use** (the selected cell, an open editor, a popover's anchor): a pinned row stays drawn wherever the page
   scrolls. The row with the focus and the rows Tab goes to next are pinned by the hook.
 - Several lists on one page (the Backlog's sections) pass `all`, the rows of all of them, so they draw whole or not together. `place` is
-  the same for all of them, `part` names each, and `still` is on during a drag.
+  the same for all of them, `part` names each, `heads` finds the sections, and `still` is on during a drag.
   A list whose rows are dragged pins `useDraggedId()`.
-- **The hook keeps the reader's place.** Rows that come or go above the window (another person's edit) don't move the ones in
-  it, and a list opens again where it was left. Give it `place`, a name with the plan in it, and `under`, where the rows come
-  out from under what is stuck above them.
+- **`src/ui/hold.ts` keeps the reader's place, and nothing else scrolls the page for a list**: not the library, and not the browser
+  (`overflow-anchor: none` on the list). Its rules are at its top and tested as one table (`test/useRows.test.ts`): change them there, never
+  with a scroll of your own. Give `useRows` `place`, a name with the plan in it, and `under`, where the rows come out from under what is
+  stuck above them; call `jump()` before taking the person to a row.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.
