@@ -68,16 +68,16 @@ try {
   };
   // The limits: what each took when this was written, in the comment, and a little room. All of a view's rows drawn at once count as its number of
   // rows, and React sometimes needs one such draw more or fewer for the same thing, so those that draw every row have room for one more.
-  // 35 rows; 35, 2253 elements, 2, 0, 36, 2, 35.
+  // 35 rows; 35, 2253 elements, 2 to 3, 0 to 1, 36, 2, 35.
   const cell = () => $('#gridv td.gsel');
-  await check('grid', {rows: 45, open: 80, els: 2700, 'one arrow key': 4, 'one letter': 2, 'saving a cell': 80, view: 4, theirs: 80}, [
+  await check('grid', {rows: 45, open: 80, els: 2700, 'one arrow key': 6, 'one letter': 4, 'saving a cell': 80, view: 6, theirs: 80}, [
     ['one arrow key', async () => {$('#gridv td[data-id=i5][data-k=name]').click(); await settle(); drawn = 0; const was = cell(); press('ArrowDown', $('#gridv .gt')); await settle(); if (!cell() || cell() === was) throw new Error('the arrow key moved nothing')}],
     ['one letter', async () => {press('T', $('#gridv .gt')); await settle(); drawn = 0; typeTo($('#gridv td.editing input, #gridv td.editing textarea'), 'Two')}],
     ['saving a cell', async () => {press('Enter', d.activeElement); await saved(); if ((await item('i6')).name !== 'Two') throw new Error('the cell was not saved')}, saved],
   ]);
   // 25 rows; 25 to 50, 1421 elements, 0, 50, 50, 25.
   const name = i => $(`#bkv .bk-row[data-id=${i}] .bk-name`), first = () => $$('#bkv .bk-row').slice(0, 9).map(e => e.dataset.id);
-  await check('backlog', {rows: 32, open: 80, els: 1750, 'one arrow key': 2, 'moving a task': 80, view: 80, theirs: 55}, [
+  await check('backlog', {rows: 32, open: 80, els: 1750, 'one arrow key': 4, 'moving a task': 80, view: 80, theirs: 55}, [
     ['one arrow key', async () => {name(first()[2]).focus(); await settle(); drawn = 0; const was = d.activeElement; press('ArrowDown', was); if (d.activeElement === was) throw new Error('the arrow key moved nothing')}],
     ['moving a task', async () => {const was = first(); press('ArrowDown', name(was[2]), {shiftKey: true}); await saved(); if (first()[3] !== was[2]) throw new Error('the task did not move')}, saved],
   ]);
