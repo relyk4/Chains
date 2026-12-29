@@ -49,8 +49,11 @@ await smoke(async ({base, html, w, d, $, $$, fire, pclick, press, isOpen, typeTo
 
     // Back while a value is typed, with Quick find open, and while a plan loads.
     await go(at('grid')); await go(at('map')); pclick(barOf('1.3.2')); await settle();
-    typeTo($('#f-owner'), 'Zed'); w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await saved();
-    ok((await plan()).data.items.find(x => x.id === it).owner === 'Zed', 'Back saves the value still being typed, as a click elsewhere does');
+    // A browser fires change as a field someone typed in loses focus; jsdom doesn't.
+    const est0 = (await plan()).data.items.find(x => x.id === it).est;
+    $('#f-est').addEventListener('blur', e => e.target.dispatchEvent(new w.Event('change', {bubbles: true})), {once: true});
+    typeTo($('#f-est'), '41'); w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await saved();
+    ok(est0 !== 41 && (await plan()).data.items.find(x => x.id === it).est === 41, 'Back saves the value still being typed, as a click elsewhere does');
     await go(at('map')); press('k', d, {ctrlKey: true}); await settle();
     const found = !!$('#qf'); w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await settle();
     ok(found && !$('#qf'), 'Back closes Quick find');
