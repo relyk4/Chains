@@ -103,8 +103,8 @@ interface Scene { w: number; bare?: boolean; wide?: number; run(s: Shot): Promis
 /** Each picture by its name in model/news.ts. A scene that moves keeps its own pictures. */
 const SCENES: Record<string, Scene> = {
   map: { w: 740, bare: true, wide: 240, async run(s) { await tab(s.p, 'map', 1440, 900); const c = await s.box('#grid .corner'); s.at = { x: Math.round(c.x + c.width), y: Math.round(c.y) } } },
-  'gantt-links': { w: 1022, async run(s) {
-    await tab(s.p, 'gantt', 1270, 900); const bar = '.tk[data-id="phone"]', to = '.tmk[data-id="call"]';
+  'gantt-links': { w: 1042, async run(s) {
+    await tab(s.p, 'gantt', 1290, 900); const bar = '.tk[data-id="phone"]', to = '.tmk[data-id="call"]';
     await s.aim('.tlc', 0, 0); await s.start(880, 540);
     await s.glide(await s.mid(bar), 8); await s.glide(await s.mid(bar + ' .tlgrip'), 4); await s.keep(300); await s.p.mouse.down();
     await s.glide(await s.mid(to), 14); await s.keep(500); s.hold(); await s.p.mouse.up(); await s.p.waitForTimeout(300); await s.keep(400);
@@ -136,7 +136,8 @@ const SCENES: Record<string, Scene> = {
   } },
   'sidebar-search': { w: 920, async run(s) {
     await size(s.p, 920, 575); await s.p.addStyleTag({ content: '.tip{display:none!important}' }); await s.p.hover('#rail-srch');
-    await s.p.evaluate(() => document.documentElement.classList.add('pic-on')); await s.p.waitForTimeout(400);
+    // The sidebar names the demo's sign-in, not the person as renamed.
+    await s.p.evaluate(who => { document.documentElement.classList.add('pic-on'); document.querySelector('#me-n')!.textContent = who; document.querySelector('#avi')!.textContent = who.replace(/[^A-Z]/g, '') }, NAMES[PAT]!); await s.p.waitForTimeout(400);
   } },
   'plan-tabs': { w: 740, async run(s) { await tab(s.p, 'grid', 988, 760); await s.p.click('#tab-more-btn'); await s.p.waitForTimeout(400); await s.aim('.tabw', 14, 8) } },
   'page-links': { w: 740, async run(s) {
@@ -251,5 +252,7 @@ try {
     if (move) { const f = await encode(blank, [{ ...face, ms: 500 }, ...s.frames]), clip = animated(...DOTS, f); writeFileSync(file + '-play.webp', clip); said += `, moving ${Math.round(clip.length / 1024)} KB, ${f.length} pictures, ${(f.reduce((n, x) => n + x.ms, 0) / 1000).toFixed(1)} s` }
     console.log(said);
     await ctx.close();
+    // Out of the sidebar of the next one.
+    await api('plans/' + id, 'PATCH', { archived: true });
   }
 } finally { await b?.close(); server.kill(); await server.exited; rmSync(data, { recursive: true, force: true }) }
