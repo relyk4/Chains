@@ -494,7 +494,8 @@ for focus return; Tab stays inside the open dialog. Every dialog sets
 
 A dialog that opens by itself, over what someone is typing (the save conflict),
 takes the focus on its box (`onOpenAutoFocus={focusBox}`), so the next key
-presses no button. Under a dialog, Undo and Redo do nothing to the page.
+presses no button. Undo and Redo change nothing under an open dialog, unless it
+is `live` (its edits save as they are made).
 
 Every dialog but `none` and Quick find has a close button (`.dlg-x`) in its top right corner,
 drawn by `DialogShell`: it does what Esc does, and comes last in Tab order so
