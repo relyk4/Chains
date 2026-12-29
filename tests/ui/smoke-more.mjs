@@ -51,12 +51,30 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     await dblPress();
     ok(gw() === 320 && !saved() && isOpen(), 'double-clicking the edge resets it to 320px and keeps the editor open');
     $('#dr [data-act=close]').click(); await settle()}
+  // Another column's edge (#1046): Esc and a cancelled pointer put its width back; let go, it stays; two presses reset it
+  {const th = () => $('#gridv th[data-col=due]'), wide = () => th().style.width, edge = () => th().querySelector('.gcw.sep'), was = wide();
+    const drag = async (stop, el = edge()) => {fire(el, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); const on = wide(); if (stop === 'esc') d.body.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); else if (stop) fire(w, stop, 300, 5); if (stop !== 'pointerup') await settle(); const then = wide(); fire(w, 'pointerup', 300, 5); await settle(); return on === '200px' && then === was && wide() === was};
+    ok(await drag('pointercancel') && await drag('esc'), 'a column resize that is cancelled, or stopped with Esc, puts the width back');
+    const twin = th().nextElementSibling.querySelector('.gcw.nx');
+    fire(twin, 'pointerdown', 100, 5); fire(w, 'pointermove', 300, 5); fire(w, 'pointerup', 300, 5); await settle();
+    ok(wide() === '200px' && edge().getAttribute('aria-valuenow') === '200', 'a column resized from the half of its edge in the next header keeps its new width');
+    for (let i = 0; i < 2; i++) {fire(edge(), 'pointerdown', 100, 5); fire(w, 'pointerup', 100, 5)} await settle();
+    ok(wide() === was, 'pressing a column\'s edge twice puts its own width back')}
   // A column drag released off the headers gets no click; the next sort click must still sort.
   {const th = $('#gridv th[data-col=prio]'); d.elementFromPoint = () => d.body;
     fire(th, 'pointerdown', 100, 5); fire(th, 'pointermove', 140, 5); fire(th, 'pointerup', 140, 5); await settle(); delete d.elementFromPoint;
     pclick($('#gridv [data-sort=due]')); await settle();
     ok($('#gridv th[data-col=due]').getAttribute('aria-sort') === 'ascending', 'a sort click after a column drag that dropped nowhere still sorts');
     $('#gridv [data-sort=due]').click(); await settle(); $('#gridv [data-sort=due]').click(); await settle()}
+  // A finger's sideways swipe on a header scrolls the Grid (#1046); a mouse's drag moves the column.
+  {const cols = () => $$('#gridv th[data-col]').map(t => t.dataset.col), was = cols(), over = $(`#gridv th[data-col=${was[2]}]`), view = JSON.stringify(was);
+    const drag = async pointerType => {const th = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => over;
+      at(th, 'pointerdown', 100, 5, {pointerType}); at(w, 'pointermove', 210, 5, {pointerType}); const taken = d.documentElement.classList.contains('gcdrag'); at(w, 'pointerup', 210, 5, {pointerType}); await settle(); delete d.elementFromPoint; return taken};
+    ok(!await drag('touch') && JSON.stringify(cols()) === view, 'swiping sideways on a column header by touch leaves the column where it is');
+    ok(await drag('mouse') && cols()[1] === was[2] && cols()[2] === was[1], 'the same with a mouse moves the column');
+    const back = $(`#gridv th[data-col=${was[1]}]`); d.elementFromPoint = () => $(`#gridv th[data-col=${was[2]}]`);
+    at(back, 'pointerdown', 210, 5); at(w, 'pointermove', 100, 5); at(w, 'pointerup', 100, 5); await settle(); delete d.elementFromPoint;
+    ok(JSON.stringify(cols()) === view, 'and dragging it back restores the order')}
   {const cell = (c, k) => $$(`#gridv td[data-k=${k}]`).find(t => t.parentNode.querySelector('.gcd')?.textContent === c);
     const typeIn = async (td, v) => {td.dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true})); await settle(); const inp = td.querySelector('input'); Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new w.Event('input', {bubbles: true})); await settle(); inp.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); await settle()};
     ok(cell('1.1.3', 'deps').textContent === '1.1.2 FF', 'grid dependencies show the ID and link type');
