@@ -744,7 +744,8 @@ The Decision log and Risks & issues share one layout, built from
 primary *New …*; the list column (`.log-list`, `--log-list` wide, on
 `--chrome`) with search, the log's own `Select` filters and *Show archived*;
 the panel (`.log-pane`) beside it. Under 900px the panel replaces the list,
-with Back. `LogList` rows are `.log-row` cards with the tone on the left edge
+with Back: an entry opens with its top in sight, and Back returns to the list where it was left, on that row. In a
+wide window under 700px tall the panel stays beside the list as the page scrolls. `LogList` rows are `.log-row` cards with the tone on the left edge
 (`data-tone`: a status or RAID type) and chips under the title.
 `LogDetails`: Back, the archived note, *Archive* and an `Arm` Delete (its toast
 has Undo), then `LogSection`s (a bold heading over a hairline) in two columns
