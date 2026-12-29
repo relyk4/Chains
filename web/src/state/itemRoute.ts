@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { itemAddr, itemHash } from '../model/itemAddr';
 import { cell } from './cell';
-import { openPlan, setView, store, type ViewState } from './store';
+import { newMove, openPlan, setView, store, type ViewState } from './store';
 
 const sub = (f: () => void) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) };
 const hash = () => location.hash;
@@ -85,7 +85,7 @@ export function whenView(f: () => void) {
 export function openItemPage(id: string) {
   const cur = store.get().cur; if (!cur) return;
   const h = itemHash(cur.id, id), here = at(), n = depth(); if (h === location.hash) return;
-  if (!here) putAway(id);
+  newMove(); if (!here) putAway(id);
   history.pushState({ item: here && !n ? 0 : n + 1 }, '', h); tell();
 }
 /** Leaves the page. back: put the view's scroll and selection back, as Back does. after: runs once the view is up again.

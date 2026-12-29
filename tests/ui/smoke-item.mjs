@@ -43,6 +43,40 @@ await smoke(async ({base, html, w, d, $, $$, fire, pclick, press, isOpen, typeTo
     const T = await pageAt('#team/calendar');
     ok(!T.$('#calendar') && /^That address is for a page that isn't here/.test(T.$('#toast')?.textContent) && T.w.location.hash.startsWith(at('')), 'without a sign-in a Team page\'s address says the page isn\'t here and shows the plan');
     T.w.close();
+    const V = await pageAt('#poker=nothere');
+    ok(/^That address is for a page that isn't here/.test(V.$('#toast')?.textContent) && V.w.location.hash.startsWith(at('')), 'without a sign-in a poker invite says the same, and the address is tidied');
+    V.w.close();
+
+    // Back while a value is typed, with Quick find open, and while a plan loads.
+    await go(at('grid')); await go(at('map')); pclick(barOf('1.3.2')); await settle();
+    typeTo($('#f-owner'), 'Zed'); w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await saved();
+    ok((await plan()).data.items.find(x => x.id === it).owner === 'Zed', 'Back saves the value still being typed, as a click elsewhere does');
+    await go(at('map')); press('k', d, {ctrlKey: true}); await settle();
+    const found = !!$('#qf'); w.history.back(); await until(() => w.location.hash === at('grid'), 'the Grid'); await settle();
+    ok(found && !$('#qf'), 'Back closes Quick find');
+    const two = await api('plans', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Second', data: {title: 'Second', items: []}})}), at2 = `#plan/${two.id}/grid`;
+    await go(at('releases')); await go(at2); await until(() => $('#ttl')?.value === 'Second', 'the second plan'); await go('#news');
+    // Held until let go of, as a slow server would.
+    const real = w.fetch; let let1, asked = false;
+    const hold = pid => {const held = new Promise(r => {let1 = r}); asked = false; w.fetch = async (u, o) => {if (String(u).endsWith('/api/plans/' + pid) && !o?.body) {asked = true; await held} return real(u, o)}};
+    hold(id); w.history.go(-2); await until(() => asked, 'the first plan asked for'); w.history.forward(); await until(() => w.location.hash === at2, 'Forward'); await settle();
+    let1(); await settle(); await settle();
+    ok($('#ttl').value === 'Second' && w.location.hash === at2, 'Back, then Forward while its plan loads, stays where Forward went');
+    hold(id); w.history.back(); await until(() => asked, 'the first plan asked for'); $('#pf-btn').click(); await settle();
+    let1(); await settle(); await settle();
+    ok($('#pf') && w.location.hash === '#portfolio', 'a page picked while a plan loads stays');
+    w.fetch = real; w.history.back(); await until(() => $('#ttl')?.value === 'Sample plan', 'the first plan'); await settle();
+    ok(w.location.hash === at('releases'), 'and Back from it opens the plan of the entry before');
+
+    // What someone else deletes while it is open leaves no step to go back to.
+    await go(at('releases/' + rid)); await saved();
+    const now = await plan(), n1 = w.history.length, put = data => api('plans/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Sample plan', data, user: 'Someone', base_rev: now.rev})});
+    const res = await put({...now.data, releases: now.data.releases.filter(r => r.id !== rid)});
+    d.dispatchEvent(new w.Event('visibilitychange')); await until(() => w.location.hash === at('releases'), 'the release to go'); await settle();
+    ok(w.history.length === n1, 'a release someone else deletes while it is open gives its entry to the list, adding no step');
+    now.rev = res.rev; await put(now.data); d.dispatchEvent(new w.Event('visibilitychange')); await until(() => $(`#relv [data-rel="${rid}"]`), 'the release again');
+    for (const [method, body] of [['PATCH', {archived: true}], ['DELETE', {}]]) await api('plans/' + two.id, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+
     $('[data-plan]').click(); await until(() => $('#views'), 'the plan'); await settle(); $('#tab-map').click(); await settle();
     ok(w.location.hash === at('map'), 'the plan picked in the sidebar is at its address again')}
 
@@ -178,6 +212,12 @@ await smoke(async ({base, html, w, d, $, $$, fire, pclick, press, isOpen, typeTo
   ok(now() === id && $('.itp-crumb [aria-current=page]').textContent === '1.3.2', 'an address in another plan opens that plan');
   w.history.back(); await until(() => now() === copy && $('#views'), 'the plan before'); await settle();
   ok($('#ttl').value !== 'Sample plan' && !$('#bkv').closest('[hidden]'), 'and Back returns to the plan and view you were in');
+  await go('#news'); await go(addr); await until(() => $('#f-name'), 'the other plan\'s item'); await settle();
+  {const real = w.fetch; let let1, asked = false; const held = new Promise(r => {let1 = r}), h = `#plan/${copy}/backlog`;
+    w.fetch = async (u, o) => {if (String(u).endsWith('/api/plans/' + copy) && !o?.body) {asked = true; await held} return real(u, o)};
+    w.history.back(); await until(() => asked, 'the plan before asked for'); w.history.back(); await until(() => w.location.hash === h, 'Back again'); w.fetch = real; let1();
+    await until(() => now() === copy && $('#views'), 'the plan before'); await settle();
+    ok(w.location.hash === h && !$('#bkv').closest('[hidden]'), 'Back twice from it, the second while its plan loads, ends where the second went')}
   await page(); await more('scn'); await until(() => $('#sc-name'), 'the Scenarios dialog'); typeTo($('#sc-name'), 'What if'); $('#sc-fork').click(); await until(() => $('#sc-bar') && $('#views'), 'the scenario'); await settle();
   ok(now() !== copy && (await api('plans/' + now())).scenario_of === copy, 'a new scenario made on a page leaves you in the scenario');
   $('#sc-back').click(); await until(() => now() === copy, 'the live plan'); await settle();

@@ -38,7 +38,7 @@ export function InboxBell() {
     setOpen(false);
     if (!e.read) void markRead([e.id]);
     if (!leaveSettings()) return;
-    if (store.get().cur?.id !== e.plan.id) await openPlan(e.plan.id);
+    if (store.get().cur?.id !== e.plan.id && !await openPlan(e.plan.id)) return;
     setView({ calendar: false, poker: false, retro: false, tool: null, pio: false, railOpen: false });
     const it = e.items.find(i => i.name !== null);
     if (it) go(it.id);

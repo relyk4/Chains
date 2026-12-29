@@ -5,11 +5,13 @@
 //   buttons and the hint "You have unsaved changes: Save or Cancel";
 // - 'any': also any click outside (Quick find and the shortcuts list);
 // - 'none': only its buttons (the save conflict, which must be answered).
+// The browser's Back and Forward do what a click on the backdrop does (state/dialogs.ts).
 // Only the backdrop itself counts: a click in a menu or date picker opened from the dialog, or in a dialog stacked over
 // it, lands outside the box but not on this backdrop, so it never closes the dialog under it. While such a pop-up is
 // open, a backdrop click closes only the pop-up.
 import * as Dialog from '@radix-ui/react-dialog';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { dialogs, type OpenDialog } from '../state/dialogs';
 import { useBack } from './back';
 import { IconButton } from './controls';
 import { InDialog } from './menus';
@@ -49,6 +51,12 @@ export function DialogShell({ open, onClose, ovId, top, className, id, label, la
   const esc = () => { if (onEscape?.() === 'nudge') setNudge(n => n + 1) };
   // The hint goes once the form is back as it was (or the dialog closes).
   if (nudge && (!dirty || !open)) setNudge(0);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const d: OpenDialog = { holds: dismiss === 'none' || dismiss === 'form' && dirty, nudge: () => setNudge(n => n + 1), close: () => onClose?.() };
+    dialogs.add(d);
+    return () => { dialogs.delete(d) };
+  }, [open, dismiss, dirty, onClose]);
   const outside = dismiss === 'any' ? undefined : (e: Outside) => {
     if (dismiss === 'none' || e.target !== ov.current || document.querySelector('.menu.indlg')) { e.preventDefault(); return }
     if (dismiss === 'form' && dirty) { e.preventDefault(); setNudge(n => n + 1) }
