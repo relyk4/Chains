@@ -19,6 +19,7 @@ import { openItemPage } from '../state/itemRoute';
 import { mutate, setView, store } from '../state/store';
 import { IconButton } from '../ui/controls';
 import { Select } from '../ui/fields';
+import { press } from '../ui/press';
 import { PopAt } from '../ui/menus';
 import { EditOnly, DateIn } from './edparts';
 import { edBack } from './Editor';
@@ -67,18 +68,13 @@ function dragFrom(e: RPointerEvent<HTMLElement>) {
   if (e.button !== 0 || (e.target as Element).closest('button')) return;
   const box = document.getElementById('qe'), wrap = box?.parentElement; if (!box || !wrap) return;
   e.preventDefault();
-  const hd = e.currentTarget, r = box.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top, x0 = e.clientX, y0 = e.clientY;
-  let to: { x: number; y: number } | null = null;
-  const move = (ev: PointerEvent) => {
-    if (!to && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 4) return;
-    to = inView(ev.clientX - dx, ev.clientY - dy, r.width, hd.offsetHeight); wrap.style.transform = `translate(${to.x}px, ${to.y}px)`;
-  };
-  const end = () => {
-    hd.removeEventListener('pointermove', move); hd.removeEventListener('pointerup', end); hd.removeEventListener('pointercancel', end);
-    if (to) setView({ qePos: to });
-  };
-  hd.setPointerCapture(e.pointerId);
-  hd.addEventListener('pointermove', move); hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
+  const hd = e.currentTarget, r = box.getBoundingClientRect(), was = wrap.style.transform;
+  let to = { x: r.left, y: r.top };
+  press(e, {
+    el: hd,
+    move: ({ dx, dy }) => { to = inView(r.left + dx, r.top + dy, r.width, hd.offsetHeight); wrap.style.transform = `translate(${to.x}px, ${to.y}px)` },
+    end: ok => { if (ok) setView({ qePos: to }); else wrap.style.transform = was },
+  });
 }
 
 export function QuickEdit() {

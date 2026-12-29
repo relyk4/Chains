@@ -580,7 +580,8 @@ Several cells or rows change at once, each time as one Undo:
 - *Type* can't be pasted: change it from its list, which says what goes.
 
 A list of more than about 200 rows draws only the rows on screen and a few around
-them, so that large plans open quickly. Your browser's own *Find on page*
+them, so that large plans open quickly; so do a long *Backlog* and
+*Gantt*. Your browser's own *Find on page*
 (Ctrl+F, ⌘F on a Mac) sees only those: use *Search* (Ctrl+K, ⌘K on a Mac), which
 looks through the whole plan and scrolls to the row. Printing includes every row.
 
