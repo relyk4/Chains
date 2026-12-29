@@ -6,7 +6,7 @@ import { createElement, useEffect } from 'react';
 import { focusTarget } from './hsfocus';
 import { setHsReveal } from './items';
 
-type HsKey = 'map' | 'grid' | 'gantt';
+export type HsKey = 'map' | 'grid' | 'gantt';
 const HSV: Record<HsKey, number> = { map: 0, grid: 0, gantt: 0 };
 const box = (k: HsKey) => document.getElementById(k === 'map' ? 'board' : k + 'v');
 // The element that slides; the pinned columns that stay; the one whose right edge is where the sliding part shows.
@@ -18,6 +18,8 @@ const EDGE: Record<HsKey, string> = { map: '.corner', grid: 'th.nmc', gantt: '.t
 export const Hsb = () => createElement('div', { className: 'hsb', hidden: true, 'aria-hidden': 'true', tabIndex: -1 }, createElement('i'));
 
 export const hsGet = (k: HsKey) => HSV[k];
+/** Where view k is to be sideways once it is drawn (hsFit). */
+export const hsPut = (k: HsKey, x: number) => { HSV[k] = x };
 /** Scrolls view k sideways to x, clamped to its content; returns where it landed. Takes effect at once. */
 export function hsSet(k: HsKey, x: number) {
   const b = box(k), c = cnt(k);
