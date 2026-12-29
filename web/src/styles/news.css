@@ -7,7 +7,7 @@ body:has(.ov) .news-card{display:none}
 .news-card>p{margin:0}
 .news-t{display:flex;align-items:center;gap:var(--s2);font-weight:var(--w-medium)}
 .news-t .ico{color:var(--accent)}
-.news-p{color:var(--mute);font-size:var(--t-sm);overflow-wrap:anywhere}
+.news-p{color:var(--mute);font-size:var(--t-md);overflow-wrap:anywhere}
 .news-card .btns{margin-top:var(--s1)}
 :root:has(.news-card) .main>.content{padding-bottom:calc(var(--news-h,0px) + 2*var(--s5))}
 .card-hd>h3.card-t{margin:0;font-size:var(--t-lg)}

@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { radixCss } from '../scripts/radix';
-import { PAL, PAL_OLD, palNow } from '../src/styles/palette';
+import { onFill, PAL, PAL_OLD, palNow } from '../src/styles/palette';
 import { colour, decl, lc, ratio, token } from './colour';
 
 const RADIX = readFileSync(join(import.meta.dir, '..', 'src', 'styles', 'radix.css'), 'utf8');
@@ -93,6 +93,23 @@ for (const theme of ['light', 'dark'] as const) {
     for (const l of ['line', 'hair', 'chip-line']) expect(ratio(v(l), ['var(--bg)'], theme)).toBeLessThan(3);
   });
 }
+
+test('a name on a coloured fill is at least Lc 60 in dark mode (#1094)', () => {
+  const own = ['#ffff00', '#f59f00', '#ff69b4', '#aaaaaa', '#888888', '#cccccc', '#00ff00', '#ffffff', '#000000', '#7fb2ff'];
+  const bars = [...PAL.map((c, i) => [c, v(`pal-${i + 1}`)] as const), ...own.map(c => [c, onFill(c).fill] as const)];
+  const on: [string, string, string[]][] = [
+    ...bars.map(([c, fill]) => ['bar ' + c, onFill(c).words, [fill]] as [string, string, string[]]),
+    ...['doing', 'done', 'waiting', 'blocked'].map(s => ['map task ' + s, v('ink'), ['var(--bg)', bar(s)]] as [string, string, string[]]),
+    ...PAL.flatMap((_, i) => [['story map head', 'ink', 16], ['story map head', 'mute', 16], ['label', 'ink', 12]].map(([w, t, p]) =>
+      [`${w} ${i + 1}, ${t}`, v(String(t)), [`color-mix(in oklab,var(--pal-${i + 1}) ${p}%,var(--raised))`]] as [string, string, string[]])),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ['avatar ' + n, v('ink'), [`color-mix(in srgb,var(--who-${n}) 26%,var(--bg))`]] as [string, string, string[]]),
+    ['time off', v('on-tt'), [v('tt-pto')]], ['holiday', v('on-tt'), [v('tt-hol')]], ['poker card picked', v('on-solid'), [v('solid')]],
+    ['count badge', v('accent'), [v('accent-soft')]], ['count badge, pressed', v('onfill'), [v('accent')]], ['count badge, late', v('onfill'), [v('late')]],
+  ];
+  expect(on.map(([what, fg, bg]) => ({ what, lc: Math.round(lc(fg, bg, 'dark')) })).filter(p => p.lc < 60)).toEqual([]);
+  // The colour chosen stays where words read on it.
+  expect(own.filter(c => onFill(c).fill !== c)).toEqual(['#ff69b4', '#aaaaaa']);
+});
 
 test('red marks carry no text: words take --red', () => {
   const dir = join(import.meta.dir, '..', 'src', 'styles'), css = readdirSync(dir).filter(f => f.endsWith('.css')).map(f => readFileSync(join(dir, f), 'utf8')).join('');

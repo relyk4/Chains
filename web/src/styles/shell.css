@@ -25,7 +25,7 @@
 .brand h1{flex:1;min-width:0;margin:0;font-size:inherit;font-weight:var(--w-bold);line-height:inherit}
 /* Skip link: off screen until focused, then the first thing on the page. Its shadow comes with focus, or it would
    reach down into the page from above the top edge. */
-.skip{position:fixed;left:var(--s3);top:var(--s3);z-index:var(--z-toast);padding:var(--s2) var(--s4);background:var(--bg);color:var(--accent);border:1px solid var(--hair);border-radius:var(--r-2);font-weight:var(--w-medium);transform:translateY(calc(-100% - var(--s4)))}
+.skip{position:fixed;left:var(--s3);top:var(--s3);z-index:var(--z-toast);padding:var(--s2) var(--s4);background:var(--bg);color:var(--accent);border:1px solid var(--hair);border-radius:var(--r-2);font-weight:var(--w-regular);transform:translateY(calc(-100% - var(--s4)))}
 .skip:focus{transform:none;box-shadow:var(--e2)}
 /* 100vh is a little more than a printed page, and made a blank one after it. */
 @media print{.skip{display:none}.app{min-height:0}}
@@ -58,14 +58,14 @@
 @media(hover:hover){.rli:hover{background:var(--railhi)}}
 .rli.on{background:var(--railon);box-shadow:var(--sel-bar)}
 .rln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rlt{font-size:var(--t-xs);color:var(--railmute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rlt{font-size:var(--t-sm);color:var(--railmute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rail .cnt:not(.late){background:var(--brand);color:var(--railstrong)}
 .rli .pa{grid-column:2/-1;justify-self:start;display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s1) 0 var(--s2)}
 .pdot{width:6px;height:6px;border-radius:var(--r-full);background:var(--railmute);opacity:.6}
 .rli.on .pdot{background:var(--railacc);opacity:1}
 .pe{margin:var(--s2) var(--s3);color:var(--railmute);font-size:var(--t-sm)}
 /* Group headings inside the plan list (behind a sign-in: My team's plans first, #102), and the no-team note. */
-.rgh{margin:var(--s2) var(--s3) 0;color:var(--railmute);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.rgh{margin:var(--s2) var(--s3) 0;color:var(--railmute);font-size:var(--t-sm);font-weight:var(--w-medium)}
 .rgh:first-child{margin-top:0}
 .rail-noteam{display:flex;gap:var(--s2);align-items:flex-start}
 .rail-noteam .ico{flex:none;margin-top:2px}
@@ -112,7 +112,7 @@
    scroll area. The demo sign-in's "Signed in as" sits in the account menu. The account button shows the initials in a round avatar and the name (a person icon, "Add your
    name" and a small dot until one is set) and opens the account menu upward; the gear opens Settings (#apd). */
 .rail-ft{flex:none;display:flex;align-items:center;gap:var(--s2);margin:0 calc(-1*var(--s4));padding:var(--s3) var(--s4);background:var(--rail);border-top:1px solid var(--railline)}
-.rail-me{position:relative;flex:1;display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:0 var(--s3) 0 var(--s1);border:0;border-radius:var(--r-2);background:none;color:inherit;font-size:var(--t-sm);font-weight:var(--w-medium);text-align:left;cursor:pointer}
+.rail-me{position:relative;flex:1;display:flex;align-items:center;gap:var(--s3);min-height:var(--ctl);padding:0 var(--s3) 0 var(--s1);border:0;border-radius:var(--r-2);background:none;color:inherit;font-size:var(--t-sm);font-weight:var(--w-regular);text-align:left;cursor:pointer}
 .rail-me[aria-expanded=true]{background:var(--railhi)}@media(hover:hover){.rail-me:hover{background:var(--railhi)}}
 .rail-mn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rail-me.nudge .rail-mn{color:var(--railmute);font-weight:var(--w-regular)}
@@ -122,7 +122,7 @@
 /* Demo sign-in warning (--demo-users): the app bar's first row, edge to edge. */
 .appbar:has(>.demo-bar){flex-wrap:wrap}
 .appbar>.demo-bar{order:-1;flex:1 0 100%;margin:calc(-1*var(--s2)) calc(-1*var(--s5)) 0}
-.demo-bar{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s2) var(--s4);background:var(--yel-soft);border-bottom:1px solid var(--line);color:var(--demo-ink);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.demo-bar{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s2) var(--s4);background:var(--yel-soft);border-bottom:1px solid var(--line);color:var(--demo-ink);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .rail-ft>.btn.icon{width:var(--ctl);min-height:var(--ctl);border-color:transparent;font-size:var(--t-lg)}
 .menu.acct{min-width:280px;padding:var(--s2) var(--s4) var(--s4)}
 .menu.acct .field{margin-top:var(--s3)}
@@ -163,10 +163,10 @@
 .apsec-hd{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
 .apsec-hd h3{margin:0;font-size:var(--t-lg)}
 .apsec-hd h3:focus{outline:0}
-.apsec-sc{font-size:var(--t-xs);color:var(--mute)}
+.apsec-sc{font-size:var(--t-sm);color:var(--mute)}
 .apsec h4.pt-h:first-child{margin-top:0}
 .aprow{display:grid;grid-template-columns:var(--set-lbl) minmax(0,1fr);align-items:center;column-gap:var(--s5);min-height:var(--ctl);padding:var(--s2) 0}
-.aprow-l{display:flex;align-items:center;gap:var(--s1);font-size:var(--t-md);font-weight:var(--w-medium);color:var(--ink)}
+.aprow-l{display:flex;align-items:center;gap:var(--s1);font-size:var(--t-md);font-weight:var(--w-regular);color:var(--ink)}
 .aprow-c{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);min-width:0}
 .aprow-c>input{flex:1;max-width:var(--set-field)}
 .aprow-c .ckf{margin:0;font-weight:var(--w-regular)}
@@ -189,7 +189,7 @@
 .apmod-hd>.apmod-acc{padding-left:var(--s3)}
 .apmod>.aprow~.aprow .aprow-l{font-weight:var(--w-regular)}
 .apmod+.apmod{border-top:1px solid var(--line)}
-.ckf{display:flex;align-items:flex-start;gap:var(--s3);margin-top:var(--s3);font-size:var(--t-md);font-weight:var(--w-medium);cursor:pointer}
+.ckf{display:flex;align-items:flex-start;gap:var(--s3);margin-top:var(--s3);font-size:var(--t-md);font-weight:var(--w-regular);cursor:pointer}
 .ckf>.ck{margin-top:3px}
 .ckf .hint{display:block;margin-top:var(--s1);font-weight:var(--w-regular)}
 /* Settings, Integrations: one card per tracker (.icard) with a single head row (name, Off / Read only / Can write chip,
@@ -253,11 +253,11 @@
 .pt-chip .ico{color:var(--mute)}
 .pt-chip.on{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
 .pt-chip.on .ico{color:inherit}
-.pt-chip-b{display:inline-flex;align-items:center;gap:var(--s1);min-height:calc(var(--ctl-sm) - 2px);padding:0 var(--s3);border:0;border-radius:var(--r-2);background:none;color:inherit;font:inherit;font-weight:var(--w-medium);cursor:pointer}
+.pt-chip-b{display:inline-flex;align-items:center;gap:var(--s1);min-height:calc(var(--ctl-sm) - 2px);padding:0 var(--s3);border:0;border-radius:var(--r-2);background:none;color:inherit;font:inherit;font-weight:var(--w-regular);cursor:pointer}
 .pt-chip.on .pt-chip-b{padding-right:var(--s1)}
 .pt-chip .pt-chip-x{width:var(--ctl-xs);min-height:var(--ctl-xs);height:var(--ctl-xs);margin-right:var(--s1);border-radius:var(--r-1);color:inherit}
 .pt-tbl{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:var(--r-2);font-size:var(--t-sm)}
-.pt-tbl th{padding:var(--s2) var(--s3);background:var(--chrome);color:var(--mute);font-weight:var(--w-medium);text-align:left;white-space:nowrap}
+.pt-tbl th{padding:var(--s2) var(--s3);background:var(--chrome);color:var(--mute);font-weight:var(--w-regular);text-align:left;white-space:nowrap}
 .pt-tbl thead th:first-child{border-top-left-radius:var(--r-2)}
 .pt-tbl thead th:last-child{border-top-right-radius:var(--r-2)}
 .pt-tbl td{padding:var(--s2) var(--s3);border-top:1px solid var(--line);vertical-align:middle}
@@ -280,12 +280,12 @@
 .pt-ro{color:var(--mute);font-size:var(--t-sm)}
 .pt-self{color:var(--mute);font-weight:var(--w-regular)}
 /* Role: one neutral chip for every role; it labels, it isn't a state. */
-.chip.pt-priv{margin-left:var(--s2);border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.chip.pt-priv{margin-left:var(--s2);border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .pt-privs{display:flex;flex-direction:column;gap:var(--s2);min-width:0;margin:0;padding:0;border:0}
 .pt-privs>.pt-h{padding:0}
-.chip.pt-role{border-color:var(--hair);background:var(--pane);color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-medium)}
+.chip.pt-role{border-color:var(--hair);background:var(--pane);color:var(--ink);font-size:var(--t-xs);font-weight:var(--w-regular)}
 .chip.pt-follow{margin-left:var(--s2);font-size:var(--t-xs)}
-.pt-c-grp code{font-family:var(--mono);font-size:var(--t-xs)}
+.pt-c-grp code{font-family:var(--mono);font-size:var(--t-sm)}
 .pt-capchip{margin-left:var(--s2);color:var(--mute);font-variant-numeric:tabular-nums}
 .pt-add{display:flex;gap:var(--s2)}
 .pt-add input{flex:1}
@@ -316,11 +316,11 @@
 .pt-mm-2 .chip.pt-priv{margin-left:0}
 .pt-mem-act{display:flex;justify-content:flex-end}
 .pt-pick-h{display:flex;align-items:center;gap:var(--s1);margin-left:calc(var(--s2) * -1)}
-.pt-none{font-size:var(--t-xs)}
+.pt-none{font-size:var(--t-sm)}
 .pt-ask{display:flex;flex-wrap:wrap;grid-column:1/-1;align-items:center;gap:var(--s2)}
 .pt-pick-q{display:flex;margin:var(--s3) 0}
 .pt-pick-row{cursor:pointer}
-.pt-on{flex:none;font-size:var(--t-xs)}
+.pt-on{flex:none;font-size:var(--t-sm)}
 .pt-more{margin-top:var(--s2)}
 .pt-tbl .pt-c-sel{width:var(--ctl-xs);padding-right:0}
 .pt-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-bottom:var(--s3);padding:var(--s2) var(--s3);border:1px solid var(--accent-line);border-radius:var(--r-2);background:var(--accent-soft)}
@@ -377,7 +377,7 @@
 .app.fullmap #views{flex:1;display:flex;flex-direction:column}
 .app.fullmap .board{flex:1}
 /* Sample-plan note: one slim dismissible line per plan. */
-.note{display:flex;align-items:center;gap:var(--s3);margin:0;padding:var(--s2) var(--s2) var(--s2) var(--s4);border-radius:var(--r-2);background:var(--note);color:var(--ink);font-size:var(--t-sm)}
+.note{display:flex;align-items:center;gap:var(--s3);margin:0;padding:var(--s2) var(--s2) var(--s2) var(--s4);border-radius:var(--r-2);background:var(--note);color:var(--ink);font-size:var(--t-md)}
 .note[hidden]{display:none}
 .note .nti{color:var(--accent);font-size:var(--ico-md)}
 .note p{flex:1;margin:0}
@@ -390,7 +390,7 @@
 .fo .fl1{flex:1}
 .fo .fc{margin-left:var(--s3);color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .fq{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2)}
-.fn{max-width:var(--w-pop);margin:var(--s3) var(--s2) var(--s1);font-size:var(--t-xs);color:var(--mute);line-height:1.4}
+.fn{max-width:var(--w-pop);margin:var(--s3) var(--s2) var(--s1);font-size:var(--t-sm);color:var(--mute);line-height:1.4}
 .sfl{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2) var(--s3)}
 /* As wide as the menu's other fields, without its long hint widening the menu (#677). */
 .sfl{width:0;min-width:100%}
@@ -406,7 +406,7 @@
 /* "Showing X of Y tasks" under the toolbar while a filter is on (decision 18). */
 .fltsum{margin:calc(-1*var(--s3)) 0 0 var(--s3);font-size:var(--t-sm);color:var(--mute)}
 .fltsum b{color:var(--ink)}
-.fltsum button{padding:var(--s2);border:0;background:none;color:var(--accent);font-size:var(--t-sm);font-weight:var(--w-medium);cursor:pointer}
+.fltsum button{padding:var(--s2);border:0;background:none;color:var(--accent);font-size:var(--t-sm);font-weight:var(--w-regular);cursor:pointer}
 @media(hover:hover){.fltsum button:hover{text-decoration:underline}}
 /* Legend container (contents further down). Placed by Radix (Pop in ui/menus.tsx) like a menu. */
 .lgd{width:min(1120px,calc(100vw - 16px));font-size:var(--t-sm);line-height:1.35;color:var(--mute)}
@@ -437,7 +437,7 @@
 .pbs.waiting{--c:var(--todo)}
 .pbs.ready::before{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--onyel) 30%,transparent)}
 /* Blocked carries the no-entry bar of its dot, so it never depends on telling red from grey or green. */
-.pbs.blocked::before{background:linear-gradient(var(--onfill) 0 0) center/60% 2px no-repeat var(--c)}
+.pbs.blocked::before{background:linear-gradient(var(--onfill) 0 0) center/60% 1px no-repeat var(--c)}
 .pbs.waiting::before{background:repeating-linear-gradient(135deg,var(--c) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--c)}
 .pbs.ready[aria-pressed=true]::before,.pbs.waiting[aria-pressed=true]::before{box-shadow:var(--ring-on)}
 .ptx{white-space:nowrap;color:var(--mute)}
@@ -525,6 +525,6 @@
 .inbox-n{position:absolute;top:calc(-1*var(--s2));right:calc(-1*var(--s2));display:grid;place-items:center;min-width:var(--cnt-h);height:var(--cnt-h);padding:0 var(--s1);border-radius:var(--r-full);background:var(--brand);color:var(--railstrong);font-size:var(--t-xs);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums;pointer-events:none}
 .inbox-e.unread{border-left-color:var(--accent);font-weight:var(--w-medium)}
 .inbox-c{color:var(--mute);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.inbox-m{color:var(--mute);font-size:var(--t-xs);font-weight:var(--w-regular)}
+.inbox-m{color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .icm-watch{display:flex;justify-content:flex-end;margin-bottom:var(--s2)}
 .icm-watch .muted{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--t-sm)}

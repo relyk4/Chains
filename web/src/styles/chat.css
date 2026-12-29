@@ -31,7 +31,7 @@
 .chat-by{display:flex;align-items:baseline;gap:var(--s3);margin:0;font-size:var(--t-sm)}
 .chat-by b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--w-medium)}
 .chat-by .muted{font-size:inherit;font-weight:var(--w-regular)}
-.chat-m time{flex:none;color:var(--mute);font-size:var(--t-xs);font-variant-numeric:tabular-nums}
+.chat-m time{flex:none;color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
 .chat-t{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-t a{color:var(--accent)}
 .chat-t.big{font-size:var(--emoji-lg);line-height:1.2}

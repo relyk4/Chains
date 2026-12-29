@@ -47,7 +47,7 @@ span.itp-name[data-v]{display:grid;margin-left:calc(-1*var(--s2))}
 .itp-w,.itp-cf>:is(.btns,.hint){grid-column:1/-1}
 .itp-grid>:is(.field,div)>.field:first-child{margin-top:var(--s4)}
 .itp-grid>.itp-w>.two>.field{margin-top:var(--s4)}
-.itp-ro{display:flex;align-items:center;min-height:var(--ctl);margin-top:var(--s2);font-weight:var(--w-regular);font-size:var(--t-md)}
+.itp-ro{display:flex;align-items:center;min-height:var(--ctl);margin-top:var(--s2);color:var(--ink);font-weight:var(--w-regular);font-size:var(--t-md)}
 /* A linked item is a link here, drawn as the panel's button is. */
 .itp a.lnk:not(.inl){text-decoration:none}
 .itp :is(.irow,.dtop) .rown{flex:none;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

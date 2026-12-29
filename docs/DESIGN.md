@@ -44,8 +44,11 @@ them.
 3. **One loud thing at a time.** Solid indigo (`--solid`) is for the one main
    action and a ticked box. Selection is soft: `--accent-soft` ground and
    `--accent` text. A selected row is marked with `--sel-bar`. Bold
-   (`--w-bold`) is for numbers and state words; headings and labels are
-   `--w-medium`.
+   (`--w-bold`) is for numbers and state words; `--w-medium` for headings, the
+   names of groups (an objective, a feature, a section), the main button and
+   late or blocked chips. Everything else is regular: other buttons, tabs,
+   chips, table heads, and field labels, which are also `--mute` so the value
+   leads (#1094).
 4. **Reuse a component before writing a new rule.** See Components below.
 5. **Class names are global and short names collide.** Before adding a class,
    search `web/src/styles` and `web/src` for it (`.ghost`, for example, is the
@@ -100,8 +103,8 @@ them.
 | Glyphs | `--chk` check mask, `--dash` the same for a partly ticked box, `--chev` select chevron (`--chev-l` light, `--chev-d` dark) | CSS-drawn sprite glyphs |
 | Spacing | `--s1` 2px, `--s2` 4px, `--s3` 8px, `--s4` 12px, `--s5` 16px, `--s6` 24px, `--s7` 32px | padding, margin, gap |
 | Radius | `--r-hair` 1px tiny bars, `--r-1` 4px small marks and tags, `--r-2` 6px controls, fields, callouts, `--r-3` 8px menus, dialogs, frames, `--r-full` dots, avatars, switches and swatches, never a label: a chip, count or badge is a rounded square (`--r-1`), a control `--r-2` (#432) | corners |
-| Type | `--t-xs` 12, `--t-sm` 13, `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` name each system's own faces, never the `system-ui` keyword, which some Linux browsers answer with the code font | font sizes |
-| Weights | `--w-regular` 400 text, `--w-medium` 600 labels, headings, controls, `--w-bold` 700 numbers and state words | font weights; no others |
+| Type | `--t-xs` 12 (map boxes, chips, badges, axis and table heads), `--t-sm` 13 (the least for text people read: second lines, hints, field labels, history), `--t-md` 14 (body), `--t-lg` 16 (inputs, headings), `--t-xl` 20 (title, dialog heading), `--t-badge` 11 (the save badge's glyph); `--font`, `--mono` name each system's own faces, never the `system-ui` keyword, which some Linux browsers answer with the code font | font sizes |
+| Weights | `--w-regular` 400 text, labels and controls, `--w-medium` 600 headings, group names, the main button, late and blocked chips, `--w-bold` 700 numbers and state words | font weights; no others |
 | Controls | `--ctl` 36px, `--ctl-sm` 30px, `--ctl-xs` 24px | button heights; table rows in the Grid and on a release page; summary problems |
 | Widths | `--w-pop` 260px least popover/card width, `--w-pop-max` 340px most a menu grows, `--w-grow` 220px growing toolbar field, `--w-field-sm` 180px short field, `--grab` 12px resize hit strip, `--g-kind-w` 160px the Grid's Type column at most (`--g-kind-sm` 120px under 900px), `--chip-h` 20px a chip's outer height (a release row's first line) | repeated widths |
 | Elevation | `--e1` lifted while dragged, `--e2` menus/popovers/toast, `--e3` dialogs and panels | box-shadow |
@@ -227,7 +230,12 @@ text people read (`--ink`, `--mute`), Lc 60 for the rest (state words, tags,
 chips, placeholders). WCAG's ratio alone let dark mode's grey through at Lc 60
 (#1093). Two exceptions: light `--mute` on a grey band is Lc 71, and a control
 that is off is faded on purpose. Marks, field borders and focus rings pass 3:1.
-Lines and outlines stay under 3:1. `web/test/styles.test.ts` works these out
+Lines and outlines stay under 3:1.
+Words on a coloured fill reach Lc 60 in dark mode too: a roadmap bar's name is
+white on every feature colour, and on a colour of someone's own it is white or
+near-black, whichever reads, on a slightly deeper fill if neither does
+(`onFill()`, `styles/palette.ts`). The stored colour and light mode, exports
+included, stay as they are. `web/test/styles.test.ts` works these out
 from the tokens in both themes; add a pair there with any new text token.
 
 Feature colours (`PAL` in `styles/palette.ts`) are ten light Radix steps:

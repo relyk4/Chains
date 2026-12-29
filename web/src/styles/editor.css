@@ -26,7 +26,7 @@
 .dst.blocked{color:var(--red)}
 .drow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s3)}
 .drow>:first-child{grid-column:1/-1}
-.drow label{display:block;margin-top:var(--s3);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.drow label{display:block;margin-top:var(--s3);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .pick{max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-1);margin-top:var(--s3)}
 .pk{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s3);border-bottom:1px solid var(--line);font-size:var(--t-md);cursor:pointer}
 .pk .ck{margin:0}
@@ -94,7 +94,7 @@
    under it. The fields' own labels are for screen readers until under 900px, where it stacks (Target start, Target
    end, Actual start, Actual end), each labelled in full. An objective's or feature's Actual is shown, not edited (.dts-ro). */
 .dts{display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(0,1fr);grid-template-areas:"c th ah" "rs ts as" "re te ae";align-items:start;gap:var(--s2) var(--s3);margin-top:var(--s4)}
-.dts-c{grid-area:c;font-size:var(--t-sm);font-weight:var(--w-medium)}
+.dts-c{grid-area:c;font-size:var(--t-sm);font-weight:var(--w-regular)}
 .dts-h,.dts-r{color:var(--mute);font-size:var(--t-sm)}
 .dts-r{display:flex;align-items:center;min-height:var(--ctl)}
 .dts-th{grid-area:th}.dts-ah{grid-area:ah}.dts-rs{grid-area:rs}.dts-re{grid-area:re}.dts-ts{grid-area:ts}.dts-te{grid-area:te}.dts-as{grid-area:as}.dts-ae{grid-area:ae}
