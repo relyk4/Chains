@@ -347,6 +347,19 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#undo').click(); await settle();
     at($('#ganttv .tlp'), 'pointerdown', 5, parseFloat(gbar().style.top) + 2); at(w, 'pointermove', 65, 5); await settle(); const drew = !!$('#ganttv .tk.draw'); at(w, 'pointerup', 5, 5); await settle();
     ok(!drew, 'a press on the empty part of a feature\'s row draws no dates while its tasks have some');
+    $('[data-view=grid]').click(); await settle();
+    // A mouse's drag on a row without dates draws them; a finger's is a swipe, which only scrolls (#1077).
+    await typeIn(cell('1.1.3', 'startBy'), ''); await typeIn(cell('1.1.3', 'due'), ''); await saved();
+    $('[data-view=gantt]').click(); await settle(); const only = () => $('[data-tl=only]'), dated = only().getAttribute('aria-pressed'); if (dated === 'true') {only().click(); await settle()}
+    const pane = () => $('#ganttv .tlp'), drawn = () => !!$('#ganttv .tk.draw'), dates = async () => JSON.stringify((await mplan()).data.items.map(i => [i.id, i.startBy || '', i.due || '']));
+    const drag = (y, pointerType) => {at(pane(), 'pointerdown', 50, y, {pointerType}); at(w, 'pointermove', 110, y, {pointerType}); const hit = drawn(); w.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); return hit};
+    let y = 2; while (y < 3000 && !drag(y, 'mouse')) y += 10;
+    ok(y < 3000 && !drawn(), 'dragging a mouse along a Gantt row without dates draws them, and Esc takes them away');
+    await saved(); const was = await dates();
+    at(pane(), 'pointerdown', 50, y, {pointerType: 'touch'}); at(w, 'pointermove', 110, y, {pointerType: 'touch'}); const swiped = drawn(); at(w, 'pointerup', 110, y, {pointerType: 'touch'}); await settle(); await saved();
+    ok(!swiped && await dates() === was, 'swiping along it by touch draws nothing and saves nothing');
+    if (dated === 'true') {only().click(); await settle()}
+    $('#undo').click(); await settle(); $('#undo').click(); await settle(); await saved();
     $('[data-view=grid]').click(); await settle()}
   // A task's actual dates (#562): quick edit edits all four of its dates; the bulk Dates popover sets and clears the
   // picked tasks' actual dates, one Undo each
