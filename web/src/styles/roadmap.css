@@ -36,7 +36,7 @@
 .rm-foot{padding:var(--s3) var(--s4) var(--s4);border-top:1px solid var(--line)}
 .rm-foot:empty{display:none}
 .rm-leg+.rm-keys{margin-top:var(--s4)}
-.rm-leg{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);margin:0;padding:0;list-style:none;color:var(--mute);font-size:var(--t-xs)}
+.rm-leg{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);margin:0;padding:0;list-style:none;color:var(--mute);font-size:var(--t-sm)}
 .rm-leg li{display:inline-flex;align-items:center;gap:var(--s1)}
 .rm-lgs{flex:none;overflow:visible}
 .rm-lgb{fill:var(--mute)}
@@ -46,7 +46,7 @@
 .rm-kd{display:grid;grid-template-columns:var(--rm-kday) minmax(0,1fr) auto;align-items:baseline;gap:var(--s2);padding:var(--s2) 0;border-top:1px solid var(--hair);font-size:var(--t-sm)}
 .rm-kday{font-weight:var(--w-bold);white-space:nowrap}
 .rm-kn{min-width:0;overflow-wrap:anywhere}
-.rm-ks{display:block;color:var(--mute);font-size:var(--t-xs)}
+.rm-ks{display:block;color:var(--mute);font-size:var(--t-sm)}
 .rm-lanes{position:sticky;left:0;z-index:2;flex:none;border-right:1px solid var(--line);background:var(--chrome)}
 .rm-corner{display:flex;align-items:center;gap:var(--s1);box-sizing:border-box;padding:0 var(--s2);border-bottom:1px solid var(--line)}
 .rm-lh{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:var(--s1) var(--s2);box-sizing:border-box;padding:var(--s2) var(--s1) var(--s2) var(--s3);border-bottom:1px solid var(--hair);box-shadow:inset var(--bar-w) 0 0 var(--c);overflow:hidden}
@@ -61,7 +61,7 @@
 /* A name too long for its lane ends in "…" on the last line there is room for (clampName() in RoadmapChart.tsx). */
 .rm-lnm{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .rm-off{display:block}
-.rm-off{color:var(--mute);font-size:var(--t-xs)}
+.rm-off{color:var(--mute);font-size:var(--t-sm)}
 .rm-in.narrow .rm-ln{flex-basis:100%;order:2}
 .rm-in.narrow .rm-tools{margin-left:auto}
 
@@ -78,9 +78,10 @@
 .rm-now line{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 4}
 .rm-now text{fill:var(--accent);font-size:var(--t-xs);font-weight:var(--w-bold);text-anchor:middle}
 
-.rm-bar .rm-shape{fill:var(--c)}
+.rm-bar .rm-shape{fill:var(--cf)}
 .rm-bar.f-outline .rm-shape{fill:var(--bg);stroke:var(--c);stroke-width:2}
 .rm-bar:is(.f-hatch,.f-fade) .rm-shape{stroke:var(--c);stroke-width:1.5}
+/* The name on a bar takes --on and the bar --cf, which differ from white and --c only in dark (barTone(), #1094). */
 /* Hatching: stripes of --c on the page colour; fading: --c to almost nothing. */
 .rm-hb{fill:var(--bg)}
 .rm-hl{stroke:var(--c);stroke-width:2.5}
@@ -93,7 +94,7 @@
 .rm-pgd{fill:var(--mark);opacity:.85}
 .rm-bar:is(.f-outline,.f-hatch,.f-fade) :is(.rm-pgt,.rm-pgd){fill:var(--c)}
 .rm-bl{dominant-baseline:central;fill:var(--ink);font-weight:var(--w-medium)}
-.rm-bl.in{fill:var(--onfill)}
+.rm-bl.in{fill:var(--on)}
 /* A name off the bar, or on stripes, a fade or an outline, reads in ink with a halo in the page colour. */
 .rm-bl:not(.in),.rm-bar:is(.f-outline,.f-hatch,.f-fade) .rm-bl.in{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:var(--rm-halo);stroke-linejoin:round}
 .rm-svg .inked :is(.rm-bl,.rm-ml){fill:var(--ink-own)}
@@ -168,7 +169,7 @@
 .rm-gone{display:flex;align-items:center;gap:var(--s2);margin:0;padding:var(--s2) var(--s3);border-radius:var(--r-2);background:var(--pane);color:var(--ink)}
 .rm-gone .ico{color:var(--late-mark)}
 .rm-foot{flex-wrap:wrap;margin-top:var(--s4)}
-#rm-when span:last-child{color:var(--mute);font-weight:var(--w-regular)}
+#rm-when span:last-child{color:var(--ink);font-weight:var(--w-regular)}
 .rm-ll{margin:var(--s3) 0}
 .rm-lr{display:flex;align-items:center;gap:var(--s2);background:var(--bg)}
 /* Moving a bar linked to objectives and features (#557): what each item's dates become, then what they were. */

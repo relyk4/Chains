@@ -212,7 +212,8 @@
  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Adwaita Sans",Cantarell,"Ubuntu Sans",Ubuntu,"Noto Sans",Roboto,"Liberation Sans",Arial,sans-serif;
  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Adwaita Mono","Ubuntu Mono","Noto Sans Mono","DejaVu Sans Mono","Liberation Mono",monospace;
  --t-xs:12px;--t-sm:13px;--t-md:14px;--t-lg:16px;--t-xl:20px;
- /* Weights: regular for text, medium for labels, headings and controls, bold for numbers and state words only. */
+ /* Weights: medium for headings, the names of groups, the main button and late or blocked chips; bold for numbers and state
+    words; regular for the rest, field labels, tabs and other buttons too (#1094). */
  --w-regular:400;--w-medium:600;--w-bold:700;
  /* Control heights: --ctl in dialogs and menus, --ctl-sm in panels, toolbars and the grid, --ctl-xs for chips and
     the rail's section rows. */
