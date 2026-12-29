@@ -42,7 +42,7 @@
 .pk-pill{display:inline-flex;flex:none;align-items:center;gap:var(--s2);margin-left:var(--s3);padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--r-1);color:var(--mute);font-size:var(--t-sm);line-height:1.6}
 .pk-pill.live{border-color:var(--ok);color:var(--ok)}
 .pk-pill+.pk-pill{margin-left:var(--s2)}
-.pk-dot{width:var(--s3);height:var(--s3);border-radius:var(--r-full);background:var(--ok)}
+.pk-dot{width:var(--s3);height:var(--s3);border-radius:var(--r-full);background:var(--ok-mark)}
 #pk-opts{gap:var(--s2);min-width:var(--ctl);padding:0 var(--s3);color:var(--mute);font-size:var(--t-sm)}
 #pk-opts:hover{color:var(--ink)}
 .pk-narrow-only{display:none}
@@ -63,7 +63,7 @@
 .pk-stbar{display:none}
 .pk-sth{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:var(--ctl-sm);padding-left:var(--s1)}
 .pk-sth .pk-h{color:var(--ink);font-weight:var(--w-bold)}
-.pk-far{margin:0;padding-left:var(--s1);color:var(--mute);font-size:var(--t-xs)}
+.pk-far{margin:0;padding-left:var(--s1);color:var(--mute);font-size:var(--t-sm)}
 .pk-pickbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s3)}
 .pk-stories .pk-pickbar{margin:0;padding:0 var(--s1)}
 .pk-count{color:var(--mute);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
@@ -119,7 +119,7 @@
 .pk-ppl>.pk-status{min-height:calc(var(--ctl) + 2*var(--s3));padding:var(--s3) var(--s4);border-bottom:1px solid var(--line);border-radius:var(--r-3) var(--r-3) 0 0;background:var(--chrome)}
 .pk-table{width:100%;border-collapse:collapse}
 .pk-table :is(th,td){padding:var(--s2) var(--s4);font-weight:var(--w-regular);text-align:left}
-.pk-table thead th{padding-block:var(--s3);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.pk-table thead th{padding-block:var(--s3);color:var(--mute);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .pk-table :is(th,td):last-child{text-align:right;white-space:nowrap}
 .pk-seat>*{border-top:1px solid var(--line)}
 /* The name takes the row's free width and trims; max-width 0 is what lets a table cell do that. */
@@ -146,7 +146,7 @@
 .pk-count{position:fixed;inset:0;z-index:var(--z-toast);display:grid;place-items:center;pointer-events:none}
 .pk-count-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);width:var(--pk-count);height:var(--pk-count);border-radius:var(--r-full);background:var(--solid);color:var(--on-solid);box-shadow:var(--e3)}
 .pk-count-in b{font-size:var(--pk-count-t);font-weight:var(--w-bold);line-height:1;font-variant-numeric:tabular-nums}
-.pk-count-in span{font-size:var(--t-md);font-weight:var(--w-medium)}
+.pk-count-in span{font-size:var(--t-md);font-weight:var(--w-regular)}
 .pk-elapsed,.pk-who{display:inline-flex;align-items:center;gap:var(--s2);min-width:0;overflow-wrap:anywhere}
 .pk-elapsed .ico,.pk-who .ico{flex:none;font-size:var(--ico-sm)}
 .pk-deckw{display:flex;flex-direction:column;gap:var(--s4)}
@@ -156,7 +156,7 @@
 .pk-card[aria-pressed=true]{border-color:var(--solid);background:var(--solid);color:var(--on-solid);box-shadow:var(--e1);transform:translateY(calc(-1*var(--s3)))}
 .pk-watching{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s3);margin:0;color:var(--mute)}
 /* Poker's keys under the round (#837): a quiet row that wraps, each key then what it does. Not on a touch screen. */
-.pk-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2) var(--s5);margin:0;color:var(--mute);font-size:var(--t-xs)}
+.pk-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2) var(--s5);margin:0;color:var(--mute);font-size:var(--t-sm)}
 .pk-keys>div{display:flex;align-items:baseline;gap:var(--s1)}
 .pk-keys dt{white-space:nowrap}
 .pk-keys dd{margin:0}
@@ -329,7 +329,7 @@ form.rt-newcol{flex:1 1 var(--rt-col-w);border-top-color:var(--line)}
 .rt-pvb[data-tone="6"]{--rt-tone:var(--rt-tone-6)}
 .rt-wf{display:flex;align-items:center;gap:var(--s1)}
 .rt-add-w{display:flex}
-.rt-addb{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--pk-tile-h);padding:var(--s4);border:1px dashed var(--hair);border-radius:var(--r-3);background:none;color:var(--mute);font:inherit;font-weight:var(--w-medium);cursor:pointer}
+.rt-addb{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--pk-tile-h);padding:var(--s4);border:1px dashed var(--hair);border-radius:var(--r-3);background:none;color:var(--mute);font:inherit;font-weight:var(--w-regular);cursor:pointer}
 .rt-addb>.ico{font-size:var(--t-xl)}
 @media(hover:hover){.rt-addb:hover{border-color:var(--accent);color:var(--accent)}}
 .rt-ws.list{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:var(--r-3);overflow:hidden}

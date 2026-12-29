@@ -55,7 +55,7 @@ button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radiu
 .empty-block>:is(h2,h3,h4){margin:0;color:var(--ink);font-size:var(--t-md);font-weight:var(--w-bold);text-wrap:balance}
 .empty-block>p{max-width:52ch;margin:0;text-wrap:pretty}
 .empty-state.framed{border:1px dashed var(--line);border-radius:var(--r-3)}
-.empty-state.err>.ico{color:var(--late)}
+.empty-state.err>.ico{color:var(--late-mark)}
 .empty-state.err>p{color:var(--ink)}
 
 /* Skeleton: a quiet pulse in the hover ground; still when motion is reduced. */
@@ -72,8 +72,8 @@ button.card-t:focus-visible{outline:var(--focus);outline-offset:2px;border-radiu
 /* Meter: a thin track, the fill accent; ok when done, late when over. */
 .meter{display:block;height:var(--meter-h);border-radius:var(--r-full);background:var(--line);overflow:hidden}
 .meter-f{display:block;height:100%;background:var(--accent)}
-.meter.ok .meter-f{background:var(--ok)}
-.meter.late .meter-f{background:var(--late)}
+.meter.ok .meter-f{background:var(--ok-mark)}
+.meter.late .meter-f{background:var(--late-mark)}
 
 @media(max-width:900px){.content.pg-narrow{padding:var(--s7) var(--s4);gap:var(--s7)}}
 

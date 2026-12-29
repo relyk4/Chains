@@ -61,9 +61,8 @@ export function rememberPick(r: Recent, q: string) {
     qs: t ? [t, ...s.qs.filter(x => x !== t)].slice(0, MAX_RECENT) : s.qs });
 }
 
-/** GET /api/search: other plans' items, plans by name, people. */
+/** What the page takes from GET /api/search: other plans' items and people. Plans by name are in the page already. */
 export interface Remote {
-  plans: { id: string; name: string }[];
   items: { plan: string; plan_name: string; id: string; type: string; name: string; key: string; owner: string; status: string; snippet: string }[];
   items_total: number;
   people: { id: number; name: string; team_id: number | null }[];

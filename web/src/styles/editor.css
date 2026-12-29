@@ -15,7 +15,7 @@
 :is(.edsecs,.edfs)>.more>summary .muted{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :is(.edsecs,.edfs)>.more>summary>.edl{flex:none;white-space:nowrap}
 :is(.edsecs,.edfs)>.more>.btns:first-of-type,:is(.edsecs,.edfs)>.more>:is(.field,.two):nth-child(2){margin-top:var(--s2)}
-.dep.bk{border-color:var(--red);background:var(--red-soft)}
+.dep.bk{border-color:var(--red-mark);background:var(--red-soft)}
 .dep.flash{animation:fl var(--dur-flash)}
 @keyframes fl{0%,40%{box-shadow:0 0 0 4px var(--yel)}100%{box-shadow:none}}
 .dtop{display:flex;align-items:center;gap:var(--s2)}
@@ -26,7 +26,7 @@
 .dst.blocked{color:var(--red)}
 .drow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s3)}
 .drow>:first-child{grid-column:1/-1}
-.drow label{display:block;margin-top:var(--s3);font-size:var(--t-sm);font-weight:var(--w-medium)}
+.drow label{display:block;margin-top:var(--s3);font-size:var(--t-sm);font-weight:var(--w-regular)}
 .pick{max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-1);margin-top:var(--s3)}
 .pk{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s3);border-bottom:1px solid var(--line);font-size:var(--t-md);cursor:pointer}
 .pk .ck{margin:0}
@@ -37,7 +37,7 @@
 /* The release editor's "left to release" parts (#70): each lists its items under it when clicked; "Hide the rest" follows. */
 .pk.rhd{padding:var(--s3) 0 0;border:0}
 .sws{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s3);align-items:center}
-.sw2{width:34px;height:34px;border-radius:var(--r-full);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--mute);cursor:pointer;padding:0;display:grid;place-items:center;font-size:var(--t-lg);color:var(--mute);background:var(--bg)}
+.sw2{width:34px;height:34px;border-radius:var(--r-full);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--mute-mark);cursor:pointer;padding:0;display:grid;place-items:center;font-size:var(--t-lg);color:var(--mute);background:var(--bg)}
 .sw2.on{box-shadow:0 0 0 3px var(--ink)}
 /* The colour picker (ui/fields.tsx SwatchPicker): its button shows the colour; the popover lists PAL, No color and a hex field. */
 .swp-t{display:flex;width:max-content;gap:var(--s2);margin-top:var(--s2);padding:0 var(--s2)}
@@ -94,7 +94,7 @@
    under it. The fields' own labels are for screen readers until under 900px, where it stacks (Target start, Target
    end, Actual start, Actual end), each labelled in full. An objective's or feature's Actual is shown, not edited (.dts-ro). */
 .dts{display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(0,1fr);grid-template-areas:"c th ah" "rs ts as" "re te ae";align-items:start;gap:var(--s2) var(--s3);margin-top:var(--s4)}
-.dts-c{grid-area:c;font-size:var(--t-sm);font-weight:var(--w-medium)}
+.dts-c{grid-area:c;font-size:var(--t-sm);font-weight:var(--w-regular)}
 .dts-h,.dts-r{color:var(--mute);font-size:var(--t-sm)}
 .dts-r{display:flex;align-items:center;min-height:var(--ctl)}
 .dts-th{grid-area:th}.dts-ah{grid-area:ah}.dts-rs{grid-area:rs}.dts-re{grid-area:re}.dts-ts{grid-area:ts}.dts-te{grid-area:te}.dts-as{grid-area:as}.dts-ae{grid-area:ae}

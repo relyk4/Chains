@@ -267,6 +267,8 @@ scroll box of its own uses `useWindow.ts`.
 - Rows left out are one empty row of their height. `kind(i)` says which rows are alike in height until they are measured.
 - The Grid also pins the row with the widest cell of each column (`widest()`, `model/gridText.ts`), so its columns have the
   widths they have with every row drawn. A new column whose cells draw more than their text needs a case there.
+- `tests/ui/smoke-lists.mjs` limits how many rows each view draws on opening, for an arrow key, an edit and so on: a row nothing changed on
+  must get the same props, so that its `memo()` holds it back. `bun run bench:lists` times two versions side by side (README.md).
 
 ## Searchable lists
 

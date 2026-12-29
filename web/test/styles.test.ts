@@ -1,11 +1,11 @@
 // The stylesheet's generated and data parts: radix.css matches @radix-ui/colors, and a plan saved with an earlier
 // palette's colour shows today's.
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { radixCss } from '../scripts/radix';
-import { PAL, PAL_OLD, palNow } from '../src/styles/palette';
-import { decl, ratio, token } from './colour';
+import { onFill, PAL, PAL_OLD, palNow } from '../src/styles/palette';
+import { colour, decl, lc, ratio, token } from './colour';
 
 const RADIX = readFileSync(join(import.meta.dir, '..', 'src', 'styles', 'radix.css'), 'utf8');
 
@@ -59,6 +59,61 @@ const PAIRS: [string, string, string[]][] = [
 ];
 for (const theme of ['light', 'dark'] as const) test(`small text is at least 4.5:1 on its ground (${theme})`, () => {
   expect(PAIRS.map(([what, fg, bg]) => ({ what, ratio: ratio(fg, bg, theme) })).filter(p => p.ratio < 4.5)).toEqual([]);
+});
+
+// How strong text looks (#1093). WCAG's ratio passes greys on a dark page that read far weaker than the same grey on white,
+// so APCA's Lc is held too: 75 for text people read, 60 for state words, tags, chips and placeholders.
+const v = (t: string) => `var(--${t})`, PAGE = ['bg', 'chrome', 'pane', 'raised', 'raised2'];
+for (const theme of ['light', 'dark'] as const) {
+  test(`text people read is at least Lc 75, state words 60 (${theme})`, () => {
+    const pairs: [string, string, number][] = [
+      // Light's muted text on a grey band is Lc 71, as it was before the rule.
+      ...PAGE.flatMap(g => [['ink', g, 75], ['mute', g, theme === 'light' && /^(pane|raised2)$/.test(g) ? 70 : 75]] as [string, string, number][]),
+      ...PAGE.flatMap(g => ['red', 'late', 'ok', 'doing', 'accent', 'quiet-ink', 'SS', 'FF', 'SF', 'ph'].map(t => [t, g, 60] as [string, string, number])),
+      ...['red', 'late', 'ok', 'doing'].map(t => [t, t + '-soft', 60] as [string, string, number]),
+      ...['risk', 'issue', 'asm', 'dep'].map(t => [`raid-${t}-ink`, `raid-${t}-soft`, 60] as [string, string, number]),
+      ...['pto', 'hol', 'ooo'].map(t => [`tt-${t}-ink`, `tt-${t}-soft`, 60] as [string, string, number]),
+      ['bg', 'quiet-ink', 60], ['accent', 'accent-soft', 60], ['accent', 'pick', 60], ['mute', 'late-soft', 70], ['cal-holink', 'cal-hol', 60],
+      ['onfill', 'red', 60], ['onfill', 'late', 60], ['onfill', 'accent', 60], ['on-solid', 'solid', 75], ['onyel', 'yel', 75],
+    ];
+    const hover = (t: string) => lc(v(t), ['var(--bg)', 'var(--hover)'], theme);
+    expect(hover('ink')).toBeGreaterThanOrEqual(75);
+    expect(hover('mute')).toBeGreaterThanOrEqual(60);
+    expect(pairs.map(([fg, bg, least]) => ({ pair: `${fg} on ${bg}`, lc: Math.round(lc(v(fg), [v(bg)], theme) * 10) / 10, least })).filter(p => p.lc < p.least)).toEqual([]);
+  });
+  test(`state marks are at least 3:1 on the page and its bands (${theme})`, () => {
+    const low = ['red-mark', 'late-mark', 'ok-mark', 'doing-mark'].flatMap(m => PAGE.map(g => ({ pair: `${m} on ${g}`, ratio: ratio(v(m), [v(g)], theme) })).concat({ pair: `${m} on a hovered row`, ratio: ratio(v(m), ['var(--bg)', 'var(--hover)'], theme) }));
+    expect(low.filter(p => p.ratio < 3)).toEqual([]);
+  });
+  test(`the chevron is in the muted grey (${theme})`, () => {
+    const hex = colour(v('mute'), theme).slice(0, 3).map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+    expect(token(theme === 'light' ? '--chev-l' : '--chev-d')).toContain(`%23${hex}`);
+  });
+  test(`lines stay behind the words (${theme})`, () => {
+    for (const l of ['line', 'hair', 'chip-line']) expect(ratio(v(l), ['var(--bg)'], theme)).toBeLessThan(3);
+  });
+}
+
+test('a name on a coloured fill is at least Lc 60 in dark mode (#1094)', () => {
+  const own = ['#ffff00', '#f59f00', '#ff69b4', '#aaaaaa', '#888888', '#cccccc', '#00ff00', '#ffffff', '#000000', '#7fb2ff'];
+  const bars = [...PAL.map((c, i) => [c, v(`pal-${i + 1}`)] as const), ...own.map(c => [c, onFill(c).fill] as const)];
+  const on: [string, string, string[]][] = [
+    ...bars.map(([c, fill]) => ['bar ' + c, onFill(c).words, [fill]] as [string, string, string[]]),
+    ...['doing', 'done', 'waiting', 'blocked'].map(s => ['map task ' + s, v('ink'), ['var(--bg)', bar(s)]] as [string, string, string[]]),
+    ...PAL.flatMap((_, i) => [['story map head', 'ink', 16], ['story map head', 'mute', 16], ['label', 'ink', 12]].map(([w, t, p]) =>
+      [`${w} ${i + 1}, ${t}`, v(String(t)), [`color-mix(in oklab,var(--pal-${i + 1}) ${p}%,var(--raised))`]] as [string, string, string[]])),
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ['avatar ' + n, v('ink'), [`color-mix(in srgb,var(--who-${n}) 26%,var(--bg))`]] as [string, string, string[]]),
+    ['time off', v('on-tt'), [v('tt-pto')]], ['holiday', v('on-tt'), [v('tt-hol')]], ['poker card picked', v('on-solid'), [v('solid')]],
+    ['count badge', v('accent'), [v('accent-soft')]], ['count badge, pressed', v('onfill'), [v('accent')]], ['count badge, late', v('onfill'), [v('late')]],
+  ];
+  expect(on.map(([what, fg, bg]) => ({ what, lc: Math.round(lc(fg, bg, 'dark')) })).filter(p => p.lc < 60)).toEqual([]);
+  // The colour chosen stays where words read on it.
+  expect(own.filter(c => onFill(c).fill !== c)).toEqual(['#ff69b4', '#aaaaaa']);
+});
+
+test('red marks carry no text: words take --red', () => {
+  const dir = join(import.meta.dir, '..', 'src', 'styles'), css = readdirSync(dir).filter(f => f.endsWith('.css')).map(f => readFileSync(join(dir, f), 'utf8')).join('');
+  expect([...css.matchAll(/([^{}]+)\{[^{}]*(?<=[{;])\s*color:var\(--red-mark\)/g)].map(m => m[1]!.trim())).toEqual(['.rpt-rag.red .rpt-dot']);
 });
 
 // Controls drawn smaller than 24px that a clear box or a taller lane makes easier to press (#676).
