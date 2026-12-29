@@ -744,7 +744,7 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     ok($('#plans .pe')?.textContent === 'No plans match.', 'plan search says when nothing matches');
     setv(q, ''); await settle();
     ok($$('#plans [data-plan]').length === nPlans, 'clearing it lists every plan')}
-  ok($('#plans .rli:is(.on,.cur)[data-plan] .pdot + .rln') && $('#rail-rel-l .rli[data-rp=""] .rln').textContent === 'All releases' && $$('#rail-rel-l .rli .rail-rel-d + .rln + .rlt').length === $$('#rail-rel-l .rli').length - 1, 'plans and releases in the sidebar share one row anatomy: dot, name, trailing note');
+  ok($('#plans .rli.on[data-plan] .pdot + .rln + .rlt') && $$('#plans .rli[data-plan] .pdot + .rln + .rlt').length === nPlans, 'every plan in the sidebar has one row anatomy: dot, name, trailing note');
   // a scenario compared with its live plan (#518): one comparison bar, nested in the scenario bar, hidden on Releases
   $('#more-btn').click(); await settle(); $('#more [data-m=scn]').click(); await until(() => $('#sc-name'), 'the Scenarios dialog');
   typeTo($('#sc-name'), 'Smoke what-if'); $('#sc-fork').click(); await until(() => $('#sc-bar #cmpbar'), 'the scenario compared with its live plan');
@@ -1245,15 +1245,16 @@ await smoke(async ({origin, base, html, w, d, $, $$, fire, pclick, key, api, pre
     $('#add-btn').click(); await settle(); $('#add [data-add=rel]').click(); await settle();
     ok(open() && h2() === 'Release' && d.activeElement === $('#f-name') && /No tasks yet/.test($('#dr .info').textContent), 'Add > Release opens its editor with the name ready to type');
     setv($('#f-name'), '   '); await settle();
-    // The view stays where it was (#615), so the new release is found by name in the sidebar rather than as the page shown.
-    const relNames = () => $$('#rail-rel-l .rli .rln').map(e => e.textContent);
-    ok($('#f-name').value === '' && relNames().includes('Untitled release'), 'a release name of three spaces is no name: the sidebar reads Untitled release (#614)');
+    // The view stays where it was (#615); the new release is read by name in the Releases list, the sidebar having none (#1067).
+    $('#tab-rel').click(); await settle();
+    const relNames = () => $$('#relv .rr .rn-t b').map(e => e.textContent);
+    ok($('#f-name').value === '' && relNames().includes('Untitled release'), 'a release name of three spaces is no name: the Releases list reads Untitled release (#614)');
     setv($('#f-name'), 'R9 Smoke'); await settle();
-    ok(relNames().includes('R9 Smoke') && !relNames().includes('Untitled release'), 'typing the release name renames it in the sidebar');
+    ok(relNames().includes('R9 Smoke') && !relNames().includes('Untitled release'), 'typing the release name renames it in the Releases list');
     typeTo($('#dr #f-notes'), '**Ship** it'); await settle(); $('#dr #f-name').focus(); await settle();
     ok($('#dr [data-ltview=f-notes] strong')?.textContent === 'Ship', 'a release\'s notes show **bold** once you leave the field (#597)');
     {const b = $('#dr [data-act=del-rel]'); b.click(); await settle(); ok(b.textContent.startsWith('Click again'), 'Delete release asks for a second click'); b.click(); await settle();
-      ok(!open() && $('#rail-rel-n').textContent === '3', 'the second click deletes the release')}
+      ok(!open() && $$('#relv .rr').length === 3, 'the second click deletes the release')}
     $('[data-view=map]').click(); await settle()}
   // History, Save version, Quick find, the shortcuts panel and Import (smoke.mjs 790-821, 852-857, 862-917)
   {    $('#hist-btn').click(); await settle();

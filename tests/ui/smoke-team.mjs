@@ -131,7 +131,7 @@ try {
   // after that the page makes none and says "You have no plans yet", with New plan and Import. The sample plan the
   // rest of this test uses is made on purpose, and the starter plans go, so every later check counts the plans it did.
   {const ADA = 'ada@demo.example', plans = who => api(who, 'GET', 'plans'), gone = async (who, id) => {await api(who, 'PATCH', 'plans/' + id, {archived: true}); await api(who, 'DELETE', 'plans/' + id)};
-    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#rail-rel') && !P.$('#tab-decisions') && P.$('#plans .pe')?.textContent === 'No plans yet.';
+    const none = P => P.$('#np-empty h2')?.textContent === 'You have no plans yet' && !!P.$('#np-new') && !!P.$('#np-imp') && !P.$('#ttl') && !P.$('#tab-rel') && !P.$('#tab-decisions') && P.$('#plans .pe')?.textContent === 'No plans yet.';
     const [st] = await plans(MO);
     ok($('#ttl')?.value === 'Mo Member\'s starter plan' && $('#note p')?.textContent.startsWith('This is your starter plan') && st.access === 'restricted' && st.my_access === 'manage'
       && (await plans(PAT)).length === 0 && (await plans(ADA)).map(p => p.id).join() === st.id, 'on a new server the first person gets a starter plan of their own: nobody else has it in their list, an admin can open it (#836)');
@@ -152,7 +152,7 @@ try {
     await api(ADA, 'PATCH', `plans/${sp.id}`, {team});
     await api(MO, 'PUT', `plans/${sp.id}/access`, {restricted: true, grants: [{person: ids[NIA], level: 'edit'}]});
     await N.refresh(); await until(() => N.$(`#plans .rli.on[data-plan="${sp.id}"]`) && N.$('#ttl')?.value === 'Sample plan', 'the plan shared with Nia to open'); await saved();
-    ok(!N.$('#noplans') && N.$('#rail-rel'), 'a plan shared with someone who had none opens by itself');
+    ok(!N.$('#noplans') && N.$('#tab-rel'), 'a plan shared with someone who had none opens by itself');
     // In a team's plan, on no team: the page knows she can't see that team's sprints and doesn't ask (#968).
     const askedFor = () => asked.slice(from).some(u => u.includes(`/api/sprints?team=${team}`)), setNia = b => api(ADA, 'PATCH', `people/${ids[NIA]}`, b);
     await settle();
@@ -244,8 +244,9 @@ try {
 
   // the Calendar button (#103), with the other team tools under the rail's Team heading (#514); the footer holds only you, What's new (#988) and Settings
   const teamIds = [...$('#rail-team .rail-grp').children].map(k => k.id), cal = $('#cal-btn');
-  ok(cal && teamIds.join() === 'pf-btn,cal-btn,pio-btn,pk-btn,rt-btn,su-btn,id-btn,db-btn' && [...$('.rail-ft').children].length === 3 && $('.rail-ft #acct-btn') && $('.rail-ft #news-btn') && $('.rail-ft #app-set'),
-    'Team lists Portfolio, the Calendar, Objectives (#357), Scrum poker (#157), Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410); the footer is you, What\'s new and Settings');
+  ok($('#pf-btn').compareDocumentPosition($('#rail-plans')) & 4 && !$('#rail-rel') && !$('#rail [data-rp]'), 'Portfolio is the first entry of the sidebar\'s list, above the plans, and the sidebar lists no releases (#1067)');
+  ok(cal && teamIds.join() === 'cal-btn,pio-btn,pk-btn,rt-btn,su-btn,id-btn,db-btn' && [...$('.rail-ft').children].length === 3 && $('.rail-ft #acct-btn') && $('.rail-ft #news-btn') && $('.rail-ft #app-set'),
+    'Team lists the Calendar, Objectives (#357), Scrum poker (#157), Retrospectives (#329), Standup (#386), Ideas (#390) and Dashboard (#410); the footer is you, What\'s new and Settings');
   $('#tab-decisions')?.click(); await settle();
   ok(!$('#tab-decisions') || $$('#rail .rli.on').length === 1, 'one sidebar row shows as the page at a time');
   // the Dashboard (#486): a widget added from the gallery joins the grid, kept for this person and team

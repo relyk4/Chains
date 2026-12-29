@@ -1,10 +1,9 @@
-// The sidebar: brand, New plan and Import, plan search and list (or the archived list), the open plan's releases and
-// the footer (account menu, Settings). Ported from index.html's rail, store.js renderPlans/connSet, views.js
-// renderRailRels and wiring.js's rail and account handlers.
+// The sidebar: brand, New plan and Import, Portfolio, plan search and list (or the archived list), the team's tools and
+// the footer (account menu, Settings). Ported from index.html's rail, store.js renderPlans/connSet and wiring.js's rail
+// and account handlers. The open plan's releases are no longer listed here (#1067, decision 290): Releases is its tab.
 import { withKey } from '../state/shortcuts';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { blank } from '../model/core';
-import { openRel } from '../state/actions';
 import type { PlanMeta } from '../state/api';
 import { useStore } from '../state/hooks';
 import { signOut, switchDemo } from '../state/signin';
@@ -38,14 +37,13 @@ import { PortfolioButton } from './Portfolio';
 import { NewsButton } from './News';
 import { InboxBell } from './Inbox';
 
-/** Cross-plan and team tools, behind a sign-in and each while its module is on. The buttons leave Settings first. */
+/** The team's tools, behind a sign-in and each while its module is on. The buttons leave Settings first. */
 function Team({ page }: { page: Page }) {
   const p = people.use();
-  if (!p) return <div className="rail-grp"><PortfolioButton on={page === 'portfolio'} /></div>;
+  if (!p) return null;
   const on = (m: string) => moduleOn(p, m);
   return <RailSec id="rail-team" ls={K.teamRail} summary={<span>Team</span>}>
     <div className="rail-grp" role="group" aria-label="Team tools" onClickCapture={e => { if ((e.target as Element).closest('#cal-btn, #pio-btn, #pk-btn, #rt-btn, #su-btn, #hc-btn, #id-btn, #db-btn') && !leaveSettings()) { e.stopPropagation(); e.preventDefault() } }}>
-      <PortfolioButton on={page === 'portfolio'} />
       {on('calendar') ? <CalendarButton on={page === 'calendar'} /> : null}
       <ObjectivesButton on={page === 'pio'} />
       {on('poker') ? <PokerButton on={page === 'poker'} /> : null}
@@ -58,13 +56,9 @@ function Team({ page }: { page: Page }) {
   </RailSec>;
 }
 
-/** A sidebar list row (plans, releases): one anatomy, one CSS rule (.rli). */
-/** on: the page shown. cur: the open plan while one of its own pages (Releases) is shown, drawn quieter (#535). */
-function RailRow({ on, cur, dot, name, trail, extra, tip, ...rest }: { on?: boolean; cur?: boolean; dot?: string; name: string; trail?: string; extra?: ReactNode; tip?: string } & Record<string, unknown>) {
-  return <Tip tip={tip} side="right"><div className={'rli' + (on ? ' on' : cur ? ' cur' : '')} aria-current={on ? 'page' : cur ? 'true' : undefined} {...rest}><span className={dot || ''}></span><span className="rln">{name}</span><span className="rlt">{trail}</span>{extra}</div></Tip>;
-}
-function RailButton({ on, dot, name, trail, tip, ...rest }: { on?: boolean; dot?: string; name: string; trail?: string; tip?: string } & Record<string, unknown>) {
-  return <Tip tip={tip} side="right"><button className={'rli' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} {...rest}><span className={dot || ''}></span><span className="rln">{name}</span><span className="rlt">{trail}</span></button></Tip>;
+/** A plan's row in the sidebar's list (.rli). on: the page shown, the open plan on any of its tabs. */
+function RailRow({ on, dot, name, trail, extra, tip, ...rest }: { on?: boolean; dot?: string; name: string; trail?: string; extra?: ReactNode; tip?: string } & Record<string, unknown>) {
+  return <Tip tip={tip} side="right"><div className={'rli' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} {...rest}><span className={dot || ''}></span><span className="rln">{name}</span><span className="rlt">{trail}</span>{extra}</div></Tip>;
 }
 /** A <details> whose open state is a per-browser preference. */
 function RailSec({ id, ls, summary, children }: { id: string; ls: string; summary: ReactNode; children: ReactNode }) {
@@ -82,10 +76,9 @@ function NoTeam() {
 
 function Plans({ page }: { page: Page }) {
   const plans = useStore(s => s.plans), arch = useStore(s => s.archList), showArch = useStore(s => s.showArch), cur = useStore(s => s.cur), unloaded = useStore(s => s.bootErr !== null), loading = useStore(s => s.loading);
-  const me = people.use()?.me, myTeam = me?.team_id ?? null, view = useStore(s => s.v.view);
-  // The open plan is the page, on each of its tabs (its own pages too, #1066), or (quieter) what the page is about:
-  // its releases, which have rows of their own below (#535, #642).
-  const isCur = (p: PlanMeta) => p.id === cur?.id, tabbed = page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap', rel = page === 'plan' && view === 'rel';
+  const me = people.use()?.me, myTeam = me?.team_id ?? null;
+  // The open plan is the page on each of its tabs: its views, Releases among them (#1067), and its own pages (#1066).
+  const isCur = (p: PlanMeta) => p.id === cur?.id, tabbed = page === 'plan' || page === 'decisions' || page === 'raid' || page === 'report' || page === 'roadmap';
   const [q, setQ] = useState('');
   const qv = q.trim().toLowerCase(), all = showArch ? arch : plans, list = all.filter(p => !qv || String(p.name).toLowerCase().includes(qv));
   // Behind a sign-in, the plans of your own team come first, under their own heading (#102).
@@ -94,7 +87,7 @@ function Plans({ page }: { page: Page }) {
   // A folded list would hide what the search finds (#642).
   const showList = () => { const l = document.getElementById('rail-plans') as HTMLDetailsElement | null; if (l && !l.open) l.open = true };
   const archL = showArch ? 'Back to plans' : 'Show archived plans';
-  const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && tabbed && !rel} cur={isCur(p) && rel} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
+  const row = (p: PlanMeta) => <RailRow key={p.id} on={isCur(p) && tabbed} data-plan={p.id} role="button" tabIndex={0} tip={p.name} dot="pdot" name={p.name || 'Untitled plan'} trail={ago(p.updated)}
     onClick={() => pick(p.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(p.id) } }}
     extra={showArch ? <span className="pa"><button className="btn sm" data-unarch={p.id} onClick={e => { e.stopPropagation(); void restorePlan(p.id) }}><Ico n="undo" />Restore</button>
       {mayDelete({ ...p, my: p.my_access }, me) ? <IconButton icon="trash" className="sm" data-delplan={p.id} label="Delete for good…" onClick={e => { e.stopPropagation(); planDelAsk.set({ id: p.id, name: p.name || 'Untitled plan' }) }} /> : null}</span> : null} />;
@@ -108,19 +101,6 @@ function Plans({ page }: { page: Page }) {
       </div>
     </RailSec><IconButton icon="archive" className="sm rarch" id="show-arch" aria-pressed={showArch} label={archL} onClick={toggleArchived} /></div>
   </>;
-}
-
-function Releases({ page }: { page: Page }) {
-  const { C } = useStore(s => s.plan), view = useStore(s => s.v.view), relPage = useStore(s => s.v.relPage), none = useStore(s => s.noPlans);
-  const on = (id: string | null) => page === 'plan' && view === 'rel' && relPage === id;
-  // No plan to open (#770): no releases to list.
-  if (none) return null;
-  return <RailSec id="rail-rel" ls={K.relRail} summary={<><span>Releases</span><span id="rail-rel-n">{C.rel.length}</span></>}>
-    <div className="rail-rel-l" id="rail-rel-l" aria-label="Releases in this plan" role="group">
-      <RailButton on={on(null)} data-rp="" name="All releases" onClick={() => { if (leaveSettings()) openRel(null) }} />
-      {C.rel.map(x => <RailButton key={x.r.id} on={on(x.r.id)} data-rp={x.r.id} tip={x.r.name + (x.od ? ', overdue' : x.rk ? ', at risk' : '')} dot={`rail-rel-d ${x.r.status}${x.od || x.rk ? ' bad' : ''}`} name={x.r.name || 'Untitled release'} trail={`${x.done}/${x.ts.length}`} onClick={() => { if (leaveSettings()) openRel(x.r.id) }} />)}
-    </div>
-  </RailSec>;
 }
 
 /** Built-in sign-in's Sign out (#395): end the session, then the page reloads to the sign-in form. */
@@ -192,7 +172,7 @@ function useDrawer(nav: RefObject<HTMLElement | null>) {
 
 export function Rail({ openSettings, openImport }: { openSettings: () => void; openImport: () => void }) {
   const page = usePage(), nav = useRef<HTMLElement>(null), drawer = useDrawer(nav);
-  return <nav className="rail" id="rail" ref={nav} onKeyDown={drawer} aria-label="Plans, releases and tools">
+  return <nav className="rail" id="rail" ref={nav} onKeyDown={drawer} aria-label="Plans and tools">
     <div className="brand"><Logo /><h1>Relyk Chains</h1><InboxBell /></div>
     <div className="rail-acts">
       <button className="btn pri" id="new-plan" onClick={startPlan}><Ico n="plus" />New plan</button>
@@ -200,8 +180,9 @@ export function Rail({ openSettings, openImport }: { openSettings: () => void; o
     </div>
     {/* One scroll area for every list and page; only you, What's new and Settings stay pinned at the foot (decisions 34 and 279). */}
     <div className="rail-sc">
+      {/* What is about every plan comes first (#1067): Portfolio, signed in or not, then the plans themselves. */}
+      <div className="rail-grp"><PortfolioButton on={page === 'portfolio'} /></div>
       <Plans page={page} />
-      <Releases page={page} />
       <Team page={page} />
       <NoTeam />
     </div>

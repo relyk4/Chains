@@ -1,5 +1,5 @@
 // Right-click menus (decision 55): one Radix ContextMenu for the whole page. A capture-phase listener works out what
-// was right-clicked (an item, the multi-selection, a dependency line, a step header, a plan or release in the sidebar,
+// was right-clicked (an item, the multi-selection, a dependency line, a step header, a plan in the sidebar, a release,
 // empty map space, an OOO block you may change) and opens the menu there through a hidden trigger; anything else, and every text field, keeps the
 // browser's own menu. The ContextMenu key and Shift+F10 open it on the focused element, a long press on touch.
 // Each entry runs an action the page already has.
@@ -56,7 +56,6 @@ function resolve(t: Element): Tgt | null {
   if ((x = d('#plans [data-plan]'))) return { k: 'plan', id: x.plan! };
   // A viewer's plan (#375): no menu that only changes it.
   const ro = !canEdit(store.get());
-  if ((x = d('[data-rp]')) && x.rp) return { k: 'rel', id: x.rp };
   if ((x = d('#grid [data-rmk]'))) return { k: 'rel', id: x.rmk! };
   if ((x = d('#relv .rr[data-rel]'))) return { k: 'rel', id: x.rel! };
   if (ro && t.closest('#grid .lk[data-lk],#grid .lnh[data-li],#grid .ch[data-step]')) return null;
